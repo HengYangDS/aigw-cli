@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"72d117bbdaaf7366ef5f75fc834431a6.fa8959d31beb4d00460d46cac131ef37.private-peer.invalid/internal/cli"
 )
@@ -13,7 +15,13 @@ func main() {
 		fmt.Fprintln(os.Stderr, "aigw:", err)
 		os.Exit(1)
 	}
-	if err := cli.NewRoot(app).Execute(); err != nil {
+	name := strings.TrimSuffix(strings.ToLower(filepath.Base(os.Args[0])), ".exe")
+	if name == "claude" {
+		err = cli.RunClaude(app, os.Args[1:])
+	} else {
+		err = cli.NewRoot(app).Execute()
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "aigw:", err)
 		os.Exit(1)
 	}
