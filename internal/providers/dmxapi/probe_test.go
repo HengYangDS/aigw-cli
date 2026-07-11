@@ -1,4 +1,4 @@
-package account_test
+package dmxapi_test
 
 import (
 	"context"
@@ -9,13 +9,14 @@ import (
 
 	"72d117bbdaaf7366ef5f75fc834431a6.fa8959d31beb4d00460d46cac131ef37.private-peer.invalid/internal/account"
 	"72d117bbdaaf7366ef5f75fc834431a6.fa8959d31beb4d00460d46cac131ef37.private-peer.invalid/internal/domain"
+	"72d117bbdaaf7366ef5f75fc834431a6.fa8959d31beb4d00460d46cac131ef37.private-peer.invalid/internal/providers/dmxapi"
 )
 
 type roundTrip func(*http.Request) (*http.Response, error)
 
 func (f roundTrip) Do(req *http.Request) (*http.Response, error) { return f(req) }
 
-func TestDMXProbeReturnsAccountAndCurrentTokenDetails(t *testing.T) {
+func TestProbeReturnsAccountAndCurrentTokenDetails(t *testing.T) {
 	requests := 0
 	client := roundTrip(func(req *http.Request) (*http.Response, error) {
 		requests++
@@ -29,7 +30,7 @@ func TestDMXProbeReturnsAccountAndCurrentTokenDetails(t *testing.T) {
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
 	})
 	providerAccount := domain.Account{ID: "dmx", Label: "DMXAPI", AccountProbe: &domain.AccountProbe{Kind: "dmxapi", BaseURL: "https://www.dmxapi.cn"}}
-	report, err := account.Probe(context.Background(), client, providerAccount, "sk-abcd-middle-wxyz", account.Credential{SystemToken: "system-secret", UserID: "10000"})
+	report, err := dmxapi.Probe(context.Background(), client, providerAccount, "sk-abcd-middle-wxyz", account.Credential{SystemToken: "system-secret", UserID: "10000"})
 	if err != nil {
 		t.Fatal(err)
 	}
