@@ -6,6 +6,7 @@ $ErrorActionPreference = "Stop"
 $Project = "68ce89addb341f58bdf3c71c771e5395.efbd60ddb3bd6067c9a72f30de17c503.private-peer.invalid"
 $HostURL = if ($env:AIGW_GL_HOST) { $env:AIGW_GL_HOST } else { "http://3f11cd165ef303269596578dcb58bd50.342aa47adf794d780b6f2b0bfb20785b.private-peer.invalid" }
 $LocalBinary = Join-Path $PSScriptRoot "aigw.exe"
+if ($env:GITLAB_TOKEN -and $env:GITLAB_TOKEN -match "[\r\n]") { throw "GITLAB_TOKEN contains a control character" }
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 
 if (Test-Path $LocalBinary) {
@@ -16,7 +17,6 @@ if (Test-Path $LocalBinary) {
             $release = glab release list -R $Project --per-page 1 -F json | ConvertFrom-Json
             $Version = $release[0].tag_name
         } elseif ($env:GITLAB_TOKEN) {
-            if ($env:GITLAB_TOKEN -match "[\r\n]") { throw "GITLAB_TOKEN contains a control character" }
             $projectID = [uri]::EscapeDataString($Project)
             $release = Invoke-RestMethod -Uri "$HostURL/api/v4/projects/$projectID/releases/permalink/latest" -Headers @{"PRIVATE-TOKEN" = $env:GITLAB_TOKEN}
             $Version = $release.tag_name
