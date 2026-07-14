@@ -7,7 +7,6 @@ priority: optional
 maintainer: DIG <dig@example.invalid>
 description: Cross-platform team CLI for third-party AI API gateway profiles, secrets, routes, and client adapters.
 vendor: DIG
-homepage: http://18a0fb2503de3fc3564cbfdebf0814a7.e704892315e604cd82c85ae5e5b66a2e.private-peer.invalid
 license: Proprietary
 contents:
   - src: ${AIGW_PACKAGE_ROOT}/aigw
