@@ -15,6 +15,7 @@ import (
 	"72d117bbdaaf7366ef5f75fc834431a6.fa8959d31beb4d00460d46cac131ef37.private-peer.invalid/internal/adapters"
 	"72d117bbdaaf7366ef5f75fc834431a6.fa8959d31beb4d00460d46cac131ef37.private-peer.invalid/internal/cli"
 	"72d117bbdaaf7366ef5f75fc834431a6.fa8959d31beb4d00460d46cac131ef37.private-peer.invalid/internal/config"
+	"72d117bbdaaf7366ef5f75fc834431a6.fa8959d31beb4d00460d46cac131ef37.private-peer.invalid/internal/discovery"
 	"72d117bbdaaf7366ef5f75fc834431a6.fa8959d31beb4d00460d46cac131ef37.private-peer.invalid/internal/domain"
 	"72d117bbdaaf7366ef5f75fc834431a6.fa8959d31beb4d00460d46cac131ef37.private-peer.invalid/internal/secrets"
 )
@@ -45,6 +46,13 @@ type failingRunner struct {
 	err       error
 	remaining int
 }
+
+// emptyDiscovery preserves the production dependency boundary in command
+// tests: commands always receive a discovery service, while individual tests
+// can still exercise an explicitly configured temporary Codex home.
+type emptyDiscovery struct{}
+
+func (emptyDiscovery) Discover() discovery.Result { return discovery.Result{} }
 
 func (r *failingRunner) Run(_ context.Context, _ adapters.ProcessPlan) error {
 	if r.remaining > 0 {
@@ -91,6 +99,7 @@ func testApp(t *testing.T, stdin string) (*cli.App, *bytes.Buffer, *secrets.Memo
 		Interactive: false,
 		Runner:      runner,
 		HTTP:        httpClient,
+		Discovery:   emptyDiscovery{},
 	}
 	return app, out, secretStore, runner
 }
