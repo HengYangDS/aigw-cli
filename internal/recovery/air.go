@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"runtime"
 
 	"72d117bbdaaf7366ef5f75fc834431a6.fa8959d31beb4d00460d46cac131ef37.private-peer.invalid/internal/adapters"
 	"72d117bbdaaf7366ef5f75fc834431a6.fa8959d31beb4d00460d46cac131ef37.private-peer.invalid/internal/transaction"
@@ -159,7 +158,7 @@ func (s Store) InspectAirLifecycle(airPath, standalonePath string) (AirLifecycle
 		status.RecoveryReasonCode = AirRecoveryReasonLedgerMissing
 		return status, nil
 	}
-	if runtime.GOOS != "windows" && ledgerSnapshot.Mode.Perm() != 0o600 {
+	if !recoveryFileModeIsPrivate(ledgerSnapshot.Mode) {
 		status.RecoveryReasonCode = AirRecoveryReasonLedgerPermission
 		return status, nil
 	}
@@ -200,7 +199,7 @@ func (s Store) InspectAirLifecycle(airPath, standalonePath string) (AirLifecycle
 	}
 	if ledger.State == AirRecoveryStateSettled {
 		if quarantine.Exists {
-			if runtime.GOOS != "windows" && quarantine.Mode.Perm() != 0o600 {
+			if !recoveryFileModeIsPrivate(quarantine.Mode) {
 				status.RecoveryReasonCode = AirRecoveryReasonQuarantinePermission
 				return status, nil
 			}
@@ -227,7 +226,7 @@ func (s Store) InspectAirLifecycle(airPath, standalonePath string) (AirLifecycle
 		status.RecoveryReasonCode = AirRecoveryReasonQuarantineMissing
 		return status, nil
 	}
-	if runtime.GOOS != "windows" && quarantine.Mode.Perm() != 0o600 {
+	if !recoveryFileModeIsPrivate(quarantine.Mode) {
 		status.RecoveryReasonCode = AirRecoveryReasonQuarantinePermission
 		return status, nil
 	}
