@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"72d117bbdaaf7366ef5f75fc834431a6.fa8959d31beb4d00460d46cac131ef37.private-peer.invalid/internal/account"
+	"aigw-cli/internal/account"
 )
 
 func TestMemoryStoreKeepsAccountProbeCredentialSeparate(t *testing.T) {

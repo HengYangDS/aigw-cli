@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"72d117bbdaaf7366ef5f75fc834431a6.fa8959d31beb4d00460d46cac131ef37.private-peer.invalid/internal/transaction"
+	"aigw-cli/internal/transaction"
 )
 
 func TestCaptureFileSnapshotOfMissingFileIsEmptyNotError(t *testing.T) {

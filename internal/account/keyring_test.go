@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
+	"aigw-cli/internal/account"
 	keyring "github.com/zalando/go-keyring"
-	"72d117bbdaaf7366ef5f75fc834431a6.fa8959d31beb4d00460d46cac131ef37.private-peer.invalid/internal/account"
 )
 
 func TestKeyringStoreLifecycleUsesMockedSystemKeyring(t *testing.T) {
