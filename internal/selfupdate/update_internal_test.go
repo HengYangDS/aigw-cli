@@ -138,6 +138,19 @@ func TestValidateReleaseSourceRejectsGitLabOverPlainHTTPForRealHost(t *testing.T
 	}
 }
 
+func TestValidateReleaseSourceAllowsPrivateGitLabOverPlainHTTP(t *testing.T) {
+	for _, origin := range []string{
+		"http://3f11cd165ef303269596578dcb58bd50.342aa47adf794d780b6f2b0bfb20785b.private-peer.invalid",
+		"http://dc4627e102d449c13445a45255b03953.9df7090932887ddd898d5759cc31e184.private-peer.invalid",
+		"http://[be46e648ee804ccd31524843faaf281e.4a3379b26349d669aa394e83272a450e.private-peer.invalid]:8080",
+	} {
+		source := ReleaseSource{Provider: ReleaseProviderGitLab, Origin: origin, Repository: "group/project"}
+		if err := validateReleaseSource(source); err != nil {
+			t.Fatalf("origin=%q error = %v", origin, err)
+		}
+	}
+}
+
 func TestValidateReleaseSourceAllowsGitHubOverPlainHTTPForTestHosts(t *testing.T) {
 	cases := []string{"http://example.test", "http://localhost:8080", "http://127.0.0.1:8080"}
 	for _, origin := range cases {
