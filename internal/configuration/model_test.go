@@ -460,6 +460,31 @@ func TestValidateRejectsEmptyLabelsAndUnnamedOrUnendpointedAccounts(t *testing.T
 	}
 }
 
+func TestEndpointHTTPAdmissionUsesLoopbackIdentity(t *testing.T) {
+	for _, test := range []struct {
+		host    string
+		allowed bool
+	}{
+		{"localhost", true},
+		{"LOCALHOST", true},
+		{"127.0.0.1", true},
+		{"127.1.2.3", true},
+		{"[::1]", true},
+		{"[::ffff:127.0.0.2]", true},
+		{"e94f940058726be1faa1e230b9dfb2c5.4c481c7cace391c4428d08080502b5c7.private-peer.invalid", false},
+		{"0.0.0.0", false},
+		{"[::]", false},
+		{"localhost.example.test", false},
+		{"[::ffff:e94f940058726be1faa1e230b9dfb2c5.4c481c7cace391c4428d08080502b5c7.private-peer.invalid]", false},
+	} {
+		t.Run(test.host, func(t *testing.T) {
+			if err := validateEndpoint("http://" + test.host + ":4567/v1"); (err == nil) != test.allowed {
+				t.Errorf("endpoint admission: error=%v, allowed=%t", err, test.allowed)
+			}
+		})
+	}
+}
+
 func TestValidateEndpointRejectsMalformedURL(t *testing.T) {
 	cfg := validConfig()
 	a := cfg.Accounts["dmx"]
