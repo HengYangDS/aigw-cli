@@ -1,0 +1,28 @@
+{
+  "schema": "architecture.semantic-compare-input/v2",
+  "before": {
+    "claimModel": {
+      "path": "history/registry-v1-claim-model.json",
+      "sha256": "9a39ea1b5885c78ab0aec99dbf19bca92ef63337e5d33eb60e7513113173cb6b"
+    },
+    "editions": [
+      {
+        "path": "history/registry-v1-edition.json",
+        "sha256": "dec21ef411cc0235db1b8ea910c80023f0a649ff2406fee64830b9a0a9bed281"
+      }
+    ]
+  },
+  "after": {
+    "claimModel": {
+      "path": "claim-model.json",
+      "sha256": "f2fb85b2162851b204751b10bdd3fb65110a9668502307ec656713ce0570e859"
+    },
+    "editions": [
+      {
+        "path": "edition.json",
+        "sha256": "fe253d1c2b0195a2d263086a3f6f1a63d5159d445463b77353efcc78fc1a816a"
+      }
+    ]
+  },
+  "correspondences": []
+}
