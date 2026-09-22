@@ -14,7 +14,7 @@
   },
   "after": {
     "claimModel": {
-      "path": "claim-model.json",
+      "path": "_source/semantic.json",
       "sha256": "f2fb85b2162851b204751b10bdd3fb65110a9668502307ec656713ce0570e859"
     },
     "editions": [

@@ -1,0 +1,43 @@
+{
+  "schema": "aigw.architecture-publisher-selection/v1",
+  "publisher": {
+    "name": "architecture-publisher",
+    "version": "0.3.0-alpha.1",
+    "archiveSha256": "c2707bcffc9ba0cea277cb3b6f4fb6f04f2755996781f92c035fa9cadb4dcc37",
+    "contentTarSha256": "6b0a925f85879ea7a576c5153849e2741d2e54fcd83bf068cfb5a473b8c7d682"
+  },
+  "providerManifestSha256": "452961ee04e14c0f8ba5a9cc66d8cb153b89bf4e685b4ad0066a41a1c5c7be1e",
+  "migrationBaseline": {
+    "ownerCommit": "f55e8f417f8a07bdb3fb717b2b882a85c1e78d41",
+    "ownerTree": "20de90269ae0fc10d3562a1be1d5903ae444d4c6",
+    "editionTree": "2f108ccd365529c16954280eaa246cb2b689130f",
+    "semanticRevision": "15b7cf4dc2225a1b62eb43cbea42910b4d662861",
+    "files": {
+      "README.md": "9b057616d757ccd682289975b3566bfafb44a892050dbd0d0dbaf445154c0785",
+      "claim-model.json": "f2fb85b2162851b204751b10bdd3fb65110a9668502307ec656713ce0570e859",
+      "edition.json": "fe253d1c2b0195a2d263086a3f6f1a63d5159d445463b77353efcc78fc1a816a",
+      "evolution.json": "534393323e41234bdf79845c8c7912e1bf12ba26cc2d165c7d23ab0cbc22a4b9",
+      "history/registry-v1-claim-model.json": "9a39ea1b5885c78ab0aec99dbf19bca92ef63337e5d33eb60e7513113173cb6b",
+      "history/registry-v1-edition.json": "dec21ef411cc0235db1b8ea910c80023f0a649ff2406fee64830b9a0a9bed281"
+    },
+    "providerEvolutionSha256": "a6d502469f08673406875d86d74900dc3d54385021d3dcf2428b3d1f6476b3a5",
+    "candidate": {
+      "manifestSha256": "7abb2c3a1d33d44fccc0148332dd5eefcd4a5496eb1a746e376ce5c784c0d266",
+      "candidateSha256": "b2035f2bde00b790aa1b6e9854d5420e51fa1d1f7a361f538b81d61bb57599b7",
+      "semanticDigest": "1ee3d12f00cd8ccd9795069c0dfdcb377a5f2ea38174ce20282abaa31cc75ed5",
+      "editionDigest": "c1b7368908923d63e9fae77e4ca00aa6b4d6277f3408cec25f2a6eab0f1c82d2",
+      "staticSceneDigest": "445f374686b71c10d52b713a25b2125fef996786f9ff01ff1196d58e2c29927a",
+      "interactiveSceneDigest": "29f15c7116857d78d427a3b6687126c3a1c33543fd6877cc687def694874eea2",
+      "pngSha256": "7330cac6faa872cb5bced514cc7cc848ab1d9d60cca7c0c620f7e339f43e4a04",
+      "svgSha256": "7f9ab1aec2f520dbdc68c9303da9cea0c87e8cf2a566fc6c134b60582be1ffe1",
+      "overviewHtmlSha256": "58d2b76677f4b6e846176c4e2e282686979335b521cf658f0d48a7cb4c9a1278"
+    }
+  },
+  "authority": {
+    "subject": "AIGW",
+    "subjectRepository": "f55db248497649a3f31d789e38f52ae8.283623f7ec7f8370b813f268a1ae5e14.private-peer.invalid",
+    "authorizationOwner": "AIGW",
+    "publisherRole": "non-authorizing compiler",
+    "generatedArtifacts": "untracked-reproducible-output"
+  }
+}
