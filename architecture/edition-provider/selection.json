@@ -13,10 +13,10 @@
       "packageIdentitiesSha256": "a5f59a0e668fa9279d31e4e0cc11d95f3e4e7e21242a7bc4329cad790c8293ca"
     }
   },
-  "providerManifestSha256": "63d77a189e2e380be7c0da30df9626e41a70c16c672e1b2a71f0314567c16709",
+  "providerManifestSha256": "1c8244082a0883a6db2e07f85767025704dcb96d76fbb4bf1da41c566b9ee865",
   "providerOutput": {
-    "manifestSha256": "abe3de4e9e6d3bb93e025c5ed63e92d582a2a2b479cf101a247fe2964d57a923",
-    "providerMaterializationSha256": "1b972f8c21e197ba5faf881a9cab53d9c487d2558c272e424d0826e6ac38dd65"
+    "manifestSha256": "d58866393b45f4928a12ed1278c56eec96715026f8a406405e96beef2947bd4a",
+    "providerMaterializationSha256": "bb6b6d3faf2b27549ae4c8bc8f54ea52e0133d472a018f919171dfb3e2be6ec1"
   },
   "migrationBaseline": {
     "ownerCommit": "f55e8f417f8a07bdb3fb717b2b882a85c1e78d41",
@@ -31,12 +31,12 @@
       "history/registry-v1-claim-model.json": "9a39ea1b5885c78ab0aec99dbf19bca92ef63337e5d33eb60e7513113173cb6b",
       "history/registry-v1-edition.json": "dec21ef411cc0235db1b8ea910c80023f0a649ff2406fee64830b9a0a9bed281"
     },
-    "providerEvolutionSha256": "e1510f683aaa6ef8d3f4cff782e43f30b5b20614767c979fee2c0791c81eb155",
+    "providerEvolutionSha256": "4ddc2fffcd4f4e9570a1a6a6e2ca3581f438e18b3b83e068b1284f8a5cc83d47",
     "candidate": {
-      "manifestSha256": "4ea8e0e4da2a591fab656b16331b6fae57f07093578c2b13e2d261ecb8d7f160",
-      "candidateSha256": "3d87f72397ceb21ef65327d05549771251c0e49472a5723eaf44ba240da62287",
-      "semanticDigest": "9e8b3baaff740930f0f338c3c7f577846e19422243d77de0862f717831ae8402",
-      "editionDigest": "7fec3c7bc4e69204d319149b00201c8b7693e2d53ca8f827d47ba08ca2acdd2e",
+      "manifestSha256": "e2059579363e863815560ebfa461e76a4397663a3055ab5c7ab2e187e42a8cf1",
+      "candidateSha256": "5420d959651e532faf4c762381808a5130e64793d474976f1fb9d9589067bb62",
+      "semanticDigest": "31b5560c86242df1983aec74d6f566aca663aba6630e27526a0aaa649304306f",
+      "editionDigest": "b421775a90c51f5a384e4ccd2020b4f62b448665adaf06f44e53510c9e83dcc2",
       "staticSceneDigest": "445f374686b71c10d52b713a25b2125fef996786f9ff01ff1196d58e2c29927a",
       "interactiveSceneDigest": "29f15c7116857d78d427a3b6687126c3a1c33543fd6877cc687def694874eea2",
       "pngSha256": "7330cac6faa872cb5bced514cc7cc848ab1d9d60cca7c0c620f7e339f43e4a04",
