@@ -2,11 +2,11 @@
   "schema": "architecture.edition-provider/v1",
   "provider": {
     "id": "aigw-client-projection-edition",
-    "revision": "source-set:b3e8224801e86c6678be9aef91ef18b604fb850963717ce471605b3214660ab6"
+    "revision": "source-set:cb9e137a40318e1ec5cb684688c33410881a27392ea94a289a6afa097882cb10"
   },
   "subject": {
     "id": "f55db248497649a3f31d789e38f52ae8.283623f7ec7f8370b813f268a1ae5e14.private-peer.invalid",
-    "revision": "15b7cf4dc2225a1b62eb43cbea42910b4d662861"
+    "revision": "9d589f4e9c5f98fa8850c794459d1ca24824b67fdab794942b552fa361e5b0c0"
   },
   "contracts": {
     "sourceBundle": "architecture.source-bundle/v1",
@@ -17,18 +17,18 @@
   "delivery": {
     "kind": "declarative",
     "sourceManifest": "_source/manifest.json",
-    "sourceManifestSha256": "b3e8224801e86c6678be9aef91ef18b604fb850963717ce471605b3214660ab6",
+    "sourceManifestSha256": "cb9e137a40318e1ec5cb684688c33410881a27392ea94a289a6afa097882cb10",
     "semanticMember": "semantic.json",
     "edition": "edition.json",
-    "editionSha256": "fe253d1c2b0195a2d263086a3f6f1a63d5159d445463b77353efcc78fc1a816a",
+    "editionSha256": "601d18bccf62f47e2ce222e880511e6283e2f6a2d366d8c9358cbb2e04332364",
     "evolution": "provider-evolution.json",
-    "evolutionSha256": "a6d502469f08673406875d86d74900dc3d54385021d3dcf2428b3d1f6476b3a5"
+    "evolutionSha256": "e1510f683aaa6ef8d3f4cff782e43f30b5b20614767c979fee2c0791c81eb155"
   },
   "expected": {
-    "sourceManifestSha256": "b3e8224801e86c6678be9aef91ef18b604fb850963717ce471605b3214660ab6",
-    "claimModelDigest": "1ee3d12f00cd8ccd9795069c0dfdcb377a5f2ea38174ce20282abaa31cc75ed5",
-    "editionDigest": "c1b7368908923d63e9fae77e4ca00aa6b4d6277f3408cec25f2a6eab0f1c82d2",
-    "evolutionSha256": "a6d502469f08673406875d86d74900dc3d54385021d3dcf2428b3d1f6476b3a5"
+    "sourceManifestSha256": "cb9e137a40318e1ec5cb684688c33410881a27392ea94a289a6afa097882cb10",
+    "claimModelDigest": "9e8b3baaff740930f0f338c3c7f577846e19422243d77de0862f717831ae8402",
+    "editionDigest": "7fec3c7bc4e69204d319149b00201c8b7693e2d53ca8f827d47ba08ca2acdd2e",
+    "evolutionSha256": "e1510f683aaa6ef8d3f4cff782e43f30b5b20614767c979fee2c0791c81eb155"
   },
   "limits": {
     "inputs": 32,
