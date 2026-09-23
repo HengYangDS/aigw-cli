@@ -2,11 +2,11 @@
   "schema": "architecture.edition-provider/v1",
   "provider": {
     "id": "aigw-client-projection-edition",
-    "revision": "source-set:b2af67f16e666262d86c4b92d0710b56a9c4e234d84490bdf03b17617b8575dd"
+    "revision": "source-set:10a8c1eb451adbc373a7e660177bc2ec1f174d783b98884cfd677f3437d5aa49"
   },
   "subject": {
     "id": "f55db248497649a3f31d789e38f52ae8.283623f7ec7f8370b813f268a1ae5e14.private-peer.invalid",
-    "revision": "ec58e2ea22dfe9c2fb69fd7bb0eaafcd451dd84242d39468ebc52aaf04822402"
+    "revision": "e6b1497d5789560dfa540c2737329bba3d63cb43cca0f1c5fe8b38475dda3556"
   },
   "contracts": {
     "sourceBundle": "architecture.source-bundle/v1",
@@ -17,18 +17,18 @@
   "delivery": {
     "kind": "declarative",
     "sourceManifest": "_source/manifest.json",
-    "sourceManifestSha256": "b2af67f16e666262d86c4b92d0710b56a9c4e234d84490bdf03b17617b8575dd",
+    "sourceManifestSha256": "10a8c1eb451adbc373a7e660177bc2ec1f174d783b98884cfd677f3437d5aa49",
     "semanticMember": "semantic.json",
     "edition": "edition.json",
-    "editionSha256": "0987c798bbff5e0358ccdd033c8f79e8f72bb2c065dd6afd7d9efa412c378297",
+    "editionSha256": "2254dbdfb2d9b7131d254f6809e834bf88caf3f6d1646877bffbbce73b4dce89",
     "evolution": "provider-evolution.json",
-    "evolutionSha256": "4ddc2fffcd4f4e9570a1a6a6e2ca3581f438e18b3b83e068b1284f8a5cc83d47"
+    "evolutionSha256": "f7db4f731b116bbc334574b30ea7df448a8c38dfa6f7f875f06ee4cd03db49e6"
   },
   "expected": {
-    "sourceManifestSha256": "b2af67f16e666262d86c4b92d0710b56a9c4e234d84490bdf03b17617b8575dd",
-    "claimModelDigest": "31b5560c86242df1983aec74d6f566aca663aba6630e27526a0aaa649304306f",
-    "editionDigest": "b421775a90c51f5a384e4ccd2020b4f62b448665adaf06f44e53510c9e83dcc2",
-    "evolutionSha256": "4ddc2fffcd4f4e9570a1a6a6e2ca3581f438e18b3b83e068b1284f8a5cc83d47"
+    "sourceManifestSha256": "10a8c1eb451adbc373a7e660177bc2ec1f174d783b98884cfd677f3437d5aa49",
+    "claimModelDigest": "0e350fce446522cf1daed20c7392ff9a9c1c165f535a527a66277aacfd717123",
+    "editionDigest": "fbd04aa0025092de64d97a308a83db035220d651fd60ce88a8dc45532485a14f",
+    "evolutionSha256": "f7db4f731b116bbc334574b30ea7df448a8c38dfa6f7f875f06ee4cd03db49e6"
   },
   "limits": {
     "inputs": 32,
