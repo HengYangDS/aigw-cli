@@ -15,12 +15,12 @@
   "after": {
     "claimModel": {
       "path": "_source/semantic.json",
-      "sha256": "1975b7af02b3e28268feb9b4ed7fab88caac6e7bb44df484a6f133275775dabd"
+      "sha256": "d747096330b9c58c40b1c55997266db531d97137af0fbb4f1ef8052916b3a6c7"
     },
     "editions": [
       {
         "path": "edition.json",
-        "sha256": "d4bfb2e5f2c46ff895edd188ea681a55295b4a9c619bb7ea64f44d75edb5be4d"
+        "sha256": "3e35f13e147b6310e7e12e3f2404ee2dcda4e42dad94eb9848939be65b259315"
       }
     ]
   },
