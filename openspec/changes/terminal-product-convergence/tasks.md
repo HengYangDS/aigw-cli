@@ -73,10 +73,10 @@
       measure the bounded link gap, verify captured commands immediately and
       roll back failed candidates; disclose any residual cached-caller risk.
       Later versioned commands must remain callable throughout replacement.
-      The candidate from signed source `cd8de05f` passes the isolated macOS
-      environment-backend journey from installed Homebrew 0.3.1 through upgrade,
-      rollback and re-upgrade. Preprojection protects new readers in
-      a simulated link gap; cached 0.3.1 callers retain the disclosed gap risk.
+      At signed source `8b8747e8`, the isolated macOS environment-backend
+      journey stages actual Homebrew 0.3.1 bytes and passes preprojection,
+      simulated link gap, upgrade, rollback, re-upgrade and uninstall. New
+      readers survive the gap; cached 0.3.1 callers retain the disclosed risk.
       The signed published 0.3.1 Linux ARM64 archive passes the corresponding
       environment-backend journey in an isolated container. GitHub run
       36563790078 at `4d897f604e379323b7e5727e9d3a67293d6ff9d1` passed
