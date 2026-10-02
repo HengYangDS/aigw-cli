@@ -7,6 +7,7 @@ id = "gitlab"
 provider = "gitlab"
 role = "organization_collaboration"
 git_remote = "origin"
+forge_repository = "http://4729517a35c9464057dd8bf11a2c1544.a70332871c2f12244dabf9871e337184.private-peer.invalid"
 capabilities = ["repository", "ci_cd", "publication"]
 ci_surface = ".gitlab-ci.yml"
 
@@ -15,6 +16,7 @@ id = "github"
 provider = "github"
 role = "public_distribution"
 git_remote = "github"
+forge_repository = "https://github.com/HengYangDS/aigw-cli"
 capabilities = ["repository", "ci_cd", "publication"]
 ci_surface = ".github/workflows/verify.yml"
 
