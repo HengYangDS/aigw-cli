@@ -177,13 +177,12 @@ in Git; original raw results stay with their source-bound verification owner.
       Reuse requires matching source, artifact, controller, OS, backend and command
       identities; another tree's checkbox or one platform's measurements cannot
       qualify the remaining boundaries.
-      Exact `30a97a83` macOS/Linux ENV workloads passed; file/Secret Service
-      samples cover four workloads, not complete native performance. Signed
-      `25b1fee4` closes selected-backend workload admission with focused and full
-      source gates, without claiming measured platform budgets. Windows, macOS
-      native-store, complete optional-backend and final-byte scopes remain open.
-      Results and measured costs are bound in the
-      [reuse contract](design.md#reuse-only-qualified-scopes).
+      Preserved `e4c67856` receipts qualify all eight workloads for macOS ARM64
+      ENV and Linux ARM64 ENV/file/private Secret Service. Raw sample, p95,
+      memory, source and artifact readback passes under the
+      [reuse contract](design.md#reuse-only-qualified-scopes); these are original
+      candidate results, not current-source or final-byte acceptance. Windows,
+      isolated macOS Keychain and final production signing remain open.
       October 12 component attribution isolated executable-read costs. A larger
       pooled buffer showed no demonstrated benefit and was rejected; complete
       identity and post-write checks remain. Original diagnostic and rejected
