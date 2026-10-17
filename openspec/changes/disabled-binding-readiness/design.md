@@ -65,3 +65,17 @@ reported `ok: false`, and readiness read Account two. With the fix, the
 regression and the `internal/cli/acceptance`, `internal/cli/readiness`,
 `internal/cli/doctor`, `internal/activation` and `internal/readiness` packages
 pass.
+
+The fix shipped in 0.4.3. Tag `v0.4.3` (object `22d86112`) on `b1b1e25d`
+passed its tag pipelines on both peers (GitHub run 38936264884, GitLab
+pipeline 11318), and both peers' Releases carry the same notarized bundle
+(Apple submission `c4a722d4`). On October 17 the operator's Homebrew upgrade
+from 0.4.2, a rollback to 0.4.2 and the forward upgrade to 0.4.3 each ended
+with all four enabled clients `configured` in `status`, `doctor` passing and
+every client `inference_checked` by `aigw check`; the ten projected credential
+commands passed Token-discarding probes after each step. The upgrade's first
+sync refused an external edit of the AIGW-owned `ANTHROPIC_BASE_URL`, as
+designed, and converged once the managed value was restored. Receipts are in
+the main checkout under
+`build/verification/b1b1e25d2a48d58a9f91da781e4fc03314cb3a7a/`, in
+`installed-cutover-20261017/` and `installed-lifecycle-20261017/`.
