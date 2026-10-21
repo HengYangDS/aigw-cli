@@ -14,6 +14,10 @@ platform acceptance, signing, and GA status remain separate evidence.
 
 History: [GitLab][Unreleased-gitlab] · [GitHub][Unreleased-github]
 
+## [0.4.10] - 2026-10-21
+
+History: [GitLab][0.4.10-gitlab] · [GitHub][0.4.10-github]
+
 ### Security
 
 - Build AIGW with Go 1.27.3, which fixes GO-2026-6809: `crypto/x509` now
@@ -1512,8 +1516,10 @@ History: [GitLab][0.1.0-rc.58-gitlab] · [GitHub][0.1.0-rc.58-github]
 
 - Require every tag pipeline to verify that its exact annotated release tag carries an SSH signature trusted by the repository-owned signer anchor before packaging, publication, or GitLab Release creation. An unsigned or untrusted tag now fails closed.
 
-[Unreleased-gitlab]: http://4729517a35c9464057dd8bf11a2c1544.a70332871c2f12244dabf9871e337184.private-peer.invalid/-/compare/v0.4.9...main
-[Unreleased-github]: https://github.com/HengYangDS/aigw-cli/compare/v0.4.9...main
+[Unreleased-gitlab]: http://4729517a35c9464057dd8bf11a2c1544.a70332871c2f12244dabf9871e337184.private-peer.invalid/-/compare/v0.4.10...main
+[Unreleased-github]: https://github.com/HengYangDS/aigw-cli/compare/v0.4.10...main
+[0.4.10-gitlab]: http://4729517a35c9464057dd8bf11a2c1544.a70332871c2f12244dabf9871e337184.private-peer.invalid/-/compare/v0.4.9...v0.4.10
+[0.4.10-github]: https://github.com/HengYangDS/aigw-cli/compare/v0.4.9...v0.4.10
 [0.4.9-gitlab]: http://4729517a35c9464057dd8bf11a2c1544.a70332871c2f12244dabf9871e337184.private-peer.invalid/-/compare/v0.4.8...v0.4.9
 [0.4.9-github]: https://github.com/HengYangDS/aigw-cli/compare/v0.4.8...v0.4.9
 [0.4.8-gitlab]: http://4729517a35c9464057dd8bf11a2c1544.a70332871c2f12244dabf9871e337184.private-peer.invalid/-/compare/v0.4.7...v0.4.8
