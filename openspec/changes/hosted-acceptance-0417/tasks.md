@@ -12,5 +12,6 @@
 
 ## 3. Verification
 
-- [ ] 3.1 `mise run check` passes on the lane head.
-- [ ] 3.2 The full proof of the lane head passes.
+- [x] 3.1 `mise run check` passes on the lane head (`6a48d5e5`, statement
+      coverage 95.17%).
+- [x] 3.2 The full proof of the lane head passes (Attestation `79ca7057`).
