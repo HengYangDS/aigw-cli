@@ -17,7 +17,9 @@
 
 ## 2. Verification
 
-- [ ] 2.1 `mise run check` and `mise run dependencies:check` pass on each lane
-      head that carries this refresh.
-- [ ] 2.2 The hosted graph passes at each such head, and the native client
-      journeys on macOS, Linux and Windows pass with the advanced client pin.
+- [x] 2.1 `mise run check` and `mise run dependencies:check` pass on each lane
+      head that carries this refresh (`a7a86d25`, `84faecea`, `8f25f70e`).
+- [x] 2.2 The hosted graph passes at each landed head that carries this
+      refresh (`84faecea`, PR 230; `8f25f70e`, PR 231), and the native client
+      journeys on macOS, Linux and Windows pass with the advanced client pin
+      (run 41557439655, from v0.5.0).
