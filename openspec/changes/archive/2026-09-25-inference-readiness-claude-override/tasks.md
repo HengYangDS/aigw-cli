@@ -110,8 +110,8 @@
       `bf3e563e`, [GitHub dev run 36104586192](https://github.com/HengYangDS/aigw-cli/actions/runs/36104586192)
       passed all three native jobs and quality; its Linux log shows both
       `secure_file_fallback_without_session_bus` and the isolated
-      `system_credential_store` subtest passing. GitLab [dev 8259](http://4729517a35c9464057dd8bf11a2c1544.a70332871c2f12244dabf9871e337184.private-peer.invalid/-/pipelines/8259)
-      and [main 8260](http://4729517a35c9464057dd8bf11a2c1544.a70332871c2f12244dabf9871e337184.private-peer.invalid/-/pipelines/8260)
+      `system_credential_store` subtest passing. GitLab dev 8259
+      and GitLab main 8260
       succeeded at the same SHA. All six commits in `v0.3.0..bf3e563e`
       pass `git verify-commit` and the declared subject policy.
 
