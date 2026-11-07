@@ -33,7 +33,7 @@ func TestEndpointHTTPAdmissionUsesLoopbackIdentity(t *testing.T) {
 		{"[::ffff:e94f940058726be1faa1e230b9dfb2c5.4c481c7cace391c4428d08080502b5c7.private-peer.invalid]", false},
 	} {
 		t.Run(test.host, func(t *testing.T) {
-			if err := validateEndpoint("http://" + test.host + ":4567/v1"); (err == nil) != test.allowed {
+			if err := ValidateEndpoint("http://" + test.host + ":4567/v1"); (err == nil) != test.allowed {
 				t.Errorf("endpoint admission: error=%v, allowed=%t", err, test.allowed)
 			}
 		})
