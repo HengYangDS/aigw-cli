@@ -119,8 +119,8 @@ func TestRunBuildCIAndTagReadinessInputBoundaries(t *testing.T) {
 }
 
 func TestRunBuildUsesPublicArgumentContract(t *testing.T) {
-	t.Setenv("AIGW_GITLAB_RELEASE_ORIGIN", "https://gitlab.example")
-	t.Setenv("AIGW_GITLAB_RELEASE_REPOSITORY", "98ce67a65a9edc609b946009500cc5e5.ef5bf2e13374932985cc9481a50fc4de.private-peer.invalid")
+	t.Setenv("AIGW_GITLAB_RELEASE_ORIGIN", "")
+	t.Setenv("AIGW_GITLAB_RELEASE_REPOSITORY", "")
 	t.Setenv("AIGW_GITHUB_RELEASE_ORIGIN", "https://github.example")
 	t.Setenv("AIGW_GITHUB_RELEASE_REPOSITORY", "org/aigw-cli")
 	root := t.TempDir()
