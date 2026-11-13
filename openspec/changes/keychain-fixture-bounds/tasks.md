@@ -7,5 +7,7 @@
 
 ## 2. Verification
 
-- [ ] 2.1 `mise run check` and `mise run dependencies:check` pass on the lane head.
-- [ ] 2.2 The hosted graph passes at the proposal head.
+- [x] 2.1 `mise run check` and `mise run dependencies:check` pass on the lane head (`8d3d0c3b`, statement coverage
+      95.55%).
+- [x] 2.2 The hosted graph passes at the proposal head (`8d3d0c3b`: GitLab MR !194 pipeline 15406, GitHub PR 260
+      run 43413333073).
