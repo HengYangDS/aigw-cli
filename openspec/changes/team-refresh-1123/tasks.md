@@ -10,4 +10,4 @@
 
 - [x] 2.1 `mise run check` passes on the lane head.
 - [x] 2.2 The proposal's hosted checks pass on both forges (GitHub at `36da8d0fc`: 5 passed, 2 skipped; GitLab pipeline
-      17334).
+      17334; again after `dev` was merged, at `9bf440790`: GitHub 5 passed, 2 skipped; GitLab pipeline 17368).
