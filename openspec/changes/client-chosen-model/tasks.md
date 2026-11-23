@@ -105,5 +105,7 @@
 - [x] 5.4 Run the exhaustive tests of a choice in a quality gate of their own, under the `selection_matrix` tag,
       without the race detector and coverage. Done when the gate passes at two cores (594 s on 2026-11-23) under a one-hour limit and
       the untagged acceptance package passes under both (351 s).
-- [x] 5.2 Pass `mise run check` on the lane head (`a6cf66f72`, 95.78 %).
-- [ ] 5.3 Pass the proposal's hosted checks on both forges.
+- [x] 5.2 Pass `mise run check` on the lane head (`a6cf66f72`, 95.78 %; again after each merge of `dev`: `390ade3d2`
+      and `0a3ea76f0`, 95.78 %).
+- [x] 5.3 Pass the proposal's hosted checks on both forges (`0a3ea76f0`: GitHub 5 passed, 2 skipped; GitLab pipeline
+      17380, its macOS job passing on retry 76118 after the 5-second credential bound failed under host load).
