@@ -232,7 +232,11 @@ func TestEachForgeRunsTheSelectionMatrixOnEveryPlatformWithoutItsQualityJob(t *t
 // quality graph (quality, source, the repository check, full native quality),
 // the native matrix flag, or the tagged tests themselves.
 func runsTheSelectionMatrix(line string) bool {
-	for _, form := range []string{"./tools/ci quality", "./tools/ci source", "mise run check", "--selection-matrix", "--full-quality", "-tags=selection_matrix"} {
+	// The proof's static gate leaves the matrix to a gate of its own.
+	if strings.Contains(line, "./tools/ci quality") && strings.Contains(line, "--except "+selectionMatrixGate) {
+		return false
+	}
+	for _, form := range []string{"./tools/ci quality", "./tools/ci source", "./tools/ci gate " + selectionMatrixGate, "mise run check", "--selection-matrix", "--full-quality", "-tags=selection_matrix"} {
 		if strings.Contains(line, form) {
 			return true
 		}

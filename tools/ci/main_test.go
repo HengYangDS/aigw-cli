@@ -233,7 +233,7 @@ func TestSourceExtendsQualityWithCompleteCoverage(t *testing.T) {
 	t.Setenv("AIGW_COMMIT_BASE", "")
 	t.Setenv("AIGW_RELEASE_AUTHOR_EMAIL", "")
 	t.Setenv("AIGW_RELEASE_ALLOWED_SIGNERS_FILE", "")
-	quality, err := configuredQualityCommands(root)
+	quality, err := configuredQualityCommands(root, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

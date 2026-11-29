@@ -18,6 +18,7 @@ type ethosProfile struct {
 		CodeCorrectnessMap   map[string]string `toml:"code_correctness_map"`
 		Gates                []struct {
 			ID                    string   `toml:"id"`
+			Kind                  string   `toml:"kind"`
 			Command               []string `toml:"command"`
 			Providers             []string `toml:"providers"`
 			VerificationProviders []string `toml:"verification_providers"`
@@ -52,8 +53,8 @@ func TestEthosProofDelegatesStaticAnalysisToQualityOwner(t *testing.T) {
 		}
 		if gate.ID == "go-static-analysis" {
 			found = true
-			if !reflect.DeepEqual(gate.Command, want) {
-				t.Fatalf("go-static-analysis command = %#v, want %#v", gate.Command, want)
+			if !slices.Equal(gate.Command[:min(len(want), len(gate.Command))], want) || qualityExceptions(gate.Command[len(want):]) == nil {
+				t.Fatalf("go-static-analysis command = %#v, want %#v and its exceptions", gate.Command, want)
 			}
 			if gate.NetworkPolicy != "required" {
 				t.Errorf("quality includes npm signature and OSV checks but declares network policy %q", gate.NetworkPolicy)
@@ -62,6 +63,56 @@ func TestEthosProofDelegatesStaticAnalysisToQualityOwner(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("go-static-analysis proof gate is missing")
+	}
+}
+
+// qualityExceptions returns the gates that `--except` pairs name, or nil when
+// the arguments are anything else.
+func qualityExceptions(arguments []string) []string {
+	if len(arguments)%2 != 0 {
+		return nil
+	}
+	except := []string{}
+	for index := 0; index < len(arguments); index += 2 {
+		if arguments[index] != "--except" {
+			return nil
+		}
+		except = append(except, arguments[index+1])
+	}
+	return except
+}
+
+// Every gate of the quality graph runs in exactly one proof gate: the static
+// gate runs the graph but its exceptions, a gate of its own runs each of
+// those, and go-behavior runs the coverage gate's tests.
+func TestEthosProofRunsEachQualityGateOnce(t *testing.T) {
+	profile := readEthosProfile(t)
+	quality := append(slices.Clone(lockedExecution), "go", "run", "./tools/ci", "quality")
+	alone := append(slices.Clone(lockedExecution), "go", "run", "./tools/ci", "gate")
+	runs := map[string][]string{}
+	for _, gate := range profile.Proof.Gates {
+		switch {
+		case gate.ID == "go-behavior":
+			runs["coverage"] = append(runs["coverage"], gate.ID)
+		case slices.Equal(gate.Command[:min(len(quality), len(gate.Command))], quality):
+			except := qualityExceptions(gate.Command[len(quality):])
+			for _, graph := range repositoryQualityGraph.Gates {
+				if !graph.SourceOnly && !slices.Contains(except, graph.ID) {
+					runs[graph.ID] = append(runs[graph.ID], gate.ID)
+				}
+			}
+		case len(gate.Command) == len(alone)+1 && slices.Equal(gate.Command[:len(alone)], alone):
+			id := gate.Command[len(alone)]
+			runs[id] = append(runs[id], gate.ID)
+			if gate.Kind != "test" || gate.WritesFiles {
+				t.Errorf("gate %q runs %s beside the other test gates, so it must be a test gate that writes nothing", gate.ID, id)
+			}
+		}
+	}
+	for _, graph := range repositoryQualityGraph.Gates {
+		if len(runs[graph.ID]) != 1 {
+			t.Errorf("quality gate %q runs in the proof gates %q, want exactly one", graph.ID, runs[graph.ID])
+		}
 	}
 }
 

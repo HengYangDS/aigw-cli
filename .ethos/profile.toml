@@ -6,6 +6,7 @@ material_paths = ["**"]
 [proof]
 code_correctness_gates = [
   "go-behavior",
+  "go-selection-matrix",
   "node-behavior",
   "go-static-analysis",
 ]
@@ -38,6 +39,9 @@ dimensions = ["behavior", "test", "coverage"]
 evidence_class = "proof"
 trust_bearing = true
 writes_files = true
+# Its tests write under build/ (coverage evidence, tool caches); a writer without locks would
+# exclude every other gate, the selection tests below included.
+resource_locks = { build = "exclusive" }
 network_policy = "offline"
 # ETHOS's default bound of 600 s is too close: the acceptance package alone took 361 s under
 # the race detector and coverage in the check of 5006895d4, and a slot runs at half the
@@ -53,6 +57,31 @@ sessions = ["go"]
 path = "go.lcov"
 format = "lcov"
 sessions = ["go"]
+
+# The quality graph's exhaustive selection tests, beside go-behavior. They write nothing in the
+# worktree, and their shared lock on the package they read leaves go-behavior's lock free. The
+# bound outlasts the tests' own (SelectionMatrixBound), so a hang ends with Go's diagnostics.
+[[proof.gates]]
+id = "go-selection-matrix"
+kind = "test"
+command = [
+  "mise",
+  "exec",
+  "--locked",
+  "--",
+  "go",
+  "run",
+  "./tools/ci",
+  "gate",
+  "selection-matrix",
+]
+dimensions = ["test"]
+evidence_class = "proof"
+trust_bearing = true
+writes_files = false
+resource_locks = { "internal/cli/acceptance" = "shared" }
+network_policy = "offline"
+timeout_seconds = 2400
 
 # The repository's Node adapters, judged from Node's own reports.
 [[proof.gates]]
@@ -93,13 +122,28 @@ sessions = ["node"]
 [[proof.gates]]
 id = "go-static-analysis"
 kind = "static"
-command = ["mise", "exec", "--locked", "--", "go", "run", "./tools/ci", "quality"]
+# The quality graph but its selection tests, which go-selection-matrix runs.
+command = [
+  "mise",
+  "exec",
+  "--locked",
+  "--",
+  "go",
+  "run",
+  "./tools/ci",
+  "quality",
+  "--except",
+  "selection-matrix",
+]
 verification_providers = ["provider.code-static"]
-dimensions = ["static-analysis", "architecture", "format", "governance", "release"]
+dimensions = [
+  "static-analysis",
+  "architecture",
+  "format",
+  "governance",
+  "release",
+]
 evidence_class = "proof"
 trust_bearing = true
 writes_files = true
 network_policy = "required"
-# The quality run includes the tagged selection-matrix gate (537 s in the proof of 7e64d0b7d); this
-# bound outlasts the gate's own, so a hang ends with Go's diagnostics.
-timeout_seconds = 3600
