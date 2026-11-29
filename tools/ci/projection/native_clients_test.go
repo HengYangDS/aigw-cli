@@ -1,6 +1,7 @@
 package projection
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -29,7 +30,24 @@ func TestNativeClientSupplyMatchesEachHostsJourneys(t *testing.T) {
 		t.Fatal(err)
 	}
 	const selection = "github.event_name == 'workflow_dispatch' && inputs.native_clients && inputs.baseline_tag != ''"
-	const hermes = " --hermes-commit 8fc0374447313e276f6b9a2764bfc750190c966a --hermes-installer-sha256 c73dad4dcf7c9ecadb98578e28cc763d23d7be3fa1b513545319038795493214"
+	// The pins come from the declaration, so a supply refresh edits one place;
+	// the test requires their exact form and where each one lands.
+	var clients struct {
+		Codex  string `yaml:"codex"`
+		Claude string `yaml:"claude"`
+		Hermes struct {
+			Commit    string `yaml:"commit"`
+			Installer string `yaml:"installer"`
+		} `yaml:"hermes"`
+	}
+	declaredValue(t, "nativeClients", &clients)
+	version := regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
+	if !version.MatchString(clients.Codex) || !version.MatchString(clients.Claude) ||
+		!regexp.MustCompile(`^[0-9a-f]{40}$`).MatchString(clients.Hermes.Commit) ||
+		!regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(clients.Hermes.Installer) {
+		t.Fatalf("native clients are not pinned to an exact release, commit and installer digest: %+v", clients)
+	}
+	hermes := " --hermes-commit " + clients.Hermes.Commit + " --hermes-installer-sha256 " + clients.Hermes.Installer
 	for _, platform := range []string{"darwin", "linux"} {
 		job := workflow.Jobs["native-"+platform]
 		steps := job.Steps
@@ -47,7 +65,7 @@ func TestNativeClientSupplyMatchesEachHostsJourneys(t *testing.T) {
 		for _, field := range []struct{ got, want string }{
 			{supply.If, selection}, {steps[cleanupIndex].If, "always() && " + selection},
 			{supply.Env["GIT_TERMINAL_PROMPT"], "0"},
-			{supply.Run, `mise exec --locked -- go run ./tools/ci native-clients supply --root "$RUNNER_TEMP" --github-env "$GITHUB_ENV" --codex 0.172.0 --claude 2.1.332` + pins},
+			{supply.Run, `mise exec --locked -- go run ./tools/ci native-clients supply --root "$RUNNER_TEMP" --github-env "$GITHUB_ENV" --codex ` + clients.Codex + ` --claude ` + clients.Claude + pins},
 			{steps[cleanupIndex].Run, "mise exec --locked -- go run ./tools/ci native-clients retire"},
 		} {
 			if field.got != field.want {
