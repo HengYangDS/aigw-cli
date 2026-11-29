@@ -16,9 +16,11 @@ signing, and GA status remain separate evidence.
 - On macOS, AIGW flushes each file that it replaces, such as its
   configuration, client files, rollback copies and an update's staged program,
   with a write barrier instead of waiting until the drive has written its
-  whole cache. After a power loss the file still holds its previous or its
-  complete new content. Token files keep the full flush, so a Token change is
-  still on permanent storage when the command returns.
+  whole cache. On APFS and HFS with Apple storage, after a power loss the file
+  still holds its previous or its complete new content; a file system that
+  refuses the barrier gets the full flush as before. Token files keep the full
+  flush, so a Token change is still on permanent storage when the command
+  returns.
 
 ## [0.13.0] - 2026-11-28
 

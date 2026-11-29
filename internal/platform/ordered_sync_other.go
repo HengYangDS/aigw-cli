@@ -3,6 +3,5 @@
 package platform
 
 // orderedSync flushes file before the rename that replaces a target with it.
-// Sync is fsync here, which already returns without waiting for the drive's
-// cache.
+// Only darwin has a separate barrier command; every other platform keeps Sync.
 func orderedSync(file temporaryFile) error { return file.Sync() }
