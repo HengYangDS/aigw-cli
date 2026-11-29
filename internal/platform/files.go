@@ -311,7 +311,7 @@ func commitTemporaryFile(tmp temporaryFile, path string, data []byte, mode os.Fi
 	if err := tmp.Chmod(mode); err != nil {
 		return fmt.Errorf("set temporary mode: %w", err)
 	}
-	if err := tmp.Sync(); err != nil {
+	if err := orderedSync(tmp); err != nil {
 		return fmt.Errorf("sync temporary file: %w", err)
 	}
 	err := tmp.Close()

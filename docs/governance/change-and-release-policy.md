@@ -82,8 +82,8 @@ designated requirement admits a signed release to the items that another signed
 AIGW release created, and to no item of another program; the retained-item
 journey, not that equality, is the evidence.
 
-Update and rollback share durable staging and the existing filesystem library's
-bounded [rename/remove operations](https://github.com/rogpeppe/go-internal/tree/v1.16.0/robustio). A temporary startup verifier is removed before
+Update and rollback share ordered staging, a flushed file renamed into place, and
+the existing filesystem library's bounded [rename/remove operations](https://github.com/rogpeppe/go-internal/tree/v1.16.0/robustio). A temporary startup verifier is removed before
 replacement; persistent cleanup failure preserves the installation. Never retry the
 whole update, delete the current program before the first rename, or add delayed
 cleanup services. Two renames provide recoverable replacement, not power-loss
@@ -473,8 +473,8 @@ local budgets but report them separately, not subtract them from end-to-end resu
 Each setup sample starts without the owned AIGW configuration or managed client
 projection; a bounded test-binary preparation resets only those fixture files
 outside the timed command. Credentials and the installed program remain intact.
-Sync starts from a converged explicit selection. Both include guarded durable
-projection work with warm process and filesystem caches; human authorization,
+Sync starts from a converged explicit selection. Both include guarded, ordered
+projection writes with warm process and filesystem caches; human authorization,
 cold-cache onboarding, repository construction and CI duration remain separate.
 
 Use five warmups and two reversed-order blocks of at least forty samples; retain
