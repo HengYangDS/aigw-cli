@@ -192,17 +192,33 @@ func TestAcceptedPublicationChecksRefParityFromMain(t *testing.T) {
 			}
 			continue
 		}
-		want := "github.ref_type == 'tag' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref_name == 'dev' || github.ref_name == 'main'))"
-		if platform, native := strings.CutPrefix(name, "native-"); native {
-			// A manual run selects its platform even from a tag ref.
-			want = "(" + want + ") && (github.event_name != 'workflow_dispatch' || inputs.native_platform == '' || inputs.native_platform == 'all' || inputs.native_platform == '" + platform + "')"
-		} else if name == "quality" || name == "linux-secret-service" {
-			want = "(" + want + ") && (github.event_name != 'workflow_dispatch' || github.ref_type == 'tag' || inputs.full_quality || inputs.refresh_locks || inputs.native_clients || inputs.candidate_tag == '')"
-		}
+		want := gitHubVerificationCondition(name)
 		if job.If != want {
 			t.Fatalf("GitHub %s does not positively admit the full verification lifecycle: %q", name, job.If)
 		}
 	}
+}
+
+// gitHubVerificationCondition is the condition under which a GitHub
+// verification job runs: every verifying event, narrowed for a native platform
+// to a manual run's platform selection, even from a tag ref, for a matrix job
+// to its platform's source runs, and for the source jobs to manual runs that
+// verify source.
+func gitHubVerificationCondition(name string) string {
+	want := "github.ref_type == 'tag' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref_name == 'dev' || github.ref_name == 'main'))"
+	platformRun := func(platform string) string {
+		return "(" + want + ") && (github.event_name != 'workflow_dispatch' || inputs.native_platform == '' || inputs.native_platform == 'all' || inputs.native_platform == '" + platform + "')"
+	}
+	if platform, native := strings.CutPrefix(name, "native-"); native {
+		return platformRun(platform)
+	}
+	if platform, matrix := strings.CutPrefix(name, "selection-matrix-"); matrix {
+		return "(" + platformRun(platform) + ") && (github.event_name != 'workflow_dispatch' || (!inputs.full_quality && inputs.baseline_tag == '' && inputs.candidate_tag == ''))"
+	}
+	if name == "quality" || name == "linux-secret-service" {
+		return "(" + want + ") && (github.event_name != 'workflow_dispatch' || github.ref_type == 'tag' || inputs.full_quality || inputs.refresh_locks || inputs.native_clients || inputs.candidate_tag == '')"
+	}
+	return want
 }
 
 func TestVerificationConcurrencyPreservesIndependentManualRuns(t *testing.T) {

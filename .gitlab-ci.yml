@@ -168,7 +168,7 @@ native-darwin:
         *) printf '%s\n' 'AIGW_TOOL_SOURCE must be upstream or peer' >&2; exit 1 ;;
       esac
     - env GODEBUG=http2client=0 mise install --locked
-    - mise exec --locked -- go run ./tools/ci native --platform darwin --selection-matrix --from-env
+    - mise exec --locked -- go run ./tools/ci native --platform darwin --from-env
     - |-
       set -eu
       if [ -n "${CI_JOB_ID:-}" ]; then
@@ -274,7 +274,7 @@ native-darwin-review:
         *) printf '%s\n' 'AIGW_TOOL_SOURCE must be upstream or peer' >&2; exit 1 ;;
       esac
     - env GODEBUG=http2client=0 mise install --locked
-    - mise exec --locked -- go run ./tools/ci native --platform darwin --selection-matrix --from-env
+    - mise exec --locked -- go run ./tools/ci native --platform darwin --from-env
     - |-
       set -eu
       if [ -n "${CI_JOB_ID:-}" ]; then
@@ -326,6 +326,177 @@ native-darwin-review:
     expire_in: 7 days
     paths:
       - ./{.config/mise/mise.lock,.config/mise/locks,build/verification}
+selection-matrix-darwin:
+  tags:
+    - macos-latest
+    - protected
+  stage: verify
+  variables:
+    MISE_ENABLE_TOOLS: go
+  rules:
+    - if: ($AIGW_NATIVE_INPUT_PACKAGE || $AIGW_CANDIDATE_ARTIFACTS || $AIGW_CANDIDATE_TAG) && $AIGW_FULL_NATIVE_QUALITY != "true" && $AIGW_REFRESH_LOCKS != "true"
+      when: never
+    - if: $AIGW_FULL_NATIVE_QUALITY == "true"
+      when: never
+    - if: $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "push" && ($CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main")
+    - if: (($CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api") && ($AIGW_NATIVE_PLATFORM == null || $AIGW_NATIVE_PLATFORM == "" || $AIGW_NATIVE_PLATFORM == "all" || $AIGW_NATIVE_PLATFORM == "darwin")) && $CI_COMMIT_REF_PROTECTED == "true"
+    - when: never
+  script:
+    - |-
+      set -eu
+      mise='/opt/mise-aigw-cli/2026.11.14/bin/mise'
+      if [ ! -x "$mise" ]; then printf '%s\n' 'Runner-owned Mise is missing.' >&2; exit 1; fi
+      digest="$(shasum -a 256 "$mise")"
+      if [ "${digest%% *}" != 'ad39dddb61236cc546ecbd0294aa3fc72a5ae7f1f8c7e6dc6fd4211f99eb3b79' ]; then printf '%s\n' 'Runner-owned Mise digest differs from the admitted release.' >&2; exit 1; fi
+      mise_version="$("$mise" --version)" || { printf '%s\n' 'Runner-owned Mise does not run.' >&2; exit 1; }
+      case "$mise_version" in
+        '2026.11.14 '*) ;;
+        *) printf '%s\n' 'Runner-owned Mise version differs from the admitted release.' >&2; exit 1 ;;
+      esac
+      export PATH="/opt/mise-aigw-cli/2026.11.14/bin:$PATH"
+      unset -f mise 2>/dev/null || :
+      hash -r 2>/dev/null || :
+      if [ "$(command -v mise)" != "$mise" ]; then printf '%s\n' 'The word mise does not run the runner-owned Mise.' >&2; exit 1; fi
+      printf '%s\n' "Runner-owned Mise verified: $mise_version"
+    - |-
+      set -eu
+      case "${AIGW_TOOL_SOURCE:-upstream}" in
+        upstream) ;;
+        peer)
+      : "${CI_API_V4_URL:?}"
+      : "${CI_PROJECT_ID:?}"
+      : "${CI_SERVER_HOST:?}"
+      : "${CI_JOB_ID:?}"
+      : "${CI_JOB_TOKEN:?}"
+      mirror_dir="$(pwd -P)/build/tmp/.aigw-mise-mirror-$CI_JOB_ID"
+      mkdir -p -m 700 "$mirror_dir"
+      if command -v sha256sum >/dev/null 2>&1; then
+        lock_digest="$(sha256sum .config/mise/mise.lock)"
+      else
+        lock_digest="$(shasum -a 256 .config/mise/mise.lock)"
+      fi
+      lock_digest="${lock_digest%% *}"
+      export MISE_DATA_DIR="$mirror_dir/mise-data"
+      export MISE_CACHE_DIR="$MISE_DATA_DIR/cache"
+      (umask 077; printf 'machine %s login gitlab-ci-token password %s\n' "$CI_SERVER_HOST" "$CI_JOB_TOKEN" > "$mirror_dir/netrc")
+      export MISE_NETRC_FILE="$mirror_dir/netrc"
+      export MISE_NETRC=1
+      mirror_base="$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/mise-github/$lock_digest/"
+      export MISE_URL_REPLACEMENTS="$(printf '{"regex:^https://api[.]github[.]com/repos/([^/]+)/([^/]+)/releases/tags/([^/?]+)$":"%srelease-$1-$2-$3.json","https://github.com/":"%s","https://api.github.com/":"%s"}' "$mirror_base" "$mirror_base" "$mirror_base")"
+          ;;
+        *) printf '%s\n' 'AIGW_TOOL_SOURCE must be upstream or peer' >&2; exit 1 ;;
+      esac
+    - env GODEBUG=http2client=0 mise install --locked
+    - mise exec --locked -- go run ./tools/ci gate selection-matrix
+    - |-
+      set -eu
+      if [ -n "${CI_JOB_ID:-}" ]; then
+        mirror_dir="$(pwd -P)/build/tmp/.aigw-mise-mirror-$CI_JOB_ID"
+        rm -rf -- "$mirror_dir"
+        if [ -e "$mirror_dir" ] || [ -L "$mirror_dir" ]; then
+          printf '%s\n' 'Mise job-owned supply state remains after cleanup.' >&2
+          exit 1
+        fi
+        printf '%s\n' 'Mise job-owned supply state retired.'
+      fi
+  after_script:
+    - |-
+      set -eu
+      if [ -n "${CI_JOB_ID:-}" ]; then
+        mirror_dir="$(pwd -P)/build/tmp/.aigw-mise-mirror-$CI_JOB_ID"
+        rm -rf -- "$mirror_dir"
+        if [ -e "$mirror_dir" ] || [ -L "$mirror_dir" ]; then
+          printf '%s\n' 'Mise job-owned supply state remains after cleanup.' >&2
+          exit 1
+        fi
+        printf '%s\n' 'Mise job-owned supply state retired.'
+      fi
+selection-matrix-darwin-review:
+  tags:
+    - macos-latest
+    - review
+  stage: verify
+  variables:
+    MISE_ENABLE_TOOLS: go
+  rules:
+    - if: ($AIGW_NATIVE_INPUT_PACKAGE || $AIGW_CANDIDATE_ARTIFACTS || $AIGW_CANDIDATE_TAG) && $AIGW_FULL_NATIVE_QUALITY != "true" && $AIGW_REFRESH_LOCKS != "true"
+      when: never
+    - if: $AIGW_FULL_NATIVE_QUALITY == "true"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && ($CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "dev" || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main") && $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_PROJECT_ID
+    - if: (($CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api") && ($AIGW_NATIVE_PLATFORM == null || $AIGW_NATIVE_PLATFORM == "" || $AIGW_NATIVE_PLATFORM == "all" || $AIGW_NATIVE_PLATFORM == "darwin")) && $CI_COMMIT_REF_PROTECTED == "false"
+    - when: never
+  script:
+    - |-
+      set -eu
+      mise='/opt/mise-aigw-cli/2026.11.14/bin/mise'
+      if [ ! -x "$mise" ]; then printf '%s\n' 'Runner-owned Mise is missing.' >&2; exit 1; fi
+      digest="$(shasum -a 256 "$mise")"
+      if [ "${digest%% *}" != 'ad39dddb61236cc546ecbd0294aa3fc72a5ae7f1f8c7e6dc6fd4211f99eb3b79' ]; then printf '%s\n' 'Runner-owned Mise digest differs from the admitted release.' >&2; exit 1; fi
+      mise_version="$("$mise" --version)" || { printf '%s\n' 'Runner-owned Mise does not run.' >&2; exit 1; }
+      case "$mise_version" in
+        '2026.11.14 '*) ;;
+        *) printf '%s\n' 'Runner-owned Mise version differs from the admitted release.' >&2; exit 1 ;;
+      esac
+      export PATH="/opt/mise-aigw-cli/2026.11.14/bin:$PATH"
+      unset -f mise 2>/dev/null || :
+      hash -r 2>/dev/null || :
+      if [ "$(command -v mise)" != "$mise" ]; then printf '%s\n' 'The word mise does not run the runner-owned Mise.' >&2; exit 1; fi
+      printf '%s\n' "Runner-owned Mise verified: $mise_version"
+    - |-
+      set -eu
+      case "${AIGW_TOOL_SOURCE:-upstream}" in
+        upstream) ;;
+        peer)
+      : "${CI_API_V4_URL:?}"
+      : "${CI_PROJECT_ID:?}"
+      : "${CI_SERVER_HOST:?}"
+      : "${CI_JOB_ID:?}"
+      : "${CI_JOB_TOKEN:?}"
+      mirror_dir="$(pwd -P)/build/tmp/.aigw-mise-mirror-$CI_JOB_ID"
+      mkdir -p -m 700 "$mirror_dir"
+      if command -v sha256sum >/dev/null 2>&1; then
+        lock_digest="$(sha256sum .config/mise/mise.lock)"
+      else
+        lock_digest="$(shasum -a 256 .config/mise/mise.lock)"
+      fi
+      lock_digest="${lock_digest%% *}"
+      export MISE_DATA_DIR="$mirror_dir/mise-data"
+      export MISE_CACHE_DIR="$MISE_DATA_DIR/cache"
+      (umask 077; printf 'machine %s login gitlab-ci-token password %s\n' "$CI_SERVER_HOST" "$CI_JOB_TOKEN" > "$mirror_dir/netrc")
+      export MISE_NETRC_FILE="$mirror_dir/netrc"
+      export MISE_NETRC=1
+      mirror_base="$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/mise-github/$lock_digest/"
+      export MISE_URL_REPLACEMENTS="$(printf '{"regex:^https://api[.]github[.]com/repos/([^/]+)/([^/]+)/releases/tags/([^/?]+)$":"%srelease-$1-$2-$3.json","https://github.com/":"%s","https://api.github.com/":"%s"}' "$mirror_base" "$mirror_base" "$mirror_base")"
+          ;;
+        *) printf '%s\n' 'AIGW_TOOL_SOURCE must be upstream or peer' >&2; exit 1 ;;
+      esac
+    - env GODEBUG=http2client=0 mise install --locked
+    - mise exec --locked -- go run ./tools/ci gate selection-matrix
+    - |-
+      set -eu
+      if [ -n "${CI_JOB_ID:-}" ]; then
+        mirror_dir="$(pwd -P)/build/tmp/.aigw-mise-mirror-$CI_JOB_ID"
+        rm -rf -- "$mirror_dir"
+        if [ -e "$mirror_dir" ] || [ -L "$mirror_dir" ]; then
+          printf '%s\n' 'Mise job-owned supply state remains after cleanup.' >&2
+          exit 1
+        fi
+        printf '%s\n' 'Mise job-owned supply state retired.'
+      fi
+  after_script:
+    - |-
+      set -eu
+      if [ -n "${CI_JOB_ID:-}" ]; then
+        mirror_dir="$(pwd -P)/build/tmp/.aigw-mise-mirror-$CI_JOB_ID"
+        rm -rf -- "$mirror_dir"
+        if [ -e "$mirror_dir" ] || [ -L "$mirror_dir" ]; then
+          printf '%s\n' 'Mise job-owned supply state remains after cleanup.' >&2
+          exit 1
+        fi
+        printf '%s\n' 'Mise job-owned supply state retired.'
+      fi
 variables:
   GIT_CONFIG_COUNT: "1"
   GIT_CONFIG_KEY_0: init.defaultBranch
@@ -715,5 +886,6 @@ release-assets:
     - job: quality
     - job: native-darwin
     - job: native-linux
+    - job: selection-matrix-darwin
     - job: linux-secret-service
     - job: release-version

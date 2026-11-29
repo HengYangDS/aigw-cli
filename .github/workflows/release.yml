@@ -76,7 +76,7 @@ jobs:
           AIGW_RELEASE_ARTIFACT_ALLOWED_SIGNERS: ${{ vars.AIGW_RELEASE_ARTIFACT_ALLOWED_SIGNERS }}
         run: mise exec --locked -- go run ./tools/ci trust-input --artifact --output "$RUNNER_TEMP/aigw-artifact-signers" --github-env "$GITHUB_ENV"
       - name: Verify this peer's exact tag pipeline
-        run: mise exec --locked -- go run ./tools/ci release-evidence --repository "$GITHUB_REPOSITORY" --workflow verify.yml --tag "$CI_COMMIT_TAG" --job 'Quality and governance' --job 'Native macOS acceptance' --job 'Native Linux acceptance' --job 'Linux Secret Service' --job 'Release version'
+        run: mise exec --locked -- go run ./tools/ci release-evidence --repository "$GITHUB_REPOSITORY" --workflow verify.yml --tag "$CI_COMMIT_TAG" --job 'Quality and governance' --job 'Native macOS acceptance' --job 'Native Linux acceptance' --job 'macOS selection matrix' --job 'Linux Secret Service' --job 'Release version'
       - name: Download this peer's published artifacts
         run: mise exec --locked -- gh release download "$CI_COMMIT_TAG" --repo "$GITHUB_REPOSITORY" --dir build/artifacts/published
       - name: Verify complete artifacts and signed source

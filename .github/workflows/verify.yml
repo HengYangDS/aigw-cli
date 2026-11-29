@@ -280,13 +280,13 @@ jobs:
           AIGW_SYSTEM_CREDENTIAL_TEST_SCOPE: ephemeral-host
         name: Run native macOS acceptance
         if: github.event_name != 'workflow_dispatch' || (!inputs.full_quality && inputs.baseline_tag == '' && inputs.candidate_tag == '')
-        run: mise exec --locked -- go run ./tools/ci native --platform darwin --selection-matrix
+        run: mise exec --locked -- go run ./tools/ci native --platform darwin
       - env:
           AIGW_SYSTEM_CREDENTIAL_TEST_SCOPE: ephemeral-host
           CGO_ENABLED: "1"
         name: Qualify all repository tools on macOS
         if: github.event_name == 'workflow_dispatch' && inputs.full_quality
-        run: mise exec --locked -- go run ./tools/ci native --platform darwin --selection-matrix --full-quality
+        run: mise exec --locked -- go run ./tools/ci native --platform darwin --full-quality
       - name: Prepare official native clients
         if: github.event_name == 'workflow_dispatch' && inputs.native_clients && inputs.baseline_tag != ''
         timeout-minutes: 20
@@ -507,3 +507,28 @@ jobs:
           path: build/performance
           if-no-files-found: error
           retention-days: 7
+  selection-matrix-darwin:
+    name: ${{ github.event_name == 'workflow_dispatch' && 'Manual macOS selection matrix' || 'macOS selection matrix' }}
+    runs-on: macos-latest
+    timeout-minutes: 60
+    if: ((github.ref_type == 'tag' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref_name == 'dev' || github.ref_name == 'main'))) && (github.event_name != 'workflow_dispatch' || inputs.native_platform == '' || inputs.native_platform == 'all' || inputs.native_platform == 'darwin')) && (github.event_name != 'workflow_dispatch' || (!inputs.full_quality && inputs.baseline_tag == '' && inputs.candidate_tag == ''))
+    env:
+      MISE_ENABLE_TOOLS: go
+    steps:
+      - name: Check out the exact product commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Install the locked toolchain
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78
+        env:
+          GODEBUG: http2client=0
+        with:
+          version: 2026.11.14
+          install: true
+          install_args: --locked
+          cache: true
+          cache_key_prefix: mise-${{ github.job }}
+      - name: Run the selection tests on macOS
+        run: mise exec --locked -- go run ./tools/ci gate selection-matrix

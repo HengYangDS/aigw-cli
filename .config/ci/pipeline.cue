@@ -8,8 +8,8 @@ import (
 // pipeline.cue owns CI topology. Forge files are generated projections.
 
 #OperatingSystem: "darwin" | "linux"
-#JobID:           "accepted-ref-parity" | "quality" | "native-darwin" | "native-linux" | "linux-secret-service" | "release-version" | "release-assets"
-#Claim:           "accepted-ref-parity" | "source-quality" | "go-source-compatibility" | "native-product-journey" | "lifecycle-acceptance" | "linux-secret-service" | "release-metadata" | "artifact-verification"
+#JobID:           "accepted-ref-parity" | "quality" | "native-darwin" | "native-linux" | "selection-matrix-darwin" | "linux-secret-service" | "release-version" | "release-assets"
+#Claim:           "accepted-ref-parity" | "source-quality" | "go-source-compatibility" | "native-product-journey" | "lifecycle-acceptance" | "selection-matrix" | "linux-secret-service" | "release-metadata" | "artifact-verification"
 
 #Job: {
 	name:   string
@@ -144,16 +144,13 @@ commands: {
 	resolveLocks: "mise run dependencies:resolve"
 	quality:      "mise exec --locked -- go run ./tools/ci quality"
 	source:       "mise exec --locked -- go run ./tools/ci source"
-	// A native job runs the quality graph's selection-matrix gate where no
-	// quality job of the pipeline runs that graph.
 	native: {
 		for platform in productEvidence.native {
-			(platform): strings.Join([
-				"mise exec --locked -- go run ./tools/ci native --platform \(platform)",
-				if platform != qualityPlatform {"--selection-matrix"},
-			], " ")
+			(platform): "mise exec --locked -- go run ./tools/ci native --platform \(platform)"
 		}
 	}
+	// The quality graph owns the gate's command; a matrix job runs it by name.
+	selectionMatrix: "mise exec --locked -- go run ./tools/ci gate selection-matrix"
 	// GitLab native jobs derive their scope from the declared job inputs.
 	nativeJob: {
 		for platform in productEvidence.native {
@@ -245,6 +242,11 @@ gitlabControlPlatform: #OperatingSystem & "darwin"
 // runners; their toolchain setup is written for Linux.
 qualityPlatform: #OperatingSystem & "linux"
 
+// Every other native platform runs the quality graph's selection-matrix gate
+// in a job of its own, beside that platform's native job. Its jobs are written
+// for runner hosts like GitLab's macOS host, not for a Linux container.
+matrixPlatforms: [for platform in productEvidence.native if platform != qualityPlatform {platform & "darwin"}]
+
 // The selection matrix's own bound in whole minutes. tools/ci/projection
 // derives it from the matrix's slowest measured run (SelectionMatrixBound), the
 // quality graph runs the matrix within it, and `ci project` supplies it here.
@@ -298,9 +300,12 @@ graph: {
 	for platform in productEvidence.native {
 		"native-\(platform)": {name: "Native \(nativeEvidence[platform].name) acceptance", stage: "verify", rank: 0, needs: [], claims: ["go-source-compatibility", "native-product-journey", "lifecycle-acceptance"]}
 	}
+	for platform in matrixPlatforms {
+		"selection-matrix-\(platform)": {name: "\(nativeEvidence[platform].name) selection matrix", stage: "verify", rank: 0, needs: [], claims: ["selection-matrix"]}
+	}
 	"linux-secret-service": {name: "Linux Secret Service", stage: "verify", rank: 0, needs: [], claims: ["linux-secret-service"]}
 	"release-version":      {name: "Release version", stage: "verify", rank: 0, needs: [], claims: ["release-metadata"]}
-	"release-assets":       {name: "Verify published release artifacts", stage: "release", rank: 1, needs: list.Concat([["quality"], [for platform in productEvidence.native {"native-\(platform)"}], ["linux-secret-service", "release-version"]]), claims: ["artifact-verification"]}
+	"release-assets":       {name: "Verify published release artifacts", stage: "release", rank: 1, needs: list.Concat([["quality"], [for platform in productEvidence.native {"native-\(platform)"}], [for platform in matrixPlatforms {"selection-matrix-\(platform)"}], ["linux-secret-service", "release-version"]]), claims: ["artifact-verification"]}
 }
 
 // The same declared release dependencies name the GitHub tag jobs; the
@@ -489,6 +494,34 @@ _gitLabEvidenceExpiry: "\(evidenceRetentionDays) days"
 	with:  {name: _name, path: "\(workflowEvidencePath)\nbuild/verification/coverage", "if-no-files-found": "ignore", "retention-days": evidenceRetentionDays}
 }
 
+// A manual run selects its native platforms, from a tag ref too.
+githubNativePlatformCondition: {
+	for platform in productEvidence.native {
+		(platform): "(\(githubFullVerificationCondition)) && (github.event_name != 'workflow_dispatch' || inputs.native_platform == '' || inputs.native_platform == 'all' || inputs.native_platform == '\(platform)')"
+	}
+}
+
+// A native platform's source run: every run but a manual one that qualifies
+// every quality tool, which runs the whole quality graph, or that accepts a
+// baseline or candidate tag.
+githubNativeSourceRun: "github.event_name != 'workflow_dispatch' || (!inputs.full_quality && inputs.baseline_tag == '' && inputs.candidate_tag == '')"
+
+// The selection tests of a platform without a quality job, beside its native
+// job and in that job's source runs.
+#MatrixGitHubJob: {
+	_platform:         #OperatingSystem
+	name:              "${{ github.event_name == 'workflow_dispatch' && 'Manual \(graph["selection-matrix-\(_platform)"].name)' || '\(graph["selection-matrix-\(_platform)"].name)' }}"
+	"runs-on":         nativeEvidence[_platform].github.runner
+	"timeout-minutes": matrixJobMinutes
+	if:                "(\(githubNativePlatformCondition[_platform])) && (\(githubNativeSourceRun))"
+	env:               goToolchain
+	steps: [
+		#SourceCheckout,
+		#Toolchain,
+		{name: "Run the selection tests on \(nativeEvidence[_platform].name)", run: commands.selectionMatrix},
+	]
+}
+
 #NativeGitHubJob: {
 	_platform:            #OperatingSystem
 	_sourceCondition:     "github.event_name != 'workflow_dispatch' || inputs.full_quality || inputs.refresh_locks || inputs.native_clients || inputs.candidate_tag == ''"
@@ -521,8 +554,7 @@ _gitLabEvidenceExpiry: "\(evidenceRetentionDays) days"
 	"runs-on": nativeEvidence[_platform].github.runner
 
 	"timeout-minutes": matrixJobMinutes
-	// A manual run selects its native platform, from a tag ref too.
-	if: "(\(githubFullVerificationCondition)) && (github.event_name != 'workflow_dispatch' || inputs.native_platform == '' || inputs.native_platform == 'all' || inputs.native_platform == '\(_platform)')"
+	if:                githubNativePlatformCondition[_platform]
 	env: MISE_ENABLE_TOOLS: "${{ (\(_sourceCondition)) && '\(nativeToolchain[_platform].MISE_ENABLE_TOOLS)' || inputs.performance && '\(nativeArtifactToolchain.github[_platform].MISE_ENABLE_TOOLS),\(strings.Join(toolchainTools.performance, ","))' || '\(nativeArtifactToolchain.github[_platform].MISE_ENABLE_TOOLS)' }}\(_clientTools)"
 	steps: [
 		#SourceCheckout,
@@ -558,7 +590,7 @@ _gitLabEvidenceExpiry: "\(evidenceRetentionDays) days"
 		for full in [false, true] {
 			if !full {
 				name: "Run native \(nativeEvidence[_platform].name) acceptance"
-				if:   "github.event_name != 'workflow_dispatch' || (!inputs.full_quality && inputs.baseline_tag == '' && inputs.candidate_tag == '')"
+				if:   githubNativeSourceRun
 				run:  commands.native[_platform]
 			}
 			if full {
@@ -683,6 +715,41 @@ _nativeManualCondition: {
 	}
 }
 
+// A runner host's protected and review registrations each admit their own
+// pipelines; the host's native job and matrix job share them.
+_runnerHostAdmission: {
+	for platform in productEvidence.native if platform != "linux" {
+		(platform): {
+			protected: [
+				gitlabVerificationCondition.tag,
+				gitlabVerificationCondition.protectedPush,
+				"(\(_nativeManualCondition[platform])) && $CI_COMMIT_REF_PROTECTED == \"true\"",
+			]
+			review: [
+				gitlabVerificationCondition.review,
+				"(\(_nativeManualCondition[platform])) && $CI_COMMIT_REF_PROTECTED == \"false\"",
+			]
+		}
+	}
+}
+
+// The selection tests of a runner host without a quality job, in the source
+// runs of its native job: not with prebuilt artifacts only, which run no source
+// test, nor with every quality tool, whose quality graph holds the tests.
+#MatrixGitLabJob: {
+	_platform:  #OperatingSystem & "darwin"
+	_admission: [...string]
+	tags:       [string, ...string]
+	stage:      graph["selection-matrix-\(_platform)"].stage
+	variables:  goToolchain
+	rules: list.Concat([[
+		{if: nativeArtifactScope._prebuilt, when: "never"},
+		{if: "$AIGW_FULL_NATIVE_QUALITY == \"true\"", when: "never"},
+	], [for condition in _admission {if: condition}], [{when: "never"}]])
+	script:         [macosRunnerMise, miseMirror.unixPrepare, commands.install, commands.selectionMatrix, miseMirror.unixCleanup]
+	"after_script": [miseMirror.unixCleanup]
+}
+
 _gitlabControlJob: {
 	_commands: [...string]
 	tags:      nativeEvidence[gitlabControlPlatform].gitlab.tags
@@ -781,22 +848,27 @@ gitlab: {
 		}
 		if platform != "linux" {
 			"native-\(platform)": #NativeGitLabJob & {
-				_platform: platform
-				tags:      nativeEvidence[platform].gitlab.protectedTags
-				_admission: [
-					gitlabVerificationCondition.tag,
-					gitlabVerificationCondition.protectedPush,
-					"(\(_nativeManualCondition[platform])) && $CI_COMMIT_REF_PROTECTED == \"true\"",
-				]
+				_platform:  platform
+				tags:       nativeEvidence[platform].gitlab.protectedTags
+				_admission: _runnerHostAdmission[platform].protected
 			}
 			"native-\(platform)-review": #NativeGitLabJob & {
-				_platform: platform
-				tags:      nativeEvidence[platform].gitlab.reviewTags
-				_admission: [
-					gitlabVerificationCondition.review,
-					"(\(_nativeManualCondition[platform])) && $CI_COMMIT_REF_PROTECTED == \"false\"",
-				]
+				_platform:  platform
+				tags:       nativeEvidence[platform].gitlab.reviewTags
+				_admission: _runnerHostAdmission[platform].review
 			}
+		}
+	}
+	for platform in matrixPlatforms {
+		"selection-matrix-\(platform)": #MatrixGitLabJob & {
+			_platform:  platform
+			tags:       nativeEvidence[platform].gitlab.protectedTags
+			_admission: _runnerHostAdmission[platform].protected
+		}
+		"selection-matrix-\(platform)-review": #MatrixGitLabJob & {
+			_platform:  platform
+			tags:       nativeEvidence[platform].gitlab.reviewTags
+			_admission: _runnerHostAdmission[platform].review
 		}
 	}
 	"linux-secret-service": {
@@ -1004,6 +1076,9 @@ githubVerify: {
 		}
 		for platform in productEvidence.native {
 			"native-\(platform)": #NativeGitHubJob & {_platform: platform}
+		}
+		for platform in matrixPlatforms {
+			"selection-matrix-\(platform)": #MatrixGitHubJob & {_platform: platform}
 		}
 	}
 }
