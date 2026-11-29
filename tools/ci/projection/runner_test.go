@@ -191,7 +191,7 @@ func TestForgeProjectionsIncludeTheCompleteNativeMatrix(t *testing.T) {
 	for _, need := range gitlab.Assets.Needs {
 		gotNeeds = append(gotNeeds, need.Job)
 	}
-	if want := []string{"quality", "native-darwin", "native-linux", "linux-secret-service", "release-version"}; !slices.Equal(gotNeeds, want) {
+	if want := []string{"quality", "native-darwin", "native-linux", "selection-matrix-darwin", "linux-secret-service", "release-version"}; !slices.Equal(gotNeeds, want) {
 		t.Fatalf("GitLab release dependencies = %q, want %q", gotNeeds, want)
 	}
 
@@ -305,7 +305,7 @@ func TestGitLabMacOSVerifiesRunnerOwnedMiseBeforeRepositoryTools(t *testing.T) {
 		}
 	}
 	slices.Sort(macos)
-	if want := []string{"accepted-ref-parity", "native-darwin", "native-darwin-review", "release-version"}; !slices.Equal(macos, want) {
+	if want := []string{"accepted-ref-parity", "native-darwin", "native-darwin-review", "release-version", "selection-matrix-darwin", "selection-matrix-darwin-review"}; !slices.Equal(macos, want) {
 		t.Fatalf("macOS GitLab jobs = %v, want %v", macos, want)
 	}
 	if len(steps) != 1 {

@@ -51,90 +51,35 @@ func runsTheMatrix(calls []command) int {
 	return count
 }
 
-func TestNativeSelectionMatrixRunsAfterTheSourceCheckInTheTestsEnvironment(t *testing.T) {
+// A native run reaches the selection tests only through the full quality
+// graph; on a platform without a quality job a job of their own runs them.
+func TestNativeRunsTheSelectionMatrixOnlyWithFullQuality(t *testing.T) {
 	nativeMatrixEnvironment(t)
-	plain := commandArguments(recordNative(t))
-	calls := recordNative(t, "--selection-matrix")
-	want := slices.Insert(slices.Clone(plain), 1, commandArguments([]command{selectionMatrixCommand})[0])
-	if got := commandArguments(calls); !reflect.DeepEqual(got, want) {
-		t.Fatalf("native --selection-matrix = %q, want the matrix between the source check and the tests: %q", got, want)
+	for args, want := range map[string]int{"": 0, "--full-quality": 1} {
+		if got := runsTheMatrix(recordNative(t, strings.Fields(args)...)); got != want {
+			t.Errorf("native %q ran the selection matrix %d times, want %d", args, got, want)
+		}
 	}
-	// The matrix sees the coverage run's isolated environment, never the job's
-	// own temporary folder or Forge credentials.
-	if matrix, tests := calls[1].Env, calls[len(calls)-1].Env; len(tests) == 0 || !slices.Equal(matrix, tests) {
-		t.Fatalf("matrix environment = %q, want the coverage run's %q", matrix, tests)
-	}
-}
-
-func TestNativeSelectionMatrixRunsOnceWithFullQuality(t *testing.T) {
-	nativeMatrixEnvironment(t)
-	full := commandArguments(recordNative(t, "--full-quality"))
-	both := recordNative(t, "--selection-matrix", "--full-quality")
-	if !reflect.DeepEqual(commandArguments(both), full) {
-		t.Fatalf("full quality with the matrix flag = %q, want the full quality run %q", commandArguments(both), full)
-	}
-	if count := runsTheMatrix(both); count != 1 {
-		t.Fatalf("full quality ran the selection matrix %d times, want once", count)
-	}
-}
-
-func TestNativeSelectionMatrixSkipsAnArtifactOnlyJourney(t *testing.T) {
-	t.Chdir(repositoryRoot(t))
-	nativeJobEnvironment(t, map[string]string{"CI_PIPELINE_SOURCE": "web", "CI_PROJECT_URL": "https://gitlab.example/aigw", "AIGW_CANDIDATE_ARTIFACTS": "/candidate"})
+	t.Setenv("CI_PIPELINE_SOURCE", "push")
+	t.Setenv("CI_PROJECT_URL", "https://gitlab.example/aigw")
 	var calls []command
-	err := runNativeJob(nativeHost{getenv: os.Getenv, platform: "darwin", workdir: "/work", selectionMatrix: true}, &bytes.Buffer{}, func(call command) error {
+	if err := runNativeJob(nativeHost{getenv: os.Getenv, platform: runtime.GOOS, workdir: "/work"}, &bytes.Buffer{}, func(call command) error {
 		calls = append(calls, call)
 		return nil
-	})
-	if err != nil || len(calls) != 1 || !slices.Contains(calls[0].Args, "accept-native") {
-		t.Fatalf("artifact-only native job with the matrix flag = %#v, %v; want only the release owner", calls, err)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := runsTheMatrix(calls); got != 0 {
+		t.Fatalf("a GitLab native job ran the selection matrix %d times, want none", got)
 	}
 }
 
-func TestNativeJobFromEnvironmentRunsTheSelectionMatrix(t *testing.T) {
-	t.Chdir(repositoryRoot(t))
-	nativeJobEnvironment(t, map[string]string{"CI_PIPELINE_SOURCE": "push", "CI_PROJECT_URL": "https://gitlab.example/aigw", "AIGW_VERIFY_SYSTEM_KEYRING": "0"})
-	for selected, want := range map[bool]int{false: 0, true: 1} {
-		var calls []command
-		host := nativeHost{getenv: os.Getenv, platform: runtime.GOOS, workdir: "/work", selectionMatrix: selected}
-		if err := runNativeJob(host, &bytes.Buffer{}, func(call command) error {
-			calls = append(calls, call)
-			return nil
-		}); err != nil {
-			t.Fatal(err)
+func TestNativeRefusesTheSelectionMatrixFlag(t *testing.T) {
+	for _, args := range [][]string{{"--selection-matrix"}, {"--selection-matrix", "--from-env"}} {
+		err := run(append([]string{"native", "--platform", runtime.GOOS}, args...), &bytes.Buffer{}, func(command) error { return nil })
+		if err == nil || !strings.Contains(err.Error(), "usage: ci native") {
+			t.Errorf("native %q = %v, want the usage", args, err)
 		}
-		if got := runsTheMatrix(calls); got != want {
-			t.Fatalf("GitLab native job with selectionMatrix=%v ran the matrix %d times, want %d", selected, got, want)
-		}
-	}
-}
-
-func TestLinuxSecretServiceSessionCarriesTheMatrixChoice(t *testing.T) {
-	t.Chdir(repositoryRoot(t))
-	nativeJobEnvironment(t, map[string]string{"CI_PROJECT_URL": "https://gitlab.example/aigw", "AIGW_CANDIDATE_ARTIFACTS": "/candidate"})
-	for _, selected := range []bool{false, true} {
-		var wrapped []command
-		host := nativeHost{getenv: os.Getenv, platform: "linux", workdir: "/work", selectionMatrix: selected, attach: func(call command) error {
-			wrapped = append(wrapped, call)
-			return nil
-		}}
-		if err := runNativeJob(host, &bytes.Buffer{}, func(command) error { return nil }); err != nil {
-			t.Fatal(err)
-		}
-		if len(wrapped) != 1 || slices.Contains(wrapped[0].Args, "--selection-matrix") != selected {
-			t.Fatalf("private session with selectionMatrix=%v = %#v", selected, wrapped)
-		}
-	}
-}
-
-func TestNativeAcceptsTheSelectionMatrixWithItsGitLabForm(t *testing.T) {
-	other := "linux"
-	if runtime.GOOS == other {
-		other = "darwin"
-	}
-	err := run([]string{"native", "--platform", other, "--selection-matrix", "--from-env"}, &bytes.Buffer{}, func(command) error { return nil })
-	if err == nil || !strings.Contains(err.Error(), "requires "+other+" host") {
-		t.Fatalf("native --selection-matrix --from-env was not parsed: %v", err)
 	}
 }
 
@@ -146,28 +91,44 @@ type forgeJob struct {
 	commands []string
 }
 
-// nativeMatrixPlacement maps each native platform to whether its command runs
-// the selection matrix, and checks that exactly the native jobs on another
-// runner than the Forge's quality job run it.
+// nativeMatrixPlacement maps each native platform to whether a job of its own
+// runs the selection matrix there, and checks that exactly the platforms on
+// another runner than the Forge's quality job have one, that no native source
+// run runs the matrix, and that only a full-quality run of a native job does.
 func nativeMatrixPlacement(t *testing.T, forge string, jobs map[string]forgeJob) map[string]bool {
 	t.Helper()
 	quality, ok := jobs["quality"]
 	if !ok {
 		t.Fatalf("%s has no quality job", forge)
 	}
-	placement := map[string]bool{}
+	platforms := map[string]string{}
 	for name, job := range jobs {
 		for _, line := range job.commands {
 			match := nativePlatformArgument.FindStringSubmatch(line)
 			if match == nil {
 				continue
 			}
-			flagged := strings.Contains(line, "--selection-matrix")
-			if want := job.runner != quality.runner; flagged != want {
-				t.Errorf("%s job %s runs the matrix: %v, want %v (its runner %q, quality's %q)", forge, name, flagged, want, job.runner, quality.runner)
+			platforms[job.runner] = match[1]
+			if full := strings.Contains(line, "--full-quality"); runsTheSelectionMatrix(line) != full {
+				t.Errorf("%s job %s: %q runs the selection matrix: %v, want %v", forge, name, line, !full, full)
 			}
-			placement[match[1]] = flagged
 		}
+	}
+	matrixRunners := map[string]bool{}
+	for name, job := range jobs {
+		if slices.ContainsFunc(job.commands, func(line string) bool { return strings.Contains(line, "./tools/ci gate "+selectionMatrixGate) }) {
+			if _, native := platforms[job.runner]; !native {
+				t.Errorf("%s job %s runs the selection matrix on runner %q, where no native job runs", forge, name, job.runner)
+			}
+			matrixRunners[job.runner] = true
+		}
+	}
+	placement := map[string]bool{}
+	for runner, platform := range platforms {
+		if want := runner != quality.runner; matrixRunners[runner] != want {
+			t.Errorf("%s runner %q (%s) has a selection matrix job: %v, want %v (quality's runner %q)", forge, runner, platform, matrixRunners[runner], want, quality.runner)
+		}
+		placement[platform] = placement[platform] || matrixRunners[runner]
 	}
 	return placement
 }
@@ -243,7 +204,7 @@ func runsTheSelectionMatrix(line string) bool {
 		}
 		return run
 	})
-	for _, form := range []string{"./tools/ci quality", "./tools/ci source", "./tools/ci gate " + selectionMatrixGate, "mise run check", "--selection-matrix", "--full-quality", "-tags=selection_matrix"} {
+	for _, form := range []string{"./tools/ci quality", "./tools/ci source", "./tools/ci gate " + selectionMatrixGate, "mise run check", "--full-quality", "-tags=selection_matrix"} {
 		if strings.Contains(line, form) {
 			return true
 		}

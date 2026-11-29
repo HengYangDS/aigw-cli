@@ -49,8 +49,8 @@ and isolated caches. Public author and allowed-signers inputs remain available
 to review; credentials and protected release variables remain restricted.
 `release-assets` admits only explicit dispatch on a protected release tag.
 Darwin retains control-plane object and tag verification; the Darwin native
-jobs keep separate review and protected registrations, tagged `macos-latest`
-with `review` and `macos-latest` with `protected`.
+and selection-matrix jobs keep separate review and protected registrations,
+tagged `macos-latest` with `review` and `macos-latest` with `protected`.
 
 The Darwin review job qualifies its isolation when the unprotected project
 variable `AIGW_REVIEW_PROTECTED_FILE` names the protected Runner's

@@ -52,15 +52,13 @@ func subset(part, whole []string) bool {
 }
 
 // nativeCommandFlags returns the flags of a native acceptance command line for
-// the platform, leaving out --selection-matrix, whose placement the tools/ci
-// tests own; ok is false for any other line.
+// the platform; ok is false for any other line.
 func nativeCommandFlags(line, platform string) (flags []string, ok bool) {
 	base := "mise exec --locked -- go run ./tools/ci native --platform " + platform
 	if line != base && !strings.HasPrefix(line, base+" ") {
 		return nil, false
 	}
-	flags = strings.Fields(strings.TrimPrefix(line, base))
-	return slices.DeleteFunc(flags, func(flag string) bool { return flag == "--selection-matrix" }), true
+	return strings.Fields(strings.TrimPrefix(line, base)), true
 }
 
 // isNativeJobCommand reports whether a GitLab script line runs the platform's
