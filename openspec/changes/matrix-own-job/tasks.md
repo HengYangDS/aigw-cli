@@ -9,6 +9,6 @@
 
 ## 2. Publication
 
-- [ ] 2.1 Before the first `dev` push to GitHub, once this Change's pull request reports `macOS selection matrix`, add
+- [x] 2.1 Before the first `dev` push to GitHub, once this Change's pull request reports `macOS selection matrix`, add
       it to the required checks of `dev` and `main`, as the owner approved on 2026-11-29, keeping the other four. Done
       when both protections are read back with five checks.
