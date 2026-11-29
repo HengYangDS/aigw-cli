@@ -32,6 +32,9 @@
   // With an age above zero, a release whose registry publishes no time stays
   // held.
   minimumReleaseAge: "24 hours",
+  // Renovate adds this buffer to any age above zero, 30 minutes unless it is
+  // set; at zero its effective age is the declared one.
+  minimumReleaseAgeBuffer: "0 hours",
   minimumReleaseAgeBehaviour: "timestamp-required",
   internalChecksFilter: "strict",
   prCreation: "immediate",

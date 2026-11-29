@@ -59,6 +59,7 @@ func TestGoChecksUseCurrentRepositorySources(t *testing.T) {
 	}
 	want := []command{{Name: "golangci-lint", Dir: root, Args: []string{
 		"fmt", "--diff", "--config", filepath.Join(root, ".config", "checks", "golangci-lint", "golangci-lint.toml"),
+		"--", filepath.FromSlash("nested/source.go"), "pending.go", "source.go",
 	}}, {Name: "golangci-lint", Dir: root, Args: []string{
 		"run", "--config", filepath.Join(root, ".config", "checks", "golangci-lint", "golangci-lint.toml"), "--", root, filepath.Join(root, "nested"),
 	}}}
@@ -75,6 +76,20 @@ func TestGoChecksUseCurrentRepositorySources(t *testing.T) {
 	}
 	if err := os.WriteFile(config, []byte("version = '2'\n"), 0o600); err != nil {
 		t.Fatal(err)
+	}
+	for _, file := range []string{"source.go", "pending.go", "nested/source.go"} {
+		if err := os.Remove(filepath.Join(root, filepath.FromSlash(file))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	called = false
+	if err := checkGo(root, func(command) error { called = true; return nil }); err == nil || called {
+		t.Fatalf("a repository whose Go files the Go tool skips started a checker: %v, called=%t", err, called)
+	}
+	for _, file := range []string{"source.go", "pending.go", "nested/source.go"} {
+		if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(file)), []byte("package fixture\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	for _, phase := range []int{1, 2} {
 		wantErr := errors.New("native check failed")
@@ -98,9 +113,14 @@ func TestGoChecksIgnoreGeneratedToolchainSources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The repository's own ignore rules decide which files the checks name.
+	ignored, err := os.ReadFile(filepath.Join(repositoryRoot(t), ".gitignore"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	for path, content := range map[string][]byte{
 		"go.mod":                 []byte("module fixture\n"),
-		".gitignore":             []byte("build/\n"),
+		".gitignore":             ignored,
 		"source.go":              []byte("// Package fixture owns the authored source.\npackage fixture\n"),
 		"build/tmp/generated.go": []byte("package    generated\n"),
 		".config/checks/golangci-lint/golangci-lint.toml": policy,

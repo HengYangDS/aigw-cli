@@ -5,10 +5,12 @@ import test from "node:test";
 
 const reader = path.resolve(import.meta.dirname, "../release-age.mjs");
 
-// A policy that holds its root age at zero, holds a release inside the age and
-// without a publish time, and skips the age for a security fix.
+// A policy that holds its root age at zero with no buffer, holds a release
+// inside the age and without a publish time, and skips the age for a security
+// fix.
 const policy = `{
   minimumReleaseAge: "0 hours",
+  minimumReleaseAgeBuffer: "0 hours",
   minimumReleaseAgeBehaviour: "timestamp-required",
   internalChecksFilter: "strict",
   vulnerabilityAlerts: {
@@ -46,6 +48,17 @@ test("the reader reads quoted keys and comments as the JSON5 parser does", () =>
 
 test("the reader names a root age other than the declared one", () => {
   refuses(policy, "release_age_differs:/minimumReleaseAge", "24 hours");
+});
+
+test("the reader names a buffer that Renovate adds to the declared age", () => {
+  refuses(
+    policy.replace('minimumReleaseAgeBuffer: "0 hours"', 'minimumReleaseAgeBuffer: "30 minutes"'),
+    "release_age_buffer_not_zero:/minimumReleaseAgeBuffer",
+  );
+  refuses(
+    policy.replace('  minimumReleaseAgeBuffer: "0 hours",\n', ""),
+    "release_age_buffer_not_zero:/minimumReleaseAgeBuffer",
+  );
 });
 
 test("the reader names a security fix that the age holds", () => {

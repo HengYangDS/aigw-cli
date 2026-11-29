@@ -18,11 +18,6 @@ enable = [
   "goimports",
 ]
 
-[formatters.exclusions]
-paths = [
-  "^(\\.\\./){3}build/",
-]
-
 [linters]
 default = "none"
 enable = [

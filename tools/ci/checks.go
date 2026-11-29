@@ -93,6 +93,9 @@ func scratchDirectory(root, pattern string) (string, func() error, error) {
 	return directory, func() error { return os.RemoveAll(directory) }, nil
 }
 
+// checkGo formats and lints the current Go sources: the formatter reads the
+// files by name and the linter loads their packages, so neither walks
+// generated output or another process's files under the checkout.
 func checkGo(root string, runner commandRunner) error {
 	files, err := currentRepositoryFiles(root, "Go source", "*.go")
 	if err != nil {
@@ -102,20 +105,22 @@ func checkGo(root string, runner commandRunner) error {
 	if _, err := os.ReadFile(config); err != nil {
 		return fmt.Errorf("read native Go configuration: %w", err)
 	}
-	if err := runner(command{Name: "golangci-lint", Dir: root, Args: []string{
-		"fmt", "--diff", "--config", config,
-	}}); err != nil {
-		return err
-	}
+	var sources []string
 	packages := make(map[string]struct{})
 	for _, file := range files {
 		if !goToolSource(file) {
 			continue
 		}
+		sources = append(sources, filepath.FromSlash(file))
 		packages[filepath.Dir(filepath.Join(root, file))] = struct{}{}
 	}
-	if len(packages) == 0 {
+	if len(sources) == 0 {
 		return errors.New("repository contains no current Go package source")
+	}
+	if err := runner(command{Name: "golangci-lint", Dir: root, Args: append(
+		[]string{"fmt", "--diff", "--config", config, "--"}, sources...,
+	)}); err != nil {
+		return err
 	}
 	return runner(command{Name: "golangci-lint", Dir: root, Args: append(
 		[]string{"run", "--config", config, "--"}, slices.Sorted(maps.Keys(packages))...,
