@@ -395,7 +395,7 @@ nativeClients: {
 	// The Hermes release commit with its tag, and the SHA-256 of that
 	// release's scripts/install.sh.
 	hermes: {
-		commit:    "8fc0374447313e276f6b9a2764bfc750190c966a" // v0.23.4
+		commit:    "a428f5344f777ccafe389c79d5b09384abef1437" // v0.23.5
 		installer: "c73dad4dcf7c9ecadb98578e28cc763d23d7be3fa1b513545319038795493214"
 	}
 }
