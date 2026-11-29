@@ -11,7 +11,8 @@ hard-coding.
 
 - Hermes v0.23.4 to v0.23.5 in the CUE authority's `nativeClients`, by its release commit. Its installer is
   byte-identical, so the installer digest stays.
-- An npm lock refresh: the `@inquirer` patch series, `brace-expansion` 5.0.13 to 5.1.0 and `tar` 7.5.23 to 7.5.24.
+- An npm lock refresh: fifteen `@inquirer` patch releases and `@inquirer/editor` 5.4.0 to 5.5.0, `brace-expansion`
+  5.0.13 to 5.1.0 and `tar` 7.5.23 to 7.5.24.
   `mute-stream` moves from 4.0.0 to 3.0.0 because `@inquirer/core` 12.1.1 asks for `^3.0.0`, and the lock places
   `chalk` anew.
 - The projection test of the native client supply reads the pins from the CUE authority instead of repeating them.
