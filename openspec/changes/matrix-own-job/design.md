@@ -50,16 +50,31 @@ because no such selector existed; `ci gate <gate>` (Change `matrix-test-gate`) i
   from drifting apart.
 - **Applies to:** GitHub: one source-run condition (not a manual run with full quality, a baseline tag or a candidate
   tag) and one platform-selection condition, used by the native job and the matrix job. GitLab: the matrix job's
-  rules first refuse the native job's artifact-only scope and full quality, then admit by the native job's conditions.
+  rules first refuse the native job's artifact-only scope and full quality, then admit by the native job's conditions;
+  the release's need on a matrix job is optional, because a manual tag pipeline that accepts prebuilt artifacts or
+  qualifies every quality tool has none.
 
 ### The tests run in the job's own environment
 
 - **Rests on:** inside the native job the tests ran in the coverage run's private temporary folder; in the quality
-  jobs and in a full-quality native run they run in the job's environment, and in the full proof on the host.
+  jobs and in a full-quality native run they run in the job's environment, and in the full proof on the host. Their
+  package takes its folders from `t.TempDir`, which Go removes after each test, so a runner host shared by the native
+  job and the matrix job keeps no folder of theirs.
 - **Considered:** giving the new job the coverage run's private environment through `ci native`.
 - **Chosen because:** the tests write no file that another check reads (the proof declares it), and the quality jobs
   already run them this way on every pipeline.
 - **Applies to:** the matrix jobs of both Forges.
+
+### GitHub requires the new job before the change reaches `dev`
+
+- **Rests on:** GitHub's `dev` and `main` require four checks by job name, `Native macOS acceptance` among them (read
+  on 2026-11-29 at 22:1x); a job that no required check names can fail without blocking a merge.
+- **Considered:** leaving the protections as they are; adding `macOS selection matrix` to both before the first `dev`
+  push of this Change.
+- **Chosen because:** the selection tests leave a required check, so without the addition a failing run of them no
+  longer blocks `dev`. A required check that no run reports would block every pull request, so it is added only when
+  this Change's own pull request reports it. The owner approved the addition to both protections on 2026-11-29.
+- **Applies to:** the protections of GitHub `dev` and `main`; GitLab has no required checks.
 
 ## Risks / Trade-offs
 
@@ -69,3 +84,6 @@ because no such selector existed; `ci gate <gate>` (Change `matrix-test-gate`) i
   runner of the account's concurrent limit while it runs.
 - **The GitHub budget** → the matrix job takes `matrixJobMinutes`, the one budget of every job that runs the tests; it
   is generous for a job with nothing before them, and the tests' own bound still stops a hang first.
+- **Re-verifying an older tag on GitHub** → the release workflow of `dev` or `main` requires the matrix job, which the
+  `Verify` run of a tag made before this Change lacks; the workflow is run from that tag, whose own workflow names the
+  jobs it had (the operations guide says so).

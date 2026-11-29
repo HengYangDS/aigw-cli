@@ -190,6 +190,10 @@ func TestForgeProjectionsIncludeTheCompleteNativeMatrix(t *testing.T) {
 	var gotNeeds []string
 	for _, need := range gitlab.Assets.Needs {
 		gotNeeds = append(gotNeeds, need.Job)
+		// A matrix job is absent where its native job runs no source test.
+		if matrix := strings.HasPrefix(need.Job, matrixJobPrefix); need.Optional != matrix {
+			t.Errorf("GitLab release dependency %s optional = %t, want %t", need.Job, need.Optional, matrix)
+		}
 	}
 	if want := []string{"quality", "native-darwin", "native-linux", "selection-matrix-darwin", "linux-secret-service", "release-version"}; !slices.Equal(gotNeeds, want) {
 		t.Fatalf("GitLab release dependencies = %q, want %q", gotNeeds, want)

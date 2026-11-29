@@ -60,8 +60,7 @@ func TestNativeRunsTheSelectionMatrixOnlyWithFullQuality(t *testing.T) {
 			t.Errorf("native %q ran the selection matrix %d times, want %d", args, got, want)
 		}
 	}
-	t.Setenv("CI_PIPELINE_SOURCE", "push")
-	t.Setenv("CI_PROJECT_URL", "https://gitlab.example/aigw")
+	nativeJobEnvironment(t, map[string]string{"CI_PIPELINE_SOURCE": "push", "CI_PROJECT_URL": "https://gitlab.example/aigw", "AIGW_VERIFY_SYSTEM_KEYRING": "0"})
 	var calls []command
 	if err := runNativeJob(nativeHost{getenv: os.Getenv, platform: runtime.GOOS, workdir: "/work"}, &bytes.Buffer{}, func(call command) error {
 		calls = append(calls, call)
@@ -93,8 +92,7 @@ type forgeJob struct {
 
 // nativeMatrixPlacement maps each native platform to whether a job of its own
 // runs the selection matrix there, and checks that exactly the platforms on
-// another runner than the Forge's quality job have one, that no native source
-// run runs the matrix, and that only a full-quality run of a native job does.
+// another runner than the Forge's quality job have one.
 func nativeMatrixPlacement(t *testing.T, forge string, jobs map[string]forgeJob) map[string]bool {
 	t.Helper()
 	quality, ok := jobs["quality"]
@@ -102,15 +100,10 @@ func nativeMatrixPlacement(t *testing.T, forge string, jobs map[string]forgeJob)
 		t.Fatalf("%s has no quality job", forge)
 	}
 	platforms := map[string]string{}
-	for name, job := range jobs {
+	for _, job := range jobs {
 		for _, line := range job.commands {
-			match := nativePlatformArgument.FindStringSubmatch(line)
-			if match == nil {
-				continue
-			}
-			platforms[job.runner] = match[1]
-			if full := strings.Contains(line, "--full-quality"); runsTheSelectionMatrix(line) != full {
-				t.Errorf("%s job %s: %q runs the selection matrix: %v, want %v", forge, name, line, !full, full)
+			if match := nativePlatformArgument.FindStringSubmatch(line); match != nil {
+				platforms[job.runner] = match[1]
 			}
 		}
 	}
@@ -189,12 +182,12 @@ func TestEachForgeRunsTheSelectionMatrixOnEveryPlatformWithoutItsQualityJob(t *t
 	}
 }
 
-// runsTheSelectionMatrix reports whether a command line runs the matrix: the
-// quality graph (quality, source, the repository check, full native quality),
-// the native matrix flag, or the tagged tests themselves.
 // qualityRun matches a run of the quality graph with the gates it leaves out.
 var qualityRun = regexp.MustCompile(`\./tools/ci quality((?: --except \S+)*)`)
 
+// runsTheSelectionMatrix reports whether a command line runs the matrix: the
+// quality graph (quality, source, the repository check, full native quality),
+// its selection-matrix gate alone, or the tagged tests themselves.
 func runsTheSelectionMatrix(line string) bool {
 	// A quality run that leaves the matrix out, as the proof's static gate does, does not count; the rest of the line
 	// still does.

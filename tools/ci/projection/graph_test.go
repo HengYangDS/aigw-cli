@@ -502,5 +502,6 @@ func TestSemanticGraphDefinesExactClaims(t *testing.T) {
 }
 
 type gitLabNeed struct {
-	Job string `yaml:"job"`
+	Job      string `yaml:"job"`
+	Optional bool   `yaml:"optional"`
 }

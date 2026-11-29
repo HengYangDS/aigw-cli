@@ -30,7 +30,7 @@ tests on any platform SHALL fail that pipeline.
 
 - **WHEN** a manual native job qualifies every repository quality tool on its host
 - **THEN** that job SHALL run the exhaustive selection tests exactly once
-- **AND** no other job of that pipeline SHALL run them on that host
+- **AND** no job that runs only the exhaustive selection tests SHALL run in that pipeline on that host
 
 #### Scenario: A native job accepts only prebuilt artifacts
 

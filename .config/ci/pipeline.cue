@@ -247,23 +247,27 @@ qualityPlatform: #OperatingSystem & "linux"
 // for runner hosts like GitLab's macOS host, not for a Linux container.
 matrixPlatforms: [for platform in productEvidence.native if platform != qualityPlatform {platform & "darwin"}]
 
+// The matrix jobs, named after their platforms.
+matrixJobs: [for platform in matrixPlatforms {"selection-matrix-\(platform)"}]
+
 // The selection matrix's own bound in whole minutes. tools/ci/projection
 // derives it from the matrix's slowest measured run (SelectionMatrixBound), the
 // quality graph runs the matrix within it, and `ci project` supplies it here.
 selectionMatrixBoundMinutes: int & >0
 
-// The longest measured work of a native job before the selection matrix: the
-// macOS run step and the setup before it, counted as if all of it ran first.
-// The design of drop-windows-and-intel-macos (D5) gives the runs.
+// The longest measured work that can precede the selection matrix in one
+// GitHub job, a quality job or a full-quality native run: the macOS run step
+// and the setup before it, counted as if all of it ran first. The design of
+// drop-windows-and-intel-macos (D5) gives the runs.
 selectionMatrixPrecedingWork: {
 	runStepSeconds: 976
 	setupSeconds:   120
 }
 
-// The budget of every GitHub job that runs the selection matrix, the quality
-// job and each native job: the preceding work and the matrix's bound, rounded
-// up to whole ten minutes, so a slower measured run raises it. GitLab jobs take
-// the project's limit.
+// The budget of every GitHub job that can run the selection matrix, the
+// quality job, each native job and each matrix job: the preceding work and the
+// matrix's bound, rounded up to whole ten minutes, so a slower measured run
+// raises it. GitLab jobs take the project's limit.
 matrixJobMinutes: div(selectionMatrixPrecedingWork.runStepSeconds+selectionMatrixPrecedingWork.setupSeconds+selectionMatrixBoundMinutes*60+599, 600) * 10
 
 // This map owns native execution evidence only. Product release targets remain
@@ -305,7 +309,7 @@ graph: {
 	}
 	"linux-secret-service": {name: "Linux Secret Service", stage: "verify", rank: 0, needs: [], claims: ["linux-secret-service"]}
 	"release-version":      {name: "Release version", stage: "verify", rank: 0, needs: [], claims: ["release-metadata"]}
-	"release-assets":       {name: "Verify published release artifacts", stage: "release", rank: 1, needs: list.Concat([["quality"], [for platform in productEvidence.native {"native-\(platform)"}], [for platform in matrixPlatforms {"selection-matrix-\(platform)"}], ["linux-secret-service", "release-version"]]), claims: ["artifact-verification"]}
+	"release-assets":       {name: "Verify published release artifacts", stage: "release", rank: 1, needs: list.Concat([["quality"], [for platform in productEvidence.native {"native-\(platform)"}], matrixJobs, ["linux-secret-service", "release-version"]]), claims: ["artifact-verification"]}
 }
 
 // The same declared release dependencies name the GitHub tag jobs; the
@@ -909,7 +913,13 @@ gitlab: {
 			},
 			{when: "never"},
 		]
-		needs: [for dependency in graph["release-assets"].needs {{job: dependency}}]
+		// A pipeline whose native job accepts prebuilt artifacts or runs the whole
+		// quality graph has no matrix job, so the release needs one only where it
+		// runs.
+		needs: [for dependency in graph["release-assets"].needs {
+			job: dependency
+			if list.Contains(matrixJobs, dependency) {optional: true}
+		}]
 	}
 
 }
