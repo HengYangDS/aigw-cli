@@ -127,9 +127,12 @@ func checkGo(root string, runner commandRunner) error {
 	)})
 }
 
+// goToolSource reports whether the Go tool reads file as package source: it
+// skips files and directories whose names start with "." or "_", and every
+// testdata directory.
 func goToolSource(file string) bool {
 	for component := range strings.SplitSeq(file, "/") {
-		if strings.HasPrefix(component, ".") || strings.HasPrefix(component, "_") {
+		if strings.HasPrefix(component, ".") || strings.HasPrefix(component, "_") || component == "testdata" {
 			return false
 		}
 	}

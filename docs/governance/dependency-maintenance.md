@@ -17,8 +17,10 @@ The repository's release age is declared once, in whole hours, as
 `minimum_release_age` in the [mise configuration](../../.config/mise/config.toml);
 `mise run fix` fills Renovate's root `minimumReleaseAge` and npm's
 `min-release-age` from it, and the `release-age` quality gate fails while either
-holds another age or another release rule of its own. One edited line changes the
-age for every source. Only a security fix skips the age. With an age above zero,
+holds another age or another release rule of its own. Renovate's
+`minimumReleaseAgeBuffer` stays at zero, because Renovate adds it to any age
+above zero; the gate fails while it is missing or other, and `mise run fix`
+leaves it alone. One edited line changes the age for every source. Only a security fix skips the age. With an age above zero,
 a registry that publishes no release time leaves its release held until the
 publisher's release record dates it.
 `min_version` is a reader floor, not the executed

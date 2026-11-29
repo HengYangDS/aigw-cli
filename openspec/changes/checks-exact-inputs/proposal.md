@@ -12,7 +12,8 @@ formatter of `tools/ci check-go` runs without paths, so it walks the whole check
 - Renovate's policy holds `minimumReleaseAgeBuffer` at zero beside the root age, and the release-age reader refuses a
   policy whose buffer is missing or other than zero, as it refuses any other rule that changes the age.
 - `tools/ci check-go` passes the formatter the same current Go sources that it passes the linter: tracked and unignored
-  files, outside directories that the Go tool skips. A repository without Go source is refused before either tool runs.
+  files that the Go tool reads as package source, so neither a name that starts with `.` or `_` nor a `testdata`
+  directory. A repository without Go source is refused before either tool runs.
 - The formatter's exclusion of `build/`, which only the walk needed, is removed.
 
 ## Capabilities
@@ -30,7 +31,8 @@ keeps holding: an ignored file is never named to the formatter. This Change decl
 ## Impact
 
 `.config/checks/renovate/renovate.json5`, `tools/ci/release-age.mjs` with its Node and Go tests,
-`tools/ci/checks.go` with its tests, and `.config/checks/golangci-lint/golangci-lint.toml`.
+`docs/governance/dependency-maintenance.md`, `tools/ci/checks.go` with its tests, and
+`.config/checks/golangci-lint/golangci-lint.toml`.
 
 - **Authority boundary:** Mise's `minimum_release_age` stays the one declared age; the buffer is a fixed zero, not a
   second value.
