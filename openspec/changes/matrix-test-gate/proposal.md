@@ -11,9 +11,12 @@ beside the behaviour gate instead of before it, they would take the proof to abo
 - `tools/ci quality --except <gate>` runs the quality graph without the named gate, and `tools/ci gate <gate>` runs one
   gate of the graph; a name that the graph does not declare is refused before any command runs.
 - The proof's static gate runs the quality graph except the selection tests, and a new test gate,
-  `go-selection-matrix`, runs them. It writes nothing in the worktree, and `go-behavior` declares the one folder it
-  writes, `build/`, so ETHOS can run the two at once.
-- The proof's test for its gates requires every gate of the quality graph to run in exactly one proof gate.
+  `go-selection-matrix`, runs them. It writes no file that another gate reads, and `go-behavior` declares the one
+  folder where it writes shared files, `build/`, so ETHOS can run the two at once.
+- The static gate also leaves out the quality graph's Node tests, which `node-behavior` already runs with their
+  reports; they ran twice in every proof.
+- The proof's test for its gates requires every gate of the quality graph to run in exactly one proof gate, and a
+  gate that runs beside the others to name its locks.
 
 ## Capabilities
 

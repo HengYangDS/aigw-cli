@@ -39,8 +39,8 @@ dimensions = ["behavior", "test", "coverage"]
 evidence_class = "proof"
 trust_bearing = true
 writes_files = true
-# Its tests write under build/ (coverage evidence, tool caches); a writer without locks would
-# exclude every other gate, the selection tests below included.
+# Its tests write shared files under build/ (coverage evidence, tool caches); a writer without
+# locks would exclude every other gate, the selection tests below included.
 resource_locks = { build = "exclusive" }
 network_policy = "offline"
 # ETHOS's default bound of 600 s is too close: the acceptance package alone took 361 s under
@@ -58,9 +58,11 @@ path = "go.lcov"
 format = "lcov"
 sessions = ["go"]
 
-# The quality graph's exhaustive selection tests, beside go-behavior. They write nothing in the
-# worktree, and their shared lock on the package they read leaves go-behavior's lock free. The
-# bound outlasts the tests' own (SelectionMatrixBound), so a hang ends with Go's diagnostics.
+# The quality graph's exhaustive selection tests, beside go-behavior. They write no file that
+# another gate reads: only new directories of their own under TMPDIR and Go's build cache, which
+# Go locks itself. A gate without locks holds every resource shared, which go-behavior's exclusive
+# lock on build would exclude, so this gate names one it only reads. The bound outlasts the
+# tests' own (SelectionMatrixBound), so a hang ends with Go's diagnostics.
 [[proof.gates]]
 id = "go-selection-matrix"
 kind = "test"
@@ -122,7 +124,8 @@ sessions = ["node"]
 [[proof.gates]]
 id = "go-static-analysis"
 kind = "static"
-# The quality graph but its selection tests, which go-selection-matrix runs.
+# The quality graph but its selection tests, which go-selection-matrix runs, and its Node tests,
+# which node-behavior runs with their reports.
 command = [
   "mise",
   "exec",
@@ -134,6 +137,8 @@ command = [
   "quality",
   "--except",
   "selection-matrix",
+  "--except",
+  "node-source",
 ]
 verification_providers = ["provider.code-static"]
 dimensions = [
