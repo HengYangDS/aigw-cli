@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -23,6 +24,13 @@ import (
 	"aigw-cli/internal/secret"
 	"aigw-cli/tools/release/identity"
 )
+
+// resourceCaseClient tells a child of TestNativeVerificationResources which
+// client's cases it runs. Each journey changes the process's working
+// directory, so the cases of two clients cannot share a process; one child per
+// client lets their deadline cases, which wait for the product's real 60 s
+// deadline, run at the same time.
+const resourceCaseClient = "AIGW_TEST_RESOURCE_CASE_CLIENT"
 
 func TestNativeVerificationResources(t *testing.T) {
 	root, err := filepath.Abs(filepath.Join("..", ".."))
@@ -34,13 +42,76 @@ func TestNativeVerificationResources(t *testing.T) {
 		t.Fatal(err)
 	}
 	program, _, _ := nativeReleaseCandidate(t, root, version)
-	for _, client := range []string{hermes.ID, codex.ID} {
-		t.Run(client, func(t *testing.T) {
-			for _, mode := range []string{"success", "failure", "parent-exit", "interrupt", "deadline"} {
-				t.Run(mode, func(t *testing.T) { runNativeResourceCase(t, program, client, mode) })
-			}
+	if client := os.Getenv(resourceCaseClient); client != "" {
+		for _, mode := range []string{"success", "failure", "parent-exit", "interrupt", "deadline"} {
+			t.Run(mode, func(t *testing.T) { runNativeResourceCase(t, program, client, mode) })
+		}
+		return
+	}
+	clients := []string{hermes.ID, codex.ID}
+	outputs, failures := make([][]byte, len(clients)), make([]error, len(clients))
+	var children sync.WaitGroup
+	for index, client := range clients {
+		children.Go(func() {
+			outputs[index], failures[index] = runResourceCaseChild(t, root, program, client)
 		})
 	}
+	children.Wait()
+	for index, client := range clients {
+		t.Run(client, func(t *testing.T) {
+			if failures[index] != nil {
+				t.Fatalf("resource cases of %s: %v\n%s", client, failures[index], outputs[index])
+			}
+			t.Logf("resource cases of %s:\n%s", client, outputs[index])
+		})
+	}
+}
+
+func TestResourceCaseChildReportsAFailingCase(t *testing.T) {
+	root, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	version, err := identity.ReadProductVersion(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	program, _, _ := nativeReleaseCandidate(t, root, version)
+	// AIGW knows no such client, so the child's first case fails.
+	output, err := runResourceCaseChild(t, root, program, "unknown-client")
+	if err == nil || !bytes.Contains(output, []byte("--- FAIL: TestNativeVerificationResources/success")) {
+		t.Fatalf("a failing child passed: %v\n%s", err, output)
+	}
+}
+
+// runResourceCaseChild runs client's resource cases in a child of the test
+// program with the candidate already built, and returns its output and a
+// failure when the child did not pass.
+func runResourceCaseChild(t *testing.T, root, program, client string) ([]byte, error) {
+	selected, err := os.Executable()
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), selectedFixtureHangBound+15*time.Second)
+	defer cancel()
+	command := exec.CommandContext(ctx, selected, "-test.run=^TestNativeVerificationResources$", "-test.count=1",
+		"-test.failfast", "-test.timeout="+selectedFixtureHangBound.String(), "-test.v")
+	command.WaitDelay = 2 * time.Second
+	command.Dir = filepath.Join(root, "tools", "release")
+	command.Env = environmentWith(os.Environ(), map[string]string{
+		resourceCaseClient:        client,
+		"AIGW_ACCEPTANCE_RELEASE": filepath.Dir(filepath.Dir(program)),
+	})
+	output, err := command.CombinedOutput()
+	switch {
+	case ctx.Err() != nil:
+		return output, ctx.Err()
+	case err != nil:
+		return output, err
+	case !bytes.Contains(output, []byte("--- PASS: TestNativeVerificationResources")):
+		return output, errors.New("the child reported no pass")
+	}
+	return output, nil
 }
 
 func runNativeResourceCase(t *testing.T, program, client, mode string) {
