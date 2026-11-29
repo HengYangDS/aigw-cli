@@ -68,7 +68,7 @@ func TestConfiguredQualityUsesTheArchitectureCarrierAuthority(t *testing.T) {
 	t.Setenv("AIGW_COMMIT_BASE", "")
 	t.Setenv("AIGW_RELEASE_AUTHOR_EMAIL", "")
 	t.Setenv("AIGW_RELEASE_ALLOWED_SIGNERS_FILE", "")
-	if _, err := configuredQualityCommands(root); err == nil || !strings.Contains(err.Error(), "unknown carrier quality coverage") {
+	if _, err := configuredQualityCommands(root, nil); err == nil || !strings.Contains(err.Error(), "unknown carrier quality coverage") {
 		t.Fatalf("quality coverage error = %v", err)
 	}
 }

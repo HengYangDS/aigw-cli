@@ -22,7 +22,7 @@ import (
 	"github.com/rogpeppe/go-internal/robustio"
 )
 
-var qualityCommands = repositoryQualityGraph.commands(false)
+var qualityCommands = repositoryQualityGraph.commands(nil)
 
 func main() {
 	if err := run(os.Args[1:], os.Stdout, systemRunner); err != nil {
@@ -33,7 +33,7 @@ func main() {
 
 func run(args []string, stdout io.Writer, runner commandRunner) error {
 	if len(args) == 0 {
-		return errors.New("usage: ci <project|source|quality|openspec|links|format|check-format|check-go|check-source-size|check-spelling|check-toml|check-markdown|check-secrets|release-age|check-release-age|native|native-tests|native-clients|release-evidence|trust-input>")
+		return errors.New("usage: ci <project|source|quality|gate|openspec|links|format|check-format|check-go|check-source-size|check-spelling|check-toml|check-markdown|check-secrets|release-age|check-release-age|native|native-tests|native-clients|release-evidence|trust-input>")
 	}
 	checks := map[string]func(string, commandRunner) error{
 		"links": checkLinks, "check-go": checkGo, "check-workflows": checkWorkflows,
@@ -55,15 +55,8 @@ func run(args []string, stdout io.Writer, runner commandRunner) error {
 		return check(root, runner)
 	}
 	switch args[0] {
-	case "quality", "source":
-		if len(args) != 1 {
-			return fmt.Errorf("usage: ci %s", args[0])
-		}
-		configured := func() ([]command, error) { return configuredQualityCommands(".") }
-		if args[0] == "source" {
-			configured = func() ([]command, error) { return configuredSourceCommands(".") }
-		}
-		commands, err := configured()
+	case "quality", "source", "gate":
+		commands, err := qualityGraphCommands(args)
 		if err != nil {
 			return err
 		}
@@ -275,7 +268,7 @@ func runNativeRequest(request nativeRequest, stdout io.Writer, runner commandRun
 }
 
 func configuredSourceCommands(root string) ([]command, error) {
-	commands, err := configuredQualityCommands(root)
+	commands, err := configuredQualityCommands(root, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -287,11 +280,60 @@ func configuredSourceCommands(root string) ([]command, error) {
 	return commands, nil
 }
 
-func configuredQualityCommands(root string) ([]command, error) {
+// qualityGraphCommands returns what `ci quality`, `ci source` and `ci gate`
+// run from the repository's quality graph, which it validates first.
+func qualityGraphCommands(args []string) ([]command, error) {
+	switch args[0] {
+	case "quality":
+		except, err := parseQualityExceptions(args[1:])
+		if err != nil {
+			return nil, err
+		}
+		return configuredQualityCommands(".", except)
+	case "source":
+		if len(args) != 1 {
+			return nil, errors.New("usage: ci source")
+		}
+		return configuredSourceCommands(".")
+	default:
+		if len(args) != 2 {
+			return nil, errors.New("usage: ci gate <gate>")
+		}
+		if err := validateRepositoryQualityGraph("."); err != nil {
+			return nil, err
+		}
+		gate, err := repositoryQualityGraph.gate(args[1])
+		if err != nil {
+			return nil, err
+		}
+		return []command{gate.Command}, nil
+	}
+}
+
+// parseQualityExceptions reads the gates that `ci quality --except` leaves to
+// another runner, such as a proof gate of their own.
+func parseQualityExceptions(args []string) ([]string, error) {
+	var except []string
+	flags := flag.NewFlagSet("ci quality", flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	flags.Func("except", "a quality gate to leave out; may be repeated", func(id string) error {
+		except = append(except, id)
+		return nil
+	})
+	if err := flags.Parse(args); err != nil || flags.NArg() != 0 {
+		return nil, errors.New("usage: ci quality [--except <gate>]...")
+	}
+	return except, nil
+}
+
+func configuredQualityCommands(root string, except []string) ([]command, error) {
 	if err := validateRepositoryQualityGraph(root); err != nil {
 		return nil, err
 	}
-	commands := slices.Clone(qualityCommands)
+	commands, err := repositoryQualityGraph.commandsExcept(except)
+	if err != nil {
+		return nil, err
+	}
 	base := os.Getenv("AIGW_COMMIT_BASE")
 	email := os.Getenv("AIGW_RELEASE_AUTHOR_EMAIL")
 	signers := os.Getenv("AIGW_RELEASE_ALLOWED_SIGNERS_FILE")

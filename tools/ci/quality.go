@@ -131,15 +131,43 @@ var repositoryQualityGraph = qualityGraph{
 	},
 }
 
-func (graph qualityGraph) commands(source bool) []command {
+// commands returns the commands that quality runs, in the graph's order,
+// without the skipped gates.
+func (graph qualityGraph) commands(skipped map[string]bool) []command {
 	commands := make([]command, 0, len(graph.Gates))
 	for _, gate := range graph.Gates {
-		if !source && gate.SourceOnly {
-			continue
+		if !gate.SourceOnly && !skipped[gate.ID] {
+			commands = append(commands, gate.Command)
 		}
-		commands = append(commands, gate.Command)
 	}
 	return commands
+}
+
+// commandsExcept returns the commands that quality runs, without the named
+// gates. It refuses a name that the graph does not declare and a gate that
+// quality does not run.
+func (graph qualityGraph) commandsExcept(except []string) ([]command, error) {
+	skipped := make(map[string]bool, len(except))
+	for _, id := range except {
+		gate, err := graph.gate(id)
+		if err != nil {
+			return nil, err
+		}
+		if gate.SourceOnly {
+			return nil, fmt.Errorf("quality does not run gate %q", id)
+		}
+		skipped[id] = true
+	}
+	return graph.commands(skipped), nil
+}
+
+// gate returns the gate that the graph declares under id.
+func (graph qualityGraph) gate(id string) (qualityGate, error) {
+	index := slices.IndexFunc(graph.Gates, func(gate qualityGate) bool { return gate.ID == id })
+	if index < 0 {
+		return qualityGate{}, fmt.Errorf("the quality graph declares no gate %q", id)
+	}
+	return graph.Gates[index], nil
 }
 
 func validateRepositoryQualityGraph(root string) error {
