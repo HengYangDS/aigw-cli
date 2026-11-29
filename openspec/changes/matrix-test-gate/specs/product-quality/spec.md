@@ -24,6 +24,6 @@ Each test SHALL run once in a full proof: a gate that selects tests by name SHAL
 #### Scenario: The selection tests run beside the native test attempt
 
 - **WHEN** a full proof reaches its test gates
-- **THEN** the exhaustive selection tests SHALL run in their own gate, which writes nothing in the worktree, at the same
-  time as the native Go test attempt
+- **THEN** the exhaustive selection tests SHALL run in their own gate, which writes no file that another gate reads, at
+  the same time as the native Go test attempt
 - **AND** the static gate SHALL NOT run them

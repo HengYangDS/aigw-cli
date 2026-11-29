@@ -313,13 +313,10 @@ func qualityGraphCommands(args []string) ([]command, error) {
 // parseQualityExceptions reads the gates that `ci quality --except` leaves to
 // another runner, such as a proof gate of their own.
 func parseQualityExceptions(args []string) ([]string, error) {
-	var except []string
+	var except repeatedFlag
 	flags := flag.NewFlagSet("ci quality", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
-	flags.Func("except", "a quality gate to leave out; may be repeated", func(id string) error {
-		except = append(except, id)
-		return nil
-	})
+	flags.Var(&except, "except", "a quality gate to leave out; may be repeated")
 	if err := flags.Parse(args); err != nil || flags.NArg() != 0 {
 		return nil, errors.New("usage: ci quality [--except <gate>]...")
 	}

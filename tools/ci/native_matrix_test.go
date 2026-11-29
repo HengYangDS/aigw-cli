@@ -231,11 +231,18 @@ func TestEachForgeRunsTheSelectionMatrixOnEveryPlatformWithoutItsQualityJob(t *t
 // runsTheSelectionMatrix reports whether a command line runs the matrix: the
 // quality graph (quality, source, the repository check, full native quality),
 // the native matrix flag, or the tagged tests themselves.
+// qualityRun matches a run of the quality graph with the gates it leaves out.
+var qualityRun = regexp.MustCompile(`\./tools/ci quality((?: --except \S+)*)`)
+
 func runsTheSelectionMatrix(line string) bool {
-	// The proof's static gate leaves the matrix to a gate of its own.
-	if strings.Contains(line, "./tools/ci quality") && strings.Contains(line, "--except "+selectionMatrixGate) {
-		return false
-	}
+	// A quality run that leaves the matrix out, as the proof's static gate does, does not count; the rest of the line
+	// still does.
+	line = qualityRun.ReplaceAllStringFunc(line, func(run string) string {
+		if slices.Contains(strings.Fields(qualityRun.FindStringSubmatch(run)[1]), selectionMatrixGate) {
+			return ""
+		}
+		return run
+	})
 	for _, form := range []string{"./tools/ci quality", "./tools/ci source", "./tools/ci gate " + selectionMatrixGate, "mise run check", "--selection-matrix", "--full-quality", "-tags=selection_matrix"} {
 		if strings.Contains(line, form) {
 			return true

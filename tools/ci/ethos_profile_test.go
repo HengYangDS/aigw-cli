@@ -17,14 +17,15 @@ type ethosProfile struct {
 		CodeCorrectnessGates []string          `toml:"code_correctness_gates"`
 		CodeCorrectnessMap   map[string]string `toml:"code_correctness_map"`
 		Gates                []struct {
-			ID                    string   `toml:"id"`
-			Kind                  string   `toml:"kind"`
-			Command               []string `toml:"command"`
-			Providers             []string `toml:"providers"`
-			VerificationProviders []string `toml:"verification_providers"`
-			DependsOn             []string `toml:"depends_on"`
-			NetworkPolicy         string   `toml:"network_policy"`
-			WritesFiles           bool     `toml:"writes_files"`
+			ID                    string            `toml:"id"`
+			Kind                  string            `toml:"kind"`
+			Command               []string          `toml:"command"`
+			Providers             []string          `toml:"providers"`
+			VerificationProviders []string          `toml:"verification_providers"`
+			DependsOn             []string          `toml:"depends_on"`
+			NetworkPolicy         string            `toml:"network_policy"`
+			WritesFiles           bool              `toml:"writes_files"`
+			ResourceLocks         map[string]string `toml:"resource_locks"`
 			NativeOutputs         []struct {
 				Path     string   `toml:"path"`
 				Format   string   `toml:"format"`
@@ -53,7 +54,7 @@ func TestEthosProofDelegatesStaticAnalysisToQualityOwner(t *testing.T) {
 		}
 		if gate.ID == "go-static-analysis" {
 			found = true
-			if !slices.Equal(gate.Command[:min(len(want), len(gate.Command))], want) || qualityExceptions(gate.Command[len(want):]) == nil {
+			if _, err := parseQualityExceptions(gate.Command[min(len(want), len(gate.Command)):]); !slices.Equal(gate.Command[:min(len(want), len(gate.Command))], want) || err != nil {
 				t.Fatalf("go-static-analysis command = %#v, want %#v and its exceptions", gate.Command, want)
 			}
 			if gate.NetworkPolicy != "required" {
@@ -66,47 +67,69 @@ func TestEthosProofDelegatesStaticAnalysisToQualityOwner(t *testing.T) {
 	}
 }
 
-// qualityExceptions returns the gates that `--except` pairs name, or nil when
-// the arguments are anything else.
-func qualityExceptions(arguments []string) []string {
-	if len(arguments)%2 != 0 {
-		return nil
+// equivalentQualityGate names the quality gate whose tests a behaviour
+// attempt runs with its own reports: the coverage gate's command with report
+// flags added, or Node's test runner over exactly the node-source gate's files.
+func equivalentQualityGate(t *testing.T, attempt []string) string {
+	t.Helper()
+	coverage := qualityGraphCommand(t, "coverage")
+	if base := append([]string{coverage.Name}, coverage.Args...); len(attempt) > len(base) && slices.Equal(attempt[:len(base)], base) {
+		return "coverage"
 	}
-	except := []string{}
-	for index := 0; index < len(arguments); index += 2 {
-		if arguments[index] != "--except" {
-			return nil
-		}
-		except = append(except, arguments[index+1])
+	source := qualityGraphCommand(t, "node-source")
+	if len(attempt) > 0 && attempt[0] == source.Name && slices.Contains(attempt, "--test") &&
+		slices.Equal(testFiles(attempt[1:]), testFiles(source.Args)) {
+		return "node-source"
 	}
-	return except
+	return ""
 }
 
-// Every gate of the quality graph runs in exactly one proof gate: the static
-// gate runs the graph but its exceptions, a gate of its own runs each of
-// those, and go-behavior runs the coverage gate's tests.
+// proofGateRuns returns the quality gates that a proof gate's attempt runs and
+// whether it runs one of them alone, beside the other test gates.
+func proofGateRuns(t *testing.T, attempt []string) (runs []string, alone bool) {
+	t.Helper()
+	quality := []string{"go", "run", "./tools/ci", "quality"}
+	single := []string{"go", "run", "./tools/ci", "gate"}
+	switch {
+	case len(attempt) >= len(quality) && slices.Equal(attempt[:len(quality)], quality):
+		except, err := parseQualityExceptions(attempt[len(quality):])
+		if err != nil {
+			t.Fatalf("proof gate %q: %v", attempt, err)
+		}
+		for _, gate := range repositoryQualityGraph.Gates {
+			if !gate.SourceOnly && !slices.Contains(except, gate.ID) {
+				runs = append(runs, gate.ID)
+			}
+		}
+		return runs, false
+	case len(attempt) == len(single)+1 && slices.Equal(attempt[:len(single)], single):
+		return attempt[len(single):], true
+	case equivalentQualityGate(t, attempt) != "":
+		return []string{equivalentQualityGate(t, attempt)}, true
+	}
+	return nil, false
+}
+
+// Every gate of the quality graph runs in exactly one proof gate. A gate that
+// runs beside the other test gates is a test gate that writes no shared file
+// and names its locks, so it neither holds every resource nor waits for all.
 func TestEthosProofRunsEachQualityGateOnce(t *testing.T) {
 	profile := readEthosProfile(t)
-	quality := append(slices.Clone(lockedExecution), "go", "run", "./tools/ci", "quality")
-	alone := append(slices.Clone(lockedExecution), "go", "run", "./tools/ci", "gate")
 	runs := map[string][]string{}
 	for _, gate := range profile.Proof.Gates {
-		switch {
-		case gate.ID == "go-behavior":
-			runs["coverage"] = append(runs["coverage"], gate.ID)
-		case slices.Equal(gate.Command[:min(len(quality), len(gate.Command))], quality):
-			except := qualityExceptions(gate.Command[len(quality):])
-			for _, graph := range repositoryQualityGraph.Gates {
-				if !graph.SourceOnly && !slices.Contains(except, graph.ID) {
-					runs[graph.ID] = append(runs[graph.ID], gate.ID)
-				}
-			}
-		case len(gate.Command) == len(alone)+1 && slices.Equal(gate.Command[:len(alone)], alone):
-			id := gate.Command[len(alone)]
+		attempt := gate.Command[min(len(lockedExecution), len(gate.Command)):]
+		ids, alone := proofGateRuns(t, attempt)
+		for _, id := range ids {
 			runs[id] = append(runs[id], gate.ID)
-			if gate.Kind != "test" || gate.WritesFiles {
-				t.Errorf("gate %q runs %s beside the other test gates, so it must be a test gate that writes nothing", gate.ID, id)
-			}
+		}
+		if !alone || equivalentQualityGate(t, attempt) == "node-source" {
+			continue
+		}
+		if gate.Kind != "test" || len(gate.ResourceLocks) == 0 || gate.ResourceLocks["*"] != "" {
+			t.Errorf("gate %q runs %q beside the other test gates, so it must be a test gate with named locks: %#v", gate.ID, ids, gate)
+		}
+		if gate.WritesFiles != (equivalentQualityGate(t, attempt) != "") {
+			t.Errorf("gate %q declares writes_files %t; only the behaviour attempt writes shared files (its reports and build/)", gate.ID, gate.WritesFiles)
 		}
 	}
 	for _, graph := range repositoryQualityGraph.Gates {

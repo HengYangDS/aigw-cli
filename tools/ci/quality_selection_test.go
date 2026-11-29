@@ -15,7 +15,8 @@ func TestQualityLeavesOutTheNamedGates(t *testing.T) {
 	t.Setenv("AIGW_COMMIT_BASE", "")
 	t.Setenv("AIGW_RELEASE_AUTHOR_EMAIL", "")
 	t.Setenv("AIGW_RELEASE_ALLOWED_SIGNERS_FILE", "")
-	left := []string{selectionMatrixGate, "secrets"}
+	// The selection tests and the graph's first gate, so the remaining order is checked from its start.
+	left := []string{selectionMatrixGate, repositoryQualityGraph.Gates[0].ID}
 	var want [][]string
 	for _, gate := range repositoryQualityGraph.Gates {
 		if !gate.SourceOnly && !slices.Contains(left, gate.ID) {
@@ -52,12 +53,17 @@ func TestGateRunsOneDeclaredGate(t *testing.T) {
 // misspelt proof gate cannot pass by running less.
 func TestQualityAndGateRefuseAnUnknownSelection(t *testing.T) {
 	t.Chdir(repositoryRoot(t))
+	at := slices.IndexFunc(repositoryQualityGraph.Gates, func(gate qualityGate) bool { return gate.SourceOnly })
+	if at < 0 {
+		t.Fatal("the quality graph has no gate that only source runs")
+	}
+	sourceOnly := repositoryQualityGraph.Gates[at]
 	for _, test := range []struct {
 		args []string
 		want string
 	}{
 		{[]string{"quality", "--except", "no-such-gate"}, `declares no gate "no-such-gate"`},
-		{[]string{"quality", "--except", "coverage"}, `quality does not run gate "coverage"`},
+		{[]string{"quality", "--except", sourceOnly.ID}, `quality does not run gate "` + sourceOnly.ID + `"`},
 		{[]string{"quality", "extra"}, "usage: ci quality"},
 		{[]string{"gate", "no-such-gate"}, `declares no gate "no-such-gate"`},
 		{[]string{"gate"}, "usage: ci gate"},
@@ -73,5 +79,45 @@ func TestQualityAndGateRefuseAnUnknownSelection(t *testing.T) {
 				t.Fatalf("error = %v after %d commands, want %q before any", err, calls, test.want)
 			}
 		})
+	}
+}
+
+// Leaving a gate out keeps the product provenance check that the CI inputs ask
+// for, ahead of the other gates.
+func TestQualityWithExceptionsKeepsProductProvenance(t *testing.T) {
+	t.Chdir(repositoryRoot(t))
+	t.Setenv("AIGW_RELEASE_AUTHOR_EMAIL", "maintainer@example.com")
+	t.Setenv("AIGW_RELEASE_ALLOWED_SIGNERS_FILE", "trust/allowed-signers")
+	t.Setenv("AIGW_COMMIT_BASE", "accepted")
+	var got []command
+	if err := run([]string{"quality", "--except", selectionMatrixGate}, &bytes.Buffer{}, func(call command) error {
+		got = append(got, call)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) == 0 || !slices.Equal(got[0].Args[:min(3, len(got[0].Args))], []string{"run", "./tools/forge", "commits"}) {
+		t.Fatalf("the first command is not the provenance check: %#v", got)
+	}
+	if slices.ContainsFunc(got, func(call command) bool { return reflect.DeepEqual(call, selectionMatrixCommand) }) {
+		t.Fatal("quality ran the gate it was told to leave out")
+	}
+}
+
+// The budget check finds every command line that runs the selection tests: a
+// quality run that leaves them out does not, and the rest of its line still
+// counts.
+func TestRunsTheSelectionMatrixReadsTheWholeLine(t *testing.T) {
+	quality := "mise exec --locked -- go run ./tools/ci quality"
+	for line, want := range map[string]bool{
+		quality: true,
+		quality + " --except " + selectionMatrixGate:                                                     false,
+		quality + " --except " + selectionMatrixGate + " --except node-source":                           false,
+		quality + " --except " + selectionMatrixGate + "-other":                                          true,
+		quality + " --except " + selectionMatrixGate + "\ngo run ./tools/ci gate " + selectionMatrixGate: true,
+	} {
+		if got := runsTheSelectionMatrix(line); got != want {
+			t.Errorf("runsTheSelectionMatrix(%q) = %t, want %t", line, got, want)
+		}
 	}
 }
