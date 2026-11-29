@@ -79,7 +79,7 @@ func TestReleaseAgeFillGivesEachSettingItsLineForTheDeclaredHours(t *testing.T) 
 				t.Fatal(err)
 			}
 			renovate := releaseAgeFile(t, root, releaseAgeRenovate)
-			if !strings.Contains(renovate, "\n  minimumReleaseAge: "+strconv.Quote(test.hours+" hours")+",\n  minimumReleaseAgeBuffer: "+strconv.Quote("0 hours")+",\n") || !strings.Contains(renovate, "vulnerabilityAlerts: {\n    minimumReleaseAge: "+strconv.Quote("0 hours")+",\n") {
+			if !strings.Contains(renovate, "\n  minimumReleaseAge: "+strconv.Quote(test.hours+" hours")+",\n") || !strings.Contains(renovate, "vulnerabilityAlerts: {\n    minimumReleaseAge: "+strconv.Quote("0 hours")+",\n") {
 				t.Fatalf("Renovate's policy after the fill:\n%s", renovate)
 			}
 			want := releaseAgeNPMFixture

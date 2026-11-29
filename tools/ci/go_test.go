@@ -28,6 +28,7 @@ func TestGoChecksUseCurrentRepositorySources(t *testing.T) {
 		"nested/source.go":    "package nested\n",
 		"_snapshot/source.go": "captured bytes, not a Go package\n",
 		".snapshot/source.go": "captured bytes, not a Go package\n",
+		"testdata/source.go":  "a fixture, not a Go package\n",
 		"retired.go":          "package fixture\n",
 		"build/generated.go":  "not source\n",
 		".config/checks/golangci-lint/golangci-lint.toml": "version = '2'\n",
@@ -83,7 +84,7 @@ func TestGoChecksUseCurrentRepositorySources(t *testing.T) {
 		}
 	}
 	called = false
-	if err := checkGo(root, func(command) error { called = true; return nil }); err == nil || called {
+	if err := checkGo(root, func(command) error { called = true; return nil }); err == nil || !strings.Contains(err.Error(), "no current Go package source") || called {
 		t.Fatalf("a repository whose Go files the Go tool skips started a checker: %v, called=%t", err, called)
 	}
 	for _, file := range []string{"source.go", "pending.go", "nested/source.go"} {
