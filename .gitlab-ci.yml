@@ -887,5 +887,6 @@ release-assets:
     - job: native-darwin
     - job: native-linux
     - job: selection-matrix-darwin
+      optional: true
     - job: linux-secret-service
     - job: release-version

@@ -231,11 +231,14 @@ before product execution. Separate runner selections can execute independently.
 
 Before downloading assets, the workflow resolves the selected tag to its
 product commit and requires this peer's latest successful tag-push `Verify`
-attempt at that SHA. Quality, macOS, Linux, Linux Secret Service and
-version jobs must all have passed in that same attempt. Branch or manual runs, an earlier attempt,
-another peer, or incomplete GitHub Actions evidence do not qualify. The
-workflow has read-only Actions access for this check; GitLab instead uses
-same-pipeline `needs` for the same five obligations.
+attempt at that SHA. Quality, macOS, macOS selection matrix, Linux, Linux
+Secret Service and version jobs must all have passed in that same attempt.
+Branch or manual runs, an earlier attempt, another peer, or incomplete GitHub
+Actions evidence do not qualify. The workflow has read-only Actions access for
+this check; GitLab instead uses same-pipeline `needs` for the same six
+obligations, the selection matrix only where its pipeline runs it. A tag whose
+`Verify` attempt predates the selection matrix job has no such job; run the
+workflow from that tag, whose own workflow names the jobs it had.
 
 The bounded choices cover the three published OS/architecture pairs:
 `macos-latest` runs `darwin-arm64`, `ubuntu-24.04` runs `linux-amd64` and

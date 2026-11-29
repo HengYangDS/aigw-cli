@@ -64,6 +64,11 @@ func TestMatrixJobsRunInTheirNativeJobsSourceRuns(t *testing.T) {
 		if !refused(`$AIGW_FULL_NATIVE_QUALITY == "true"`) {
 			t.Errorf("GitLab %s runs beside a native job that qualifies every quality tool", name)
 		}
+		// One refusal covers every artifact-only scope and one full quality;
+		// another would narrow the native job's source runs.
+		if refusals != 2 {
+			t.Errorf("GitLab %s refuses %d conditions before its routes, want 2", name, refusals)
+		}
 	}
 	if matrixJobs == 0 {
 		t.Fatal("GitLab has no selection matrix job")
