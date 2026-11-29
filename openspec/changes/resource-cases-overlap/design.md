@@ -35,13 +35,17 @@ package's own test program for a selected test, with `AIGW_ACCEPTANCE_RELEASE` n
   cases with two processes; a child per case would save about 4 s more for eight more processes.
 - **Applies to:** `TestNativeVerificationResources`. A child is told its client by `AIGW_TEST_RESOURCE_CASE_CLIENT`
   and runs that client's cases in-process, stopping at its first failure (`-test.failfast`), so a broken case does not
-  wait out the deadline case; the parent reports each child as a subtest named after its client. Each child is bounded
+  wait out the deadline case. The parent changes no working directory, so it starts each child from a parallel subtest
+  named after its client, which keeps per-client selection and timing. Each child is bounded
   like the package's other selected fixture (`selectedFixtureHangBound`). A regression starts a child for a client
   that AIGW does not know and requires the parent to report its failure.
 
 ## Risks / Trade-offs
 
 - **A child's coverage is not collected** → the cases run the separately built candidate, whose code no profile
-  counts, and the test's own code is test code; the parent still builds the candidate in the profiled process.
+  counts; the non-test statements that a child runs in-process (such as `secret.EnvironmentKey`) are also run by
+  untagged tests in the profiled process, and the parent still builds the candidate there.
+- **A caller that already sets `AIGW_TEST_RESOURCE_CASE_CLIENT`** → the test runs that one client in-process; no
+  caller sets it.
 - **The release acceptance that selects this test** (`construction/native.go`) → it selects the parent by name, which
   starts the children as before.
