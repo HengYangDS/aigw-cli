@@ -3,7 +3,8 @@
 Sources, read on 2026-11-29 between 11:24 and 11:30 CST at dev `1186e29ce`:
 
 - the repository's Renovate image 44.239.1 in two dry runs of its own policy (`--platform=local --dry-run=full`,
-  read-only mount), at 11:24 and 11:26: no update past the release age, four held;
+  read-only mount), at 11:24 and 11:26: no update past the release age; held were the Renovate images 44.264.1 and
+  45.4.0, `jdx/mise-action` v5.4.0 and Hermes v0.23.5;
 - `mise outdated --bump` at the declared 24 hours: no tool of the repository behind;
 - the Go module proxy (`go list -m -u`): no direct requirement behind;
 - npm's publish times of Codex, Claude Code and OpenSpec: the pinned 0.172.0, 2.1.332 and 2.2.0 are the newest;
@@ -61,7 +62,7 @@ Sources, read on 2026-11-29 between 11:24 and 11:30 CST at dev `1186e29ce`:
   docker datasource gives none; the host keeps one Renovate image for its repositories (the decision of 2026-11-18).
   `jdx/mise-action` v5.4.0 was published on 2026-11-28 at 17:53:11Z, under 24 hours before the sweep. Renovate adds its
   default `minimumReleaseAgeBuffer` of 30 minutes to the declared age, so both dry runs held Hermes v0.23.5 although 24
-  hours had passed at 03:20:13Z; Renovate admits it from 03:50:13Z.
+  hours had passed at 03:20:13Z; Renovate admits it from 2026-11-29 at 03:50:13Z.
 - **Considered:** pin Renovate 44.264.1 or 45.4.0; hold both.
 - **Chosen because:** the repository's own policy holds the image, and moving the host's one image is the host supply
   owner's change, not this lane's. `jdx/mise-action` v5.4.0 is not yet admitted.
