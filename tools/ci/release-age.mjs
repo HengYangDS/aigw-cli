@@ -1,6 +1,6 @@
 // Check that Renovate's policy holds the declared release age: the age at its root as the JSON5 parser
-// reads it, zero for a security fix, a strict internal-checks filter, a behaviour that holds a release
-// without a publish time, and no other rule that holds or admits releases.
+// reads it, no buffer added to it, zero for a security fix, a strict internal-checks filter, a behaviour
+// that holds a release without a publish time, and no other rule that holds or admits releases.
 // Usage: release-age.mjs "<hours> hours" < renovate.json5; exit 1 names each difference on stderr.
 import { text } from "node:stream/consumers";
 import { parsers } from "prettier/plugins/babel";
@@ -33,6 +33,7 @@ const admitted = [
   "/internalChecksFilter",
   "/minimumReleaseAge",
   "/minimumReleaseAgeBehaviour",
+  "/minimumReleaseAgeBuffer",
   "/vulnerabilityAlerts/minimumReleaseAge",
 ];
 if (found["/internalChecksFilter"] !== "strict")
@@ -44,6 +45,11 @@ if (found["/minimumReleaseAge"] !== declared) {
   problems.push(
     `release_age_differs:/minimumReleaseAge reads ${JSON.stringify(found["/minimumReleaseAge"])}, declared ${JSON.stringify(declared)}`,
   );
+}
+// Renovate adds the buffer to any age above zero and defaults it to 30 minutes, so a missing buffer
+// holds a release longer than the declared age too.
+if (found["/minimumReleaseAgeBuffer"] !== "0 hours") {
+  problems.push("release_age_buffer_not_zero:/minimumReleaseAgeBuffer");
 }
 if (found["/vulnerabilityAlerts/minimumReleaseAge"] !== "0 hours") {
   problems.push("release_age_security_fix_not_skipped:/vulnerabilityAlerts/minimumReleaseAge");
