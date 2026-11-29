@@ -11,8 +11,9 @@ these writes used a write barrier.
 ## What Changes
 
 - On macOS, a replacement through `internal/platform` flushes its temporary file with `F_BARRIERFSYNC`: the bytes reach
-  the disk before the rename that follows, without waiting for the drive's cache. Where the barrier fails, as on a file
-  system that does not support it, the flush runs as before, and its error is the one reported.
+  the disk before the rename that follows, without waiting for the drive's cache. Where the descriptor or its file
+  system refuses the barrier before any I/O, the flush runs as before; any other failure is reported as the flush's
+  failure, without a retry.
 - Token writes in `internal/secret` keep `F_FULLFSYNC`; Linux keeps `fsync`.
 - The change and release policy calls the update's staging and the projection work ordered, not durable.
 
