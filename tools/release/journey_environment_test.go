@@ -58,6 +58,11 @@ func environmentValues(environment []string) map[string]string {
 	return values
 }
 
+// environmentWith returns current with replacements set, and without any
+// AIGW_TOKEN_ variable of current, so that an environment built from the
+// caller's own never carries an ambient Token into a journey. To add
+// variables to a journey's environment, which holds its Token, remove them
+// with environmentWithout and append them instead.
 func environmentWith(current []string, replacements map[string]string) []string {
 	result := make([]string, 0, len(current)+len(replacements))
 	for _, item := range current {
