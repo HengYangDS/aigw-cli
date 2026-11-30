@@ -39,6 +39,8 @@ signing, and GA status remain separate evidence.
   confirms that the request names the auxiliary model; the check's result
   names the Claude Code version.
 
+## [0.13.1] - 2026-11-30
+
 ### Changed
 
 - On macOS, AIGW flushes each file that it replaces, such as its
