@@ -79,9 +79,18 @@ func (p nativeClientJourneyPlan) runClaudeAuxiliaryModel(t *testing.T) {
 	journey.run("setup", "--from", journey.manifest)
 	journey.enableNativeClient(claude.ID, executable)
 	journey.requireClaudeAuxiliaryModel(auxiliary)
-	journey.trustClaudeWorkspace()
+	// Claude Code reads the CLAUDE.md files of every directory above its own
+	// and asks before it follows their imports. A developer's TMPDIR can lie
+	// below a home that holds them, so the session runs in a directory of its
+	// own under /tmp, whose ancestors hold none.
+	workspace, err := os.MkdirTemp("/tmp", "aigw-claude-session-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(workspace) })
+	journey.trustClaudeWorkspace(workspace)
 	version := strings.TrimSpace(string(journey.runWith(executable, "--version")))
-	journey.runClaudeTurn(executable, &completions, models, auxiliary)
+	journey.runClaudeTurn(executable, workspace, &completions, models, auxiliary)
 	requests := models.Requests()
 	t.Logf("Claude Code %s sent %v", version, requests)
 	if !slices.ContainsFunc(requests, func(request clientModelRequest) bool { return request.Tools == 0 && request.Model == auxiliary }) {
@@ -93,12 +102,12 @@ func (p nativeClientJourneyPlan) runClaudeAuxiliaryModel(t *testing.T) {
 }
 
 // trustClaudeWorkspace records in the journey's own Claude Code state that its
-// first run is over and that the journey's directory is trusted, which an
-// interactive session otherwise asks before its first turn.
-func (j *journeyFixture) trustClaudeWorkspace() {
+// first run is over and that workspace is trusted, which an interactive
+// session otherwise asks before its first turn.
+func (j *journeyFixture) trustClaudeWorkspace(workspace string) {
 	j.testing.Helper()
-	projects := map[string]any{j.root: map[string]bool{"hasTrustDialogAccepted": true}}
-	if resolved, err := filepath.EvalSymlinks(j.root); err == nil {
+	projects := map[string]any{workspace: map[string]bool{"hasTrustDialogAccepted": true}}
+	if resolved, err := filepath.EvalSymlinks(workspace); err == nil {
 		projects[resolved] = map[string]bool{"hasTrustDialogAccepted": true}
 	}
 	state, err := json.Marshal(map[string]any{"hasCompletedOnboarding": true, "projects": projects})
@@ -115,16 +124,17 @@ func (j *journeyFixture) trustClaudeWorkspace() {
 // diagnosis of a failed session leaves out.
 var terminalControl = regexp.MustCompile(`\x1b(\[[0-9;?]*[\x20-\x2f]*[\x40-\x7e]|\][^\x07]*\x07|[()][0-9A-Za-z])`)
 
-// runClaudeTurn starts Claude Code with one prompt in a pseudo-terminal of the
-// journey's environment, waits until the turn has streamed and a request has
-// named the auxiliary model, and then ends the session. The automatic update,
-// which would replace the program under test, stays off.
-func (j *journeyFixture) runClaudeTurn(executable string, completions *atomic.Int64, models *clientModels, auxiliary string) {
+// runClaudeTurn starts Claude Code in workspace with one prompt, in a
+// pseudo-terminal of the journey's environment, waits until the turn has
+// streamed and a request has named the auxiliary model, and then ends the
+// session. The automatic update, which would replace the program under test,
+// stays off.
+func (j *journeyFixture) runClaudeTurn(executable, workspace string, completions *atomic.Int64, models *clientModels, auxiliary string) {
 	j.testing.Helper()
 	ctx, cancel := context.WithTimeout(j.testing.Context(), 2*clientverification.ProtocolTimeout)
 	defer cancel()
 	command := exec.CommandContext(ctx, executable, "Reply with ok.")
-	command.Dir = j.root
+	command.Dir = workspace
 	command.Env = environmentWith(j.environment, map[string]string{"DISABLE_AUTOUPDATER": "1", "TERM": "xterm-256color"})
 	terminal, err := pty.StartWithSize(command, &pty.Winsize{Rows: 40, Cols: 120})
 	if err != nil {
