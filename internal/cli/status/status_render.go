@@ -39,6 +39,7 @@ func renderStatus(runtime invocation.Context, cfg domain.Config, result statusRe
 			Details: []string{"Models are added, but no client's endpoint or model has been checked"},
 		})
 	}
+	renderAuxiliaryStatus(r, admission, result, clientIDs)
 	renderTransportStatus(r, admission, result, clientIDs)
 	renderDiagnosticStatus(runtime, r, cfg)
 	r.Next(result.NextAction)
@@ -69,6 +70,17 @@ func renderClientStatus(r *terminal.Renderer, admission domain.Admission, result
 			message += " · Qualified: " + strings.Join(clientStatus.QualifiedModes, ", ") + " · " + strings.Join(clientStatus.QualifiedPlatforms, ", ")
 		}
 		rows = append(rows, terminal.Field{State: state, Label: spec.Label, Value: message})
+	}
+	r.Rows(rows...)
+}
+
+// renderAuxiliaryStatus gives one line per client: its auxiliary model, or
+// why it has none, with any slot that AIGW leaves.
+func renderAuxiliaryStatus(r *terminal.Renderer, admission domain.Admission, result statusReport, clientIDs []string) {
+	r.Section("Auxiliary models")
+	rows := make([]terminal.Field, 0, len(clientIDs))
+	for _, client := range clientIDs {
+		rows = append(rows, terminal.Field{State: terminal.Info, Label: admission.Label(client), Value: invocation.AuxiliaryLine(result.Clients[client].AuxiliaryModel, result.Clients[client].AuxiliaryDetail)})
 	}
 	r.Rows(rows...)
 }

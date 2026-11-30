@@ -15,8 +15,8 @@ import (
 // replaces the documents of check, doctor, test and verify, the highest of
 // which was 2. Version 4 adds failure.client_report; version 6 drops each
 // client's authentication, which every client now takes from its provider's
-// Token.
-const schemaVersion = 6
+// Token; version 7 adds each client's auxiliary_model and auxiliary_detail.
+const schemaVersion = 7
 
 // document is `aigw check`'s JSON document: the depth asked for, each checked
 // client's climb with its local checks, the checks that every client shares,
@@ -59,6 +59,8 @@ type clientDocument struct {
 	Failure               *failureDocument          `json:"failure,omitempty"`
 	NativeModelPreference bool                      `json:"native_model_preference,omitempty"`
 	ClientModel           string                    `json:"client_model,omitempty"`
+	AuxiliaryModel        string                    `json:"auxiliary_model,omitempty"`
+	AuxiliaryDetail       string                    `json:"auxiliary_detail,omitempty"`
 	Session               *sessionDocument          `json:"session,omitempty"`
 	NextAction            string                    `json:"next_action,omitempty"`
 	NextDetail            string                    `json:"next_detail,omitempty"`
@@ -107,6 +109,7 @@ func (r *result) documented(verbose bool) clientDocument {
 	doc := clientDocument{
 		ID: r.spec.ID, Enabled: r.enabled, Model: r.model, State: domainreadiness.Configured, Depth: r.reached,
 		Skipped: append([]skip{}, r.skipped...), Checks: documentedChecks(r.checks), NativeModelPreference: r.native, ClientModel: r.nativeModel,
+		AuxiliaryModel: r.auxiliary.Model, AuxiliaryDetail: r.auxiliary.Detail,
 	}
 	if r.resolved {
 		doc.Provider, doc.Protocol = r.runtime.ProviderID, r.runtime.Protocol.Name()
@@ -268,6 +271,9 @@ func (r *result) row(verbose bool) terminal.Field {
 		}
 		field.Details = append(field.Details, "Tried with --model; "+kept)
 	}
+	if r.auxiliary != (app.AuxiliaryReport{}) {
+		field.Details = append(field.Details, "Auxiliary model: "+invocation.AuxiliaryLine(r.auxiliary.Model, r.auxiliary.Detail))
+	}
 	for _, check := range r.checks {
 		if check.State == checkSkipped {
 			field.Details = append(field.Details, sentence(check.label)+" skipped: "+check.Detail)
@@ -277,8 +283,8 @@ func (r *result) row(verbose bool) terminal.Field {
 		field.Details = append(field.Details, skipped.Depth.title()+" skipped: "+skipped.Reason)
 	}
 	if r.session != nil {
-		if r.session.Version != "" || r.session.SHA256 != "" {
-			field.Details = append(field.Details, fmt.Sprintf("%s %s · SHA-256 %s", r.spec.Label, r.session.Version, r.session.SHA256))
+		if identity := sessionIdentity(r.spec.Label, r.session.Version, r.session.SHA256); identity != "" {
+			field.Details = append(field.Details, identity)
 		}
 		if r.session.Scope != "" {
 			field.Details = append(field.Details, r.session.Scope)
@@ -288,6 +294,23 @@ func (r *result) row(verbose bool) terminal.Field {
 		field.Details = append(field.Details, "Deeper check: "+r.deeper)
 	}
 	return field
+}
+
+// sessionIdentity names the client that a session ran, by label, version and
+// the digest of its program, empty when the client reported neither; a client
+// may report its version without the digest.
+func sessionIdentity(label, version, digest string) string {
+	if version == "" && digest == "" {
+		return ""
+	}
+	identity := label
+	if version != "" {
+		identity += " " + version
+	}
+	if digest != "" {
+		identity += " · SHA-256 " + digest
+	}
+	return identity
 }
 
 // checkRows lists local checks as rows: passed, failed with its fix, or

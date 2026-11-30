@@ -31,9 +31,13 @@ type Desired struct {
 	SelectedProvider string
 	SelectedModel    string
 	Providers        []Provider
+	// Auxiliary is the provider entry and model that Hermes' auxiliary slots
+	// name, zero when the selection has no auxiliary model.
+	Auxiliary Selection
 }
 
-// Validate checks that the selected model belongs to one complete provider.
+// Validate checks that the selected model belongs to one complete provider,
+// and that the entry of an auxiliary model lists it.
 func (desired Desired) Validate() error {
 	if strings.TrimSpace(desired.SelectedProvider) == "" || strings.TrimSpace(desired.SelectedModel) == "" {
 		return errors.New("Hermes selected provider and model are required")
@@ -54,6 +58,9 @@ func (desired Desired) Validate() error {
 	}
 	if !selected {
 		return errors.New("Hermes selected model is absent from its provider catalog")
+	}
+	if desired.Auxiliary != (Selection{}) && desired.window(desired.Auxiliary) == 0 {
+		return errors.New("Hermes auxiliary model is absent from its provider catalog")
 	}
 	return nil
 }
@@ -100,34 +107,44 @@ type Plan struct {
 	path         string
 	configBefore platform.FileSnapshot
 	stateBefore  platform.FileSnapshot
+	ownedBefore  platform.FileSnapshot
 	configAfter  []byte
 	stateAfter   []byte
+	ownedAfter   []byte
+	owned        adapter.OwnedSettingsDisposition
 	removeConfig bool
 	keepConfig   bool
-	commands     map[string]string
+	// slotsOnly marks a plan whose file differs only in the auxiliary slots,
+	// which trail the selection without making Hermes unready.
+	slotsOnly bool
+	commands  map[string]string
+	auxiliary adapter.AuxiliaryStatus
 }
 
 // ChangesState reports whether applying the plan changes owned configuration.
 func (plan *Plan) ChangesState() bool { return plan.Action == "write" || plan.Action == "remove" }
 
 // Effects returns every file that applying the plan may write or remove: the
-// configuration and its ownership state.
-func (plan *Plan) Effects() []string { return []string{plan.path, plan.path + adapter.StateSuffix} }
+// configuration, its ownership state, and the record of owned settings when
+// the plan writes or removes it.
+func (plan *Plan) Effects() []string {
+	effects := []string{plan.path, plan.path + adapter.StateSuffix}
+	if plan.owned != adapter.SettingsRecordUnchanged {
+		effects = append(effects, adapter.OwnedSettingsPath(plan.path))
+	}
+	return effects
+}
+
+// Auxiliary reports Hermes' auxiliary slots as the plan leaves them, for a
+// selection that has an auxiliary model: each slot that AIGW writes, each that
+// the user set, and compression when AIGW withholds it, with the auxiliary
+// model's window and the compression threshold, both in tokens.
+func (plan *Plan) Auxiliary() adapter.AuxiliaryStatus { return plan.auxiliary }
 
 // ObservedCredentialCommand returns one sidecar-validated managed command.
 func (plan *Plan) ObservedCredentialCommand(providerID string) (string, bool) {
 	command, ok := plan.commands[providerID]
 	return command, ok
-}
-
-// Receipt retains the exact file snapshots needed for guarded compensation.
-type Receipt struct {
-	path         string
-	configBefore platform.FileSnapshot
-	stateBefore  platform.FileSnapshot
-	configAfter  platform.FileSnapshot
-	stateAfter   platform.FileSnapshot
-	changed      bool
 }
 
 type ownership struct {
@@ -161,37 +178,32 @@ func PrepareTransition(path string, desired *Desired, shown *Selection, explicit
 	if err != nil {
 		return Plan{}, err
 	}
+	plan.ownedBefore, err = adapter.CaptureTarget(adapter.OwnedSettingsPath(file), desired != nil)
+	if err != nil {
+		return Plan{}, err
+	}
 	if plan.stateBefore.Exists && !plan.configBefore.Exists {
 		return Plan{}, missingWithRecord(path)
 	}
-	if desired == nil && !plan.stateBefore.Exists {
+	if desired == nil && !plan.stateBefore.Exists && !plan.ownedBefore.Exists {
 		return plan, nil
 	}
 	root, err := parse(plan.configBefore.Data)
 	if err != nil {
 		return Plan{}, err
 	}
-	state, before, err := plan.readOwnership(root, desired, shown, explicit)
+	owned, err := adapter.ReadOwnedSettings(file, plan.ownedBefore)
 	if err != nil {
 		return Plan{}, err
 	}
-	if plan.stateBefore.Exists {
-		plan.commands = make(map[string]string, len(state.ProviderIDs))
-		providers := field(root, "providers")
-		for _, id := range state.ProviderIDs {
-			command := field(field(providers, id), "key_cmd")
-			if command != nil && command.Kind == yaml.ScalarNode {
-				plan.commands[id] = command.Value
-			}
-		}
-	}
-	if desired == nil {
-		if err := restore(root, state); err != nil {
+	// A withdrawal that finds only the record of owned settings, as after a
+	// previous release withdrew Hermes, returns the slots that it records.
+	if desired != nil || plan.stateBefore.Exists {
+		if root, err = plan.prepareOwnership(root, desired, shown, explicit); err != nil {
 			return Plan{}, err
 		}
-		plan.Action = "remove"
-		plan.removeConfig = !state.FilePresent && len(root.Content) == 0
-	} else if err := plan.prepareDesired(root, *desired, state, before); err != nil {
+	}
+	if err := plan.prepareAuxiliary(root, desired, owned); err != nil {
 		return Plan{}, err
 	}
 	if plan.Action == "unchanged" {
@@ -205,6 +217,74 @@ func PrepareTransition(path string, desired *Desired, shown *Selection, explicit
 		plan.configAfter = plan.configBefore.Data
 	}
 	return plan, nil
+}
+
+// prepareOwnership prepares what the ownership state covers, the model
+// selection and the provider entries, and returns the configuration on which
+// the auxiliary slots are decided: the projected one, or the file as it was
+// read when the file already shows AIGW's selection and entries, so that only
+// the slots may change it.
+func (plan *Plan) prepareOwnership(root *yaml.Node, desired *Desired, shown *Selection, explicit bool) (*yaml.Node, error) {
+	state, before, err := plan.readOwnership(root, desired, shown, explicit)
+	if err != nil {
+		return nil, err
+	}
+	if plan.stateBefore.Exists {
+		plan.commands = make(map[string]string, len(state.ProviderIDs))
+		providers := field(root, "providers")
+		for _, id := range state.ProviderIDs {
+			command := field(field(providers, id), "key_cmd")
+			if command != nil && command.Kind == yaml.ScalarNode {
+				plan.commands[id] = command.Value
+			}
+		}
+	}
+	if desired == nil {
+		if err := restore(root, state); err != nil {
+			return nil, err
+		}
+		plan.Action = "remove"
+		plan.removeConfig = !state.FilePresent
+		return root, nil
+	}
+	if err := plan.prepareDesired(root, *desired, state, before); err != nil {
+		return nil, err
+	}
+	if plan.Action == "unchanged" || plan.keepConfig {
+		return parse(plan.configBefore.Data)
+	}
+	return root, nil
+}
+
+// prepareAuxiliary decides Hermes' auxiliary slots in root for desired, nil
+// for a withdrawal, against owned, the record of owned settings, and plans
+// that record. A plan that changes only the record keeps Hermes' file.
+func (plan *Plan) prepareAuxiliary(root *yaml.Node, desired *Desired, owned adapter.OwnedSettings) error {
+	outcome, err := projectAuxiliary(root, desired, owned)
+	if err != nil {
+		return adapter.UnreadableRecord(adapter.OwnedSettingsPath(plan.path), err)
+	}
+	plan.auxiliary = outcome.status
+	plan.owned = adapter.PlanOwnedSettings(plan.ownedBefore, outcome.keys)
+	if plan.owned == adapter.SettingsRecordWritten {
+		plan.ownedAfter = adapter.EncodeOwnedSettings(outcome.keys)
+	}
+	// AIGW's file goes only when it created the file and nothing remains in
+	// it once its settings and slots are back.
+	plan.removeConfig = plan.removeConfig && len(root.Content) == 0
+	if !outcome.changed && plan.owned == adapter.SettingsRecordUnchanged {
+		return nil
+	}
+	if plan.Action == "unchanged" {
+		plan.Action, plan.keepConfig = "write", true
+		if desired == nil {
+			plan.Action = "remove"
+		}
+	}
+	if outcome.changed {
+		plan.slotsOnly, plan.keepConfig = plan.keepConfig, false
+	}
+	return nil
 }
 
 func (plan *Plan) prepareDesired(root *yaml.Node, desired Desired, state ownership, before []byte) error {
@@ -358,49 +438,4 @@ func fileOf(path string, kept bool) (string, error) {
 		return "", &adapter.TargetError{Path: path, Desired: kept, Err: err}
 	}
 	return file, nil
-}
-
-// Apply commits the prepared projection while protecting newer edits.
-func (plan *Plan) Apply() (Receipt, error) {
-	if plan.Action == "unchanged" {
-		return Receipt{}, nil
-	}
-	receipt := Receipt{path: plan.path, configBefore: plan.configBefore, stateBefore: plan.stateBefore, changed: true}
-	var err error
-	if plan.removeConfig {
-		receipt.configAfter, err = platform.RemoveFileIfUnchanged(plan.path, plan.configBefore)
-	} else {
-		receipt.configAfter, err = platform.WriteFileAtomicIfUnchanged(plan.path, plan.configBefore, plan.configAfter, 0o600)
-	}
-	if err != nil {
-		return Receipt{}, err
-	}
-	if plan.Action == "remove" {
-		receipt.stateAfter, err = platform.RemoveFileIfUnchanged(plan.path+adapter.StateSuffix, plan.stateBefore)
-	} else {
-		receipt.stateAfter, err = platform.WriteFileAtomicIfUnchanged(plan.path+adapter.StateSuffix, plan.stateBefore, plan.stateAfter, 0o600)
-	}
-	if err != nil {
-		return Receipt{}, platform.FailedWrite(err, platform.Restoration{platform.Restore(plan.path, plan.configBefore, receipt.configAfter)})
-	}
-	return receipt, nil
-}
-
-// Rollback restores only the receipt's unchanged postimages.
-func (receipt Receipt) Rollback() error {
-	return receipt.Restore().Err()
-}
-
-// Restore rolls the projection back as Rollback does and reports each file
-// that it restored. It retains the ownership state when restoring the
-// configuration is unsafe.
-func (receipt Receipt) Restore() platform.Restoration {
-	if !receipt.changed {
-		return nil
-	}
-	config := platform.Restore(receipt.path, receipt.configBefore, receipt.configAfter)
-	if config.Err != nil {
-		return platform.Restoration{config}
-	}
-	return platform.Restoration{config, platform.Restore(receipt.path+adapter.StateSuffix, receipt.stateBefore, receipt.stateAfter)}
 }

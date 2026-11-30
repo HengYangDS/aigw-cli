@@ -1,9 +1,11 @@
 package cli_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 
 	"aigw-cli/internal/adapter/claudedesktop"
@@ -86,18 +88,24 @@ func TestHermesOutsideEditRecoveryDoesNotLoop(t *testing.T) {
 	})
 	afterRecovery(t, app, output, hermes.ID, target, projected)
 
-	hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-5", nil)
+	// The chosen family's auxiliary model is another one: the check passes,
+	// names the slots that still hold the earlier one until synchronization,
+	// and changes no file; synchronization moves the slots.
+	chosen := hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-5", nil)
 	output.Reset()
 	err := cli.Execute(app, []string{"check", hermes.ID, "--depth", "local", "--json"})
 	var checked struct {
 		Followed followedModels `json:"followed_selections"`
 	}
-	if decodeErr := json.Unmarshal(output.Bytes(), &checked); err != nil || decodeErr != nil || checked.Followed[hermes.ID] != "dmxapi/claude-opus-5-5" {
+	if decodeErr := json.Unmarshal(output.Bytes(), &checked); err != nil || decodeErr != nil || checked.Followed[hermes.ID] != "dmxapi/claude-opus-5-5" ||
+		!strings.Contains(output.String(), "still holds an earlier value until `aigw sync`") {
 		t.Fatalf("a model chosen in Hermes: check follows %v, %v (command error %v)\n%s", checked.Followed, decodeErr, err, output)
 	}
-	if err := cli.Execute(app, []string{"sync", "--json"}); err != nil {
-		t.Fatalf("sync of a model chosen in Hermes: %v\n%s", err, output)
+	if !bytes.Equal(readFile(t, target), chosen) {
+		t.Fatal("the check changed Hermes' file")
 	}
+	syncAndCheckPass(t, app, output, hermes.ID)
+	requireHermesChoiceKept(t, target, chosen, hermesSlot{Provider: "aigw-dmxapi-anthropic", Model: "claude-haiku-5-5"})
 }
 
 // Claude Desktop's refusal names each changed setting, and that step, not

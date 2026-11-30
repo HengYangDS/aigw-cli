@@ -106,6 +106,10 @@ Alternatives:
 The declaration must name another declared family. Naming the family itself, or an undeclared family, is refused
 when the configuration is loaded, so a typing error cannot silently fall back to the main model.
 
+Only a client whose specification takes an auxiliary model, Claude Code and Hermes, carries one in its resolved
+selection. The selection decides whether a client's route changed, so a change of the auxiliary family is a route
+change for those two clients alone, and Codex and Claude Desktop do not rewrite their files for it.
+
 ### D2: Claude Code receives `ANTHROPIC_DEFAULT_HAIKU_MODEL` and nothing else
 
 The variable is the documented owner of background functionality, and measurement IB shows that it takes effect.
@@ -169,6 +173,15 @@ model (`provider/model`) or absent, with `auxiliary_detail` saying why: no auxil
 model of it on the provider and protocol, a user-chosen slot, or the compression window. The text output says the
 same in one line per client.
 
+A setting of AIGW's that still holds an earlier value, such as a slot after a model chosen in Hermes, is pending:
+`auxiliary_detail` names it until `aigw sync` replaces it, and it does not make the client unready. Capability
+`client-chosen-model` requires that no command fail because a model was chosen in a client, and a slot that trails
+the selection still names a listed model through AIGW's own entry. Claude Code's variable follows the same rule.
+
+A selection preview reports the model that the new selection resolves, before any file is read. Which slots hold a
+user's value, and whether the compression window withholds a slot, is known only from the client's files, so
+`aigw status` and `aigw check` report it and a preview does not.
+
 ## Risks / Trade-offs
 
 - **[A fast model's real window is lower than its declared window]** Hermes would send too much to compression.
@@ -180,6 +193,13 @@ same in one line per client.
   to resolve its three slots.
 - **[Hermes's picker writes `custom:aigw-…`]** That is a user choice under D4, and AIGW follows it.
 - **[Cost moves to another model's quota]** Deliberate; the owner asked for it.
+- **[The previous release withdraws Hermes after a rollback]** It removes its `aigw-*` provider entries but does
+  not know the slots, which then name an entry that is gone. Mitigation: the newer release, once active again, finds
+  the slots its own when Hermes is enabled and synchronizes, and withdraws them when it disables Hermes; a person who
+  leaves Hermes disabled across the return enables and disables it once with the newer release.
+- **[Hermes follows a choice made in its picker]** Recording that choice moves the selection but not the slots,
+  which keep the earlier family's auxiliary model until `aigw sync` moves them; that synchronization changes nothing
+  else in the file. Meanwhile Hermes runs those tasks on a listed model through AIGW's own entry.
 
 ## Migration Plan
 

@@ -587,14 +587,17 @@ protocols = { chat = [] }
 [[families]]
 id = 'claude-fable-5-2'
 label = 'Claude Fable 5.2'
+auxiliary = 'claude-haiku-5-5'
 
 [[families]]
 id = 'claude-opus-5-5'
 label = 'Claude Opus 5.5'
+auxiliary = 'claude-haiku-5-5'
 
 [[families]]
 id = 'claude-sonnet-5-5'
 label = 'Claude Sonnet 5.5'
+auxiliary = 'claude-haiku-5-5'
 
 [[families]]
 id = 'claude-haiku-5-5'
@@ -603,14 +606,17 @@ label = 'Claude Haiku 5.5'
 [[families]]
 id = 'gpt-6.2-astra'
 label = 'GPT-6.2 Astra'
+auxiliary = 'gpt-6-luna'
 
 [[families]]
 id = 'gpt-6.2-sol'
 label = 'GPT-6.2 Sol'
+auxiliary = 'gpt-6-luna'
 
 [[families]]
 id = 'gpt-6.1-terra'
 label = 'GPT-6.1 Terra'
+auxiliary = 'gpt-6-luna'
 
 [[families]]
 id = 'gpt-6-luna'
@@ -635,10 +641,12 @@ label = 'ERNIE 5.1'
 [[families]]
 id = 'gemini-4-argon'
 label = 'Gemini 4 Argon'
+auxiliary = 'gemini-4-hydrogen'
 
 [[families]]
 id = 'gemini-4-carbon'
 label = 'Gemini 4 Carbon'
+auxiliary = 'gemini-4-hydrogen'
 
 [[families]]
 id = 'gemini-4-hydrogen'
@@ -647,6 +655,7 @@ label = 'Gemini 4 Hydrogen'
 [[families]]
 id = 'gemini-4-neon'
 label = 'Gemini 4 Neon'
+auxiliary = 'gemini-4-hydrogen'
 
 [[families]]
 id = 'glm-5.3'

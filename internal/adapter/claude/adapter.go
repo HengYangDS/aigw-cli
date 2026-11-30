@@ -25,7 +25,7 @@ func New() adapter.Adapter { return claudeAdapter{} }
 func (claudeAdapter) Spec() domain.ClientSpec {
 	return domain.ClientSpec{
 		ID: ID, Label: "Claude", EndpointProtocols: []domain.EndpointProtocol{domain.ProtocolAnthropic},
-		ProductName: "Claude Code", ModelDiscoveryOptional: true,
+		ProductName: "Claude Code", ModelDiscoveryOptional: true, AuxiliaryModel: true,
 		Extension: domain.ClientExtension{ID: "anthropic.claude-code", Program: "resources/native-binary/claude"},
 	}
 }
@@ -116,7 +116,10 @@ func (claudeAdapter) Inspect(_ context.Context, deps adapter.Dependencies, cfg d
 	if err != nil {
 		return unsynchronized("Claude settings are not synchronized with the selected model", settings, deps.Host.Home, runtime)
 	}
-	return adapter.Status{Ready: true, NativeModelOverride: inspection.NativeModelOverride, NativeModel: inspection.NativeModel}
+	return adapter.Status{
+		Ready: true, NativeModelOverride: inspection.NativeModelOverride, NativeModel: inspection.NativeModel,
+		Auxiliary: inspection.Auxiliary,
+	}
 }
 
 // AdoptSelection adopts nothing: Claude Code has no native selection that AIGW

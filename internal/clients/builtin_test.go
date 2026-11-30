@@ -56,7 +56,7 @@ func TestBuiltInAdmissionIsTheProductClientContract(t *testing.T) {
 	want := []domain.ClientSpec{
 		{
 			ID: claude.ID, Label: "Claude", EndpointProtocols: []domain.EndpointProtocol{anthropic},
-			ProductName: "Claude Code", ModelDiscoveryOptional: true,
+			ProductName: "Claude Code", ModelDiscoveryOptional: true, AuxiliaryModel: true,
 			Extension: domain.ClientExtension{ID: "anthropic.claude-code", Program: "resources/native-binary/claude"},
 		},
 		{
@@ -74,7 +74,7 @@ func TestBuiltInAdmissionIsTheProductClientContract(t *testing.T) {
 			},
 		},
 		{
-			ID: hermes.ID, Label: "Hermes", SessionsKeepModel: true, OptionalTarget: "config.yaml", ContextWindow: true,
+			ID: hermes.ID, Label: "Hermes", SessionsKeepModel: true, OptionalTarget: "config.yaml", ContextWindow: true, AuxiliaryModel: true,
 			EndpointProtocols: []domain.EndpointProtocol{responses, anthropic, domain.ProtocolChat},
 		},
 	}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -316,9 +317,7 @@ func TestHermesSyncAdoptsNativeModelChoice(t *testing.T) {
 	if provider, model := hermesProjectedSelection(t, target); provider != "aigw-dmxapi-anthropic" || model != "claude-opus-5-5" {
 		t.Fatalf("sync replaced the native choice: %s %s", provider, model)
 	}
-	if !bytes.Equal(readFile(t, target), drifted) {
-		t.Fatal("adoption rewrote the native Hermes configuration")
-	}
+	requireHermesChoiceKept(t, target, drifted, hermesSlot{Provider: "aigw-dmxapi-anthropic", Model: "claude-haiku-5-5"})
 	output.Reset()
 	if err := cli.Execute(app, []string{"sync", "--dry-run", "--json"}); err != nil {
 		t.Fatalf("second sync: %v\n%s", err, output)
@@ -349,9 +348,10 @@ func TestHermesSyncAdoptsNativeModelChoice(t *testing.T) {
 // A choice whose provider has no Token is recorded by the first
 // synchronization: the stored selection and AIGW's record of Hermes' file
 // move to it, and the file is left. The synchronization after the Token
-// returns follows nothing more, and the next finds nothing to do; Hermes'
-// file keeps its bytes throughout. Holds the cell chosen/other of the lane's
-// state table.
+// returns follows nothing more and moves only the auxiliary slots to the
+// chosen family's auxiliary model, and the next finds nothing to do; Hermes'
+// own choice keeps its value throughout. Holds the cell chosen/other of the
+// lane's state table.
 func TestHermesSyncRecordsAChoiceWithoutItsToken(t *testing.T) {
 	t.Parallel()
 	app, output, httpClient, target := shippedHermesAppWith(t, true)
@@ -387,8 +387,11 @@ func TestHermesSyncRecordsAChoiceWithoutItsToken(t *testing.T) {
 		if err != nil || cfg.SelectedModel(hermes.ID) != wantSelected {
 			t.Fatalf("%s Hermes binding = %#v, %v", step, cfg.Clients[hermes.ID], err)
 		}
-		if !bytes.Equal(readFile(t, target), drifted) {
-			t.Fatalf("%s sync rewrote Hermes' own selection", step)
+		if step == "token-missing" && !bytes.Equal(readFile(t, target), drifted) {
+			t.Fatalf("%s sync rewrote Hermes' file", step)
+		}
+		if step != "token-missing" {
+			requireHermesChoiceKept(t, target, drifted, hermesSlot{Provider: "aigw-ucloud-anthropic", Model: "claude-haiku-5-5"})
 		}
 		// A missing Token defers Hermes' file, not AIGW's record of it: the
 		// choice is never saved without the record.
@@ -464,5 +467,43 @@ func TestHermesExplicitSelectionOverridesNativeModelChoice(t *testing.T) {
 	}
 	if provider, model := hermesProjectedSelection(t, target); provider != "aigw-ucloud-responses" || model != "gpt-6.2-sol" {
 		t.Fatalf("Hermes did not receive the explicitly selected model: %s %s", provider, model)
+	}
+}
+
+// hermesSlot is the provider and model of one of Hermes' auxiliary slots.
+type hermesSlot struct {
+	Provider string `yaml:"provider"`
+	Model    string `yaml:"model"`
+}
+
+// requireHermesChoiceKept requires that Hermes' file at target holds what
+// before held, apart from the auxiliary slots, and that every slot that AIGW
+// owns names want: a synchronization that follows Hermes' own choice moves
+// only the slots to the chosen family's auxiliary model.
+func requireHermesChoiceKept(t *testing.T, target string, before []byte, want hermesSlot) {
+	t.Helper()
+	decode := func(data []byte) (map[string]any, map[string]hermesSlot) {
+		var document map[string]any
+		var slots struct {
+			Auxiliary map[string]hermesSlot `yaml:"auxiliary"`
+		}
+		if err := yaml.Unmarshal(data, &document); err != nil {
+			t.Fatal(err)
+		}
+		if err := yaml.Unmarshal(data, &slots); err != nil {
+			t.Fatal(err)
+		}
+		delete(document, "auxiliary")
+		return document, slots.Auxiliary
+	}
+	wantDocument, _ := decode(before)
+	gotDocument, slots := decode(readFile(t, target))
+	if !reflect.DeepEqual(gotDocument, wantDocument) {
+		t.Fatal("synchronization changed Hermes' file beyond its auxiliary slots")
+	}
+	for _, task := range []string{"approval", "title_generation", "compression"} {
+		if slots[task] != want {
+			t.Fatalf("Hermes' %s slot = %+v, want %+v", task, slots[task], want)
+		}
 	}
 }

@@ -100,3 +100,17 @@ func TestMergeTeamFileKeepsAFamilyThatARemainingFamilyNames(t *testing.T) {
 		t.Fatalf("pruned families %v, want only unused", report.PrunedFamilies)
 	}
 }
+
+// A client that AIGW gives no auxiliary model carries none, so a change of the
+// auxiliary family is no change of its route.
+func TestOnlyAClientThatTakesAnAuxiliaryModelCarriesOne(t *testing.T) {
+	cfg := auxiliaryConfig(t, ProtocolAnthropic)
+	cfg.SetSelectedModel(ClientClaudeDesktop, NewModelRef("dmxapi", "claude-opus-5-5-cc"), ProtocolAnthropic)
+	runtime, err := cfg.ResolveRuntime(ClientClaudeDesktop, ModelRef{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.Auxiliary != (AuxiliaryModel{}) {
+		t.Fatalf("Claude Desktop's runtime carries the auxiliary model %+v", runtime.Auxiliary)
+	}
+}

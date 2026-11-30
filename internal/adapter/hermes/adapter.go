@@ -39,6 +39,7 @@ func (hermesAdapter) Spec() domain.ClientSpec {
 		SessionsKeepModel: true,
 		OptionalTarget:    "config.yaml",
 		ContextWindow:     true,
+		AuxiliaryModel:    true,
 	}
 }
 
@@ -82,6 +83,10 @@ func hermesDesired(deps adapter.Dependencies, cfg domain.Config, selected domain
 	}
 	connected := map[string]bool{selected.ProviderID: true}
 	desired := Desired{SelectedProvider: hermesProviderID(selected.ProviderID, selected.Protocol), SelectedModel: selected.UpstreamModel}
+	// The auxiliary model is listed by the selection's own provider entry.
+	if auxiliary := selected.Auxiliary; auxiliary.Present() {
+		desired.Auxiliary = Selection{Provider: hermesProviderID(auxiliary.Model.Provider(), selected.Protocol), Model: auxiliary.ID}
+	}
 	for _, item := range catalog {
 		// A provider whose Token AIGW cannot use, or whose Token the store
 		// cannot observe, is left out: its credential command would return no
@@ -376,12 +381,12 @@ func (hermesAdapter) Inspect(ctx context.Context, deps adapter.Dependencies, cfg
 	if err != nil {
 		return uninspectable(deps, err)
 	}
-	// A plan that keeps Hermes' file writes only AIGW's record of it: the
-	// file already shows the selection, as after a choice made in Hermes.
-	if plan.Action != "unchanged" && !plan.keepConfig {
-		return adapter.Status{Issue: "Hermes configuration differs from the selected model", RepairAction: "aigw sync"}
+	// A plan that keeps Hermes' file, or changes only slots that trail the
+	// selection as after a choice made in Hermes, leaves Hermes ready.
+	if plan.Action != "unchanged" && !plan.keepConfig && !plan.slotsOnly {
+		return adapter.Status{Issue: "Hermes configuration differs from the selected model", RepairAction: "aigw sync", Auxiliary: plan.Auxiliary()}
 	}
-	return adapter.Status{Ready: true}
+	return adapter.Status{Ready: true, Auxiliary: plan.Auxiliary()}
 }
 
 // uninspectable is the status of a Hermes file that inspection refused with

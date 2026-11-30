@@ -251,6 +251,7 @@ func TestStatusReportsModelTransport(t *testing.T) {
 				"detail":              json.RawMessage(`"The client is not installed or enabled"`),
 				"endpoint_configured": json.RawMessage(`true`),
 				"client_files_ready":  json.RawMessage(`false`),
+				"auxiliary_detail":    json.RawMessage(`"Codex takes no auxiliary model from AIGW"`),
 			}
 			if tc.transport != "" {
 				want["transport"] = json.RawMessage(tc.transport)

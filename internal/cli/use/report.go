@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"aigw-cli/internal/adapter"
 	"aigw-cli/internal/app"
 	clientactivation "aigw-cli/internal/app/activation"
 	"aigw-cli/internal/cli/invocation"
@@ -57,6 +58,8 @@ type document struct {
 	RetriesCleared   bool                          `json:"retries_cleared,omitempty"`
 	TokenMissing     bool                          `json:"token_missing,omitempty"`
 	TokenStored      bool                          `json:"token_stored,omitempty"`
+	AuxiliaryModel   string                        `json:"auxiliary_model,omitempty"`
+	AuxiliaryDetail  string                        `json:"auxiliary_detail,omitempty"`
 	ClientFiles      []invocation.ClientFile       `json:"client_files"`
 	OtherClients     []otherClientItem             `json:"other_clients,omitempty"`
 	ToolSearchOff    []toolSearchItem              `json:"tool_search_off,omitempty"`
@@ -194,6 +197,10 @@ func (o selectionOutcome) describe(runtime invocation.Context, dryRun bool) docu
 	if policy := current.RetryPolicy; policy != nil {
 		doc.Retries = &retriesItem{Request: policy.RequestMaxRetries, Stream: policy.StreamMaxRetries}
 	}
+	// The selection names the auxiliary model that it resolves; a slot that
+	// the user set is read from the client's files by status and check.
+	auxiliary := app.ReportAuxiliary(o.after.Admission(), client.ID, o.selected, adapter.AuxiliaryStatus{})
+	doc.AuxiliaryModel, doc.AuxiliaryDetail = auxiliary.Model, auxiliary.Detail
 	for _, plan := range o.preview.Plans() {
 		if plan.Client == client.ID || !plan.ChangesState || plan.RecordOnly() || slices.ContainsFunc(doc.OtherClients, func(item otherClientItem) bool { return item.Client == plan.Client }) {
 			continue
@@ -317,6 +324,7 @@ func (o selectionOutcome) rows(doc document) []terminal.Field {
 	rows := []terminal.Field{
 		{Label: "Client", Value: client.Label},
 		{Label: "Model", Value: doc.Model},
+		{Label: "Auxiliary model", Value: invocation.AuxiliaryLine(doc.AuxiliaryModel, doc.AuxiliaryDetail)},
 	}
 	switch {
 	case doc.StaysDisabled:

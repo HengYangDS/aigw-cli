@@ -19,6 +19,9 @@ type SettingsInspection struct {
 	// NativeModel is the model that the settings name in place of AIGW's,
 	// or "" when they name none.
 	NativeModel string
+	// Auxiliary names the settings of the auxiliary model that AIGW writes
+	// and those that the user set, which AIGW leaves.
+	Auxiliary adapter.AuxiliaryStatus
 }
 
 // ObservedCredentialExecutable reads the exact AIGW helper grammar without
@@ -107,8 +110,9 @@ func InspectSettings(path string, runtime domain.Runtime, executable string) (Se
 	if state.ManagedSHA256 != expectedHash {
 		return SettingsInspection{}, fmt.Errorf("Claude settings are not synchronized; run `aigw sync`")
 	}
+	auxiliary := auxiliarySlots(document, runtime, keys)
 	if managedSettingsHash(document) == expectedHash {
-		return SettingsInspection{}, nil
+		return SettingsInspection{Auxiliary: auxiliary}, nil
 	}
 	previous := maps.Clone(document)
 	if runtime.UpstreamModel == "" {
@@ -119,7 +123,7 @@ func InspectSettings(path string, runtime domain.Runtime, executable string) (Se
 	if managedSettingsHash(previous) == expectedHash {
 		var native string
 		_ = json.Unmarshal(document["model"], &native)
-		return SettingsInspection{NativeModelOverride: true, NativeModel: native}, nil
+		return SettingsInspection{NativeModelOverride: true, NativeModel: native, Auxiliary: auxiliary}, nil
 	}
 	return SettingsInspection{}, outsideEdit("Claude settings are not synchronized: managed connection changed outside AIGW")
 }

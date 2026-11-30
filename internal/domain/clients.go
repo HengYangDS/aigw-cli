@@ -90,6 +90,10 @@ type ClientSpec struct {
 	// Only such a client's runtime carries one, so a changed window is a
 	// change for no other client.
 	ContextWindow bool
+	// AuxiliaryModel marks a client that AIGW gives an auxiliary model for its
+	// auxiliary work. Only such a client's runtime carries one, so a changed
+	// auxiliary model is a change for no other client.
+	AuxiliaryModel bool
 	// Extension is the editor extension that ships the client's program, for
 	// a client that can declare an extensions directory; its zero value
 	// declares none.

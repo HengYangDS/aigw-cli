@@ -54,11 +54,11 @@
 
 ## 7. Documents and team file
 
-- [ ] 7.1 Document `auxiliary` in the team-file guide. Declare an auxiliary family in `manifests/team.toml` for each
+- [x] 7.1 Document `auxiliary` in the team-file guide. Declare an auxiliary family in `manifests/team.toml` for each
       family of a line that has a smaller qualified family: Claude to Haiku, GPT to Luna, Gemini to Hydrogen. The
       smallest family of each line declares none. Done when the team file loads, its export is byte-identical, and
       the guide passes the prose gate.
-- [ ] 7.2 Add the `Unreleased` entries of `CHANGELOG.md`: the field, the two clients' slots, the JSON fields, and the
+- [x] 7.2 Add the `Unreleased` entries of `CHANGELOG.md`: the field, the two clients' slots, the JSON fields, and the
       breaking note for a configuration that declares `auxiliary`. Done when the prose gate passes.
 
 ## 8. Local gates and review

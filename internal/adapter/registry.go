@@ -83,6 +83,31 @@ type Status struct {
 	Issue        string
 	RepairAction string
 	Checks       []Check
+	// Auxiliary is what the client's files say about the settings of its
+	// auxiliary model that AIGW leaves alone.
+	Auxiliary AuxiliaryStatus
+}
+
+// AuxiliaryStatus names the settings of a client's auxiliary model as its
+// files hold them: each slot that AIGW writes, each slot that the user set,
+// which AIGW leaves, and each slot that AIGW withholds, with the numbers that
+// decided it. Pending names each slot of AIGW's that still holds an earlier
+// value, such as after a model chosen in the client, which the next `aigw
+// sync` replaces; it trails the selection without making the client unready.
+type AuxiliaryStatus struct {
+	Written   []string
+	UserSlots []string
+	Withheld  []WithheldSlot
+	Pending   []string
+}
+
+// WithheldSlot is an auxiliary slot that AIGW does not write because the
+// auxiliary model's window is below the threshold that the slot needs, both
+// in tokens.
+type WithheldSlot struct {
+	Slot      string
+	Window    int
+	Threshold int
 }
 
 // NativeModelNote says, after product's name, that the client keeps a model

@@ -18,8 +18,9 @@ import (
 )
 
 // schemaVersion is the version of `aigw use`'s JSON document, at 5 since a
-// selection keeps the client's forwarding and reports no forwarding_cleared.
-const schemaVersion = 5
+// selection keeps the client's forwarding and reports no forwarding_cleared,
+// and at 6 since it names the client's auxiliary_model and auxiliary_detail.
+const schemaVersion = 6
 
 // options are the flags of `aigw use`.
 type options struct {

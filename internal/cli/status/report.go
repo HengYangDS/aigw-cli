@@ -47,6 +47,10 @@ type clientState struct {
 	FilesReady         bool                      `json:"client_files_ready"`
 	QualifiedModes     []string                  `json:"qualified_modes,omitempty"`
 	QualifiedPlatforms []string                  `json:"qualified_platforms,omitempty"`
+	// AuxiliaryModel is the client's auxiliary model as provider/model, and
+	// AuxiliaryDetail why it has none or which of its slots AIGW leaves.
+	AuxiliaryModel  string `json:"auxiliary_model,omitempty"`
+	AuxiliaryDetail string `json:"auxiliary_detail,omitempty"`
 }
 
 // clientStates reports each observed client with its model named
@@ -60,6 +64,7 @@ func clientStates(cfg domain.Config, observed map[string]app.ClientStatus) map[s
 			FilesDeferred: status.ProjectionDeferred, NativeModel: status.NativeModelOverride, ClientModel: status.NativeModel,
 			EndpointConfigured: status.EndpointConfigured, Transport: status.Transport,
 			FilesReady: status.ProjectionReady, QualifiedModes: status.QualifiedModes, QualifiedPlatforms: status.QualifiedPlatforms,
+			AuxiliaryModel: status.Auxiliary.Model, AuxiliaryDetail: status.Auxiliary.Detail,
 		}
 	}
 	return states
