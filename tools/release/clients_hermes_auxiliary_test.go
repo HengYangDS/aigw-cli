@@ -52,33 +52,38 @@ func (j *journeyFixture) requireHermesAuxiliaryRouting(executable string) {
 	}
 	ctx, cancel := context.WithTimeout(j.testing.Context(), 2*clientverification.ProtocolTimeout)
 	defer cancel()
-	version := strings.TrimSpace(string(j.runWith(executable, "--version")))
+	version, _, _ := strings.Cut(strings.TrimSpace(string(j.runWith(executable, "--version"))), "\n")
 	stdout, _, err := (process.Runner{}).RunCaptureStreams(ctx, process.Plan{Executable: executable, Args: []string{"doctor"}, Env: j.environment})
 	if ctx.Err() != nil {
 		j.testing.Fatalf("hermes doctor did not finish: %v", err)
 	}
 	report := string(stdout)
-	j.testing.Logf("Hermes %s diagnosed AIGW's auxiliary slots", version)
 	var routed string
 	for line := range strings.Lines(report) {
 		if _, after, found := strings.Cut(line, hermesAuxiliaryRouting); found {
 			routed = strings.TrimSpace(after)
 		}
 		if strings.Contains(line, "auxiliary.") && (strings.Contains(line, "does not resolve") || strings.Contains(line, "without credentials")) {
-			j.testing.Fatalf("Hermes %s does not resolve an auxiliary slot: %s", version, strings.TrimSpace(line))
+			j.testing.Fatalf("%s does not resolve an auxiliary slot: %s", version, strings.TrimSpace(line))
 		}
 	}
+	j.testing.Logf("%s routes its auxiliary tasks as %q", version, routed)
 	routes := strings.Split(routed, ", ")
+	checked := 0
 	for task, slot := range j.hermesAuxiliarySlots() {
 		if !strings.HasPrefix(slot.Provider, "aigw-") {
 			continue
 		}
+		checked++
 		endpoint, err := url.Parse(file.Providers[slot.Provider].BaseURL)
 		if err != nil || endpoint.Hostname() == "" {
 			j.testing.Fatalf("Hermes's entry %s has no base URL: %v", slot.Provider, err)
 		}
 		if want := task + "→custom@" + endpoint.Hostname(); !slices.Contains(routes, want) {
-			j.testing.Fatalf("Hermes %s routes its auxiliary tasks as %q, want %s", version, routed, want)
+			j.testing.Fatalf("%s routes its auxiliary tasks as %q, want %s", version, routed, want)
 		}
+	}
+	if checked == 0 {
+		j.testing.Fatalf("AIGW wrote no auxiliary slot of Hermes for %s", selected.Auxiliary.ID)
 	}
 }

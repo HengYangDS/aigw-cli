@@ -135,7 +135,9 @@ func (j *journeyFixture) runClaudeTurn(executable, workspace string, completions
 	defer cancel()
 	command := exec.CommandContext(ctx, executable, "Reply with ok.")
 	command.Dir = workspace
-	command.Env = environmentWith(j.environment, map[string]string{"DISABLE_AUTOUPDATER": "1", "TERM": "xterm-256color"})
+	// environmentWith would drop the journey's Token, which AIGW's credential
+	// helper reads from the environment.
+	command.Env = append(environmentWithout(j.environment, "DISABLE_AUTOUPDATER", "TERM"), "DISABLE_AUTOUPDATER=1", "TERM=xterm-256color")
 	terminal, err := pty.StartWithSize(command, &pty.Winsize{Rows: 40, Cols: 120})
 	if err != nil {
 		j.testing.Fatal(err)
