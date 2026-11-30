@@ -463,7 +463,7 @@ func TestSettingsRejectsMalformedOwnedStateForUpdateAndDisable(t *testing.T) {
 }
 
 func TestSettingsStateValidationAndHelperBranches(t *testing.T) {
-	valid := settingsState{Version: 1, WriterID: "aigw-cli", ManagedSHA256: "digest", Original: originalSettings{Environment: map[string]optionalValue{}}}
+	valid := settingsState{Version: 1, WriterID: "aigw-cli", ManagedSHA256: "digest", Original: originalSettings{Environment: map[string]adapter.OptionalValue{}}}
 	data, err := adapter.EncodeJSON(valid)
 	if err != nil {
 		t.Fatal(err)

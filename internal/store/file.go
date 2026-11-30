@@ -58,8 +58,9 @@ type modelDocument struct {
 }
 
 type familyDocument struct {
-	ID    string `toml:"id"`
-	Label string `toml:"label"`
+	ID        string `toml:"id"`
+	Label     string `toml:"label"`
+	Auxiliary string `toml:"auxiliary,omitempty"`
 }
 
 type recommendationDocument struct {
@@ -203,7 +204,7 @@ func (d document) config(admission domain.Admission) (domain.Config, error) {
 		}
 	}
 	for _, family := range d.Families {
-		if err := cfg.AppendFamily(family.ID, domain.Family{Label: family.Label}); err != nil {
+		if err := cfg.AppendFamily(family.ID, domain.Family{Label: family.Label, Auxiliary: family.Auxiliary}); err != nil {
 			return domain.Config{}, domain.NewEntryError("family `"+family.ID+"`", err)
 		}
 	}
@@ -285,7 +286,8 @@ func newDocument(cfg domain.Config) document {
 		described.Providers = append(described.Providers, entry)
 	}
 	for _, id := range cfg.FamilyIDs() {
-		described.Families = append(described.Families, familyDocument{ID: id, Label: cfg.Families[id].Label})
+		family := cfg.Families[id]
+		described.Families = append(described.Families, familyDocument{ID: id, Label: family.Label, Auxiliary: family.Auxiliary})
 	}
 	if len(cfg.Recommendations) > 0 {
 		described.Recommendations = make(map[string]recommendationDocument, len(cfg.Recommendations))

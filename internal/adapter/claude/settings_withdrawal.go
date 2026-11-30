@@ -4,14 +4,16 @@ import (
 	"encoding/json"
 
 	"aigw-cli/internal/adapter"
+	"aigw-cli/internal/domain"
 )
 
 // withdrawal plans the removal of AIGW's settings from document, restoring
-// the values that the first record holds and the map that the record of owned
-// keys holds. Without the first record nothing is AIGW's to remove, unless
-// AIGW's credential helper is still there, which it refuses; the record of
-// owned keys still says what the map held before AIGW wrote it, including
-// when a previous release withdrew the client after a rollback.
+// the values that the first record holds and the settings that the record of
+// owned settings holds. Without the first record nothing is AIGW's to remove,
+// unless AIGW's credential helper is still there, which it refuses; the record
+// of owned settings still says what each of its settings held before AIGW
+// wrote it, including when a previous release withdrew the client after a
+// rollback.
 func (change settingsChange) withdrawal(document settingsDocument, previousModel string) (settingsChange, error) {
 	var original originalSettings
 	if change.stateBefore.Exists {
@@ -26,58 +28,35 @@ func (change settingsChange) withdrawal(document settingsDocument, previousModel
 	} else if err := refuseUnrecordedWithdrawal(change.path, document); err != nil {
 		return settingsChange{}, err
 	}
-	// The first record's values go back first, and the record of owned keys
-	// then decides the map against the settings as the user has them.
+	// The first record's values go back first, and the record of owned
+	// settings then decides each of its settings against the settings as the
+	// user has them, with no value to write.
 	restoreOriginalSettings(document, original)
-	change, err := change.ownedKeysForWithdrawal(document)
+	change, err := change.planOwnedSettings(document, domain.Runtime{})
 	if err != nil {
 		return settingsChange{}, err
 	}
-	change.plan = SettingsPlan{Action: SettingsActionRestore, Target: change.path, ownedKeys: change.planKeys != keysUnchanged}
+	change.plan = SettingsPlan{Action: SettingsActionRestore, Target: change.path, ownedKeys: change.planKeys != adapter.SettingsRecordUnchanged}
 	if !change.stateBefore.Exists {
-		if change.planKeys == keysUnchanged {
+		if change.planKeys == adapter.SettingsRecordUnchanged {
 			change.plan = SettingsPlan{Action: SettingsActionAlreadyRestored, Target: change.path}
 			return change, nil
 		}
-		// Only the map that a previous release left behind is AIGW's to take
-		// back, and its entry alone says what to restore.
+		// Only the settings that a previous release left behind are AIGW's to
+		// take back, and their entries alone say what to restore.
 		change.settingsData, _ = adapter.EncodeJSON(document)
 		return change, nil
 	}
 	// The first record owns whether the file existed before AIGW. Settings
 	// that AIGW created and that hold nothing once its values are back are
-	// removed. The record of owned keys is as ownedKeysForWithdrawal planned
-	// it: removed with the map's entry, or kept with an entry that this
-	// release does not know, which is never dropped.
+	// removed. The record of owned settings is as planOwnedSettings planned
+	// it: removed with its last entry, or kept with an entry that this release
+	// does not know, which is never dropped.
 	if !original.FileExisted && len(document) == 0 {
 		change.removeSettings = true
 		return change, nil
 	}
 	change.settingsData, _ = adapter.EncodeJSON(document)
-	return change, nil
-}
-
-// ownedKeysForWithdrawal follows the design's table with no map to write: the
-// key returns to what the entry recorded and the entry goes; an entry that
-// this program does not know stays, so the record is removed only when no
-// entry remains. The map is decided again after the other restored values,
-// because a recorded map that equals one of them, such as an absent value, is
-// AIGW's own map as much as one that carries its digest.
-func (change settingsChange) ownedKeysForWithdrawal(document settingsDocument) (settingsChange, error) {
-	record, err := readOwnedKeys(change.path, change.keysBefore)
-	if err != nil {
-		return settingsChange{}, err
-	}
-	action, err := decideOwnedKey(document[ownedKeyModelOverrides], nil, record.Keys[ownedKeyModelOverrides])
-	if err != nil {
-		return settingsChange{}, err
-	}
-	projectedOwnedKey(ownedKeyModelOverrides, document, action, nil, record.Keys[ownedKeyModelOverrides])
-	delete(record.Keys, ownedKeyModelOverrides)
-	change.planKeys = ownedKeysForWrite(change.keysBefore, normalizedRecord(record.Keys))
-	if change.planKeys == keysWritten {
-		change.keysData = ownedKeysData(normalizedRecord(record.Keys))
-	}
 	return change, nil
 }
 

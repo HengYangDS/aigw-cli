@@ -33,7 +33,7 @@ func readFileBytes(t *testing.T, path string) []byte {
 // nil when the file is absent.
 func readOwnedKeysFile(t *testing.T, path string) map[string]json.RawMessage {
 	t.Helper()
-	data := readFileBytes(t, ownedKeysPath(path))
+	data := readFileBytes(t, adapter.OwnedSettingsPath(path))
 	if data == nil {
 		return nil
 	}
@@ -58,7 +58,7 @@ func sameDocument(left, right settingsDocument) bool {
 		return false
 	}
 	for key, value := range left {
-		if !sameJSON(value, right[key]) {
+		if !adapter.SameJSON(value, right[key]) {
 			return false
 		}
 	}
@@ -131,13 +131,13 @@ func TestOwnedSettingsKeysFollowTheDesignTable(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			path := test.seed(t)
-			settingsBefore, keysBefore := readFileBytes(t, path), readFileBytes(t, ownedKeysPath(path))
+			settingsBefore, keysBefore := readFileBytes(t, path), readFileBytes(t, adapter.OwnedSettingsPath(path))
 			_, err := ReconcileSettings(path, false, test.runtime(), testExecutable(), test.runtime().UpstreamModel)
 			if test.refuse {
 				if err == nil || !strings.Contains(err.Error(), "managed Claude settings changed") {
 					t.Fatalf("row five: error = %v, want the managed-drift refusal", err)
 				}
-				if !bytes.Equal(readFileBytes(t, path), settingsBefore) || !bytes.Equal(readFileBytes(t, ownedKeysPath(path)), keysBefore) {
+				if !bytes.Equal(readFileBytes(t, path), settingsBefore) || !bytes.Equal(readFileBytes(t, adapter.OwnedSettingsPath(path)), keysBefore) {
 					t.Fatal("row five: the refusal wrote a file")
 				}
 				return
@@ -171,7 +171,7 @@ func (test designTableCase) seed(t *testing.T) string {
 		written := adapter.RawJSON(map[string]string{"claude-opus-4-8": "aigw-opus"})
 		record := `{"version":1,"writer_id":"aigw-cli","keys":{"modelOverrides":` +
 			strings.Replace(test.entry, "%s", canonicalDigest(t, written), 1) + `}}`
-		if err := os.WriteFile(ownedKeysPath(path), []byte(record), 0o600); err != nil {
+		if err := os.WriteFile(adapter.OwnedSettingsPath(path), []byte(record), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -195,12 +195,12 @@ func (test designTableCase) requireProjected(t *testing.T, path string) {
 	if owned {
 		requireOwnedMapDigest(t, path)
 	}
-	settings, keys := readFileBytes(t, path), readFileBytes(t, ownedKeysPath(path))
+	settings, keys := readFileBytes(t, path), readFileBytes(t, adapter.OwnedSettingsPath(path))
 	plan, err := PlanSettings(path, false, test.runtime(), testExecutable(), test.runtime().UpstreamModel)
 	if err != nil || plan.Action != SettingsActionAlreadyConverged {
 		t.Fatalf("row %s: the projection again plans %q, %v; want already converged", test.row, plan.Action, err)
 	}
-	if !bytes.Equal(readFileBytes(t, path), settings) || !bytes.Equal(readFileBytes(t, ownedKeysPath(path)), keys) {
+	if !bytes.Equal(readFileBytes(t, path), settings) || !bytes.Equal(readFileBytes(t, adapter.OwnedSettingsPath(path)), keys) {
 		t.Fatal("the projection again rewrote a file")
 	}
 }
@@ -221,7 +221,7 @@ func TestOwnedSettingsKeysReplaceTheMapOfAnEarlierSelection(t *testing.T) {
 	if _, err := ReconcileSettings(path, false, earlier, testExecutable(), ""); err != nil {
 		t.Fatal(err)
 	}
-	if original := recordedOriginal(t, path); !original.Present || !sameJSON(original.Value, usersMap) {
+	if original := recordedOriginal(t, path); !original.Present || !adapter.SameJSON(original.Value, usersMap) {
 		t.Fatalf("the first projection recorded the original %s, want the user's map %s", original.Value, usersMap)
 	}
 	if _, err := ReconcileSettings(path, false, changed, testExecutable(), earlier.UpstreamModel); err != nil {
@@ -231,20 +231,20 @@ func TestOwnedSettingsKeysReplaceTheMapOfAnEarlierSelection(t *testing.T) {
 		t.Fatalf("row three: modelOverrides = %v (present %t), want the changed selection's %v", got, present, modelOverrides(changed))
 	}
 	requireOwnedMapDigest(t, path)
-	if original := recordedOriginal(t, path); !original.Present || !sameJSON(original.Value, usersMap) {
+	if original := recordedOriginal(t, path); !original.Present || !adapter.SameJSON(original.Value, usersMap) {
 		t.Fatalf("row three: the entry's original became %s, want the user's map %s unchanged", original.Value, usersMap)
 	}
 }
 
 // recordedOriginal reads what the record's entry for modelOverrides says the
 // settings held before AIGW wrote the map.
-func recordedOriginal(t *testing.T, path string) optionalValue {
+func recordedOriginal(t *testing.T, path string) adapter.OptionalValue {
 	t.Helper()
 	entry, present := readOwnedKeysFile(t, path)["modelOverrides"]
 	if !present {
 		t.Fatal("no entry for modelOverrides after a projection with a map")
 	}
-	recorded, err := decodeOwnedKeyEntry(entry)
+	recorded, err := adapter.DecodeOwnedSetting(entry)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +262,7 @@ func TestCopyProjectionCarriesTheRecordOfOwnedKeys(t *testing.T) {
 	if err := CopyProjection(source, target); err != nil {
 		t.Fatal(err)
 	}
-	for _, suffix := range []string{"", adapter.StateSuffix, ownedKeysSuffix} {
+	for _, suffix := range []string{"", adapter.StateSuffix, adapter.OwnedSettingsSuffix} {
 		want, err := os.ReadFile(source + suffix)
 		if err != nil {
 			t.Fatal(err)
@@ -280,7 +280,7 @@ func TestOwnedSettingsKeysKeepAnUnknownEntry(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	stranger := `{"original":{"present":false},"written_sha256":"feed","later":{"field":1}}`
 	record := "{\n  \"version\": 1,\n  \"writer_id\": \"aigw-cli\",\n  \"keys\": {\n    \"modelContextLimits\": " + stranger + "\n  }\n}\n"
-	if err := os.WriteFile(ownedKeysPath(path), []byte(record), 0o600); err != nil {
+	if err := os.WriteFile(adapter.OwnedSettingsPath(path), []byte(record), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(path, []byte(`{"theme":"dark","modelContextLimits":{"some":"value"}}`), 0o600); err != nil {
@@ -290,7 +290,7 @@ func TestOwnedSettingsKeysKeepAnUnknownEntry(t *testing.T) {
 		if _, err := ReconcileSettings(path, false, runtime, testExecutable(), ""); err != nil {
 			t.Fatal(err)
 		}
-		if got := readSettingsFile(t, path)["modelContextLimits"]; !sameJSON(got, json.RawMessage(`{"some":"value"}`)) {
+		if got := readSettingsFile(t, path)["modelContextLimits"]; !adapter.SameJSON(got, json.RawMessage(`{"some":"value"}`)) {
 			t.Fatalf("an entry this program does not know changed its key: %s", got)
 		}
 		var want, got any
@@ -301,13 +301,13 @@ func TestOwnedSettingsKeysKeepAnUnknownEntry(t *testing.T) {
 			t.Fatal(err)
 		}
 		if !reflect.DeepEqual(got, want) {
-			t.Fatalf("the record rewrote an entry that this program does not know: %s", readFileBytes(t, ownedKeysPath(path)))
+			t.Fatalf("the record rewrote an entry that this program does not know: %s", readFileBytes(t, adapter.OwnedSettingsPath(path)))
 		}
 	}
 	if _, err := ReconcileSettings(path, true, domain.Runtime{}, "", ""); err != nil {
 		t.Fatal(err)
 	}
-	if got := readSettingsFile(t, path)["modelContextLimits"]; !sameJSON(got, json.RawMessage(`{"some":"value"}`)) {
+	if got := readSettingsFile(t, path)["modelContextLimits"]; !adapter.SameJSON(got, json.RawMessage(`{"some":"value"}`)) {
 		t.Fatalf("the withdrawal changed the key of an entry it does not know: %s", got)
 	}
 	if _, kept := readOwnedKeysFile(t, path)["modelContextLimits"]; !kept {
@@ -360,7 +360,7 @@ func TestOwnedSettingsKeysRecordWriteFailureRestoresTheOthers(t *testing.T) {
 	withSettingsTransaction(t, captureSnapshot,
 		func(path string, before platform.FileSnapshot, data []byte, mode os.FileMode) (platform.FileSnapshot, error) {
 			writes++
-			if strings.HasSuffix(path, ownedKeysSuffix) {
+			if strings.HasSuffix(path, adapter.OwnedSettingsSuffix) {
 				return platform.FileSnapshot{}, os.ErrPermission
 			}
 			return platform.WriteFileAtomicIfUnchanged(path, before, data, mode)
@@ -377,7 +377,7 @@ func TestOwnedSettingsKeysRecordWriteFailureRestoresTheOthers(t *testing.T) {
 	if got := readFileBytes(t, path); !bytes.Equal(got, settingsBefore) {
 		t.Fatalf("the failed record write left the settings as %s", got)
 	}
-	for _, left := range []string{path + adapter.StateSuffix, ownedKeysPath(path)} {
+	for _, left := range []string{path + adapter.StateSuffix, adapter.OwnedSettingsPath(path)} {
 		if _, err := os.Stat(left); !os.IsNotExist(err) {
 			t.Fatalf("the failed record write left %s: %v", filepath.Base(left), err)
 		}
@@ -400,7 +400,7 @@ func TestOwnedSettingsKeysRefuseAnUnknownRecord(t *testing.T) {
 			if err := os.WriteFile(path, []byte(`{"theme":"dark"}`), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(ownedKeysPath(path), []byte(record), 0o600); err != nil {
+			if err := os.WriteFile(adapter.OwnedSettingsPath(path), []byte(record), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			_, err := ReconcileSettings(path, false, overridesRuntime(), testExecutable(), "")

@@ -113,7 +113,7 @@ func TestSettingsProjectTheProvidersModelOverrides(t *testing.T) {
 		if got, present := writtenOverrides(t, path); !present || !maps.Equal(got, map[string]string{"claude-opus-4-8": "my-opus"}) {
 			t.Fatalf("a selection without a map changed the user's modelOverrides: %v (present %t)", got, present)
 		}
-		if _, err := os.Stat(ownedKeysPath(path)); !os.IsNotExist(err) {
+		if _, err := os.Stat(adapter.OwnedSettingsPath(path)); !os.IsNotExist(err) {
 			t.Fatalf("a key AIGW did not write has an entry: %v", err)
 		}
 	})
@@ -163,7 +163,7 @@ func TestSettingsRefuseAModelOverridesEditOutsideAIGW(t *testing.T) {
 	if err := os.WriteFile(path, edited, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	keys := readFileBytes(t, ownedKeysPath(path))
+	keys := readFileBytes(t, adapter.OwnedSettingsPath(path))
 	next := runtime
 	next.Endpoint = "https://next.test"
 	_, err := ReconcileSettings(path, false, next, testExecutable(), runtime.UpstreamModel)
@@ -173,7 +173,7 @@ func TestSettingsRefuseAModelOverridesEditOutsideAIGW(t *testing.T) {
 	if got := readFileBytes(t, path); string(got) != string(edited) {
 		t.Fatalf("the refused projection wrote the settings: %s", got)
 	}
-	if got := readFileBytes(t, ownedKeysPath(path)); string(got) != string(keys) {
+	if got := readFileBytes(t, adapter.OwnedSettingsPath(path)); string(got) != string(keys) {
 		t.Fatalf("the refused projection wrote the record: %s", got)
 	}
 }

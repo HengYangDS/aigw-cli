@@ -48,6 +48,11 @@ deprecated = true
 [[families]]
 id = 'gpt-6.1-sol'
 label = 'GPT-6.1 Sol'
+auxiliary = 'gpt-6-luna'
+
+[[families]]
+id = 'gpt-6-luna'
+label = 'GPT-6 Luna'
 
 [recommendations.claude]
 primary = { model = 'dmxapi/claude-opus-5-5' }
@@ -105,7 +110,10 @@ func schemaNineConfig(t *testing.T) (domain.Config, string) {
 			t.Fatal(err)
 		}
 	}
-	if err := cfg.AppendFamily("gpt-6.1-sol", domain.Family{Label: "GPT-6.1 Sol"}); err != nil {
+	if err := cfg.AppendFamily("gpt-6.1-sol", domain.Family{Label: "GPT-6.1 Sol", Auxiliary: "gpt-6-luna"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.AppendFamily("gpt-6-luna", domain.Family{Label: "GPT-6 Luna"}); err != nil {
 		t.Fatal(err)
 	}
 	cfg.Recommendations[ClientClaude] = domain.ClientRecommendation{Primary: domain.ClientSelection{Model: opus.Ref()}}
@@ -342,6 +350,8 @@ func TestSchemaNineRefusesWhatItCannotHold(t *testing.T) {
 		{"a repeated provider", valid + "\n[[providers]]\nid = 'dmxapi'\nlabel = 'Again'\nendpoints = {}\n", LoadPhaseValidate, `provider "dmxapi" is defined twice`},
 		{"a repeated model", repeatedModel, LoadPhaseValidate, `provider "dmxapi" defines model "claude-opus-5-5" twice`},
 		{"a repeated family", valid + "\n[[families]]\nid = 'gpt-6.1-sol'\nlabel = 'Again'\n", LoadPhaseValidate, `family "gpt-6.1-sol" is defined twice`},
+		{"a family that is its own auxiliary family", strings.Replace(valid, "auxiliary = 'gpt-6-luna'", "auxiliary = 'gpt-6.1-sol'", 1), LoadPhaseValidate, `family "gpt-6.1-sol" names itself as its auxiliary family`},
+		{"an auxiliary family that is not declared", strings.Replace(valid, "auxiliary = 'gpt-6-luna'", "auxiliary = 'gpt-9'", 1), LoadPhaseValidate, `family "gpt-6.1-sol" names "gpt-9" as its auxiliary family, which the configuration does not declare`},
 		{"a client selection without a provider", strings.Replace(valid, "model = 'aihubmix/gemini-3.8-flash'", "model = 'gemini-3.8-flash'", 1), LoadPhaseValidate, `client "hermes"`},
 		{"a recommendation without a provider", strings.Replace(valid, "primary = { model = 'dmxapi/claude-opus-5-5' }", "primary = { model = 'claude-opus-5-5' }", 1), LoadPhaseValidate, "the claude recommendation"},
 		{"a value of the wrong type", strings.Replace(valid, "enabled = true", "enabled = 'yes'", 1), LoadPhaseParse, ""},

@@ -46,7 +46,7 @@ func TestOwnedSettingsKeysWithdrawToTheUsersValue(t *testing.T) {
 			if !reflect.DeepEqual(got, want) {
 				t.Fatalf("the withdrawal left %s, want %s", readFileBytes(t, path), test.want)
 			}
-			if _, err := os.Stat(ownedKeysPath(path)); !os.IsNotExist(err) {
+			if _, err := os.Stat(adapter.OwnedSettingsPath(path)); !os.IsNotExist(err) {
 				t.Fatalf("the record remains after a withdrawal that gave the key back: %v", err)
 			}
 		})
@@ -84,7 +84,7 @@ func TestOwnedSettingsKeysWithdrawWithoutTheFirstRecord(t *testing.T) {
 	if got := readSettingsFile(t, path); !sameDocument(got, wantDocument) {
 		t.Fatalf("the withdrawal without the first record left %s, want the user's map", settingsJSON(t, got))
 	}
-	if _, err := os.Stat(ownedKeysPath(path)); !os.IsNotExist(err) {
+	if _, err := os.Stat(adapter.OwnedSettingsPath(path)); !os.IsNotExist(err) {
 		t.Fatalf("the record remains after the withdrawal: %v", err)
 	}
 
@@ -121,7 +121,7 @@ func TestOwnedSettingsKeysWithdrawRemovesTheSettingsThatAIGWCreated(t *testing.T
 	if _, present := writtenOverrides(t, path); !present {
 		t.Fatal("the fixture wrote no map, so the withdrawal under test is not the one this test is about")
 	}
-	files := []string{path, path + adapter.StateSuffix, ownedKeysPath(path)}
+	files := []string{path, path + adapter.StateSuffix, adapter.OwnedSettingsPath(path)}
 	projected := make([][]byte, len(files))
 	for index, file := range files {
 		if projected[index] = readFileBytes(t, file); projected[index] == nil {

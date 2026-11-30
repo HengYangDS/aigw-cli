@@ -76,31 +76,33 @@ func InspectSettings(path string, runtime domain.Runtime, executable string) (Se
 	if err != nil {
 		return SettingsInspection{}, fmt.Errorf("Claude settings are not synchronized: %w; run `aigw sync`", err)
 	}
-	keysBefore, err := captureSnapshot(ownedKeysPath(path))
+	keysBefore, err := captureSnapshot(adapter.OwnedSettingsPath(path))
 	if err != nil {
-		return SettingsInspection{}, fmt.Errorf("Claude settings are not synchronized: read the record of owned settings keys: %w", err)
+		return SettingsInspection{}, fmt.Errorf("Claude settings are not synchronized: read the record of owned settings: %w", err)
 	}
-	keys, err := readOwnedKeys(path, keysBefore)
+	keys, err := adapter.ReadOwnedSettings(path, keysBefore)
 	if err != nil {
 		return SettingsInspection{}, fmt.Errorf("Claude settings are not synchronized: %w", err)
 	}
-	// The map's record decides whether a map that differs from the
-	// selection's is AIGW's to replace: one that the record owns, or that no
-	// entry covers and that synchronization would newly own, is drift that
-	// `aigw sync` repairs; anything else is an outside edit. A selection that
-	// needs no map leaves the map alone; one that needs a map the file lacks
-	// is drift too.
-	overrides := desiredOwnedKey(modelOverrides(runtime))
-	_, mapAction, err := ownedKeysForProjection(maps.Clone(document), ownedKeyModelOverrides, overrides, keys)
+	// The record decides whether a setting that differs from the selection's
+	// is AIGW's to replace: one that the record owns, or that no entry covers
+	// and that synchronization would newly own, is drift that `aigw sync`
+	// repairs; a value that replaced AIGW's map is an outside edit; a value
+	// that the user set for a setting that yields to the user is the user's.
+	// A selection that needs no value leaves the setting alone; one that
+	// needs a value the file lacks is drift too.
+	unsynchronized, err := unsynchronizedOwnedSetting(document, runtime, keys)
 	if err != nil {
 		return SettingsInspection{}, err
 	}
-	if mapAction == ownedKeyWrite && !sameJSON(document[ownedKeyModelOverrides], overrides) {
+	if unsynchronized {
 		return SettingsInspection{}, fmt.Errorf("Claude settings are not synchronized; run `aigw sync`")
 	}
 	expected := maps.Clone(document)
 	projectSettings(expected, runtime, executable)
-	projectedOwnedKey(ownedKeyModelOverrides, expected, mapAction, overrides, keys.Keys[ownedKeyModelOverrides])
+	if _, err := projectOwnedSettings(expected, runtime, keys); err != nil {
+		return SettingsInspection{}, err
+	}
 	expectedHash := managedSettingsHash(expected)
 	if state.ManagedSHA256 != expectedHash {
 		return SettingsInspection{}, fmt.Errorf("Claude settings are not synchronized; run `aigw sync`")
