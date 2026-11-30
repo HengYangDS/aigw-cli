@@ -11,6 +11,34 @@ signing, and GA status remain separate evidence.
 
 ## [Unreleased]
 
+### Added
+
+- **Breaking:** A family may name its auxiliary family with `auxiliary`, the
+  smaller family that a client runs its background work on. The selected
+  provider's first model of that family on the selected protocol, in
+  configuration order, is the client's auxiliary model. Claude Code runs its
+  background work and its `haiku` alias on it, through
+  `env.ANTHROPIC_DEFAULT_HAIKU_MODEL` in its settings; Hermes runs approval,
+  title generation and compression on it, through `provider` and `model` in
+  those three auxiliary blocks. AIGW records each of these settings beside the
+  client file, writes no value over one that the user set, and leaves
+  compression as the file holds it while the auxiliary model's window is below
+  Hermes's compression threshold. The team file names an auxiliary family for
+  the Claude, GPT and Gemini families. A previous release refuses a
+  configuration that declares `auxiliary`; restore one without it before
+  rolling back, and the previous release then keeps every auxiliary setting as
+  this release wrote it.
+- `aigw status`, `aigw check` and every selection preview name each client's
+  auxiliary model as `auxiliary_model`, or say in `auxiliary_detail` why the
+  client has none. `auxiliary_detail` also names a setting that still holds an
+  earlier auxiliary model, such as after a model chosen in Hermes, until
+  `aigw sync` replaces it; the client stays ready meanwhile. Their text says
+  the same in one line per client. The documents' `schema_version` is 6 for
+  `aigw status` and the previews, and 7 for `aigw check`.
+- `aigw check --depth client` runs Claude Code once on its `haiku` alias and
+  confirms that the request names the auxiliary model; the check's result
+  names the Claude Code version.
+
 ### Changed
 
 - On macOS, AIGW flushes each file that it replaces, such as its

@@ -26,6 +26,8 @@ const (
 type ownedSetting struct {
 	key    string
 	policy adapter.OwnedSettingPolicy
+	// auxiliary marks a setting of the auxiliary model, which status reports.
+	auxiliary bool
 }
 
 // ownedSettings are the settings that the record covers, in the order a
@@ -33,7 +35,7 @@ type ownedSetting struct {
 // it; the auxiliary model leaves a value that the user set as the user's.
 var ownedSettings = []ownedSetting{
 	{key: ownedKeyModelOverrides, policy: adapter.ReplaceForeign},
-	{key: ownedKeyAuxiliaryModel, policy: adapter.YieldToUser},
+	{key: ownedKeyAuxiliaryModel, policy: adapter.YieldToUser, auxiliary: true},
 }
 
 // desired is the value that runtime needs for the setting, nil when it needs
@@ -128,9 +130,13 @@ func projectOwnedSettings(document settingsDocument, runtime domain.Runtime, rec
 
 // unsynchronizedOwnedSetting reports whether a setting that AIGW would write
 // for runtime differs from what document holds: drift that `aigw sync`
-// repairs.
+// repairs. A setting of the auxiliary model that trails the selection is
+// pending, which auxiliarySlots reports, not drift.
 func unsynchronizedOwnedSetting(document settingsDocument, runtime domain.Runtime, record adapter.OwnedSettings) (bool, error) {
 	for _, setting := range ownedSettings {
+		if setting.auxiliary {
+			continue
+		}
 		desired := setting.desired(runtime)
 		action, err := setting.decide(document, desired, record)
 		if err != nil {
@@ -161,4 +167,33 @@ func (change settingsChange) planOwnedSettings(document settingsDocument, runtim
 	}
 	change.plan.ownedKeys = change.planKeys != adapter.SettingsRecordUnchanged
 	return change, nil
+}
+
+// auxiliarySlots reports each setting of the auxiliary model as document
+// holds it for runtime: written when AIGW writes it, the user's when the user
+// set it before AIGW wrote or changed it after, and pending when it holds an
+// earlier value of AIGW's that the next synchronization replaces.
+func auxiliarySlots(document settingsDocument, runtime domain.Runtime, record adapter.OwnedSettings) adapter.AuxiliaryStatus {
+	var status adapter.AuxiliaryStatus
+	for _, setting := range ownedSettings {
+		if !setting.auxiliary {
+			continue
+		}
+		desired := setting.desired(runtime)
+		action, err := setting.decide(document, desired, record)
+		switch {
+		case err != nil:
+		case action == adapter.SettingRestore:
+			status.Pending = append(status.Pending, setting.key)
+		case len(desired) == 0:
+		case action == adapter.SettingLeave || action == adapter.SettingForget:
+			status.UserSlots = append(status.UserSlots, setting.key)
+		default:
+			status.Written = append(status.Written, setting.key)
+			if !adapter.SameJSON(setting.current(document), desired) {
+				status.Pending = append(status.Pending, setting.key)
+			}
+		}
+	}
+	return status
 }

@@ -1,0 +1,57 @@
+package app
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"aigw-cli/internal/adapter"
+	"aigw-cli/internal/domain"
+)
+
+// AuxiliaryReport is a client's auxiliary model as status, check and the
+// selection previews name it: Model, as provider/model, while AIGW writes at
+// least one of its slots, and Detail, why the client has none or which slots
+// AIGW leaves.
+type AuxiliaryReport struct {
+	Model  string `json:"auxiliary_model,omitempty"`
+	Detail string `json:"auxiliary_detail,omitempty"`
+}
+
+// ReportAuxiliary reports the auxiliary model of the admitted client, for its
+// runtime and what its files hold (inspected), and names each slot that holds
+// an earlier value until the next synchronization.
+func ReportAuxiliary(admission domain.Admission, client string, runtime domain.Runtime, inspected adapter.AuxiliaryStatus) AuxiliaryReport {
+	report := auxiliaryReport(admission, client, runtime, inspected)
+	if len(inspected.Pending) > 0 {
+		pending := strings.Join(inspected.Pending, ", ") + " still holds an earlier value until `aigw sync`"
+		report.Detail = strings.Join(slices.DeleteFunc([]string{report.Detail, pending}, func(part string) bool { return part == "" }), "; ")
+	}
+	return report
+}
+
+// auxiliaryReport is the report of the client's auxiliary model before its
+// pending slots are named.
+func auxiliaryReport(admission domain.Admission, client string, runtime domain.Runtime, inspected adapter.AuxiliaryStatus) AuxiliaryReport {
+	auxiliary := runtime.Auxiliary
+	switch spec, _ := admission.Spec(client); {
+	case !spec.AuxiliaryModel:
+		return AuxiliaryReport{Detail: admission.ProductName(client) + " takes no auxiliary model from AIGW"}
+	case auxiliary.Family == "":
+		return AuxiliaryReport{Detail: fmt.Sprintf("family %s declares no auxiliary family", runtime.FamilyID)}
+	case !auxiliary.Present():
+		return AuxiliaryReport{Detail: fmt.Sprintf("provider %s lists no model of the auxiliary family %s on %s", runtime.ProviderID, auxiliary.Family, runtime.Protocol)}
+	}
+	var left []string
+	if len(inspected.UserSlots) > 0 {
+		left = append(left, "the user's own value stays in "+strings.Join(inspected.UserSlots, ", "))
+	}
+	for _, withheld := range inspected.Withheld {
+		left = append(left, fmt.Sprintf("%s stays as the file holds it, because the auxiliary model's window of %d tokens is below its threshold of %d tokens", withheld.Slot, withheld.Window, withheld.Threshold))
+	}
+	report := AuxiliaryReport{Model: auxiliary.Model.String(), Detail: strings.Join(left, "; ")}
+	if len(inspected.Written) == 0 && len(left) > 0 {
+		report.Model, report.Detail = "", "AIGW writes no slot of "+auxiliary.Model.String()+": "+report.Detail
+	}
+	return report
+}

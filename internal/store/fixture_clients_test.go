@@ -20,7 +20,7 @@ func testClientSpecs() []domain.ClientSpec {
 	return []domain.ClientSpec{
 		{
 			ID: ClientClaude, Label: "Claude", EndpointProtocols: []domain.EndpointProtocol{anthropic},
-			ProductName: "Claude Code", ModelDiscoveryOptional: true,
+			ProductName: "Claude Code", ModelDiscoveryOptional: true, AuxiliaryModel: true,
 			Extension: domain.ClientExtension{ID: "anthropic.claude-code", Program: "resources/native-binary/claude"},
 		},
 		{
@@ -38,7 +38,7 @@ func testClientSpecs() []domain.ClientSpec {
 			},
 		},
 		{
-			ID: ClientHermes, Label: "Hermes", SessionsKeepModel: true, OptionalTarget: "config.yaml", ContextWindow: true,
+			ID: ClientHermes, Label: "Hermes", SessionsKeepModel: true, OptionalTarget: "config.yaml", ContextWindow: true, AuxiliaryModel: true,
 			EndpointProtocols: []domain.EndpointProtocol{responses, anthropic, domain.ProtocolChat},
 		},
 	}

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"aigw-cli/internal/adapter"
+	"aigw-cli/internal/app"
 	"aigw-cli/internal/app/diagnostics"
 	domainreadiness "aigw-cli/internal/app/readiness"
 	"aigw-cli/internal/domain"
@@ -100,6 +101,8 @@ type result struct {
 	native bool
 	// nativeModel is the model that its settings name.
 	nativeModel string
+	// auxiliary is the client's auxiliary model as its inspection reports it.
+	auxiliary app.AuxiliaryReport
 	// session is the identity of the client that a session ran.
 	session *adapter.Verification
 	// deeper is the check that proves what a depth that this one skipped

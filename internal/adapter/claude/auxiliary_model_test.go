@@ -135,6 +135,10 @@ func TestSettingsLeaveTheUsersHaikuVariable(t *testing.T) {
 		document["env"] = adapter.RawJSON(environment)
 		data, _ := adapter.EncodeJSON(document)
 		writeSettings(t, path, string(data))
+		inspection, err := InspectSettings(path, runtime, testExecutable())
+		if err != nil || !slices.Equal(inspection.Auxiliary.UserSlots, []string{ownedKeyAuxiliaryModel}) || len(inspection.Auxiliary.Written) != 0 {
+			t.Fatalf("the changed variable inspects as %+v, %v; want the user's", inspection.Auxiliary, err)
+		}
 		if _, err := ReconcileSettings(path, false, runtime, testExecutable(), runtime.UpstreamModel); err != nil {
 			t.Fatal(err)
 		}
@@ -244,5 +248,32 @@ func TestClaudeCheckRefusesAnAliasThatMissesTheAuxiliaryModel(t *testing.T) {
 	_, _, err := auxiliaryCheck(t, claudeStream("claude-opus-5-5"), claudeStream("claude-haiku-4-5"))
 	if err == nil || !strings.Contains(err.Error(), `"claude-haiku-5-5"`) || !strings.Contains(err.Error(), "haiku alias") {
 		t.Fatalf("check = %v, want the refusal naming the auxiliary model", err)
+	}
+}
+
+// A variable that holds an earlier auxiliary model of AIGW's trails the
+// selection: the settings still inspect as synchronized, and the variable is
+// pending until synchronization replaces or returns it.
+func TestATrailingHaikuVariableIsPendingNotDrift(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	writeSettings(t, path, `{"theme":"dark"}`)
+	if _, err := ReconcileSettings(path, false, auxiliaryRuntime(), testExecutable(), ""); err != nil {
+		t.Fatal(err)
+	}
+	other := auxiliaryRuntime()
+	other.Auxiliary.ID, other.Auxiliary.Model = "claude-haiku-6", domain.NewModelRef("suhe", "claude-haiku-6")
+	for name, test := range map[string]struct {
+		runtime domain.Runtime
+		written []string
+	}{
+		"another auxiliary model": {runtime: other, written: []string{ownedKeyAuxiliaryModel}},
+		"no auxiliary model":      {runtime: opusOnlyRuntime()},
+	} {
+		t.Run(name, func(t *testing.T) {
+			inspection, err := InspectSettings(path, test.runtime, testExecutable())
+			if err != nil || !slices.Equal(inspection.Auxiliary.Pending, []string{ownedKeyAuxiliaryModel}) || !slices.Equal(inspection.Auxiliary.Written, test.written) {
+				t.Fatalf("the trailing variable inspects as %+v, %v", inspection.Auxiliary, err)
+			}
+		})
 	}
 }

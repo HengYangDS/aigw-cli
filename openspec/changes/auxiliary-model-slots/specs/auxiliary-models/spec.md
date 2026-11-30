@@ -132,6 +132,17 @@ as the file holds them.
 - **WHEN** a person disables Hermes in AIGW
 - **THEN** each slot SHALL return to what it held before AIGW wrote it.
 
+#### Scenario: A model chosen in Hermes moves the auxiliary model
+
+- **GIVEN** AIGW wrote the three slots, and the operator selected in Hermes a model of a family whose auxiliary
+  model is another one
+- **WHEN** `aigw status` or `aigw check hermes --depth local` runs
+- **THEN** the output SHALL name the followed selection
+- **AND** the check SHALL pass and change no file, and `auxiliary_detail` SHALL name each slot that still holds the
+  earlier auxiliary model until `aigw sync`
+- **AND** `aigw sync` SHALL then write the slots for the chosen family's auxiliary model and leave the rest of the
+  file as it is.
+
 ### Requirement: Hermes compresses on the auxiliary model only when its window holds the threshold
 
 AIGW SHALL write `auxiliary.compression` only when the auxiliary model's declared context window is at least the

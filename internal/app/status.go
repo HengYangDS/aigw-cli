@@ -17,6 +17,9 @@ import (
 // ClientStatus is one client's readiness as status and check report it.
 type ClientStatus struct {
 	domainreadiness.Client
+	// Auxiliary is the client's auxiliary model, which each document reports
+	// in its own fields.
+	Auxiliary          AuxiliaryReport       `json:"-"`
 	EndpointConfigured bool                  `json:"endpoint_configured"`
 	Transport          EndpointTransportKind `json:"transport,omitempty"`
 	ProjectionReady    bool                  `json:"client_files_ready"`
@@ -82,6 +85,7 @@ func InspectStatusClients(runtime Dependencies, cfg domain.Config, activation *c
 			ProjectionReady:    adapterStatus.Ready,
 			QualifiedModes:     spec.QualifiedModes,
 			QualifiedPlatforms: spec.QualifiedPlatforms,
+			Auxiliary:          ReportAuxiliary(runtime.Clients.Admission(), clientID, clientRuntime, adapterStatus.Auxiliary),
 		}
 		if adapterStatus.Ready && awaited.Step == "" && !clientRuntime.UsesAIGWCredentialStore() {
 			client.State = domainreadiness.Configured
