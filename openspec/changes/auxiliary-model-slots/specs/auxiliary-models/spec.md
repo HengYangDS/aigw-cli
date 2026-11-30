@@ -1,3 +1,9 @@
+## Purpose
+
+Define a client's auxiliary model, the model of the family that the selected family names for the client's
+auxiliary work: how AIGW finds it for each selection, which settings of Claude Code and Hermes carry it, how AIGW's
+reports name it, and what the previous release does with those settings.
+
 ## ADDED Requirements
 
 ### Requirement: A family names its auxiliary family
