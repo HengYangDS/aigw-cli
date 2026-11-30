@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 
 	clientverification "aigw-cli/internal/adapter/verification"
@@ -24,43 +25,54 @@ var failureAdvice = []clientverification.Advice{{
 	Summary: "endpoint rejects pre-release context management; set CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1 in native Claude settings env and verify again",
 }}
 
-// verifyRuntime performs one bounded Claude CLI request. explicitRoute is
-// the provider/model that the check named, which its retry advice repeats.
-func verifyRuntime(ctx context.Context, runner process.VerificationRunner, executable, settingsPath string, clientRuntime domain.Runtime, explicitRoute string) error {
+// verifyRuntime performs one bounded Claude CLI request and returns what
+// Claude Code reported about it. explicitRoute is the provider/model that the
+// check named, which its retry advice repeats; alias, when set, is the model
+// alias that the request runs on instead of the settings' model.
+func verifyRuntime(ctx context.Context, runner process.VerificationRunner, executable, settingsPath string, clientRuntime domain.Runtime, explicitRoute, alias string) (claudeResult, error) {
 	if clientRuntime.UpstreamModel == "" {
-		return fmt.Errorf("Claude has no model name for %q", clientRuntime.Model)
+		return claudeResult{}, fmt.Errorf("Claude has no model name for %q", clientRuntime.Model)
 	}
 	plan, err := VerificationPlan(executable, settingsPath, "Reply with exactly: AIGW_OK", os.Environ(), clientRuntime)
 	if err != nil {
-		return err
+		return claudeResult{}, err
+	}
+	if alias != "" {
+		// The prompt stays the last argument.
+		plan.Args = slices.Insert(plan.Args, len(plan.Args)-1, "--model", alias)
 	}
 	if runner == nil {
-		return fmt.Errorf("Claude verification runner is unavailable")
+		return claudeResult{}, fmt.Errorf("Claude verification runner is unavailable")
 	}
 	output, diagnostic, err := runner.RunCaptureStreams(ctx, plan)
 	result, resultErr := readClaudeResult(output)
 	if err != nil {
 		if result.status != 0 && errors.Is(err, context.DeadlineExceeded) {
-			return clientverification.RequestFailure(fmt.Sprintf("Claude minimal verification request failed: client verification timed out after endpoint HTTP %d; run `%s`", result.status, clientverification.Command(ID, explicitRoute)), err)
+			return result, clientverification.RequestFailure(fmt.Sprintf("Claude minimal verification request failed: client verification timed out after endpoint HTTP %d; run `%s`", result.status, clientverification.Command(ID, explicitRoute)), err)
 		}
-		return clientverification.Failure("Claude", ID, explicitRoute, bytes.Join([][]byte{diagnostic, output}, []byte("\n")), err, failureAdvice)
+		return result, clientverification.Failure("Claude", ID, explicitRoute, bytes.Join([][]byte{diagnostic, output}, []byte("\n")), err, failureAdvice)
 	}
 	if process.DiagnosticFailure(diagnostic) {
-		return clientverification.Diagnostic("Claude", diagnostic)
+		return result, clientverification.Diagnostic("Claude", diagnostic)
 	}
 	if resultErr != nil {
-		return resultErr
+		return result, resultErr
 	}
 	if result.failed {
-		return clientverification.Failure("Claude", ID, explicitRoute, output, errors.New("native Claude result reports an error"), failureAdvice)
+		return result, clientverification.Failure("Claude", ID, explicitRoute, output, errors.New("native Claude result reports an error"), failureAdvice)
 	}
 	if strings.TrimSpace(result.response) != responseSentinel {
-		return fmt.Errorf("Claude model response did not return the expected AIGW_OK verification marker")
+		return result, fmt.Errorf("Claude model response did not return the expected AIGW_OK verification marker")
 	}
-	return nil
+	return result, nil
 }
 
+// claudeResult is what Claude Code's stream reports about one request: the
+// model that its session requested and its own version, both from the
+// session's init event, the reply, and an endpoint status before a retry.
 type claudeResult struct {
+	model    string
+	version  string
 	response string
 	failed   bool
 	status   int
@@ -78,6 +90,8 @@ func readClaudeResult(output []byte) (claudeResult, error) {
 			Result      string `json:"result"`
 			IsError     *bool  `json:"is_error"`
 			ErrorStatus int    `json:"error_status"`
+			Model       string `json:"model"`
+			Version     string `json:"claude_code_version"`
 		}
 		if err := decoder.Decode(&event); errors.Is(err, io.EOF) {
 			break
@@ -85,6 +99,8 @@ func readClaudeResult(output []byte) (claudeResult, error) {
 			return result, errors.New("invalid native Claude result")
 		}
 		switch {
+		case event.Type == "system" && event.Subtype == "init":
+			result.model, result.version = event.Model, event.Version
 		case event.Type == "system" && event.Subtype == "model_refusal_fallback":
 			fallback = true
 		case event.Type == "system" && event.Subtype == "api_retry":

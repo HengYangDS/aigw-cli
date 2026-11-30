@@ -21,9 +21,10 @@
 - [x] 3.1 Project `env.ANTHROPIC_DEFAULT_HAIKU_MODEL` as an entry of the shared record. A value that the user set
       wins, and withdrawal restores the earlier value. Done when tests for the three scenarios of "Claude Code runs
       its background work on the auxiliary model" pass, and the other `env` keys keep their bytes.
-- [ ] 3.2 Make the client-depth check run Claude Code once on its `haiku` alias, and confirm that the request names
+- [x] 3.2 Make the client-depth check run Claude Code once on its `haiku` alias, and confirm that the request names
       the auxiliary model, reading the request's model from Claude Code's own JSON output. Done when the check's
-      test passes against a local endpoint, and the check's result names the Claude Code version.
+      tests pass on Claude Code's stream as 2.1.332 writes it against a local endpoint, and the check's result names
+      the Claude Code version.
 - [ ] 3.3 Add a `client_acceptance` journey in `tools/release`. It runs the installed Claude Code interactively,
       through a pseudo-terminal, against the journey server, with AIGW's projected settings. It records the
       version and each request's model. Done when the journey passes: the request without tools names the

@@ -4,10 +4,14 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	"aigw-cli/internal/adapter"
 	"aigw-cli/internal/domain"
+	"aigw-cli/internal/platform/process"
+	"aigw-cli/internal/secret"
 )
 
 // auxiliaryRuntime is a selection whose family names an auxiliary family
@@ -159,5 +163,86 @@ func TestSettingsWithdrawalRemovesTheHaikuVariable(t *testing.T) {
 	}
 	if _, err := os.Stat(adapter.OwnedSettingsPath(path)); !os.IsNotExist(err) {
 		t.Fatalf("withdrawal left the record of owned settings: %v", err)
+	}
+}
+
+// auxiliaryCheck verifies Claude Code for a selection whose family names the
+// Haiku family, with the stream that each request returns, and reports the
+// verification, the plans that it ran and its error.
+func auxiliaryCheck(t *testing.T, streams ...string) (adapter.Verification, []process.Plan, error) {
+	t.Helper()
+	root := t.TempDir()
+	executable := filepath.Join(root, "claude")
+	if err := os.WriteFile(executable, []byte("fixture"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cfg := domain.NewConfig(testAdmission())
+	if err := cfg.AppendProvider("gateway", domain.Provider{Label: "Gateway", Endpoints: domain.Endpoints{Anthropic: "https://gateway.test"}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, model := range []domain.Model{qualifiedModel("", "gateway", "claude-opus-5-5", domain.ProtocolAnthropic), qualifiedModel("", "gateway", "claude-haiku-5-5", domain.ProtocolAnthropic)} {
+		if err := cfg.AppendModel(model); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for id, family := range map[string]domain.Family{"claude-opus-5-5": {Label: "Opus", Auxiliary: "claude-haiku-5-5"}, "claude-haiku-5-5": {Label: "Haiku"}} {
+		if err := cfg.AppendFamily(id, family); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg.SetSelectedModel(ID, domain.NewModelRef("gateway", "claude-opus-5-5"), domain.ProtocolAnthropic)
+	cfg.SetClientActivation(ID, true, executable, nil)
+	runtime, err := cfg.ResolveRuntime(ID, domain.ModelRef{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings := filepath.Join(root, ".claude", "settings.json")
+	aigwExecutable := filepath.Join(root, "aigw")
+	if _, err := ReconcileSettings(settings, false, runtime, aigwExecutable, runtime.UpstreamModel); err != nil {
+		t.Fatal(err)
+	}
+	store := secret.NewMemoryStore()
+	if err := store.Set("gateway", "token"); err != nil {
+		t.Fatal(err)
+	}
+	runner := &captureAdapterRunner{}
+	for _, stream := range streams {
+		runner.outputs = append(runner.outputs, []byte(stream))
+	}
+	verification, err := (claudeAdapter{}).Verify(t.Context(), adapter.Dependencies{Runner: runner, Secrets: store, Host: hostAt(root), AIGWExecutable: aigwExecutable}, cfg, runtime, "")
+	return verification, runner.plans, err
+}
+
+func claudeStream(model string) string {
+	return `{"type":"system","subtype":"init","model":"` + model + `","claude_code_version":"2.1.332"}` + "\n" +
+		`{"type":"result","is_error":false,"result":"AIGW_OK"}` + "\n"
+}
+
+// The client check runs Claude Code a second time on its haiku alias and
+// passes only when that session requested the auxiliary model; its result
+// names the Claude Code version.
+func TestClaudeCheckRunsTheAuxiliaryModelThroughTheHaikuAlias(t *testing.T) {
+	verification, plans, err := auxiliaryCheck(t, claudeStream("claude-opus-5-5"), claudeStream("claude-haiku-5-5"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if verification.Version != "2.1.332" {
+		t.Fatalf("verification version = %q, want the Claude Code version 2.1.332", verification.Version)
+	}
+	if len(plans) != 2 || slices.Contains(plans[0].Args, "--model") {
+		t.Fatalf("plans = %d, want the selected model first", len(plans))
+	}
+	args := plans[1].Args
+	if at := slices.Index(args, "--model"); at < 0 || at+2 != len(args)-1 || args[at+1] != auxiliaryAlias {
+		t.Fatalf("auxiliary plan args = %q, want --model haiku before the prompt", args)
+	}
+}
+
+// A haiku alias that reaches another model fails the check and names the
+// auxiliary model.
+func TestClaudeCheckRefusesAnAliasThatMissesTheAuxiliaryModel(t *testing.T) {
+	_, _, err := auxiliaryCheck(t, claudeStream("claude-opus-5-5"), claudeStream("claude-haiku-4-5"))
+	if err == nil || !strings.Contains(err.Error(), `"claude-haiku-5-5"`) || !strings.Contains(err.Error(), "haiku alias") {
+		t.Fatalf("check = %v, want the refusal naming the auxiliary model", err)
 	}
 }

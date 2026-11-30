@@ -117,6 +117,11 @@ onto the fast model. That would make general-purpose work cheaper but weaker, an
 subagents that Claude Code itself runs on Haiku follow the `haiku` alias, and therefore this variable. This narrows
 the owner's wording "fast and subagent models" and is listed for the owner's confirmation when the Change closes.
 
+The client check reads the model that Claude Code requested from the `init` event of its `stream-json` output, which
+also names `claude_code_version`. Against a local endpoint, Claude Code 2.1.332 on its `haiku` alias reported the
+variable's value in `init`, sent it in the request and keyed `modelUsage` by it (2026-11-30). A parent session's
+`ANTHROPIC_DEFAULT_*` variables take precedence over the settings' `env`; the check already removes them.
+
 ### D3: Hermes receives approval, title generation and compression
 
 From the classification above:
