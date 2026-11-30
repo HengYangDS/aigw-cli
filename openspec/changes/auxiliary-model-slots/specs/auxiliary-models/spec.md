@@ -1,0 +1,186 @@
+## ADDED Requirements
+
+### Requirement: A family names its auxiliary family
+
+A family in the configuration and in a team file MAY declare `auxiliary`, the ID of another declared family whose
+model does a client's auxiliary work. AIGW SHALL refuse a configuration or team file whose `auxiliary` names the
+family itself or a family that it does not declare, and SHALL name the family and the field in the refusal.
+`aigw config export` SHALL write the field where it is declared.
+
+#### Scenario: A family declares its auxiliary family
+
+- **GIVEN** the families `claude-opus-5-5` and `claude-haiku-5-5`, and `claude-opus-5-5` declares
+  `auxiliary = 'claude-haiku-5-5'`
+- **WHEN** AIGW loads the configuration and exports it
+- **THEN** the configuration SHALL load
+- **AND** the export SHALL carry `auxiliary = 'claude-haiku-5-5'` for `claude-opus-5-5`.
+
+#### Scenario: The auxiliary family is not declared
+
+- **WHEN** a family declares `auxiliary = 'claude-haiku-9'` and no family `claude-haiku-9` is declared
+- **THEN** AIGW SHALL refuse the configuration and name the family and `auxiliary`
+- **AND** no file SHALL change.
+
+#### Scenario: A family names itself
+
+- **WHEN** the family `claude-haiku-5-5` declares `auxiliary = 'claude-haiku-5-5'`
+- **THEN** AIGW SHALL refuse the configuration and name the family and `auxiliary`.
+
+### Requirement: A client's auxiliary model is the listed model of the auxiliary family
+
+A client's auxiliary model SHALL be the first model, in configuration order, of the selected family's auxiliary
+family on the selected model's provider that admits the selected protocol. The client SHALL have none when the
+selected family declares no auxiliary family or no such model exists.
+
+#### Scenario: The provider serves the auxiliary family
+
+- **GIVEN** Claude Code selects `dmxapi/claude-opus-5-5-cc` on `anthropic`, its family declares
+  `auxiliary = 'claude-haiku-5-5'`, and DMXAPI lists `claude-haiku-5-5` and then `claude-haiku-5-5-cc` in that
+  family on `anthropic`
+- **WHEN** AIGW resolves Claude Code's selection
+- **THEN** its auxiliary model SHALL be `dmxapi/claude-haiku-5-5`.
+
+#### Scenario: The provider does not serve the auxiliary family on the protocol
+
+- **WHEN** the selected family declares an auxiliary family and the selected provider has no model of it that
+  admits the selected protocol
+- **THEN** the client SHALL have no auxiliary model.
+
+#### Scenario: The selected family declares no auxiliary family
+
+- **WHEN** the selected family declares no `auxiliary`
+- **THEN** the client SHALL have no auxiliary model and AIGW SHALL write no auxiliary setting for it.
+
+### Requirement: Status, check and previews name each client's auxiliary model
+
+`aigw status`, `aigw check` and every selection preview SHALL name each client's auxiliary model as
+`auxiliary_model` (`provider/model`). For a client that has none, or whose slot AIGW does not write, they SHALL omit
+`auxiliary_model` and say why in `auxiliary_detail`. The text output SHALL say the same in one line per client.
+
+#### Scenario: A client has an auxiliary model
+
+- **GIVEN** Claude Code's auxiliary model is `dmxapi/claude-haiku-5-5`
+- **WHEN** a person runs `aigw status --json`
+- **THEN** Claude Code's `auxiliary_model` SHALL be `dmxapi/claude-haiku-5-5`.
+
+#### Scenario: The provider lacks the auxiliary family
+
+- **WHEN** a client's selected family declares an auxiliary family that its provider does not serve on the protocol
+- **THEN** `auxiliary_detail` SHALL name the auxiliary family, the provider and the protocol.
+
+### Requirement: Claude Code runs its background work on the auxiliary model
+
+When Claude Code has an auxiliary model, AIGW SHALL write that model's ID into its settings as
+`env.ANTHROPIC_DEFAULT_HAIKU_MODEL`, a value that AIGW owns, records and withdraws. Without an auxiliary model, AIGW
+SHALL leave that variable as the settings hold it. AIGW SHALL NOT write `CLAUDE_CODE_SUBAGENT_MODEL` or
+`ANTHROPIC_SMALL_FAST_MODEL`.
+
+#### Scenario: The selection has an auxiliary model
+
+- **GIVEN** Claude Code's auxiliary model is `dmxapi/claude-haiku-5-5`
+- **WHEN** AIGW projects Claude Code's settings
+- **THEN** `env.ANTHROPIC_DEFAULT_HAIKU_MODEL` SHALL be `claude-haiku-5-5`
+- **AND** every other key of `env` SHALL keep its value.
+
+#### Scenario: The selection loses its auxiliary model
+
+- **GIVEN** AIGW wrote `env.ANTHROPIC_DEFAULT_HAIKU_MODEL`
+- **WHEN** a person selects a model whose family declares no auxiliary family
+- **THEN** the variable SHALL return to what the settings held before AIGW wrote it, absence included.
+
+#### Scenario: The user set the variable
+
+- **GIVEN** the settings' `env` holds `ANTHROPIC_DEFAULT_HAIKU_MODEL` that AIGW did not write
+- **WHEN** AIGW projects Claude Code's settings
+- **THEN** the variable SHALL keep the user's value
+- **AND** `auxiliary_detail` SHALL say that the user chose it.
+
+### Requirement: Claude Code's client check runs its auxiliary model
+
+A client-depth check of Claude Code with an auxiliary model SHALL run Claude Code once on its `haiku` alias and
+confirm that the request names the auxiliary model. Its result SHALL name the Claude Code version that it ran.
+
+#### Scenario: The alias reaches the auxiliary model
+
+- **GIVEN** Claude Code's auxiliary model is `dmxapi/claude-haiku-5-5`
+- **WHEN** a person runs `aigw check claude --depth client`
+- **THEN** the check SHALL pass only when Claude Code's request on `haiku` names `claude-haiku-5-5`
+- **AND** its result SHALL name the Claude Code version.
+
+### Requirement: Hermes runs approval, titles and compression on the auxiliary model
+
+When Hermes has an auxiliary model, AIGW SHALL write `provider` and `model` together into
+`auxiliary.approval`, `auxiliary.title_generation` and `auxiliary.compression`, subject to the two requirements
+that follow. `provider` SHALL name AIGW's own Hermes entry for the auxiliary model's provider and protocol, and
+`model` SHALL be the auxiliary model's ID. AIGW SHALL leave every other key of these blocks, and every other task,
+as the file holds them.
+
+#### Scenario: The slots are on `auto`
+
+- **GIVEN** Hermes's auxiliary model is `dmxapi/claude-haiku-5-5` on `anthropic`, and the three slots hold
+  `provider: auto` and an empty model
+- **WHEN** AIGW projects Hermes's configuration
+- **THEN** each slot SHALL hold AIGW's entry for DMXAPI on `anthropic` as `provider`, and `claude-haiku-5-5` as
+  `model`
+- **AND** each slot's `timeout`, `extra_body` and `reasoning_effort` SHALL keep their values
+- **AND** `auxiliary.vision`, `auxiliary.background_review`, `auxiliary.curator` and `auxiliary.mcp` SHALL keep
+  their values.
+
+#### Scenario: AIGW withdraws Hermes
+
+- **GIVEN** AIGW wrote the three slots
+- **WHEN** a person disables Hermes in AIGW
+- **THEN** each slot SHALL return to what it held before AIGW wrote it.
+
+### Requirement: Hermes compresses on the auxiliary model only when its window holds the threshold
+
+AIGW SHALL write `auxiliary.compression` only when the auxiliary model's declared context window is at least the
+selected model's compression threshold, at the ratio in the file's `compression.threshold` or Hermes's default when
+the file sets none.
+
+#### Scenario: The auxiliary model's window is below the compression threshold
+
+- **WHEN** the auxiliary model's declared context window is smaller than the selected model's compression
+  threshold at Hermes's default ratio
+- **THEN** AIGW SHALL write `approval` and `title_generation` and leave `compression` as the file holds it
+- **AND** `auxiliary_detail` SHALL give both numbers.
+
+### Requirement: A Hermes auxiliary slot that the user set stays the user's
+
+A slot is the user's, and AIGW SHALL neither write nor record it, when it holds a `provider` other than `auto` or a
+`model` that AIGW did not write. A slot that AIGW wrote and the user then changed SHALL be the user's from then on,
+and SHALL NOT count as an outside edit. Withdrawal SHALL return each slot that AIGW wrote, and the user did not
+change, to what it held before.
+
+#### Scenario: The user pinned a slot to another model
+
+- **GIVEN** `auxiliary.title_generation` names a local provider and model that AIGW did not write
+- **WHEN** AIGW projects Hermes's configuration
+- **THEN** the slot SHALL keep the user's values
+- **AND** `auxiliary_detail` SHALL name the slot as the user's.
+
+#### Scenario: The user changes a slot that AIGW wrote
+
+- **GIVEN** AIGW wrote `auxiliary.approval`, and the user then pointed it at another model
+- **WHEN** AIGW synchronizes or checks Hermes
+- **THEN** the slot SHALL keep the user's values and AIGW SHALL report no outside edit
+- **AND** a later withdrawal SHALL leave the slot as the user set it.
+
+### Requirement: The previous release keeps every auxiliary setting as written
+
+AIGW SHALL record each auxiliary setting that it owns in the record of newly owned settings beside the client file.
+That record SHALL keep an entry that the release does not know and SHALL leave that entry's setting as it is. The
+digests that the previous published release reads SHALL NOT cover an auxiliary setting.
+
+#### Scenario: The previous release synchronizes after a rollback
+
+- **GIVEN** the newer program wrote `env.ANTHROPIC_DEFAULT_HAIKU_MODEL` for Claude Code and the three slots for
+  Hermes, and a configuration without `auxiliary` was then restored
+- **WHEN** the program is rolled back to the previous release and that release synchronizes
+- **THEN** the synchronization SHALL succeed with Claude Code and Hermes enabled
+- **AND** the variable and the slots SHALL stay as the newer program wrote them.
+
+#### Scenario: The newer program returns
+
+- **WHEN** the newer program is activated again and synchronizes
+- **THEN** it SHALL find the variable and the slots its own and write the selection's values.
