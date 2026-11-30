@@ -205,3 +205,36 @@ func TestVerificationCarriesTheSlots(t *testing.T) {
 		requireRoute(t, root, task, desired.Auxiliary)
 	}
 }
+
+// Risk "The previous release withdraws Hermes after a rollback": without
+// Hermes' ownership record, only the record of owned settings says what is
+// AIGW's. A withdrawal returns the slots that it records, removes the record,
+// and leaves every other setting of the file, AIGW's earlier entries
+// included, as the file holds it.
+func TestAWithdrawalWithOnlyTheOwnedRecordReturnsTheSlots(t *testing.T) {
+	original := canonical(t, auxiliaryFile)
+	path := writeHermes(t, original)
+	desired := auxiliaryDesired(domain.DefaultContextWindow, domain.DefaultContextWindow)
+	applied(t, path, &desired)
+	if err := os.Remove(path + adapter.StateSuffix); err != nil {
+		t.Fatal(err)
+	}
+	projected := projectedFile(t, path)
+	applied(t, path, nil)
+	after := projectedFile(t, path)
+	before, err := parse(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, task := range auxiliaryTasks {
+		if got, want := encodedNode(t, slotBlock(after, task)), encodedNode(t, slotBlock(before, task)); got != want {
+			t.Fatalf("%s became\n%s\nwant\n%s", task, got, want)
+		}
+	}
+	if got, want := encodedNode(t, field(after, "providers")), encodedNode(t, field(projected, "providers")); got != want {
+		t.Fatalf("the withdrawal changed the provider entries without their record:\n%s\nwant\n%s", got, want)
+	}
+	if _, err := os.Stat(adapter.OwnedSettingsPath(path)); !os.IsNotExist(err) {
+		t.Fatalf("the withdrawal left the record of owned settings: %v", err)
+	}
+}

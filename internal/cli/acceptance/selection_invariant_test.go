@@ -41,6 +41,10 @@ type selectionWorld struct {
 	// keepsAIGWsPart reports whether a file's bytes still hold what AIGW
 	// writes into the client's file, which a withdrawal removes.
 	keepsAIGWsPart func(file []byte) bool
+	// apartFromOwned is a file without the settings that a record of owned
+	// settings can cover, for a comparison that leaves them out; nil for a
+	// client that keeps no such record.
+	apartFromOwned func(t *testing.T, file []byte) any
 	// restored is the selection that a rollback of the last change restores,
 	// in storedAs's words, or "" where the state does not fix it.
 	restored string
@@ -98,6 +102,9 @@ type selectionSnapshot struct {
 	stored  string
 	files   [][]byte
 	records [][]byte
+	// owned is the record of owned settings beside each file, which covers
+	// the settings that it names apart from the record of the file.
+	owned   [][]byte
 	shows   []string
 	follows []bool
 	// provider is the provider of the stored selection, whose endpoints an
@@ -121,9 +128,15 @@ type selectionRun struct {
 
 func (w selectionWorld) recordOf(t *testing.T, path string) []byte {
 	t.Helper()
-	paths := []string{path + adapter.StateSuffix}
+	return w.sidecarOf(path, adapter.StateSuffix)
+}
+
+// sidecarOf is the file beside path, or beside the file that path links to,
+// whose name adds suffix; nil when neither is there.
+func (w selectionWorld) sidecarOf(path, suffix string) []byte {
+	paths := []string{path + suffix}
 	if resolved, err := filepath.EvalSymlinks(path); err == nil {
-		paths = append(paths, resolved+adapter.StateSuffix)
+		paths = append(paths, resolved+suffix)
 	}
 	for _, record := range paths {
 		if data, err := os.ReadFile(record); err == nil {
@@ -151,6 +164,7 @@ func (w selectionWorld) snapshot(t *testing.T) selectionSnapshot {
 		}
 		snap.files = append(snap.files, data)
 		snap.records = append(snap.records, w.recordOf(t, path))
+		snap.owned = append(snap.owned, w.sidecarOf(path, adapter.OwnedSettingsSuffix))
 		shows, follows := "", false
 		if data != nil {
 			shows, follows = w.shows(t, path), w.follows(t, path)

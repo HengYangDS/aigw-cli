@@ -175,7 +175,9 @@ func (w selectionWorld) endpointOwner(endpoint string) string {
 // each world naming AIGW's part of its file (keepsAIGWsPart). A file that had
 // no record before is not AIGW's to change, and keeps its bytes. The client
 // itself is disabled in the stored configuration, or the next synchronization
-// would write its files again.
+// would write its files again. A record of owned settings beside such a file
+// covers the settings that it names, as Claude Code's does: they go back with
+// the record, and the rest of the file keeps its content.
 func (w selectionWorld) withdrewFaults(t *testing.T, before, after selectionSnapshot, command selectionCommand) []string {
 	t.Helper()
 	var faults []string
@@ -184,7 +186,15 @@ func (w selectionWorld) withdrewFaults(t *testing.T, before, after selectionSnap
 	}
 	for index := range w.files {
 		if before.records[index] == nil {
-			if !bytes.Equal(after.files[index], before.files[index]) {
+			switch {
+			case before.owned[index] != nil && w.apartFromOwned != nil:
+				if after.owned[index] != nil {
+					faults = append(faults, fmt.Sprintf("%s succeeded and left AIGW's record of owned settings of file %d", command.name, index))
+				}
+				if !reflect.DeepEqual(w.apartFromOwned(t, after.files[index]), w.apartFromOwned(t, before.files[index])) {
+					faults = append(faults, fmt.Sprintf("%s changed file %d beyond its owned settings, which had no record of AIGW's before", command.name, index))
+				}
+			case !bytes.Equal(after.files[index], before.files[index]):
 				faults = append(faults, fmt.Sprintf("%s changed file %d, which had no record of AIGW's before", command.name, index))
 			}
 			continue

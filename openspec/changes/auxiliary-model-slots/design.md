@@ -191,6 +191,12 @@ Code's entry for `env.ANTHROPIC_DEFAULT_HAIKU_MODEL` and Hermes's entries for `a
 existing record (version 2, strict reader) and its digest stay as they are. The auxiliary leaves lie outside that
 digest, so the previous release reads and writes the file after a rollback and leaves the slots as they are.
 
+Without a client's ownership record, the record of owned settings still covers the settings that it names. Claude
+Code already withdraws those settings alone when only that record is left, and Hermes now does the same with its
+slots, which is the case after a previous release withdrew Hermes. Every other setting of the file stays as the file
+holds it. The acceptance matrix's rule that a file without AIGW's record keeps its bytes therefore leaves out the
+settings that a record of owned settings beside the file covers.
+
 ### D6: Reporting
 
 `auxiliary_model` is a per-client field in `aigw status`, `aigw check` and the selection previews. It is either the
@@ -228,6 +234,10 @@ user's value, and whether the compression window withholds a slot, is known only
   list. For finding 6, the two tests now ignore only the slots' `provider` and `model`. Findings 1 to 3 each have a
   test that fails without its fix, and finding 5 has a test of the report of an unready client. The pending
   detail now reads ``waiting for `aigw sync`:``, because a removed variable holds no earlier value.
+- **Found afterwards:** the lane's full check of `48cad0f29` failed one cell of Hermes's selection matrix. Hermes was
+  disabled with its ownership record lost, and the slots went back, which the matrix's rule forbade. The behavior is
+  D5's. The rule now leaves out the settings that the record of owned settings covers, and a test proves that the
+  rest of the file keeps its content.
 - **Left as it is:** finding 4 cannot arise, because no declared window is below Hermes's minimum (D3). Finding 7: an
   empty `env` sets no variable, and the withdrawal of AIGW's other settings already removes an `env` that holds
   nothing more. Keeping the user's empty object would need a record entry for the object itself.

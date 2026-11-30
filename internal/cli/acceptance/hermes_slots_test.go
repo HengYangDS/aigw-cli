@@ -63,3 +63,19 @@ func withoutAuxiliaryRoutes(document map[string]any) {
 		delete(document, "auxiliary")
 	}
 }
+
+// hermesApartFromAuxiliaryRoutes is Hermes' file decoded without the routes of
+// its auxiliary slots, the settings that AIGW's record of owned settings
+// covers; nil for a missing file.
+func hermesApartFromAuxiliaryRoutes(t *testing.T, file []byte) any {
+	t.Helper()
+	if file == nil {
+		return nil
+	}
+	var document map[string]any
+	if err := yaml.Unmarshal(file, &document); err != nil {
+		t.Fatal(err)
+	}
+	withoutAuxiliaryRoutes(document)
+	return document
+}

@@ -30,6 +30,7 @@ func hermesWorld(t *testing.T, app *cli.App, target string) selectionWorld {
 		},
 		// Every provider entry that AIGW writes is named aigw-<provider>-<protocol>.
 		keepsAIGWsPart: func(file []byte) bool { return bytes.Contains(file, []byte("aigw-")) },
+		apartFromOwned: hermesApartFromAuxiliaryRoutes,
 	}
 	world.follows = func(t *testing.T, path string) bool {
 		t.Helper()
