@@ -99,7 +99,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - name: Install the locked toolchain
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4
         env:
           GODEBUG: http2client=0
         with:
@@ -124,7 +124,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - name: Install the locked toolchain
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4
         env:
           GODEBUG: http2client=0
         with:
@@ -190,7 +190,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - name: Install the locked toolchain
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4
         env:
           GODEBUG: http2client=0
         with:
@@ -222,7 +222,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - name: Install the locked toolchain
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4
         env:
           GODEBUG: http2client=0
         with:
@@ -249,7 +249,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - name: Install the locked toolchain
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4
         env:
           GODEBUG: http2client=0
         with:
@@ -374,7 +374,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - name: Install the locked toolchain
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4
         env:
           GODEBUG: http2client=0
         with:
@@ -521,7 +521,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - name: Install the locked toolchain
-        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4
         env:
           GODEBUG: http2client=0
         with:
