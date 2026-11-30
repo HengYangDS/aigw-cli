@@ -11,6 +11,8 @@ signing, and GA status remain separate evidence.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-11-30
+
 ### Added
 
 - **Breaking:** A family may name its auxiliary family with `auxiliary`, the
