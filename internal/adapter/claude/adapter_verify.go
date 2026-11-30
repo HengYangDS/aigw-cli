@@ -10,6 +10,7 @@ import (
 	"aigw-cli/internal/adapter"
 	clientverification "aigw-cli/internal/adapter/verification"
 	"aigw-cli/internal/domain"
+	"aigw-cli/internal/platform/process"
 	"aigw-cli/internal/secret"
 
 	"github.com/rogpeppe/go-internal/robustio"
@@ -82,8 +83,32 @@ func (claudeAdapter) Verify(ctx context.Context, deps adapter.Dependencies, cfg 
 	if external && runner != nil {
 		runner = adapter.SuppressExternalCredentialDiagnostics(runner)
 	}
-	err = verifyRuntime(verifyCtx, runner, program.Path, settingsPath, runtime, explicitRoute)
-	return adapter.Verification{Scope: "Native text response; tools and continuation are not probed"}, err
+	reported, err := verifyRuntime(verifyCtx, runner, program.Path, settingsPath, runtime, explicitRoute, "")
+	verification := adapter.Verification{Version: reported.version, Scope: "Native text response; tools and continuation are not probed"}
+	if err != nil || !runtime.Auxiliary.Present() {
+		return verification, err
+	}
+	return verification, verifyAuxiliaryModel(ctx, runner, program.Path, settingsPath, runtime, explicitRoute)
+}
+
+// auxiliaryAlias is the alias through which Claude Code runs its background
+// work, and which the auxiliary model's variable names.
+const auxiliaryAlias = "haiku"
+
+// verifyAuxiliaryModel runs Claude Code once more, on its auxiliary alias, in
+// a bound of its own, and passes only when the session that Claude Code
+// reports requested the auxiliary model.
+func verifyAuxiliaryModel(ctx context.Context, runner process.VerificationRunner, executable, settingsPath string, runtime domain.Runtime, explicitRoute string) error {
+	auxiliaryCtx, cancel := context.WithTimeout(ctx, clientverification.ProtocolTimeout)
+	defer cancel()
+	result, err := verifyRuntime(auxiliaryCtx, runner, executable, settingsPath, runtime, explicitRoute, auxiliaryAlias)
+	if err != nil {
+		return fmt.Errorf("Claude Code on its %s alias: %w", auxiliaryAlias, err)
+	}
+	if result.model != runtime.Auxiliary.ID {
+		return fmt.Errorf("Claude Code's %s alias requested %q rather than the auxiliary model %q; run `aigw sync`", auxiliaryAlias, result.model, runtime.Auxiliary.ID)
+	}
+	return nil
 }
 
 func isolateProjection(cfg domain.Config, runtime domain.Runtime, source string) (settingsPath, workspace string, result error) {
