@@ -92,6 +92,10 @@ func (j *journeyFixture) verifyNativeHermesSelection(executable string) {
 	if err := yaml.Unmarshal(readFile(j.testing, target), &adopted); err != nil {
 		j.testing.Fatal(err)
 	}
+	// Adopting the choice may move AIGW's auxiliary slots to the chosen
+	// family's auxiliary model; every other setting keeps its value.
+	delete(original, "auxiliary")
+	delete(adopted, "auxiliary")
 	if !reflect.DeepEqual(original, adopted) || !reflect.DeepEqual(before.Providers, after.Providers) {
 		j.testing.Fatal("selection adoption changed native settings or Account metadata")
 	}
@@ -110,6 +114,7 @@ func (j *journeyFixture) verifyNativeHermesSelection(executable string) {
 	}
 	j.run("use", hermes.ID, j.modelName(selected.Model), "--protocol", selected.Protocol.Name())
 	j.run("check")
+	j.requireHermesAuxiliaryRouting(executable)
 	j.requireNativePreferences(hermes.ID)
 }
 

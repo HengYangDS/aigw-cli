@@ -77,12 +77,13 @@ func (j *journeyFixture) claudeAuxiliaryModel() (string, bool) {
 	return value, present
 }
 
-// requireClaudeAuxiliaryModel requires the auxiliary model's ID in Claude
-// Code's settings and AIGW's entry for it in the record of owned settings.
-func (j *journeyFixture) requireClaudeAuxiliaryModel() {
+// requireClaudeAuxiliaryModel requires the auxiliary model's ID want in
+// Claude Code's settings and AIGW's entry for it in the record of owned
+// settings.
+func (j *journeyFixture) requireClaudeAuxiliaryModel(want string) {
 	j.testing.Helper()
-	if got, present := j.claudeAuxiliaryModel(); !present || got != auxiliaryProbeModel.ID() {
-		j.testing.Fatalf("Claude Code's ANTHROPIC_DEFAULT_HAIKU_MODEL = %q (present %t), want %s", got, present, auxiliaryProbeModel.ID())
+	if got, present := j.claudeAuxiliaryModel(); !present || got != want {
+		j.testing.Fatalf("Claude Code's ANTHROPIC_DEFAULT_HAIKU_MODEL = %q (present %t), want %s", got, present, want)
 	}
 	var record struct {
 		Keys map[string]json.RawMessage `json:"keys"`
@@ -131,7 +132,7 @@ func (j *journeyFixture) hermesAuxiliarySlots() map[string]struct{ Provider, Mod
 // settings and in each of Hermes' three slots, through an entry of AIGW's.
 func (j *journeyFixture) requireAuxiliarySettings() {
 	j.testing.Helper()
-	j.requireClaudeAuxiliaryModel()
+	j.requireClaudeAuxiliaryModel(auxiliaryProbeModel.ID())
 	slots := j.hermesAuxiliarySlots()
 	for _, task := range hermesAuxiliaryTasks {
 		if slot := slots[task]; !strings.HasPrefix(slot.Provider, "aigw-") || slot.Model != auxiliaryProbeModel.ID() {

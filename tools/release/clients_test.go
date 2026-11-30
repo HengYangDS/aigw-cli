@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -123,6 +124,9 @@ func TestNativeClientJourney(t *testing.T) {
 	for _, client := range construction.NativeAcceptanceClients(runtime.GOOS) {
 		t.Run(client, func(t *testing.T) { plan.run(t, client) })
 	}
+	if slices.Contains(construction.NativeAcceptanceClients(runtime.GOOS), claude.ID) {
+		t.Run("claude-auxiliary-model", plan.runClaudeAuxiliaryModel)
+	}
 	t.Run("codex-general-routes", plan.runCodexGeneralModels)
 	t.Run("codex-tool-loop", plan.runCodexToolLoop)
 	t.Run("codex-relative-catalog", plan.runCodexRelativeCatalog)
@@ -158,7 +162,7 @@ func (p nativeClientJourneyPlan) run(t *testing.T, client string) {
 	if client == hermes.ID {
 		p.requireDeclaredWindowSource(t, route.Provider)
 	}
-	server, hermesSession := newNativeClientServer(t, client, protocol, route.ID, token, &completions)
+	server, hermesSession := newNativeClientServer(t, client, protocol, route.ID, p.auxiliaryModelID(t, client, selection.Model, protocol), token, &completions)
 	journey := newNativeJourney(t, p.baseline, server.URL+"/v1", false)
 	if client == hermes.ID && !p.publishedBaseline {
 		journey.run("self", "update", "--archive", p.archive, "--checksums", p.checksums)
@@ -337,9 +341,9 @@ func (j *journeyFixture) configurationReader(candidate string) string {
 
 // baselineManifest is the team file that the baseline program applies. 0.10.0
 // refuses a model's context_window, which the shipped file declares since
-// 0.11.0, so a published predecessor applies a copy without the windows; a
-// source build applies the shipped file. It goes once the oldest admissible
-// baseline reads context windows.
+// 0.11.0, and 0.13.1 refuses a family's auxiliary family, so a published
+// predecessor applies a copy without either; a source build applies the
+// shipped file. Each goes once the oldest admissible baseline reads it.
 func (p nativeClientJourneyPlan) baselineManifest(j *journeyFixture) string {
 	j.testing.Helper()
 	if !p.publishedBaseline {
@@ -349,6 +353,10 @@ func (p nativeClientJourneyPlan) baselineManifest(j *journeyFixture) string {
 	for ref, model := range manifest.Models {
 		model.ContextWindow = 0
 		manifest.Models[ref] = model
+	}
+	for id, family := range manifest.Families {
+		family.Auxiliary = ""
+		manifest.Families[id] = family
 	}
 	path := filepath.Join(j.root, "team-without-windows.toml")
 	j.writeTeamFile(path, manifest)

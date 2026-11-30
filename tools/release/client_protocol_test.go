@@ -147,7 +147,10 @@ func (input clientInferenceRequest) codexCommandTool() (custom bool, err error) 
 	return false, fmt.Errorf("native challenge requires the client's declared command tool")
 }
 
-func newNativeClientServer(t *testing.T, client string, protocol domain.EndpointProtocol, model, token string, completions *atomic.Int64) (*httptest.Server, *hermesSessionRecorder) {
+// newNativeClientServer serves a native client's selected model, counting its
+// streaming turns in completions, and the selection's auxiliary model when
+// auxiliaryModel names one.
+func newNativeClientServer(t *testing.T, client string, protocol domain.EndpointProtocol, model, auxiliaryModel, token string, completions *atomic.Int64) (*httptest.Server, *hermesSessionRecorder) {
 	t.Helper()
 	requiredEffort := "high"
 	if client == hermes.ID {
@@ -159,6 +162,7 @@ func newNativeClientServer(t *testing.T, client string, protocol domain.Endpoint
 		hermesSession = &hermesSessionRecorder{Handler: handler, model: model, token: token}
 		handler = hermesSession
 	}
+	handler = newClientModels(protocol, handler, auxiliaryModel, token)
 	requests := map[string]int{}
 	var requestsMu sync.Mutex
 	started := time.Now()
@@ -215,6 +219,7 @@ func TestNativeClientStreamEnvelope(t *testing.T) {
 				}
 			}
 			assertStreamEvents(t, protocol, response.Body.String())
+			t.Run("auxiliary-model", func(t *testing.T) { requireAuxiliaryModelServed(t, protocol) })
 		})
 	}
 }
