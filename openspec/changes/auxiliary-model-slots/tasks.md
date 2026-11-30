@@ -25,10 +25,10 @@
       the auxiliary model, reading the request's model from Claude Code's own JSON output. Done when the check's
       tests pass on Claude Code's stream as 2.1.332 writes it against a local endpoint, and the check's result names
       the Claude Code version.
-- [ ] 3.3 Add a `client_acceptance` journey in `tools/release`. It runs the installed Claude Code interactively,
+- [x] 3.3 Add a `client_acceptance` journey in `tools/release`. It runs the installed Claude Code interactively,
       through a pseudo-terminal, against the journey server, with AIGW's projected settings. It records the
       version and each request's model. Done when the journey passes: the request without tools names the
-      auxiliary model, and the turn names the selected model.
+      auxiliary model, and the turn names the selected model. Passed with Claude Code 2.1.332 on `64b18dfc4`.
 
 ## 4. Hermes
 
@@ -36,9 +36,10 @@
       `auxiliary.compression`, with entries in the shared record. Follow the user-owned rules and the window rule
       of "Hermes runs approval, titles and compression on the auxiliary model". Done when tests for its five
       scenarios pass, and the new scenario of "A Hermes configuration keeps what AIGW does not own" passes.
-- [ ] 4.2 Make Hermes's real-client journey in `tools/release` run the installed Hermes's `hermes doctor` in the
+- [x] 4.2 Make Hermes's real-client journey in `tools/release` run the installed Hermes's `hermes doctor` in the
       journey's home, and require its auxiliary routing to resolve each slot that AIGW wrote at its entry's host,
       recording the Hermes version. Done when the Hermes journey of `TestNativeClientJourney` passes with that step.
+      Passed with Hermes v0.23.5+2 on `64b18dfc4`.
 
 ## 5. Reporting
 
@@ -48,9 +49,10 @@
 
 ## 6. Rollback
 
-- [ ] 6.1 Extend the release lifecycle acceptance in `tools/release`: write the auxiliary settings, restore a
+- [x] 6.1 Extend the release lifecycle acceptance in `tools/release`: write the auxiliary settings, restore a
       configuration without `auxiliary`, then roll back to the predecessor and synchronize. Done when the
       acceptance test asserts both scenarios of "The previous release keeps every auxiliary setting as written".
+      Passed against released 0.13.0 on `64b18dfc4`.
 
 ## 7. Documents and team file
 
