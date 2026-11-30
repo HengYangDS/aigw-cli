@@ -11,6 +11,8 @@ signing, and GA status remain separate evidence.
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-11-30
+
 ### Changed
 
 - On macOS, AIGW flushes each file that it replaces, such as its
