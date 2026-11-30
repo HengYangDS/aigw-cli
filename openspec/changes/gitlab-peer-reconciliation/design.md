@@ -31,7 +31,7 @@ tag object when its release commit is in accepted history. The maintenance tags
 need the maintenance publication admission of ETHOS
 `work/20261002-native-trust-closure` and a runtime rebind; until then, the
 user-authorized break glass published their existing signed objects, and task
-3.1 reconciles the missing ETHOS receipts.
+1.2.3 recorded their ETHOS receipts later.
 
 ### The operator selects tool supply
 
@@ -83,7 +83,9 @@ is ETHOS's own deliverable and may complete in either order.
 ## Risks / Trade-offs
 
 - [Break-glass tags carry no ETHOS publication receipt] → an ETHOS
-  reconciliation may report them as unrecorded until task 3.1 completes.
+  reconciliation may report them as unrecorded; the maintenance tags gained
+  receipts (task 1.2.3), and Change `history-rebuild` retags every release tag
+  through ETHOS.
 - [A closed directory hides the protected resource from the review identity] →
   the probe cannot confirm the resource exists; the operator's exact path is its
   only identity, and the report says so.

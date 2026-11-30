@@ -31,7 +31,8 @@ pipeline moved here on the same terms.
 - Let the native review isolation probe count a protected resource behind a
   directory that the review identity cannot traverse as unreadable, so the
   strictest runner layout can pass without relaxing its permissions.
-- Adopt the accepted ETHOS identity and reference successor once it exists.
+- Move the reconciliation of the historical rc tag identities to Change
+  `history-rebuild`, whose retire set removes those tags.
 
 ## Capabilities
 
