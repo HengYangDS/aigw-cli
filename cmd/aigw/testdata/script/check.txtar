@@ -240,7 +240,7 @@ sk-team-token-0001
 sk-once-token-0002
 -- once.json --
 {
-  "schema_version": 6,
+  "schema_version": 7,
   "ok": true,
   "depth": "endpoint",
   "model": "team/spare-model",
@@ -271,7 +271,8 @@ sk-once-token-0002
           "state": "passed",
           "detail": "Match the selection"
         }
-      ]
+      ],
+      "auxiliary_detail": "family team-model declares no auxiliary family"
     }
   ],
   "checks": [
@@ -343,7 +344,7 @@ Fix
   aigw setup
 -- empty.json --
 {
-  "schema_version": 6,
+  "schema_version": 7,
   "ok": false,
   "depth": "model",
   "clients": [],
@@ -382,7 +383,7 @@ Fix
 }
 -- local.json --
 {
-  "schema_version": 6,
+  "schema_version": 7,
   "ok": true,
   "depth": "local",
   "clients": [
@@ -412,7 +413,8 @@ Fix
           "state": "passed",
           "detail": "Match the selection"
         }
-      ]
+      ],
+      "auxiliary_detail": "family team-model declares no auxiliary family"
     }
   ],
   "checks": [
@@ -452,6 +454,7 @@ AIGW  Check
 Clients
   ✓ Claude             team/team-model · endpoint
                        Claude uses a loopback endpoint; AIGW does not manage the endpoint runtime
+                       Auxiliary model: None · family team-model declares no auxiliary family
 
 Result
   ✓ No checked client failed
@@ -462,6 +465,7 @@ AIGW  Check
 Clients
   ✓ Claude             team/team-model · model
                        Claude uses a loopback endpoint; AIGW does not manage the endpoint runtime
+                       Auxiliary model: None · family team-model declares no auxiliary family
 
 Result
   ✓ No checked client failed
@@ -503,6 +507,7 @@ AIGW  Check
 Clients
   ✓ Claude             team/team-model · client
                        Claude uses a loopback endpoint; AIGW does not manage the endpoint runtime
+                       Auxiliary model: None · family team-model declares no auxiliary family
                        Native text response; tools and continuation are not probed
 
 Result
@@ -514,6 +519,7 @@ AIGW  Check
 
 Clients
   ✓ Claude             team/team-model · local
+                       Auxiliary model: None · family team-model declares no auxiliary family
 
 Local checks
   ✓ Environment          No ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN or OPENAI_API_KEY is set
@@ -527,7 +533,7 @@ Result
   ✓ No checked client failed
 -- native.json --
 {
-  "schema_version": 6,
+  "schema_version": 7,
   "ok": true,
   "depth": "model",
   "clients": [
@@ -565,6 +571,7 @@ Result
       ],
       "native_model_preference": true,
       "client_model": "opus[1m]",
+      "auxiliary_detail": "family team-model declares no auxiliary family",
       "next_action": "aigw check claude --depth client"
     }
   ],
@@ -606,6 +613,7 @@ AIGW  Check
 Clients
   ✓ Claude Desktop     team/team-model · model
                        Claude Desktop uses a loopback endpoint; AIGW does not manage the endpoint runtime
+                       Auxiliary model: None · Claude Desktop takes no auxiliary model from AIGW
                        Client skipped: Claude Desktop needs acceptance inside the app
 
 Result
@@ -618,9 +626,11 @@ AIGW  Check
 Clients
   ✓ Claude             team/team-model · client
                        Claude uses a loopback endpoint; AIGW does not manage the endpoint runtime
+                       Auxiliary model: None · family team-model declares no auxiliary family
                        Native text response; tools and continuation are not probed
   ✓ Claude Desktop     team/team-model · model
                        Claude Desktop uses a loopback endpoint; AIGW does not manage the endpoint runtime
+                       Auxiliary model: None · Claude Desktop takes no auxiliary model from AIGW
                        Client skipped: Claude Desktop needs acceptance inside the app
 
 Result
@@ -633,6 +643,7 @@ AIGW  Check
 Clients
   ✓ Claude             team/team-model · model
                        Claude uses a loopback endpoint; AIGW does not manage the endpoint runtime
+                       Auxiliary model: None · family team-model declares no auxiliary family
   ✗ Claude Desktop     down/team-model · endpoint
                        HTTP 503: the provider failed
                        Fix: aigw check claude-desktop
@@ -642,7 +653,7 @@ Next
   aigw check claude-desktop
 -- down.json --
 {
-  "schema_version": 6,
+  "schema_version": 7,
   "ok": false,
   "depth": "model",
   "clients": [
@@ -672,7 +683,8 @@ Next
           "state": "passed",
           "detail": "Match the selection"
         }
-      ]
+      ],
+      "auxiliary_detail": "family team-model declares no auxiliary family"
     },
     {
       "id": "claude-desktop",
@@ -709,6 +721,7 @@ Next
         "retryable": true,
         "attempts": 1
       },
+      "auxiliary_detail": "Claude Desktop takes no auxiliary model from AIGW",
       "next_action": "aigw check claude-desktop"
     }
   ],
@@ -746,7 +759,7 @@ Next
 }
 -- disabled.json --
 {
-  "schema_version": 6,
+  "schema_version": 7,
   "ok": true,
   "depth": "client",
   "clients": [
@@ -828,7 +841,7 @@ Fix
   aigw client enable claude
 -- no-model-list.json --
 {
-  "schema_version": 6,
+  "schema_version": 7,
   "ok": true,
   "depth": "endpoint",
   "clients": [
@@ -864,6 +877,7 @@ Fix
           "detail": "Match the selection"
         }
       ],
+      "auxiliary_detail": "family team-model declares no auxiliary family",
       "next_action": "aigw check claude"
     }
   ],
@@ -896,7 +910,7 @@ Fix
 }
 -- external-helper.json --
 {
-  "schema_version": 6,
+  "schema_version": 7,
   "ok": true,
   "depth": "model",
   "clients": [
@@ -936,6 +950,7 @@ Fix
           "detail": "Match the selection"
         }
       ],
+      "auxiliary_detail": "family team-model declares no auxiliary family",
       "next_action": "aigw check claude --depth client"
     }
   ],
@@ -995,6 +1010,7 @@ AIGW  Check
 
 Clients
   ✓ Claude             team/team-model · local
+                       Auxiliary model: None · family team-model declares no auxiliary family
 
 Stored Tokens that no provider uses
   · orphan             `aigw setup --from <file>` or `aigw setup` adds the provider again and uses its stored Token without a prompt

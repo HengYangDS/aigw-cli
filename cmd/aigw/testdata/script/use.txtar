@@ -247,7 +247,7 @@ Options
       --unlisted[=true|false]   Add a model that the provider's catalog does not list, without reading the catalog
 -- preview.json --
 {
-  "schema_version": 5,
+  "schema_version": 6,
   "ok": true,
   "dry_run": true,
   "changed": true,
@@ -259,6 +259,7 @@ Options
   "protocol": "anthropic",
   "endpoint": "$UPSTREAM",
   "provider_endpoint": "$UPSTREAM",
+  "auxiliary_detail": "family spare-model declares no auxiliary family",
   "client_files": [
     {
       "client": "claude",
@@ -270,7 +271,7 @@ Options
 }
 -- spare.json --
 {
-  "schema_version": 5,
+  "schema_version": 6,
   "ok": true,
   "changed": true,
   "client": "claude",
@@ -281,6 +282,7 @@ Options
   "protocol": "anthropic",
   "endpoint": "$UPSTREAM",
   "provider_endpoint": "$UPSTREAM",
+  "auxiliary_detail": "family spare-model declares no auxiliary family",
   "client_files": [
     {
       "client": "claude",
@@ -295,6 +297,7 @@ AIGW  Model selected
 ────────────────────────────────────────
   Client               Claude
   Model                team/team-model
+  Auxiliary model      None · family team-model declares no auxiliary family
   ✓ Enabled            Now enabled
   Protocol             Anthropic Messages
   Endpoint             $UPSTREAM
@@ -313,6 +316,7 @@ AIGW  Model already selected
 ────────────────────────────────────────
   Client               Claude
   Model                team/spare-model
+  Auxiliary model      None · family spare-model declares no auxiliary family
   Protocol             Anthropic Messages
   Endpoint             $UPSTREAM
 
@@ -327,6 +331,7 @@ AIGW  Model selected
 ────────────────────────────────────────
   Client               Codex
   Model                other/team-model
+  Auxiliary model      None · Codex takes no auxiliary model from AIGW
   Protocol             OpenAI Responses
   Endpoint             http://127.0.0.1:8792/http/<varies>
   Provider endpoint    $UPSTREAM/other/v1
@@ -341,6 +346,7 @@ AIGW  Model selected (preview)
 ────────────────────────────────────────
   Client               Claude
   Model                fresh/fresh-model
+  Auxiliary model      None · family fresh-model declares no auxiliary family
   ✓ Added              To provider fresh, in family fresh-model, declaring no capability
   Protocol             Anthropic Messages
   Endpoint             $UPSTREAM/fresh
@@ -364,6 +370,7 @@ AIGW  Model selected
 ────────────────────────────────────────
   Client               Claude
   Model                fresh/fresh-model
+  Auxiliary model      None · family fresh-model declares no auxiliary family
   ✓ Added              To provider fresh, in family fresh-model, declaring no capability
   Protocol             Anthropic Messages
   Endpoint             $UPSTREAM/fresh

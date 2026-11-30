@@ -183,7 +183,7 @@ func unresolvedClientStatus(cfg *domain.Config, clientID string, resolveErr erro
 		// the selected clients need; without providers, setup comes first.
 		facts.BindingAction = "aigw use " + clientID + " <provider/model>"
 	}
-	return ClientStatus{Client: domainreadiness.ClassifyClient(facts)}
+	return ClientStatus{Client: domainreadiness.ClassifyClient(facts), Auxiliary: ReportAuxiliary(cfg.Admission(), clientID, domain.Runtime{}, adapter.AuxiliaryStatus{})}
 }
 
 // EndpointTransport classifies how a client reaches endpoint.

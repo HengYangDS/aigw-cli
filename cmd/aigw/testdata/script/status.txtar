@@ -97,7 +97,7 @@ Next
   aigw setup
 -- empty.json --
 {
-  "schema_version": 5,
+  "schema_version": 6,
   "ok": true,
   "credential_backend": {
     "kind": "file",
@@ -111,7 +111,8 @@ Next
       "state": "deferred",
       "detail": "No model is selected",
       "endpoint_configured": false,
-      "client_files_ready": false
+      "client_files_ready": false,
+      "auxiliary_detail": "no selected model resolves, so it has no auxiliary model"
     },
     "claude-desktop": {
       "state": "deferred",
@@ -125,19 +126,22 @@ Next
       ],
       "qualified_platforms": [
         "macos"
-      ]
+      ],
+      "auxiliary_detail": "Claude Desktop takes no auxiliary model from AIGW"
     },
     "codex": {
       "state": "deferred",
       "detail": "No model is selected",
       "endpoint_configured": false,
-      "client_files_ready": false
+      "client_files_ready": false,
+      "auxiliary_detail": "Codex takes no auxiliary model from AIGW"
     },
     "hermes": {
       "state": "deferred",
       "detail": "No model is selected",
       "endpoint_configured": false,
-      "client_files_ready": false
+      "client_files_ready": false,
+      "auxiliary_detail": "no selected model resolves, so it has no auxiliary model"
     }
   },
   "models": 0,
@@ -147,7 +151,7 @@ Next
 }
 -- connected.json --
 {
-  "schema_version": 5,
+  "schema_version": 6,
   "ok": true,
   "credential_backend": {
     "kind": "file",
@@ -163,7 +167,8 @@ Next
       "provider": "team",
       "endpoint_configured": true,
       "transport": "external_loopback",
-      "client_files_ready": true
+      "client_files_ready": true,
+      "auxiliary_detail": "family team-model declares no auxiliary family"
     },
     "claude-desktop": {
       "state": "deferred",
@@ -177,7 +182,8 @@ Next
       ],
       "qualified_platforms": [
         "macos"
-      ]
+      ],
+      "auxiliary_detail": "Claude Desktop takes no auxiliary model from AIGW"
     },
     "codex": {
       "state": "deferred",
@@ -188,13 +194,15 @@ Next
       "client_files_deferred": true,
       "endpoint_configured": true,
       "transport": "external_loopback",
-      "client_files_ready": false
+      "client_files_ready": false,
+      "auxiliary_detail": "Codex takes no auxiliary model from AIGW"
     },
     "hermes": {
       "state": "deferred",
       "detail": "No model is selected",
       "endpoint_configured": false,
-      "client_files_ready": false
+      "client_files_ready": false,
+      "auxiliary_detail": "no selected model resolves, so it has no auxiliary model"
     }
   },
   "models": 1,
@@ -212,6 +220,12 @@ Clients
   · Codex              team/team-model · Deferred · Codex program was not found
   · Hermes             No model selected
 
+Auxiliary models
+  · Claude             None · family team-model declares no auxiliary family
+  · Claude Desktop     None · Claude Desktop takes no auxiliary model from AIGW
+  · Codex              None · Codex takes no auxiliary model from AIGW
+  · Hermes             None · no selected model resolves, so it has no auxiliary model
+
 Transport
   · Claude             Loopback endpoint
   · Codex              Loopback endpoint
@@ -225,7 +239,7 @@ Next
   Install Codex if needed, then run `aigw sync`, or declare its program: aigw client edit codex --program <path> or --extensions <dir>
 -- disabled.json --
 {
-  "schema_version": 5,
+  "schema_version": 6,
   "ok": true,
   "credential_backend": {
     "kind": "file",
@@ -241,7 +255,8 @@ Next
       "provider": "team",
       "endpoint_configured": true,
       "transport": "external_loopback",
-      "client_files_ready": true
+      "client_files_ready": true,
+      "auxiliary_detail": "family team-model declares no auxiliary family"
     },
     "claude-desktop": {
       "state": "deferred",
@@ -255,7 +270,8 @@ Next
       ],
       "qualified_platforms": [
         "macos"
-      ]
+      ],
+      "auxiliary_detail": "Claude Desktop takes no auxiliary model from AIGW"
     },
     "codex": {
       "state": "deferred",
@@ -264,13 +280,15 @@ Next
       "detail": "The client is not installed or enabled",
       "endpoint_configured": true,
       "transport": "external_loopback",
-      "client_files_ready": false
+      "client_files_ready": false,
+      "auxiliary_detail": "Codex takes no auxiliary model from AIGW"
     },
     "hermes": {
       "state": "deferred",
       "detail": "No model is selected",
       "endpoint_configured": false,
-      "client_files_ready": false
+      "client_files_ready": false,
+      "auxiliary_detail": "no selected model resolves, so it has no auxiliary model"
     }
   },
   "models": 1,
@@ -287,6 +305,12 @@ Clients
   · Claude Desktop     No model selected · Qualified: Chat, Cowork, Code · macOS
   · Codex              team/team-model · Deferred · The client is not installed or enabled
   · Hermes             No model selected
+
+Auxiliary models
+  · Claude             None · family team-model declares no auxiliary family
+  · Claude Desktop     None · Claude Desktop takes no auxiliary model from AIGW
+  · Codex              None · Codex takes no auxiliary model from AIGW
+  · Hermes             None · no selected model resolves, so it has no auxiliary model
 
 Transport
   · Claude             Loopback endpoint
@@ -337,6 +361,12 @@ Activation
   · Client activation  AIGW has not written the enabled clients' files yet
                        Models are added, but no client's endpoint or model has been checked
 
+Auxiliary models
+  · Claude             None · family team-model declares no auxiliary family
+  · Claude Desktop     None · Claude Desktop takes no auxiliary model from AIGW
+  · Codex              None · Codex takes no auxiliary model from AIGW
+  · Hermes             None · no selected model resolves, so it has no auxiliary model
+
 Transport
   · Claude             Loopback endpoint
     Endpoint runtime identity and availability are not inferred from the address
@@ -349,7 +379,7 @@ Next
   Install Claude if needed, then run `aigw sync`, or declare its program: aigw client edit claude --program <path> or --extensions <dir>
 -- installed.json --
 {
-  "schema_version": 5,
+  "schema_version": 6,
   "ok": true,
   "credential_backend": {
     "kind": "file",
@@ -368,7 +398,8 @@ Next
       "client_files_deferred": true,
       "endpoint_configured": true,
       "transport": "external_loopback",
-      "client_files_ready": false
+      "client_files_ready": false,
+      "auxiliary_detail": "family team-model declares no auxiliary family"
     },
     "claude-desktop": {
       "state": "deferred",
@@ -382,19 +413,22 @@ Next
       ],
       "qualified_platforms": [
         "macos"
-      ]
+      ],
+      "auxiliary_detail": "Claude Desktop takes no auxiliary model from AIGW"
     },
     "codex": {
       "state": "deferred",
       "detail": "No model is selected",
       "endpoint_configured": false,
-      "client_files_ready": false
+      "client_files_ready": false,
+      "auxiliary_detail": "Codex takes no auxiliary model from AIGW"
     },
     "hermes": {
       "state": "deferred",
       "detail": "No model is selected",
       "endpoint_configured": false,
-      "client_files_ready": false
+      "client_files_ready": false,
+      "auxiliary_detail": "no selected model resolves, so it has no auxiliary model"
     }
   },
   "models": 1,
@@ -416,6 +450,12 @@ Clients
 Activation
   · Client activation  AIGW has not written the enabled clients' files yet
                        Models are added, but no client's endpoint or model has been checked
+
+Auxiliary models
+  · Claude             None · family team-model declares no auxiliary family
+  · Claude Desktop     None · Claude Desktop takes no auxiliary model from AIGW
+  · Codex              None · Codex takes no auxiliary model from AIGW
+  · Hermes             None · no selected model resolves, so it has no auxiliary model
 
 Transport
   · Claude             Loopback endpoint
