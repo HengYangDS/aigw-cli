@@ -146,12 +146,24 @@ Compression on the fast model is admitted only when the auxiliary model's declar
 model's compression threshold, at the ratio in the file's `compression.threshold` or Hermes's default when the file
 sets none. Otherwise AIGW leaves `compression` on `auto` and reports
 why, because Hermes would lower the threshold for the whole session.
+The threshold follows Hermes v0.23.5's `_derive_trigger` for the main model's window as AIGW declares it, including
+the raised ratio of a small window and a positive `compression.threshold_tokens`. It does not read
+`compression.model_thresholds` or Hermes's built-in ratios for particular models; where either applies, Hermes
+compresses at another threshold than the one AIGW compares, and AIGW may write or withhold the slot on that basis.
+
+Hermes's own resolution of the slots is proved in the real-client journey, not in `aigw check`. `hermes doctor`
+reports it on one line, `auxiliary task routing resolves: approval→custom@<host>, …`, but it has no option to run
+that check alone: it runs all of its static checks, among them npm and pnpm audits that reach the network for up to
+30 seconds each, and took 11.4 seconds in a private home on 2026-11-30. The product check keeps its chat probe,
+which resolves the same entry, since the auxiliary model is on the selected provider and protocol.
 
 ### D4: The user's slot wins
 
 A slot that holds anything other than `auto`, or a provider or model that AIGW did not write, is the user's. AIGW
 neither writes it nor records it, and it reports the slot as user-chosen. This covers the operator's Ollama pin
-today.
+today. Whether a slot holds anything is Hermes's own test of a configured slot, `_aux_slot_explicit`
+(`hermes_cli/kanban_diagnostics.py`:195-204, v0.23.5): a provider other than `auto`, or any of `model`, `base_url`
+and `api_key` set. A slot on `auto` that names an address or a key is therefore the user's as well.
 
 A slot that AIGW wrote and the user then changed is the user's from then on, as with a model chosen in the client
 (capability `client-chosen-model`). The changed slot is not an outside edit, and its entry leaves the record. A
@@ -189,8 +201,9 @@ user's value, and whether the compression window withholds a slot, is known only
   against the declared window.
 - **[The provider does not actually serve the auxiliary model on the protocol]** Background calls would fail where
   they worked on the main model. Mitigation: the auxiliary model must be a listed model, which passed the team
-  file's qualification; `aigw check --depth client` runs Claude Code once on its `haiku` alias and asks Hermes
-  to resolve its three slots.
+  file's qualification; `aigw check --depth client` runs Claude Code once on its `haiku` alias, and Hermes's
+  real-client journey runs `hermes doctor`, which resolves every routed task through the entry point that the
+  tasks use, before each release.
 - **[Hermes's picker writes `custom:aigw-…`]** That is a user choice under D4, and AIGW follows it.
 - **[Cost moves to another model's quota]** Deliberate; the owner asked for it.
 - **[The previous release withdraws Hermes after a rollback]** It removes its `aigw-*` provider entries but does

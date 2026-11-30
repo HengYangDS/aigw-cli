@@ -32,17 +32,17 @@
 
 ## 4. Hermes
 
-- [ ] 4.1 Project `provider` and `model` into `auxiliary.approval`, `auxiliary.title_generation` and
+- [x] 4.1 Project `provider` and `model` into `auxiliary.approval`, `auxiliary.title_generation` and
       `auxiliary.compression`, with entries in the shared record. Follow the user-owned rules and the window rule
       of "Hermes runs approval, titles and compression on the auxiliary model". Done when tests for its five
       scenarios pass, and the new scenario of "A Hermes configuration keeps what AIGW does not own" passes.
-- [ ] 4.2 Make the client-depth check confirm, through Hermes in its private home, that the three tasks resolve to
-      AIGW's entry and the auxiliary model. Done when the check's test passes, and the check names the Hermes
-      version.
+- [ ] 4.2 Make Hermes's real-client journey in `tools/release` run the installed Hermes's `hermes doctor` in the
+      journey's home, and require its auxiliary routing to resolve each slot that AIGW wrote at its entry's host,
+      recording the Hermes version. Done when the Hermes journey of `TestNativeClientJourney` passes with that step.
 
 ## 5. Reporting
 
-- [ ] 5.1 Add `auxiliary_model` and `auxiliary_detail` per client to `aigw status`, `aigw check` and the selection
+- [x] 5.1 Add `auxiliary_model` and `auxiliary_detail` per client to `aigw status`, `aigw check` and the selection
       previews, each document one `schema_version` higher, with one text line per client. Done when the
       documents' tests and the text tests pass.
 

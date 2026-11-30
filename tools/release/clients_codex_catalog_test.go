@@ -38,7 +38,7 @@ func (p nativeClientJourneyPlan) runCodexRelativeCatalog(t *testing.T) {
 	}
 	const token = "native-relative-catalog-token"
 	var completions atomic.Int64
-	server, _ := newNativeClientServer(t, codex.ID, protocol, route.ID, token, &completions)
+	server, _ := newNativeClientServer(t, codex.ID, protocol, route.ID, "", token, &completions)
 	journey := newNativeJourney(t, p.candidate, server.URL+"/v1", false)
 	if err := journey.prepareNativeClient(codex.ID, executable, p.team); err != nil {
 		t.Fatal(err)
