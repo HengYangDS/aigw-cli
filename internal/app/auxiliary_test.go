@@ -32,6 +32,7 @@ func TestTheAuxiliaryReportNamesTheModelOrWhyThereIsNone(t *testing.T) {
 		detail    []string
 	}{
 		{name: "a client that takes none", client: codex.ID, runtime: auxiliaryRuntime(haiku), detail: []string{"takes no auxiliary model"}},
+		{name: "no selected model", client: claude.ID, detail: []string{"no selected model resolves"}},
 		{name: "no declared family", client: claude.ID, runtime: auxiliaryRuntime(domain.AuxiliaryModel{}), detail: []string{"family opus declares no auxiliary family"}},
 		{name: "a provider without the family", client: claude.ID, runtime: auxiliaryRuntime(domain.AuxiliaryModel{Family: "haiku"}), detail: []string{"provider one", "auxiliary family haiku", string(domain.ProtocolAnthropic)}},
 		{name: "a written slot", client: claude.ID, runtime: auxiliaryRuntime(haiku), inspected: adapter.AuxiliaryStatus{Written: []string{"env.ANTHROPIC_DEFAULT_HAIKU_MODEL"}}, model: "one/haiku-cc"},

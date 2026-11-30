@@ -795,7 +795,7 @@ Next
   aigw provider show <provider>
 -- fresh-status.json --
 {
-  "schema_version": 5,
+  "schema_version": 6,
   "ok": true,
   "credential_backend": {
     "kind": "file",
@@ -810,7 +810,8 @@ Next
       "detail": "No model is selected",
       "next_detail": "aigw use claude \u003cprovider/model\u003e",
       "endpoint_configured": false,
-      "client_files_ready": false
+      "client_files_ready": false,
+      "auxiliary_detail": "no selected model resolves, so it has no auxiliary model"
     },
     "claude-desktop": {
       "state": "deferred",
@@ -825,21 +826,24 @@ Next
       ],
       "qualified_platforms": [
         "macos"
-      ]
+      ],
+      "auxiliary_detail": "Claude Desktop takes no auxiliary model from AIGW"
     },
     "codex": {
       "state": "deferred",
       "detail": "No model is selected",
       "next_detail": "aigw use codex \u003cprovider/model\u003e",
       "endpoint_configured": false,
-      "client_files_ready": false
+      "client_files_ready": false,
+      "auxiliary_detail": "Codex takes no auxiliary model from AIGW"
     },
     "hermes": {
       "state": "deferred",
       "detail": "No model is selected",
       "next_detail": "aigw use hermes \u003cprovider/model\u003e",
       "endpoint_configured": false,
-      "client_files_ready": false
+      "client_files_ready": false,
+      "auxiliary_detail": "no selected model resolves, so it has no auxiliary model"
     }
   },
   "models": 0,

@@ -53,6 +53,8 @@ func auxiliaryReport(admission domain.Admission, client string, runtime domain.R
 	switch spec, _ := admission.Spec(client); {
 	case !spec.AuxiliaryModel:
 		return AuxiliaryReport{Detail: admission.ProductName(client) + " takes no auxiliary model from AIGW"}
+	case runtime.FamilyID == "":
+		return AuxiliaryReport{Detail: "no selected model resolves, so it has no auxiliary model"}
 	case auxiliary.Family == "":
 		return AuxiliaryReport{Detail: fmt.Sprintf("family %s declares no auxiliary family", runtime.FamilyID)}
 	case !auxiliary.Present():
