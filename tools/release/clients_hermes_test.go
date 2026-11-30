@@ -94,8 +94,8 @@ func (j *journeyFixture) verifyNativeHermesSelection(executable string) {
 	}
 	// Adopting the choice may move AIGW's auxiliary slots to the chosen
 	// family's auxiliary model; every other setting keeps its value.
-	delete(original, "auxiliary")
-	delete(adopted, "auxiliary")
+	withoutAuxiliaryRoutes(original)
+	withoutAuxiliaryRoutes(adopted)
 	if !reflect.DeepEqual(original, adopted) || !reflect.DeepEqual(before.Providers, after.Providers) {
 		j.testing.Fatal("selection adoption changed native settings or Account metadata")
 	}
@@ -436,4 +436,23 @@ func testHermesNativeClientInputs(t *testing.T) {
 		t.Fatalf("Hermes acceptance did not retain its native dependency lock: %q, %v", borrowed, err)
 	}
 	requireFileContains(t, filepath.Join(home, "config.yaml"), "updates:", "security:", "cli:", "expose_on_path: false", "allow_lazy_installs: false", "check: false")
+}
+
+// withoutAuxiliaryRoutes removes from a decoded Hermes configuration the
+// provider and model of each auxiliary slot that AIGW writes, the only keys of
+// the auxiliary section that a synchronization may change, and the
+// containers that hold nothing more.
+func withoutAuxiliaryRoutes(document map[string]any) {
+	auxiliary, _ := document["auxiliary"].(map[string]any)
+	for _, task := range []string{"approval", "title_generation", "compression"} {
+		slot, _ := auxiliary[task].(map[string]any)
+		delete(slot, "provider")
+		delete(slot, "model")
+		if slot != nil && len(slot) == 0 {
+			delete(auxiliary, task)
+		}
+	}
+	if auxiliary != nil && len(auxiliary) == 0 {
+		delete(document, "auxiliary")
+	}
 }

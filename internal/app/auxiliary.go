@@ -19,15 +19,31 @@ type AuxiliaryReport struct {
 }
 
 // ReportAuxiliary reports the auxiliary model of the admitted client, for its
-// runtime and what its files hold (inspected), and names each slot that holds
-// an earlier value until the next synchronization.
+// runtime and what its files hold (inspected), and names each slot that
+// trails the selection until the next synchronization.
 func ReportAuxiliary(admission domain.Admission, client string, runtime domain.Runtime, inspected adapter.AuxiliaryStatus) AuxiliaryReport {
 	report := auxiliaryReport(admission, client, runtime, inspected)
 	if len(inspected.Pending) > 0 {
-		pending := strings.Join(inspected.Pending, ", ") + " still holds an earlier value until `aigw sync`"
+		pending := "waiting for `aigw sync`: " + strings.Join(inspected.Pending, ", ")
 		report.Detail = strings.Join(slices.DeleteFunc([]string{report.Detail, pending}, func(part string) bool { return part == "" }), "; ")
 	}
 	return report
+}
+
+// ReportInspectedAuxiliary reports the auxiliary model of a client whose
+// files were inspected as status. A client that is disabled, or whose files
+// do not match the selection, holds no slot that AIGW writes, so the report
+// names no auxiliary model and says why.
+func ReportInspectedAuxiliary(admission domain.Admission, client string, runtime domain.Runtime, status adapter.Status) AuxiliaryReport {
+	report := ReportAuxiliary(admission, client, runtime, status.Auxiliary)
+	if status.Ready || report.Model == "" {
+		return report
+	}
+	reason := status.Issue
+	if reason == "" {
+		reason = "the client's files do not match the selection"
+	}
+	return AuxiliaryReport{Detail: "AIGW writes no slot of " + report.Model + ": " + reason}
 }
 
 // auxiliaryReport is the report of the client's auxiliary model before its

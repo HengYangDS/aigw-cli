@@ -35,9 +35,9 @@ signing, and GA status remain separate evidence.
   `aigw sync` replaces it; the client stays ready meanwhile. Their text says
   the same in one line per client. The documents' `schema_version` is 6 for
   `aigw status` and the previews, and 7 for `aigw check`.
-- `aigw check --depth client` runs Claude Code once on its `haiku` alias and
-  confirms that the request names the auxiliary model; the check's result
-  names the Claude Code version.
+- `aigw check --depth client` runs Claude Code once on its `haiku` alias,
+  when its settings name the auxiliary model, and confirms that the request
+  names that model; the check's result names the Claude Code version.
 
 ## [0.13.1] - 2026-11-30
 

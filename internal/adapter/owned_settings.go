@@ -131,6 +131,19 @@ func DecideOwnedSetting(current, desired, entry json.RawMessage, policy OwnedSet
 	return SettingLeave, ErrOwnedSettingEdited
 }
 
+// ForgetVacated drops the entry of a setting under YieldToUser that holds no
+// value. The value that AIGW wrote was removed, so the setting holds nothing
+// of AIGW's or the user's: it is decided afresh, and a projection writes it
+// with its absence as the original. A setting under ReplaceForeign keeps its
+// entry, and the removal of its value is an outside edit.
+func ForgetVacated(record OwnedSettings, key string, current json.RawMessage, policy OwnedSettingPolicy) OwnedSettings {
+	if policy != YieldToUser || len(current) > 0 || len(record.Keys[key]) == 0 {
+		return record
+	}
+	record.Keys = RefreshOwnedSettings(record, key, SettingForget, nil, nil)
+	return record
+}
+
 // DecodeOwnedSetting decodes one entry of the record. An entry that is not an
 // object of this shape is a record this program cannot read; a field that
 // this release does not know is kept as the entry was read.

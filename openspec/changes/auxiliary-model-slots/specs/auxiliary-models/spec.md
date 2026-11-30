@@ -74,6 +74,13 @@ selected family declares no auxiliary family or no such model exists.
 - **WHEN** a client's selected family declares an auxiliary family that its provider does not serve on the protocol
 - **THEN** `auxiliary_detail` SHALL name the auxiliary family, the provider and the protocol.
 
+#### Scenario: The client's files hold no slot of AIGW's
+
+- **GIVEN** Claude Code's auxiliary model is `dmxapi/claude-haiku-5-5`, and Claude Code is disabled in AIGW
+- **WHEN** a person runs `aigw status --json`
+- **THEN** Claude Code SHALL have no `auxiliary_model`
+- **AND** its `auxiliary_detail` SHALL name `dmxapi/claude-haiku-5-5` and why AIGW writes no slot of it.
+
 ### Requirement: Claude Code runs its background work on the auxiliary model
 
 When Claude Code has an auxiliary model, AIGW SHALL write that model's ID into its settings as
@@ -101,10 +108,18 @@ SHALL leave that variable as the settings hold it. AIGW SHALL NOT write `CLAUDE_
 - **THEN** the variable SHALL keep the user's value
 - **AND** `auxiliary_detail` SHALL say that the user chose it.
 
+#### Scenario: The user removed the variable
+
+- **GIVEN** AIGW wrote `env.ANTHROPIC_DEFAULT_HAIKU_MODEL`, and the user then removed it
+- **WHEN** a person runs `aigw status`, and then `aigw sync`
+- **THEN** `auxiliary_detail` SHALL name the variable as one that `aigw sync` writes
+- **AND** that one synchronization SHALL write the variable again, and a second SHALL change nothing.
+
 ### Requirement: Claude Code's client check runs its auxiliary model
 
-A client-depth check of Claude Code with an auxiliary model SHALL run Claude Code once on its `haiku` alias and
-confirm that the request names the auxiliary model. Its result SHALL name the Claude Code version that it ran.
+A client-depth check of Claude Code whose settings name its auxiliary model SHALL run Claude Code once on its
+`haiku` alias and confirm that the request names the auxiliary model. Its result SHALL name the Claude Code version
+that it ran.
 
 #### Scenario: The alias reaches the auxiliary model
 
@@ -112,6 +127,14 @@ confirm that the request names the auxiliary model. Its result SHALL name the Cl
 - **WHEN** a person runs `aigw check claude --depth client`
 - **THEN** the check SHALL pass only when Claude Code's request on `haiku` names `claude-haiku-5-5`
 - **AND** its result SHALL name the Claude Code version.
+
+#### Scenario: The settings name another model for the alias
+
+- **GIVEN** the settings' `env.ANTHROPIC_DEFAULT_HAIKU_MODEL` holds the user's model, or an earlier auxiliary model
+  that `aigw sync` replaces
+- **WHEN** a person runs `aigw check claude --depth client`
+- **THEN** the check SHALL NOT fail for the alias, and its scope SHALL say that the alias was not run
+- **AND** `auxiliary_detail` SHALL name the variable.
 
 ### Requirement: Hermes runs approval, titles and compression on the auxiliary model
 

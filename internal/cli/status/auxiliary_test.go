@@ -8,12 +8,18 @@ import (
 	"aigw-cli/internal/adapter/claude"
 	"aigw-cli/internal/adapter/codex"
 	"aigw-cli/internal/domain"
+	"aigw-cli/internal/platform/processtest"
 )
 
-// Status names Claude Code's auxiliary model provider/model in its document
-// and in one text line per client, and says why Codex has none.
+// Status names the auxiliary model provider/model of Claude Code, enabled
+// with files that match the selection, in its document and in one text line
+// per client, and says why Codex has none.
 func TestStatusNamesEachClientsAuxiliaryModel(t *testing.T) {
 	runtime, cfg, out := configuredReadinessRuntime(t)
+	inspectProjections(t, &runtime, everyProjectionReady)
+	for _, client := range []string{claude.ID, codex.ID} {
+		cfg.SetClientActivation(client, true, processtest.Program(t, "/opt/"+client), nil)
+	}
 	selected := cfg.Models[domain.NewModelRef("one", "claude-test")]
 	small := domain.Model{Label: "Small", Provider: "one", Family: "claude-small", ID: "claude-small", Protocols: map[domain.EndpointProtocol][]domain.Capability{domain.ProtocolAnthropic: {}}}
 	if err := cfg.AppendModel(small); err != nil {

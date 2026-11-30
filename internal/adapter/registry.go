@@ -91,9 +91,10 @@ type Status struct {
 // AuxiliaryStatus names the settings of a client's auxiliary model as its
 // files hold them: each slot that AIGW writes, each slot that the user set,
 // which AIGW leaves, and each slot that AIGW withholds, with the numbers that
-// decided it. Pending names each slot of AIGW's that still holds an earlier
-// value, such as after a model chosen in the client, which the next `aigw
-// sync` replaces; it trails the selection without making the client unready.
+// decided it. Pending names each slot that the next `aigw sync` changes: one
+// of AIGW's that holds an earlier value, such as after a model chosen in the
+// client, or one whose value the user removed. It trails the selection
+// without making the client unready.
 type AuxiliaryStatus struct {
 	Written   []string
 	UserSlots []string

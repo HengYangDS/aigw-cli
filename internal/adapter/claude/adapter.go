@@ -2,7 +2,6 @@ package claude
 
 import (
 	"context"
-	"maps"
 
 	"aigw-cli/internal/adapter"
 	"aigw-cli/internal/adapter/discovery"
@@ -93,8 +92,17 @@ func (claudeAdapter) ProjectionChanged(before, after domain.Config) bool {
 	if beforeErr != nil || afterErr != nil {
 		return true
 	}
-	return !beforeRuntime.SameUpstream(afterRuntime) || beforeRuntime.Endpoint != afterRuntime.Endpoint || beforeRuntime.UpstreamModel != afterRuntime.UpstreamModel ||
-		!maps.Equal(modelOverrides(beforeRuntime), modelOverrides(afterRuntime))
+	if !beforeRuntime.SameUpstream(afterRuntime) || beforeRuntime.Endpoint != afterRuntime.Endpoint || beforeRuntime.UpstreamModel != afterRuntime.UpstreamModel {
+		return true
+	}
+	// Each setting of the record changes with the value that the selection
+	// needs for it: the model map and the auxiliary model (decision D1).
+	for _, setting := range ownedSettings {
+		if !adapter.SameJSON(setting.desired(beforeRuntime), setting.desired(afterRuntime)) {
+			return true
+		}
+	}
+	return false
 }
 
 func (claudeAdapter) Inspect(_ context.Context, deps adapter.Dependencies, cfg domain.Config, runtime domain.Runtime) adapter.Status {

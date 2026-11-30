@@ -67,5 +67,5 @@
 
 - [ ] 8.1 Run the commit gates, and `mise run check` through the host queue, on the final implementation head. Done
       when both pass.
-- [ ] 8.2 Have the whole change reviewed once by a reviewer that has not seen it. Done when each finding is answered
-      in code or in `design.md`.
+- [x] 8.2 Have the whole change reviewed once by a reviewer that has not seen it. Done when each finding is answered
+      in code or in `design.md`. Reviewed at `494462f8b`; answered in D7.

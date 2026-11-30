@@ -36,8 +36,8 @@ func TestTheAuxiliaryReportNamesTheModelOrWhyThereIsNone(t *testing.T) {
 		{name: "a provider without the family", client: claude.ID, runtime: auxiliaryRuntime(domain.AuxiliaryModel{Family: "haiku"}), detail: []string{"provider one", "auxiliary family haiku", string(domain.ProtocolAnthropic)}},
 		{name: "a written slot", client: claude.ID, runtime: auxiliaryRuntime(haiku), inspected: adapter.AuxiliaryStatus{Written: []string{"env.ANTHROPIC_DEFAULT_HAIKU_MODEL"}}, model: "one/haiku-cc"},
 		{name: "only the user's own slot", client: claude.ID, runtime: auxiliaryRuntime(haiku), inspected: adapter.AuxiliaryStatus{UserSlots: []string{"env.ANTHROPIC_DEFAULT_HAIKU_MODEL"}}, detail: []string{"AIGW writes no slot of one/haiku-cc", "the user's own value stays in env.ANTHROPIC_DEFAULT_HAIKU_MODEL"}},
-		{name: "a pending slot", client: claude.ID, runtime: auxiliaryRuntime(haiku), inspected: adapter.AuxiliaryStatus{Written: []string{"env.ANTHROPIC_DEFAULT_HAIKU_MODEL"}, Pending: []string{"env.ANTHROPIC_DEFAULT_HAIKU_MODEL"}}, model: "one/haiku-cc", detail: []string{"env.ANTHROPIC_DEFAULT_HAIKU_MODEL still holds an earlier value until `aigw sync`"}},
-		{name: "a pending slot without a declared family", client: claude.ID, runtime: auxiliaryRuntime(domain.AuxiliaryModel{}), inspected: adapter.AuxiliaryStatus{Pending: []string{"env.ANTHROPIC_DEFAULT_HAIKU_MODEL"}}, detail: []string{"family opus declares no auxiliary family; env.ANTHROPIC_DEFAULT_HAIKU_MODEL still holds"}},
+		{name: "a pending slot", client: claude.ID, runtime: auxiliaryRuntime(haiku), inspected: adapter.AuxiliaryStatus{Written: []string{"env.ANTHROPIC_DEFAULT_HAIKU_MODEL"}, Pending: []string{"env.ANTHROPIC_DEFAULT_HAIKU_MODEL"}}, model: "one/haiku-cc", detail: []string{"waiting for `aigw sync`: env.ANTHROPIC_DEFAULT_HAIKU_MODEL"}},
+		{name: "a pending slot without a declared family", client: claude.ID, runtime: auxiliaryRuntime(domain.AuxiliaryModel{}), inspected: adapter.AuxiliaryStatus{Pending: []string{"env.ANTHROPIC_DEFAULT_HAIKU_MODEL"}}, detail: []string{"family opus declares no auxiliary family; waiting for `aigw sync`: env.ANTHROPIC_DEFAULT_HAIKU_MODEL"}},
 		{name: "a withheld slot beside a written one", client: claude.ID, runtime: auxiliaryRuntime(haiku), inspected: adapter.AuxiliaryStatus{Written: []string{"auxiliary.approval"}, Withheld: []adapter.WithheldSlot{{Slot: "auxiliary.compression", Window: 200000, Threshold: 750000}}}, model: "one/haiku-cc", detail: []string{"auxiliary.compression stays as the file holds it", "200000 tokens", "750000 tokens"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -52,6 +52,29 @@ func TestTheAuxiliaryReportNamesTheModelOrWhyThereIsNone(t *testing.T) {
 			}
 			if len(test.detail) == 0 && report.Detail != "" {
 				t.Fatalf("detail = %q, want none", report.Detail)
+			}
+		})
+	}
+}
+
+// A client whose files were inspected names the auxiliary model only while
+// they match the selection; a disabled client, or one whose files do not
+// match, holds no slot that AIGW writes, and the report says why.
+func TestTheInspectedReportNamesNoModelForAnUnreadyClient(t *testing.T) {
+	admission, runtime := clients.Admission(), auxiliaryRuntime(haiku)
+	written := adapter.AuxiliaryStatus{Written: []string{"env.ANTHROPIC_DEFAULT_HAIKU_MODEL"}}
+	if report := ReportInspectedAuxiliary(admission, claude.ID, runtime, adapter.Status{Ready: true, Auxiliary: written}); report.Model != "one/haiku-cc" {
+		t.Fatalf("a ready client reports %+v, want one/haiku-cc", report)
+	}
+	for name, status := range map[string]adapter.Status{
+		"disabled":         {Issue: "Claude adapter is disabled"},
+		"out of sync":      {Issue: "Claude settings are not synchronized with the selected model", Auxiliary: written},
+		"without an issue": {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			report := ReportInspectedAuxiliary(admission, claude.ID, runtime, status)
+			if report.Model != "" || !strings.Contains(report.Detail, "AIGW writes no slot of one/haiku-cc") || (status.Issue != "" && !strings.Contains(report.Detail, status.Issue)) {
+				t.Fatalf("an unready client reports %+v", report)
 			}
 		})
 	}

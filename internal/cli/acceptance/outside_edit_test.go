@@ -98,7 +98,7 @@ func TestHermesOutsideEditRecoveryDoesNotLoop(t *testing.T) {
 		Followed followedModels `json:"followed_selections"`
 	}
 	if decodeErr := json.Unmarshal(output.Bytes(), &checked); err != nil || decodeErr != nil || checked.Followed[hermes.ID] != "dmxapi/claude-opus-5-5" ||
-		!strings.Contains(output.String(), "still holds an earlier value until `aigw sync`") {
+		!strings.Contains(output.String(), "waiting for `aigw sync`: ") {
 		t.Fatalf("a model chosen in Hermes: check follows %v, %v (command error %v)\n%s", checked.Followed, decodeErr, err, output)
 	}
 	if !bytes.Equal(readFile(t, target), chosen) {

@@ -126,6 +126,11 @@ also names `claude_code_version`. Against a local endpoint, Claude Code 2.1.332 
 variable's value in `init`, sent it in the request and keyed `modelUsage` by it (2026-11-30). A parent session's
 `ANTHROPIC_DEFAULT_*` variables take precedence over the settings' `env`; the check already removes them.
 
+The check runs the alias only when the settings that the session reads name the auxiliary model. A value that the
+user set (D4), or an earlier one of AIGW's that the next synchronization replaces (D6), is the inspection's to
+report, and the check's scope says that the alias was not run. A check that failed there would ask for an `aigw
+sync` that leaves the user's value as it is.
+
 ### D3: Hermes receives approval, title generation and compression
 
 From the classification above:
@@ -150,6 +155,9 @@ The threshold follows Hermes v0.23.5's `_derive_trigger` for the main model's wi
 the raised ratio of a small window and a positive `compression.threshold_tokens`. It does not read
 `compression.model_thresholds` or Hermes's built-in ratios for particular models; where either applies, Hermes
 compresses at another threshold than the one AIGW compares, and AIGW may write or withhold the slot on that basis.
+Hermes also refuses a session whose compression model's window is below 64,000 tokens. No declared window is below
+that: the domain refuses one (`domain.MinContextWindow`) when the configuration loads and again in the Hermes
+projection, and the trigger's floor in the threshold is that constant.
 
 Hermes's own resolution of the slots is proved in the real-client journey, not in `aigw check`. `hermes doctor`
 reports it on one line, `auxiliary task routing resolves: approval→custom@<host>, …`, but it has no option to run
@@ -168,6 +176,11 @@ and `api_key` set. A slot on `auto` that names an address or a key is therefore 
 A slot that AIGW wrote and the user then changed is the user's from then on, as with a model chosen in the client
 (capability `client-chosen-model`). The changed slot is not an outside edit, and its entry leaves the record. A
 slot that the user returns to `auto` is AIGW's again at the next projection.
+
+Claude Code's variable follows the same rule. A variable that AIGW wrote and the user then removed holds nothing of
+AIGW's or the user's: its entry goes, and the same synchronization writes it again, with its absence as the
+original. Until then status reports it as pending (D6). One function of the shared record, `ForgetVacated`, makes
+this decision for both clients.
 
 ### D5: One record of newly owned settings, shared
 
@@ -190,9 +203,34 @@ A setting of AIGW's that still holds an earlier value, such as a slot after a mo
 `client-chosen-model` requires that no command fail because a model was chosen in a client, and a slot that trails
 the selection still names a listed model through AIGW's own entry. Claude Code's variable follows the same rule.
 
+A client that is disabled, or whose files do not match the selection, holds no slot that AIGW writes. `aigw status`
+and `aigw check` therefore omit its `auxiliary_model`, and `auxiliary_detail` names the model and the client's
+issue.
+
 A selection preview reports the model that the new selection resolves, before any file is read. Which slots hold a
 user's value, and whether the compression window withholds a slot, is known only from the client's files, so
 `aigw status` and `aigw check` report it and a preview does not.
+
+### D7: The fresh review of `494462f8b`
+
+- **Rests on:** a reviewer that had not seen the Change read `78c6e2473..494462f8b` on 2026-12-01. It reported four
+  defects and three smaller findings:
+  1. The client check failed on a user's or a pending Haiku variable, which `aigw sync` cannot repair.
+  2. Claude Code's `ProjectionChanged` ignored the auxiliary model. `aigw config rollback` and a model edit
+     therefore left the variable until a separate `aigw sync`.
+  3. A removed variable took two synchronizations to come back, and status first called it the user's.
+  4. Compression ignored Hermes's minimum window of 64,000 tokens.
+  5. Status named an auxiliary model for a client whose files AIGW does not write.
+  6. Two tests ignored the whole `auxiliary` section of Hermes's file.
+  7. Withdrawal removes an empty `env` that the user had set.
+- **Chosen because:** D2, D4 and D6 now answer findings 1, 3 and 5. For finding 2, a projection changes when the
+  value that any setting of the record needs changes, so the record's settings decide it rather than a second
+  list. For finding 6, the two tests now ignore only the slots' `provider` and `model`. Findings 1 to 3 each have a
+  test that fails without its fix, and finding 5 has a test of the report of an unready client. The pending
+  detail now reads ``waiting for `aigw sync`:``, because a removed variable holds no earlier value.
+- **Left as it is:** finding 4 cannot arise, because no declared window is below Hermes's minimum (D3). Finding 7: an
+  empty `env` sets no variable, and the withdrawal of AIGW's other settings already removes an `env` that holds
+  nothing more. Keeping the user's empty object would need a record entry for the object itself.
 
 ## Risks / Trade-offs
 
