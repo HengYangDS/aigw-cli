@@ -87,9 +87,13 @@ type Provider struct {
 
 // Family is the canonical model that several providers' models are, so that
 // they can be compared, independently of a provider, protocol or client.
+// Auxiliary is the ID of another declared family whose model does a client's
+// auxiliary work, such as background requests and titles, while this family
+// is selected; it is empty when the family names none.
 type Family struct {
-	ID    string
-	Label string
+	ID        string
+	Label     string
+	Auxiliary string
 }
 
 // Model is one provider's model, named `provider/model`: ID is the provider's
@@ -187,7 +191,25 @@ type Runtime struct {
 	// models that a client which lists the provider's other models lists. It is
 	// no part of the selected route, so Equal leaves it out.
 	Listed []ListedModel `json:"-"`
+	// Auxiliary is the model that does the client's auxiliary work for this
+	// selection. It is no part of the selected route, so Equal leaves it out.
+	Auxiliary AuxiliaryModel `json:"-"`
 }
+
+// AuxiliaryModel is a selection's auxiliary model. Family is the auxiliary
+// family that the selected family declares, empty when it declares none.
+// Model is that family's model among the selection's FamilyModels, and ID and
+// Window are its provider's model ID and its window in tokens; Model is zero
+// when the provider does not serve the family on the selected protocol.
+type AuxiliaryModel struct {
+	Family string
+	Model  ModelRef
+	ID     string
+	Window int
+}
+
+// Present reports whether the selection has an auxiliary model.
+func (auxiliary AuxiliaryModel) Present() bool { return !auxiliary.Model.IsZero() }
 
 // ListedModel is one model that a client lists for the selection's provider
 // and protocol: its ID, its family, its name without the provider's, and its
@@ -578,7 +600,26 @@ func (c *Config) resolveSelection(client string, selection ClientSelection) (Run
 		FamilyVariants:    c.familyVariants(ref, protocol),
 		ContextWindow:     window,
 		Listed:            c.listedModels(ref, protocol, provider, spec.ContextWindow),
+		Auxiliary:         c.auxiliaryModel(ref, protocol),
 	}, nil
+}
+
+// auxiliaryModel is the model of selected's auxiliary family among its
+// FamilyModels on protocol, which is the family's first model there in
+// configuration order. Without a declared auxiliary family, or without a
+// model of it there, Model stays zero.
+func (c *Config) auxiliaryModel(selected ModelRef, protocol EndpointProtocol) AuxiliaryModel {
+	auxiliary := AuxiliaryModel{Family: c.Families[c.Models[selected].FamilyID()].Auxiliary}
+	if auxiliary.Family == "" {
+		return auxiliary
+	}
+	for _, ref := range c.FamilyModels(selected, protocol) {
+		if model := c.Models[ref]; model.FamilyID() == auxiliary.Family {
+			auxiliary.Model, auxiliary.ID, auxiliary.Window = ref, model.ID, model.Window()
+			break
+		}
+	}
+	return auxiliary
 }
 
 // listedModels describes selected's FamilyModels on protocol, in their order,

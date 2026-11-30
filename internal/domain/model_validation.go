@@ -75,6 +75,9 @@ func (c *Config) validateCollections() error {
 		if err := c.Families[name].validate(name); err != nil {
 			return NewEntryError("family `"+name+"`", err)
 		}
+		if err := c.validateAuxiliaryFamily(name); err != nil {
+			return NewEntryError("family `"+name+"`", err)
+		}
 	}
 	for _, ref := range c.ModelRefs() {
 		if err := c.Models[ref].validate(ref, c.Providers); err != nil {
@@ -275,6 +278,23 @@ func (provider Provider) validate(name string) error {
 	}
 	if err := ValidateEndpoint(provider.BalanceProbe.BaseURL); err != nil {
 		return fmt.Errorf("provider %q balance probe: %w", name, err)
+	}
+	return nil
+}
+
+// validateAuxiliaryFamily refuses a family whose auxiliary family is itself
+// or a family that the configuration does not declare, so that a misspelled
+// name cannot leave a client's auxiliary work on its selected model unseen.
+func (c *Config) validateAuxiliaryFamily(name string) error {
+	auxiliary := c.Families[name].Auxiliary
+	switch auxiliary {
+	case "":
+		return nil
+	case name:
+		return fmt.Errorf("family %q names itself as its auxiliary family; name another family or remove auxiliary", name)
+	}
+	if _, declared := c.Families[auxiliary]; !declared {
+		return fmt.Errorf("family %q names %q as its auxiliary family, which the configuration does not declare", name, auxiliary)
 	}
 	return nil
 }

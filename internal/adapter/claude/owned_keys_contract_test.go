@@ -74,7 +74,7 @@ func TestPublishedPredecessorContractHoldsThroughTheRecords(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "settings.json")
 		stranger := `{"original":{"present":false},"written_sha256":"feed"}`
 		record := `{"version":1,"writer_id":"aigw-cli","keys":{"modelContextLimits":` + stranger + `}}`
-		if err := os.WriteFile(ownedKeysPath(path), []byte(record), 0o600); err != nil {
+		if err := os.WriteFile(adapter.OwnedSettingsPath(path), []byte(record), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(path, []byte(`{"theme":"dark","modelContextLimits":{"some":"value"}}`), 0o600); err != nil {

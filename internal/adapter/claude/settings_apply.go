@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"aigw-cli/internal/adapter"
 	"aigw-cli/internal/platform"
 )
 
@@ -69,18 +70,18 @@ func (change settingsChange) apply() (SettingsReceipt, error) {
 	keysAction := "write"
 	var keysAfter platform.FileSnapshot
 	switch change.planKeys {
-	case keysUnchanged:
+	case adapter.SettingsRecordUnchanged:
 		// The record of owned keys stays as it is.
-	case keysWritten:
+	case adapter.SettingsRecordWritten:
 		keysAfter, err = writeGuarded(change.keysPath, change.keysBefore, change.keysData, 0o600)
-	case keysRemoved:
+	case adapter.SettingsRecordRemoved:
 		keysAction = "remove"
 		keysAfter, err = removeGuarded(change.keysPath, change.keysBefore)
 	}
 	if err != nil {
 		return SettingsReceipt{}, platform.FailedWrite(fmt.Errorf("%s Claude settings keys: %w", keysAction, err), undoWritten(written))
 	}
-	if change.planKeys != keysUnchanged {
+	if change.planKeys != adapter.SettingsRecordUnchanged {
 		written = append(written, restorationFile{path: change.keysPath, before: change.keysBefore, after: keysAfter})
 	}
 	stateAction := "write"

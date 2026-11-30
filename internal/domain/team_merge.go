@@ -247,7 +247,8 @@ func pruneLocalOnly(merged *Config, incoming Config) {
 
 // removableLocalEntries names the local-only models that no client selects and
 // no recommendation names, in display order, and then the families that
-// neither a remaining model nor the file names. It reads merged, the
+// neither a remaining model, the file nor a remaining family's auxiliary
+// family names. It reads merged, the
 // configuration after the file's own entries have replaced the local ones.
 func removableLocalEntries(merged *Config, incoming Config) ([]ModelRef, []string) {
 	named := map[ModelRef]bool{}
@@ -270,9 +271,24 @@ func removableLocalEntries(merged *Config, incoming Config) ([]ModelRef, []strin
 		}
 		used[model.Family] = true
 	}
+	for _, family := range merged.FamilyIDs() {
+		if _, filed := incoming.Families[family]; filed {
+			used[family] = true
+		}
+	}
+	// A family that a remaining family names as its auxiliary family remains
+	// too, and so does the one that it names in turn.
+	for changed := true; changed; {
+		changed = false
+		for _, family := range merged.FamilyIDs() {
+			if auxiliary := merged.Families[family].Auxiliary; used[family] && auxiliary != "" && !used[auxiliary] {
+				used[auxiliary], changed = true, true
+			}
+		}
+	}
 	var families []string
 	for _, family := range merged.FamilyIDs() {
-		if _, filed := incoming.Families[family]; !filed && !used[family] {
+		if !used[family] {
 			families = append(families, family)
 		}
 	}

@@ -31,16 +31,11 @@ var managedEnvironmentKeys = []string{
 	"ANTHROPIC_MODEL",
 }
 
-type optionalValue struct {
-	Present bool            `json:"present"`
-	Value   json.RawMessage `json:"value,omitempty"`
-}
-
 type originalSettings struct {
-	FileExisted  bool                     `json:"file_existed"`
-	APIKeyHelper optionalValue            `json:"api_key_helper"`
-	Model        optionalValue            `json:"model"`
-	Environment  map[string]optionalValue `json:"environment,omitempty"`
+	FileExisted  bool                             `json:"file_existed"`
+	APIKeyHelper adapter.OptionalValue            `json:"api_key_helper"`
+	Model        adapter.OptionalValue            `json:"model"`
+	Environment  map[string]adapter.OptionalValue `json:"environment,omitempty"`
 }
 
 type settingsState struct {
@@ -84,7 +79,7 @@ func (plan SettingsPlan) ChangesState() bool {
 func (plan SettingsPlan) Effects() []string {
 	effects := []string{plan.Target, plan.Target + adapter.StateSuffix}
 	if plan.ownedKeys {
-		effects = append(effects, ownedKeysPath(plan.Target))
+		effects = append(effects, adapter.OwnedSettingsPath(plan.Target))
 	}
 	return effects
 }
@@ -102,14 +97,14 @@ type settingsChange struct {
 	settingsData   []byte
 	stateData      []byte
 	keysData       []byte
-	planKeys       ownedKeysDisposition
+	planKeys       adapter.OwnedSettingsDisposition
 	removeSettings bool
 }
 
 // CopyProjection copies one complete AIGW-owned Claude projection to a private
 // target without interpreting or changing its contents.
 func CopyProjection(source, target string) error {
-	for _, suffix := range []string{"", adapter.StateSuffix, ownedKeysSuffix} {
+	for _, suffix := range []string{"", adapter.StateSuffix, adapter.OwnedSettingsSuffix} {
 		snapshot, err := platform.CaptureFileSnapshot(source + suffix)
 		if err != nil {
 			return err
@@ -160,7 +155,7 @@ func prepareSettingsChange(path string, disabled bool, runtime domain.Runtime, e
 	if path == "" {
 		return settingsChange{}, errors.New("Claude settings path is empty")
 	}
-	statePath, keysPath := path+adapter.StateSuffix, ownedKeysPath(path)
+	statePath, keysPath := path+adapter.StateSuffix, adapter.OwnedSettingsPath(path)
 	settingsBefore, err := captureSnapshot(path)
 	if err != nil {
 		return settingsChange{}, &adapter.TargetError{Path: path, Desired: !disabled, Err: err}
@@ -219,10 +214,6 @@ func prepareSettingsChange(path string, disabled bool, runtime domain.Runtime, e
 	if err != nil {
 		return settingsChange{}, err
 	}
-	ownedKeys, err := readOwnedKeys(path, keysBefore)
-	if err != nil {
-		return settingsChange{}, err
-	}
 	observedHash := managedSettingsHash(document)
 	observedModel := captureOptional(document, "model")
 	var observedHelper string
@@ -238,43 +229,11 @@ func prepareSettingsChange(path string, disabled bool, runtime domain.Runtime, e
 		// helper path change preserves the user's visible native model.
 		restoreOptional(document, "model", observedModel)
 	}
-	change, err = change.projectModelOverrides(document, runtime, ownedKeys)
+	change, err = change.planOwnedSettings(document, runtime)
 	if err != nil {
 		return settingsChange{}, err
 	}
 	return change.planProjection(document, state, projectedHash, preserveModel), nil
-}
-
-// projectModelOverrides decides the map, the one settings key that this
-// release newly owns, against record and projects the decision into document.
-// The selection's map is written and recorded; a key whose selection needs no
-// map returns to the original that its entry recorded, and the entry goes; a
-// map that is not AIGW's stays exactly as the user has it; and a map that was
-// changed outside AIGW is refused. The change that it returns plans the
-// record of owned keys: written when an entry changed, removed when none
-// remains, left otherwise.
-func (change settingsChange) projectModelOverrides(document settingsDocument, runtime domain.Runtime, record ownedKeysRecord) (settingsChange, error) {
-	overrides := desiredOwnedKey(modelOverrides(runtime))
-	overridesEntry := record.Keys[ownedKeyModelOverrides]
-	// Claude Code sends the provider's ID for every picker row and alias of an
-	// Anthropic model that the map names, and gives it that model's window.
-	record, mapAction, err := ownedKeysForProjection(document, ownedKeyModelOverrides, overrides, record)
-	if err != nil {
-		return settingsChange{}, err
-	}
-	overridesBefore := append(json.RawMessage(nil), document[ownedKeyModelOverrides]...)
-	projectedOwnedKey(ownedKeyModelOverrides, document, mapAction, overrides, overridesEntry)
-	if mapAction == ownedKeyLeave {
-		// A map that AIGW does not own stays exactly as the user has it.
-		restoreOptional(document, ownedKeyModelOverrides, captureOptionalValue(overridesBefore))
-	}
-	remaining := normalizedRecord(record.Keys)
-	change.planKeys = ownedKeysForWrite(change.keysBefore, remaining)
-	if change.planKeys == keysWritten {
-		change.keysData = ownedKeysData(remaining)
-	}
-	change.plan.ownedKeys = change.planKeys != keysUnchanged
-	return change, nil
 }
 
 // planProjection plans what the projection writes once document holds the
@@ -288,7 +247,7 @@ func (change settingsChange) projectModelOverrides(document settingsDocument, ru
 func (change settingsChange) planProjection(document settingsDocument, state settingsState, projectedHash string, preserveModel bool) settingsChange {
 	settingsBefore, stateBefore := change.settingsBefore, change.stateBefore
 	converged := stateBefore.Exists && (state.ManagedSHA256 == projectedHash || preserveModel)
-	if data, _ := adapter.EncodeJSON(document); !sameJSON(data, settingsBefore.Data) ||
+	if data, _ := adapter.EncodeJSON(document); !adapter.SameJSON(data, settingsBefore.Data) ||
 		(change.plan.ownedKeys && !stateBefore.Exists && !settingsBefore.Exists) {
 		change.settingsData = data
 	}
@@ -427,27 +386,27 @@ func captureOriginalSettings(document settingsDocument, fileExisted bool) origin
 		FileExisted:  fileExisted,
 		APIKeyHelper: captureOptional(document, "apiKeyHelper"),
 		Model:        captureOptional(document, "model"),
-		Environment:  map[string]optionalValue{},
+		Environment:  map[string]adapter.OptionalValue{},
 	}
 	for _, key := range managedEnvironmentKeys {
 		if value, ok := environment[key]; ok {
-			original.Environment[key] = optionalValue{Present: true, Value: append(json.RawMessage(nil), value...)}
+			original.Environment[key] = adapter.OptionalValue{Present: true, Value: append(json.RawMessage(nil), value...)}
 		} else {
-			original.Environment[key] = optionalValue{}
+			original.Environment[key] = adapter.OptionalValue{}
 		}
 	}
 	return original
 }
 
-func captureOptional(document settingsDocument, key string) optionalValue {
+func captureOptional(document settingsDocument, key string) adapter.OptionalValue {
 	value, ok := document[key]
 	if !ok {
-		return optionalValue{}
+		return adapter.OptionalValue{}
 	}
-	return optionalValue{Present: true, Value: append(json.RawMessage(nil), value...)}
+	return adapter.OptionalValue{Present: true, Value: append(json.RawMessage(nil), value...)}
 }
 
-func restoreOptional(document settingsDocument, key string, value optionalValue) {
+func restoreOptional(document settingsDocument, key string, value adapter.OptionalValue) {
 	if value.Present {
 		document[key] = append(json.RawMessage(nil), value.Value...)
 	} else {

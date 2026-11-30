@@ -1,24 +1,24 @@
 ## 1. Configuration and selection
 
-- [ ] 1.1 Add `auxiliary` to the family in `internal/domain` and to the family document in `internal/store`.
+- [x] 1.1 Add `auxiliary` to the family in `internal/domain` and to the family document in `internal/store`.
       Refuse a family that names itself or an undeclared family, naming the family and the field. Write the field
       in `aigw config export`. Done when tests for the three scenarios of "A family names its auxiliary family"
       pass, and a configuration without the field loads and exports byte for byte as before.
-- [ ] 1.2 Resolve each selection's auxiliary model in the domain, as the first model of the auxiliary family on the
+- [x] 1.2 Resolve each selection's auxiliary model in the domain, as the first model of the auxiliary family on the
       selected provider that admits the selected protocol, or none with its reason. Use the listing that
       `FamilyModels` already does, not a second listing. Done when tests for the scenarios of "A client's
       auxiliary model is the listed model of the auxiliary family" pass at the domain level.
 
 ## 2. Shared record of newly owned settings
 
-- [ ] 2.1 Move Claude Code's record of newly owned settings (`.aigw-owned-keys.json`) from
+- [x] 2.1 Move Claude Code's record of newly owned settings (`.aigw-owned-keys.json`) from
       `internal/adapter/claude` to `internal/adapter`, unchanged in format, so that any adapter can own a setting
       through it. Done when Claude Code's existing tests pass unchanged, and a record written by the 0.13.1 code is
       read and written back byte for byte.
 
 ## 3. Claude Code
 
-- [ ] 3.1 Project `env.ANTHROPIC_DEFAULT_HAIKU_MODEL` as an entry of the shared record. A value that the user set
+- [x] 3.1 Project `env.ANTHROPIC_DEFAULT_HAIKU_MODEL` as an entry of the shared record. A value that the user set
       wins, and withdrawal restores the earlier value. Done when tests for the three scenarios of "Claude Code runs
       its background work on the auxiliary model" pass, and the other `env` keys keep their bytes.
 - [ ] 3.2 Make the client-depth check run Claude Code once on its `haiku` alias, and confirm that the request names
