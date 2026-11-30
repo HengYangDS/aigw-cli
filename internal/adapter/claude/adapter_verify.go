@@ -88,7 +88,33 @@ func (claudeAdapter) Verify(ctx context.Context, deps adapter.Dependencies, cfg 
 	if err != nil || !runtime.Auxiliary.Present() {
 		return verification, err
 	}
+	named, err := settingsNameAuxiliaryModel(settingsPath, runtime)
+	if err != nil {
+		return verification, err
+	}
+	if !named {
+		verification.Scope += "; the haiku alias is not run, because the settings name another model for it"
+		return verification, nil
+	}
 	return verification, verifyAuxiliaryModel(ctx, runner, program.Path, settingsPath, runtime, explicitRoute)
+}
+
+// settingsNameAuxiliaryModel reports whether the settings at path, which the
+// session reads, name the auxiliary model for the haiku alias. A value that
+// the user set, or an earlier one of AIGW's that the next synchronization
+// replaces, is the inspection's to report (decisions D4 and D6), so the check
+// does not run the alias against it.
+func settingsNameAuxiliaryModel(path string, runtime domain.Runtime) (bool, error) {
+	snapshot, err := captureSnapshot(path)
+	if err != nil {
+		return false, fmt.Errorf("read Claude settings: %w", err)
+	}
+	document, err := decodeSettings(snapshot)
+	if err != nil {
+		return false, err
+	}
+	environment, _ := decodeEnvironment(document)
+	return adapter.SameJSON(environment[auxiliaryModelVariable], adapter.RawJSON(runtime.Auxiliary.ID)), nil
 }
 
 // auxiliaryAlias is the alias through which Claude Code runs its background

@@ -244,7 +244,7 @@ func (c *checker) fileChecks(ctx context.Context, r *result, selected domain.Run
 	if awaited.Unwritten {
 		return []localCheck{failedCheck(name, label, awaited.Problem, awaited.Step, domainreadiness.Deferred)}
 	}
-	r.auxiliary = app.ReportAuxiliary(c.admission(), r.spec.ID, selected, status.Auxiliary)
+	r.auxiliary = app.ReportInspectedAuxiliary(c.admission(), r.spec.ID, selected, status)
 	check := passedCheck(name, label, "Match the selection")
 	if status.NativeModelOverride {
 		r.native, r.nativeModel = true, status.NativeModel

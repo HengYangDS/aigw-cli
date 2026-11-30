@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"aigw-cli/internal/adapter"
+	"aigw-cli/internal/domain"
 
 	"go.yaml.in/yaml/v4"
 )
@@ -58,11 +59,8 @@ func projectAuxiliary(root *yaml.Node, desired *Desired, record adapter.OwnedSet
 		if route != (Selection{}) && !withheld {
 			want = adapter.RawJSON(map[string]string{"provider": route.Provider, "model": route.Model})
 		}
+		record = adapter.ForgetVacated(record, key, current, adapter.YieldToUser)
 		entry := record.Keys[key]
-		if len(entry) > 0 && current == nil {
-			record.Keys = adapter.RefreshOwnedSettings(record, key, adapter.SettingForget, nil, nil)
-			entry = nil
-		}
 		action, err := adapter.DecideOwnedSetting(current, want, entry, adapter.YieldToUser)
 		if err != nil {
 			return outcome, err
@@ -170,8 +168,10 @@ const (
 	hermesSmallWindow      = 512_000
 	hermesSmallWindowRatio = 0.75
 	// hermesMinimumWindow is MINIMUM_CONTEXT_LENGTH
-	// (agent/model_metadata.py:281), the floor of the trigger.
-	hermesMinimumWindow = 64_000
+	// (agent/model_metadata.py:281), the floor of the trigger, which is the
+	// domain's lowest declared window: no model of a Hermes entry, the
+	// auxiliary model included, declares a smaller one.
+	hermesMinimumWindow = domain.MinContextWindow
 	// hermesFlooredTriggerRatio is _MIN_CTX_TRIGGER_RATIO
 	// (agent/context_compressor.py:2577): the share of the window that the
 	// trigger keeps to when that floor would reach past it.

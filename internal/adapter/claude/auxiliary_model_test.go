@@ -1,6 +1,7 @@
 package claude
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -170,16 +171,11 @@ func TestSettingsWithdrawalRemovesTheHaikuVariable(t *testing.T) {
 	}
 }
 
-// auxiliaryCheck verifies Claude Code for a selection whose family names the
-// Haiku family, with the stream that each request returns, and reports the
-// verification, the plans that it ran and its error.
-func auxiliaryCheck(t *testing.T, streams ...string) (adapter.Verification, []process.Plan, error) {
+// auxiliaryConfig is a configuration that selects Opus for Claude Code, run
+// by executable, with the Opus family naming auxiliary as its auxiliary
+// family, none when it is empty.
+func auxiliaryConfig(t *testing.T, executable, auxiliary string) domain.Config {
 	t.Helper()
-	root := t.TempDir()
-	executable := filepath.Join(root, "claude")
-	if err := os.WriteFile(executable, []byte("fixture"), 0o700); err != nil {
-		t.Fatal(err)
-	}
 	cfg := domain.NewConfig(testAdmission())
 	if err := cfg.AppendProvider("gateway", domain.Provider{Label: "Gateway", Endpoints: domain.Endpoints{Anthropic: "https://gateway.test"}}); err != nil {
 		t.Fatal(err)
@@ -189,13 +185,28 @@ func auxiliaryCheck(t *testing.T, streams ...string) (adapter.Verification, []pr
 			t.Fatal(err)
 		}
 	}
-	for id, family := range map[string]domain.Family{"claude-opus-5-5": {Label: "Opus", Auxiliary: "claude-haiku-5-5"}, "claude-haiku-5-5": {Label: "Haiku"}} {
+	for id, family := range map[string]domain.Family{"claude-opus-5-5": {Label: "Opus", Auxiliary: auxiliary}, "claude-haiku-5-5": {Label: "Haiku"}} {
 		if err := cfg.AppendFamily(id, family); err != nil {
 			t.Fatal(err)
 		}
 	}
 	cfg.SetSelectedModel(ID, domain.NewModelRef("gateway", "claude-opus-5-5"), domain.ProtocolAnthropic)
 	cfg.SetClientActivation(ID, true, executable, nil)
+	return cfg
+}
+
+// auxiliaryCheck verifies Claude Code for a selection whose family names the
+// Haiku family, with the stream that each request returns, after edit, when
+// given, has changed the synchronized settings, and reports the verification,
+// the plans that it ran and its error.
+func auxiliaryCheck(t *testing.T, edit func(path string), streams ...string) (adapter.Verification, []process.Plan, error) {
+	t.Helper()
+	root := t.TempDir()
+	executable := filepath.Join(root, "claude")
+	if err := os.WriteFile(executable, []byte("fixture"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cfg := auxiliaryConfig(t, executable, "claude-haiku-5-5")
 	runtime, err := cfg.ResolveRuntime(ID, domain.ModelRef{})
 	if err != nil {
 		t.Fatal(err)
@@ -204,6 +215,9 @@ func auxiliaryCheck(t *testing.T, streams ...string) (adapter.Verification, []pr
 	aigwExecutable := filepath.Join(root, "aigw")
 	if _, err := ReconcileSettings(settings, false, runtime, aigwExecutable, runtime.UpstreamModel); err != nil {
 		t.Fatal(err)
+	}
+	if edit != nil {
+		edit(settings)
 	}
 	store := secret.NewMemoryStore()
 	if err := store.Set("gateway", "token"); err != nil {
@@ -226,7 +240,7 @@ func claudeStream(model string) string {
 // passes only when that session requested the auxiliary model; its result
 // names the Claude Code version.
 func TestClaudeCheckRunsTheAuxiliaryModelThroughTheHaikuAlias(t *testing.T) {
-	verification, plans, err := auxiliaryCheck(t, claudeStream("claude-opus-5-5"), claudeStream("claude-haiku-5-5"))
+	verification, plans, err := auxiliaryCheck(t, nil, claudeStream("claude-opus-5-5"), claudeStream("claude-haiku-5-5"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +259,7 @@ func TestClaudeCheckRunsTheAuxiliaryModelThroughTheHaikuAlias(t *testing.T) {
 // A haiku alias that reaches another model fails the check and names the
 // auxiliary model.
 func TestClaudeCheckRefusesAnAliasThatMissesTheAuxiliaryModel(t *testing.T) {
-	_, _, err := auxiliaryCheck(t, claudeStream("claude-opus-5-5"), claudeStream("claude-haiku-4-5"))
+	_, _, err := auxiliaryCheck(t, nil, claudeStream("claude-opus-5-5"), claudeStream("claude-haiku-4-5"))
 	if err == nil || !strings.Contains(err.Error(), `"claude-haiku-5-5"`) || !strings.Contains(err.Error(), "haiku alias") {
 		t.Fatalf("check = %v, want the refusal naming the auxiliary model", err)
 	}
@@ -275,5 +289,87 @@ func TestATrailingHaikuVariableIsPendingNotDrift(t *testing.T) {
 				t.Fatalf("the trailing variable inspects as %+v, %v", inspection.Auxiliary, err)
 			}
 		})
+	}
+}
+
+// setHaikuVariable sets the Haiku variable in the settings at path to value,
+// or removes it when value is empty, keeping every other setting.
+func setHaikuVariable(t *testing.T, path, value string) {
+	t.Helper()
+	document := readSettingsFile(t, path)
+	environment := environmentOf(t, path)
+	if value == "" {
+		delete(environment, auxiliaryModelVariable)
+	} else {
+		environment[auxiliaryModelVariable] = value
+	}
+	document["env"] = adapter.RawJSON(environment)
+	data, err := adapter.EncodeJSON(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeSettings(t, path, string(data))
+}
+
+// A variable that AIGW wrote and the user then removed holds nothing of
+// AIGW's or the user's: it inspects as pending, one synchronization writes it
+// again, a second changes nothing, and withdrawal leaves it absent.
+func TestAnEmptiedHaikuVariableIsWrittenAgainInOneSynchronization(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	writeSettings(t, path, `{"theme":"dark"}`)
+	runtime := auxiliaryRuntime()
+	if _, err := ReconcileSettings(path, false, runtime, testExecutable(), ""); err != nil {
+		t.Fatal(err)
+	}
+	setHaikuVariable(t, path, "")
+	inspection, err := InspectSettings(path, runtime, testExecutable())
+	if err != nil || !slices.Equal(inspection.Auxiliary.Pending, []string{ownedKeyAuxiliaryModel}) || inspection.Auxiliary.UserSlots != nil {
+		t.Fatalf("the emptied variable inspects as %+v, %v; want it pending", inspection.Auxiliary, err)
+	}
+	if _, err := ReconcileSettings(path, false, runtime, testExecutable(), runtime.UpstreamModel); err != nil {
+		t.Fatal(err)
+	}
+	if got := environmentOf(t, path)[auxiliaryModelVariable]; got != runtime.Auxiliary.ID {
+		t.Fatalf("%s = %q after one synchronization, want %q", auxiliaryModelVariable, got, runtime.Auxiliary.ID)
+	}
+	settings, record := readFileBytes(t, path), readFileBytes(t, adapter.OwnedSettingsPath(path))
+	if _, err := ReconcileSettings(path, false, runtime, testExecutable(), runtime.UpstreamModel); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(readFileBytes(t, path), settings) || !bytes.Equal(readFileBytes(t, adapter.OwnedSettingsPath(path)), record) {
+		t.Fatal("a second synchronization changed the settings or the record")
+	}
+	if _, err := ReconcileSettings(path, true, domain.Runtime{}, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, present := environmentOf(t, path)[auxiliaryModelVariable]; present {
+		t.Fatalf("withdrawal left %s", auxiliaryModelVariable)
+	}
+}
+
+// A Haiku variable that names another model, the user's or an earlier one of
+// AIGW's, is the inspection's to report (D4, D6): the client check passes
+// without running the alias, and its scope says so.
+func TestClaudeCheckLeavesAnotherHaikuVariableToTheInspection(t *testing.T) {
+	for name, value := range map[string]string{"the user's": "my-haiku", "an earlier one of AIGW's": "claude-haiku-4-5"} {
+		t.Run(name, func(t *testing.T) {
+			verification, plans, err := auxiliaryCheck(t, func(path string) { setHaikuVariable(t, path, value) }, claudeStream("claude-opus-5-5"))
+			if err != nil || len(plans) != 1 || !strings.Contains(verification.Scope, "haiku alias is not run") {
+				t.Fatalf("check = %+v with %d runs, %v; want one run and the alias left out", verification, len(plans), err)
+			}
+		})
+	}
+}
+
+// A change of the selected family's auxiliary family changes Claude Code's
+// projection, as it changes Hermes's (D1).
+func TestAnAuxiliaryFamilyChangeChangesClaudeCodesProjection(t *testing.T) {
+	executable := filepath.Join(t.TempDir(), "claude")
+	without, with := auxiliaryConfig(t, executable, ""), auxiliaryConfig(t, executable, "claude-haiku-5-5")
+	if !(claudeAdapter{}).ProjectionChanged(without, with) || !(claudeAdapter{}).ProjectionChanged(with, without) {
+		t.Fatal("adding or removing the auxiliary family leaves Claude Code's projection unchanged")
+	}
+	if (claudeAdapter{}).ProjectionChanged(with, auxiliaryConfig(t, executable, "claude-haiku-5-5")) {
+		t.Fatal("the same auxiliary family changes Claude Code's projection")
 	}
 }

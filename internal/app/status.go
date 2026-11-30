@@ -85,7 +85,7 @@ func InspectStatusClients(runtime Dependencies, cfg domain.Config, activation *c
 			ProjectionReady:    adapterStatus.Ready,
 			QualifiedModes:     spec.QualifiedModes,
 			QualifiedPlatforms: spec.QualifiedPlatforms,
-			Auxiliary:          ReportAuxiliary(runtime.Clients.Admission(), clientID, clientRuntime, adapterStatus.Auxiliary),
+			Auxiliary:          ReportInspectedAuxiliary(runtime.Clients.Admission(), clientID, clientRuntime, adapterStatus),
 		}
 		if adapterStatus.Ready && awaited.Step == "" && !clientRuntime.UsesAIGWCredentialStore() {
 			client.State = domainreadiness.Configured

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -467,43 +466,5 @@ func TestHermesExplicitSelectionOverridesNativeModelChoice(t *testing.T) {
 	}
 	if provider, model := hermesProjectedSelection(t, target); provider != "aigw-ucloud-responses" || model != "gpt-6.2-sol" {
 		t.Fatalf("Hermes did not receive the explicitly selected model: %s %s", provider, model)
-	}
-}
-
-// hermesSlot is the provider and model of one of Hermes' auxiliary slots.
-type hermesSlot struct {
-	Provider string `yaml:"provider"`
-	Model    string `yaml:"model"`
-}
-
-// requireHermesChoiceKept requires that Hermes' file at target holds what
-// before held, apart from the auxiliary slots, and that every slot that AIGW
-// owns names want: a synchronization that follows Hermes' own choice moves
-// only the slots to the chosen family's auxiliary model.
-func requireHermesChoiceKept(t *testing.T, target string, before []byte, want hermesSlot) {
-	t.Helper()
-	decode := func(data []byte) (map[string]any, map[string]hermesSlot) {
-		var document map[string]any
-		var slots struct {
-			Auxiliary map[string]hermesSlot `yaml:"auxiliary"`
-		}
-		if err := yaml.Unmarshal(data, &document); err != nil {
-			t.Fatal(err)
-		}
-		if err := yaml.Unmarshal(data, &slots); err != nil {
-			t.Fatal(err)
-		}
-		delete(document, "auxiliary")
-		return document, slots.Auxiliary
-	}
-	wantDocument, _ := decode(before)
-	gotDocument, slots := decode(readFile(t, target))
-	if !reflect.DeepEqual(gotDocument, wantDocument) {
-		t.Fatal("synchronization changed Hermes' file beyond its auxiliary slots")
-	}
-	for _, task := range []string{"approval", "title_generation", "compression"} {
-		if slots[task] != want {
-			t.Fatalf("Hermes' %s slot = %+v, want %+v", task, slots[task], want)
-		}
 	}
 }

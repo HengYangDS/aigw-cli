@@ -85,14 +85,18 @@ func (setting ownedSetting) put(document settingsDocument, value adapter.Optiona
 	}
 }
 
-// decide applies the record's rule to the setting. A value that replaced
-// AIGW's own map is an outside edit, which the transition refuses.
-func (setting ownedSetting) decide(document settingsDocument, desired json.RawMessage, record adapter.OwnedSettings) (adapter.OwnedSettingAction, error) {
-	action, err := adapter.DecideOwnedSetting(setting.current(document), desired, record.Keys[setting.key], setting.policy)
+// decide applies the record's rule to the setting, once the entry of a
+// setting that the user emptied has gone (adapter.ForgetVacated), and returns
+// the record as the decision read it. A value that replaced AIGW's own map is
+// an outside edit, which the transition refuses.
+func (setting ownedSetting) decide(document settingsDocument, desired json.RawMessage, record adapter.OwnedSettings) (adapter.OwnedSettingAction, adapter.OwnedSettings, error) {
+	current := setting.current(document)
+	record = adapter.ForgetVacated(record, setting.key, current, setting.policy)
+	action, err := adapter.DecideOwnedSetting(current, desired, record.Keys[setting.key], setting.policy)
 	if errors.Is(err, adapter.ErrOwnedSettingEdited) {
-		return action, outsideEdit("managed Claude settings changed outside AIGW; refusing to overwrite user edits")
+		return action, record, outsideEdit("managed Claude settings changed outside AIGW; refusing to overwrite user edits")
 	}
-	return action, err
+	return action, record, err
 }
 
 // apply writes into document what action leaves there: the selection's
@@ -115,11 +119,13 @@ func (setting ownedSetting) apply(document settingsDocument, action adapter.Owne
 // transition leaves it. A zero runtime needs no value, which is a withdrawal.
 func projectOwnedSettings(document settingsDocument, runtime domain.Runtime, record adapter.OwnedSettings) (adapter.OwnedSettings, error) {
 	for _, setting := range ownedSettings {
-		desired, entry := setting.desired(runtime), record.Keys[setting.key]
-		action, err := setting.decide(document, desired, record)
+		desired := setting.desired(runtime)
+		action, decided, err := setting.decide(document, desired, record)
 		if err != nil {
 			return record, err
 		}
+		record = decided
+		entry := record.Keys[setting.key]
 		if action != adapter.SettingLeave {
 			record.Keys = adapter.RefreshOwnedSettings(record, setting.key, action, setting.current(document), desired)
 		}
@@ -138,7 +144,7 @@ func unsynchronizedOwnedSetting(document settingsDocument, runtime domain.Runtim
 			continue
 		}
 		desired := setting.desired(runtime)
-		action, err := setting.decide(document, desired, record)
+		action, _, err := setting.decide(document, desired, record)
 		if err != nil {
 			return false, err
 		}
@@ -180,7 +186,7 @@ func auxiliarySlots(document settingsDocument, runtime domain.Runtime, record ad
 			continue
 		}
 		desired := setting.desired(runtime)
-		action, err := setting.decide(document, desired, record)
+		action, _, err := setting.decide(document, desired, record)
 		switch {
 		case err != nil:
 		case action == adapter.SettingRestore:
