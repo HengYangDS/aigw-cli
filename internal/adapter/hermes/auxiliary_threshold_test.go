@@ -115,7 +115,8 @@ func TestCompressionStaysWhereTheAuxiliaryWindowIsBelowTheThreshold(t *testing.T
 
 // D5: the ownership record and its digest are what they would be without
 // the slots, so the previous release reads the file after a rollback, finds
-// nothing changed outside AIGW, and keeps the slots.
+// nothing changed outside AIGW, and decides the slots by the record of owned
+// settings alone.
 func TestTheOwnershipRecordIsTheSameWithAndWithoutTheSlots(t *testing.T) {
 	original := canonical(t, auxiliaryFile)
 	with := auxiliaryDesired(domain.DefaultContextWindow, domain.DefaultContextWindow)

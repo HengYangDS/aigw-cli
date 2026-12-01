@@ -1,12 +1,9 @@
-## REMOVED Requirements
+## RENAMED Requirements
 
-### Requirement: The previous release keeps every auxiliary setting as written
+- FROM: `### Requirement: The previous release keeps every auxiliary setting as written`
+- TO: `### Requirement: The previous release returns the auxiliary settings after a rollback`
 
-**Reason**: The previous published release owns the auxiliary settings itself since 0.14.0 and returns them after a
-rollback when the restored configuration declares no auxiliary family.
-**Migration**: None; the requirement that replaces it states the rollback to a release that owns the settings.
-
-## ADDED Requirements
+## MODIFIED Requirements
 
 ### Requirement: The previous release returns the auxiliary settings after a rollback
 
