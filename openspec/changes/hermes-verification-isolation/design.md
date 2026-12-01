@@ -107,11 +107,13 @@ registry, the command acceptance tests and the release journey, lays out the ins
 `internal/adapter/hermes/hermestest`: a checkout with its install stamp and one installation whose records select a
 generation. Their fake launchers answer `--print-runtime-command --` with that checkout, named as Python writes a
 string literal. The release journey's fake is strict, because it is the one end-to-end test of the command shape on a
-real process: its launcher answers only that query and its version, and the generation's interpreter, a link to the
-fake client program, answers as Hermes only behind the bootstrap that names the journey's checkout. Its protected
-inventory records each link with its target and refuses one that leaves the tree. The first proof of the archive head
-found four groups of tests still starting a fake Hermes that answered no launcher query, and the review of the
-fixture found the journey's fake too lenient to show where probes ran; both are answered here.
+real process: its launcher answers only that query, and the generation's interpreter, a link to the fake client
+program, answers as Hermes only when it lies in the verification home and runs behind the bootstrap that names the
+journey's checkout. Its protected inventory records each link with its target and refuses one that leaves the tree.
+The first proof of the archive head found four groups of tests still starting a fake Hermes that answered no launcher
+query; the review of the fixture found the journey's fake too lenient to show where probes ran, and its second round
+found that a probe on the operator's own generation, or a version asked of the launcher, still passed. All are
+answered here.
 
 ## Risks / Trade-offs
 
