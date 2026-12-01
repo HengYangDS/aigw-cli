@@ -17,6 +17,7 @@
       `HERMES_INSTALL_STATE_DIR`, which also joins the removed parent-session variables; the adapter's
       verification tests pass with the new command shape.
 - [x] 2.2 Move the release journey's isolated Hermes onto the same construction; its build-tagged files compile.
+- [x] 2.3 Record the fix under `[Unreleased]` in `CHANGELOG.md`; the changelog validation passes.
 
 ## 3. Evidence
 

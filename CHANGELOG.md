@@ -11,6 +11,19 @@ signing, and GA status remain separate evidence.
 
 ## [Unreleased]
 
+### Fixed
+
+- `aigw check hermes --depth client` no longer links the operator's Hermes
+  dependency state into its verification home. A dependency sync in that home
+  could make Hermes delete the operator's selected environment through the
+  link. Verification now copies the selected environment into the home, a
+  per-file clone where the file system offers one, and starts Hermes on the
+  copy with a private install-state folder, so Hermes repairs, builds and
+  removes nothing in the operator's install. It refuses before starting Hermes
+  when the selected environment is missing or incomplete, naming
+  `hermes pm repair`, and when the installed Hermes predates 0.23.5, the first
+  release that honours the private folder.
+
 ## [0.14.0] - 2026-11-30
 
 ### Added
