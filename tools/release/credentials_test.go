@@ -34,16 +34,25 @@ func runInstalledClientFixture(executable string, args []string) (bool, int) {
 		return true, runVerificationResourceRole(role)
 	}
 	client := filepath.Base(executable)
-	// The interpreter of the installed Hermes fixture's generation runs Hermes
-	// behind the bootstrap that its launcher reported.
-	if client == "python" {
-		client, args = hermes.ID, hermestest.Arguments(args)
+	// The installed Hermes fixture runs Hermes only on its generation's
+	// interpreter behind the bootstrap that its launcher reported; the launcher
+	// itself answers its start-up command and its version, and refuses the rest.
+	// A probe that ran anywhere else fails.
+	checkout := os.Getenv(hermesCheckoutVariable)
+	switch {
+	case client == "python":
+		probe, ok := hermestest.ProbeArguments(args, checkout)
+		if !ok {
+			return true, 2
+		}
+		client, args = hermes.ID, probe
+	case client == hermes.ID && hermestest.IsRuntimeQuery(args):
+		_, _ = os.Stdout.Write(hermestest.RuntimeCommand(checkout))
+		return true, 0
+	case client == hermes.ID && !slices.Equal(args, []string{"--version"}):
+		return true, 2
 	}
 	if client == hermes.ID {
-		if hermestest.IsRuntimeQuery(args) {
-			_, _ = os.Stdout.Write(hermestest.RuntimeCommand(filepath.Join(filepath.Dir(executable), hermesInstallation, "hermes-agent")))
-			return true, 0
-		}
 		if slices.Equal(args, []string{"--version"}) {
 			_, _ = fmt.Fprintln(os.Stdout, "hermes 0.0.0-resource-fixture")
 			return true, 0

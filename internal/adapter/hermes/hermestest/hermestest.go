@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -77,11 +78,17 @@ func WriteFacts(t testing.TB, install, venv string) {
 	}
 }
 
+// Bootstrap is the program that the installed launcher of checkout passes to
+// its interpreter, which names the checkout as a Python string literal.
+func Bootstrap(checkout string) string {
+	literal := strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(checkout)
+	return "import sys\nsys.path.insert(0, '" + literal + "')\nfrom hermes_cli.main import main\nmain()\n"
+}
+
 // RuntimeCommand is what the installed launcher of checkout prints for
 // --print-runtime-command with no further arguments.
 func RuntimeCommand(checkout string) []byte {
-	bootstrap := "import sys\nsys.path.insert(0, '" + checkout + "')\nfrom hermes_cli.main import main\nmain()\n"
-	report, _ := json.Marshal([]string{"/store/python3", "-I", "-c", bootstrap})
+	report, _ := json.Marshal([]string{"/store/python3", "-I", "-c", Bootstrap(checkout)})
 	return report
 }
 
@@ -93,10 +100,22 @@ func IsRuntimeQuery(args []string) bool {
 
 // Arguments are the arguments that a probe passes to Hermes: args after the
 // interpreter's options and the launcher's bootstrap, or args themselves when
-// they do not start with them.
+// they do not start with them. A fake runner that also serves other clients
+// uses it; ProbeArguments is the strict reading.
 func Arguments(args []string) []string {
 	if len(args) >= 3 && args[0] == "-I" && args[1] == "-c" {
 		return args[3:]
 	}
 	return args
+}
+
+// ProbeArguments are the arguments that a probe passes to Hermes when args
+// start with the interpreter's options and the bootstrap of checkout's
+// launcher, as every probe through the reported command does; ok is false for
+// any other args.
+func ProbeArguments(args []string, checkout string) (probe []string, ok bool) {
+	if len(args) < 3 || args[0] != "-I" || args[1] != "-c" || args[2] != Bootstrap(checkout) {
+		return nil, false
+	}
+	return args[3:], true
 }
