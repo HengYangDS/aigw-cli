@@ -45,6 +45,8 @@ throwaway reproduction and the comparison of four options are in the main checko
 - **Measured, 2026-12-01 16:41 to 16:42.** `aigw check hermes --depth client` of a locally signed build of
   lane head `12e906f7f` reported Hermes ready in 45 s. The operator's selection records, generations, leases, locks and
   checkout markers were identical before and after, and the disposable home was removed.
+- **Measured, 2026-12-01 17:09 to 17:10, after the review.** The same check of reviewed head `39e3170dc` reported
+  Hermes ready in 94 s, with the operator's installation state identical before and after and the home removed.
 
 ## Goals / Non-Goals
 

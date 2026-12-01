@@ -22,6 +22,6 @@
 
 - [x] 3.1 A native test, built with `native_hermes`, runs the real installed Hermes through the new home with an
       interrupted-update marker in a synthetic checkout and shows the operator-side install unchanged.
-- [ ] 3.2 One `aigw check --depth client` of a build of the lane head on this host reports Hermes ready, and the
+- [x] 3.2 One `aigw check --depth client` of a build of the lane head on this host reports Hermes ready, and the
       operator's environments, selection records and checkout markers are identical before and after.
-- [ ] 3.3 One independent review of the whole Change is answered in code or in this design.
+- [x] 3.3 One independent review of the whole Change is answered in code or in this design.
