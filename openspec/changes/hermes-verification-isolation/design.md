@@ -37,6 +37,9 @@ throwaway reproduction and the comparison of four options are in the main checko
   turn (12.7 s, `AIGW_OK`); the gateway it started inherited the named folder and ran on the copy; `gateway stop`
   stopped it. The operator's environments, every `facts.json`, the checkout markers and the operator's gateway
   were unchanged. The named folder held only `bootstrap/`.
+- **Measured, 2026-12-01 16:29 to 16:30.** The native test of task 3.1 passed in 13.6 s on the generation then
+  selected. With `HERMES_INSTALL_STATE_DIR` removed and downloads blocked, the same test failed: Hermes counted a
+  repair attempt in both checkout markers.
 
 ## Goals / Non-Goals
 
@@ -90,3 +93,14 @@ member links of the old home go: a process with a named folder neither syncs nor
   not misbehave; the refusal names the cause.
 - Hermes's own start-up repair in a borrowing home acting on the owner's markers is a Hermes defect; a draft
   report is in the design study and is posted only with the owner's agreement.
+- The launcher query runs the installed launcher, which first puts back a checkout that a killed
+  `hermes update` left half-moved (`restore_interrupted_pull`) and relaunches itself, as every start of that
+  launcher does. It acts only when that update's owner is gone and the checkout is still at the pre-update
+  commit, restores only files git wrote, and touches no environment, selection, lease or dependency marker. AIGW
+  learns the checkout from the launcher's answer, so it cannot refuse beforehand; the operator's next launch would
+  make the same restore.
+- The copy's interpreter maps Hermes's packages to the source generation's workspace through its editable
+  finder, which Python consults after the module path. The checkout comes first on that path, so the probe
+  imports from the checkout; a module found only through the finder would be read from the operator's
+  generation, and if Hermes collected that generation mid-run the import would fail and verification would
+  report Hermes not ready (unmeasured).

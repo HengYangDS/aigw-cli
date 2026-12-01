@@ -3,6 +3,7 @@ package main
 import (
 	"aigw-cli/internal/adapter/claude"
 	"aigw-cli/internal/adapter/claudedesktop"
+	"aigw-cli/internal/adapter/hermes"
 	clientverification "aigw-cli/internal/adapter/verification"
 	builtinclients "aigw-cli/internal/clients"
 	"aigw-cli/internal/domain"
@@ -190,6 +191,9 @@ type journeyFixture struct {
 	// keptConfiguration is the copy of aigw.toml that the journey kept
 	// before its last schema edits, until a program rollback puts it back.
 	keptConfiguration []byte
+	// hermes is the native client journey's own Hermes home, in which it
+	// starts every Hermes command; it is empty in every other journey.
+	hermes hermes.VerificationHome
 }
 
 func TestNativeJourneyCleanupSurvivesTestCancellation(t *testing.T) {

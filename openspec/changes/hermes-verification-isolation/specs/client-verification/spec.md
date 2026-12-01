@@ -57,7 +57,7 @@ activate operator plugins or memory providers.
 
 #### Scenario: Start-up maintenance is owed to the operator
 
-- **WHEN** the operator's checkout carries an interrupted update's marker, or the selected environment is
-  older than a day and no operator process leases it
+- **WHEN** the operator's checkout carries the marker of an unfinished dependency update or refresh, or the
+  selected environment is older than a day and no operator process leases it
 - **THEN** the probe neither repairs nor collects, and the marker, the environment, and its selection record are
   unchanged afterwards.

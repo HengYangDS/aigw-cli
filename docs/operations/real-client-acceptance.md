@@ -34,9 +34,15 @@ AIGW_ACCEPTANCE_CLIENT_PATH=/usr/bin:/bin \
 
 Supply complete client distributions; a missing path is not a stub/download license.
 Hermes uses a disposable home outside its native data root.
-It borrows committed dependencies without provisioning; boot records stay private.
-Cleanup leaves native configuration, installation facts, boot records and launchers
-unchanged.
+It runs on a private copy of the dependency environment that the installation
+selects, with a named install-state folder, so it repairs, selects, builds and
+collects nothing of the native installation.
+Cleanup leaves native configuration, installation facts, environments, repair
+markers and launchers unchanged.
+`TestHermesNativeVerificationLeavesTheInstallUnchanged`, built with
+`-tags native_hermes`, measures this against the installed Hermes from a
+synthetic copy of its installation; `HERMES_NATIVE_PYTHON` names the
+interpreter of the selected generation, `<generation>/venv/bin/python`.
 
 The isolated Codex fixture runs Codex in its `read-only` sandbox mode. That
 choice belongs to the fixture: it neither changes operator configuration nor

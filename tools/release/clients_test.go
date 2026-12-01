@@ -182,7 +182,7 @@ func (p nativeClientJourneyPlan) run(t *testing.T, client string) {
 	hermesSessionID := ""
 	continueClient := func() {
 		if hermesSession != nil {
-			hermesSessionItems, hermesSessionID = journey.requireHermesContinuedTurn(executable, hermesSession, &completions, hermesSessionItems, hermesSessionID)
+			hermesSessionItems, hermesSessionID = journey.requireHermesContinuedTurn(hermesSession, &completions, hermesSessionItems, hermesSessionID)
 		}
 	}
 	for _, step := range steps {
@@ -405,7 +405,7 @@ func (p nativeClientJourneyPlan) requireHermesDeclaredWindows(j *journeyFixture,
 func (j *journeyFixture) verifyNativeConfigEditing(client, executable string) {
 	j.testing.Helper()
 	if client == hermes.ID {
-		j.verifyNativeHermesSelection(executable)
+		j.verifyNativeHermesSelection()
 		return
 	}
 	if client != codex.ID {
@@ -518,14 +518,17 @@ func (j *journeyFixture) enableNativeClient(client, executable string) {
 	}
 	j.run(args...)
 	j.run("sync")
-	version := strings.TrimSpace(string(j.runWith(executable, "--version")))
+	var version string
 	if client == hermes.ID {
+		version = strings.TrimSpace(string(j.runHermes("--version")))
 		if strings.Contains(version, "Update available") || strings.Contains(version, "Up to date") {
 			j.testing.Fatal("isolated Hermes version probe performed a software-update check")
 		}
 		if _, err := os.Stat(filepath.Join(environmentValues(j.environment)["HERMES_HOME"], ".update_check")); !errors.Is(err, os.ErrNotExist) {
 			j.testing.Fatalf("isolated Hermes version probe wrote an update-check cache: %v", err)
 		}
+	} else {
+		version = strings.TrimSpace(string(j.runWith(executable, "--version")))
 	}
 	j.testing.Logf("client %s version=%s", client, version)
 }

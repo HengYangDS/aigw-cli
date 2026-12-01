@@ -62,9 +62,9 @@ func TestHermesVerificationDeletesItsHomeOnlyAfterItsGatewayExits(t *testing.T) 
 	cfg, selected, deps := hermesVerificationFixture(t)
 	shortenHermesGatewayWaits(t, 5*time.Second, time.Second)
 	holder := &gatewayLockHolder{}
-	runner := &captureAdapterRunner{outputs: [][]byte{[]byte("Hermes Agent v1\n"), []byte("AIGW_OK\n")}}
+	runner := launcherRunner(fixtureCheckout(cfg), "Hermes Agent v1\n", "AIGW_OK\n")
 	runner.observe = func(plan process.Plan) {
-		if plan.Args[0] == "chat" {
+		if hermesArguments(plan)[0] == "chat" {
 			holder.take(t, plan.Directory)
 			time.AfterFunc(300*time.Millisecond, holder.release)
 		}
@@ -74,7 +74,7 @@ func TestHermesVerificationDeletesItsHomeOnlyAfterItsGatewayExits(t *testing.T) 
 		t.Fatal(err)
 	}
 	finished := time.Now()
-	home := runner.plans[1].Directory
+	home := runner.plans[2].Directory
 	if _, err := os.Lstat(home); !os.IsNotExist(err) {
 		t.Fatalf("verification home survived after its gateway exited: %v", err)
 	}
@@ -84,8 +84,8 @@ func TestHermesVerificationDeletesItsHomeOnlyAfterItsGatewayExits(t *testing.T) 
 	if released.IsZero() || released.After(finished) {
 		t.Fatal("verification returned before its gateway released the home")
 	}
-	if len(runner.plans) != 2 {
-		t.Fatalf("an idle gateway was stopped natively: %#v", runner.plans[2:])
+	if len(runner.plans) != 3 {
+		t.Fatalf("an idle gateway was stopped natively: %#v", runner.plans[3:])
 	}
 }
 
@@ -96,9 +96,9 @@ func TestHermesVerificationWaitsForItsGatewayProcessAfterTheLock(t *testing.T) {
 	// The gateway's exit tail: its process outlives the lock it already released.
 	tail := exec.Command("sleep", "1")
 	reaped := make(chan struct{})
-	runner := &captureAdapterRunner{outputs: [][]byte{[]byte("Hermes Agent v1\n"), []byte("AIGW_OK\n")}}
+	runner := launcherRunner(fixtureCheckout(cfg), "Hermes Agent v1\n", "AIGW_OK\n")
 	runner.observe = func(plan process.Plan) {
-		if plan.Args[0] != "chat" {
+		if hermesArguments(plan)[0] != "chat" {
 			return
 		}
 		holder.take(t, plan.Directory)
@@ -128,7 +128,7 @@ func TestHermesVerificationWaitsForItsGatewayProcessAfterTheLock(t *testing.T) {
 		t.Fatalf("verification returned while the gateway process still ran: signal 0 gave %v", err)
 	}
 	<-reaped
-	if _, err := os.Lstat(runner.plans[1].Directory); !os.IsNotExist(err) {
+	if _, err := os.Lstat(runner.plans[2].Directory); !os.IsNotExist(err) {
 		t.Fatalf("verification home survived after its gateway process exited: %v", err)
 	}
 }
@@ -137,12 +137,12 @@ func TestHermesVerificationStopsItsGatewayOnceAfterTheIdleBound(t *testing.T) {
 	cfg, selected, deps := hermesVerificationFixture(t)
 	shortenHermesGatewayWaits(t, 200*time.Millisecond, 5*time.Second)
 	holder := &gatewayLockHolder{}
-	runner := &captureAdapterRunner{outputs: [][]byte{[]byte("Hermes Agent v1\n"), []byte("AIGW_OK\n")}}
+	runner := launcherRunner(fixtureCheckout(cfg), "Hermes Agent v1\n", "AIGW_OK\n")
 	runner.observe = func(plan process.Plan) {
 		switch {
-		case plan.Args[0] == "chat":
+		case hermesArguments(plan)[0] == "chat":
 			holder.take(t, plan.Directory)
-		case slices.Equal(plan.Args, []string{"gateway", "stop"}):
+		case slices.Equal(hermesArguments(plan), []string{"gateway", "stop"}):
 			holder.release()
 		}
 	}
@@ -150,15 +150,15 @@ func TestHermesVerificationStopsItsGatewayOnceAfterTheIdleBound(t *testing.T) {
 	if _, err := (hermesAdapter{}).Verify(t.Context(), deps, cfg, selected, ""); err != nil {
 		t.Fatal(err)
 	}
-	if len(runner.plans) != 3 {
-		t.Fatalf("verification plans = %#v, want version, chat and one native stop", runner.plans)
+	if len(runner.plans) != 4 {
+		t.Fatalf("verification plans = %#v, want the launcher's report, version, chat and one native stop", runner.plans)
 	}
-	home, stop := runner.plans[1].Directory, runner.plans[2]
-	if stop.Stdin != "" || stop.Executable != runner.plans[1].Executable || stop.Directory != home ||
-		!slices.Contains(stop.Env, "HERMES_HOME="+home) || !slices.Equal(stop.Env, runner.plans[1].Env) {
+	home, stop := runner.plans[2].Directory, runner.plans[3]
+	if stop.Stdin != "" || stop.Executable != runner.plans[2].Executable || stop.Directory != home ||
+		!slices.Contains(stop.Env, "HERMES_HOME="+home) || !slices.Equal(stop.Env, runner.plans[2].Env) {
 		t.Fatalf("native gateway stop = %#v, want closed input in the verification environment", stop)
 	}
-	if !runner.deadlines[2] {
+	if !runner.deadlines[3] {
 		t.Fatal("native gateway stop ran without a deadline")
 	}
 	if _, err := os.Lstat(home); !os.IsNotExist(err) {
@@ -170,15 +170,15 @@ func TestHermesVerificationRetainsAHomeItsGatewayStillHolds(t *testing.T) {
 	cfg, selected, deps := hermesVerificationFixture(t)
 	shortenHermesGatewayWaits(t, 100*time.Millisecond, 100*time.Millisecond)
 	holder := &gatewayLockHolder{}
-	runner := &captureAdapterRunner{outputs: [][]byte{[]byte("Hermes Agent v1\n"), []byte("AIGW_OK\n")}}
+	runner := launcherRunner(fixtureCheckout(cfg), "Hermes Agent v1\n", "AIGW_OK\n")
 	runner.observe = func(plan process.Plan) {
-		if plan.Args[0] == "chat" {
+		if hermesArguments(plan)[0] == "chat" {
 			holder.take(t, plan.Directory)
 		}
 	}
 	deps.Runner = runner
 	_, err := (hermesAdapter{}).Verify(t.Context(), deps, cfg, selected, "")
-	home := runner.plans[1].Directory
+	home := runner.plans[2].Directory
 	t.Cleanup(func() {
 		holder.release()
 		_ = os.RemoveAll(home)

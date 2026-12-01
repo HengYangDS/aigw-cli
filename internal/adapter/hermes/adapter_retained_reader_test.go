@@ -116,8 +116,11 @@ func testHermesRetainedReader(t *testing.T, retained, current string) {
 
 func requireHermesVerificationReader(t *testing.T, deps adapter.Dependencies, cfg domain.Config, selected domain.Runtime, retained string, before []byte) {
 	t.Helper()
-	runner := &captureAdapterRunner{outputs: [][]byte{[]byte("Hermes fixture"), []byte("AIGW_OK")}}
+	runner := launcherRunner(installedHermes(t, filepath.Dir(cfg.Clients[ID].Targets[0])), "Hermes fixture", "AIGW_OK")
 	runner.observe = func(plan process.Plan) {
+		if launcherQuery(plan) {
+			return
+		}
 		data, err := os.ReadFile(filepath.Join(plan.Directory, "config.yaml"))
 		if err != nil {
 			t.Fatal(err)
