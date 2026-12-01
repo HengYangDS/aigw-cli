@@ -29,5 +29,5 @@ no rule, so it declares `skip_specs: true`.
 `package.json` and `package-lock.json`.
 
 - **Authority boundary:** the override is scoped to `@fission-ai/openspec`; no other dependency moves.
-- **Non-goals:** any other supply move; the override leaves when an openspec release requires a fixed
+- **Non-goals:** any other supply move; the override leaves when an OpenSpec release requires a fixed
   cross-spawn itself.
