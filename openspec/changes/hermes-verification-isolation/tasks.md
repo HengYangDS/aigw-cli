@@ -8,6 +8,8 @@
       cover a valid command and each refusal.
 - [x] 1.4 Replace the borrowed home with the named install-state folder and the copy, and delete the borrowing
       code and its tests; a unit test shows the home holds no link into a native data root.
+- [x] 1.5 Refuse, before the copy, a Hermes whose install stamp records no release of 0.23.5 or later, and two
+      installations of one data root that record the checkout; unit tests cover each refusal.
 
 ## 2. Verification run
 

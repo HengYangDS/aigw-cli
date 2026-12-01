@@ -211,10 +211,12 @@ func (home VerificationHome) Remove() error { return removeVerificationHome(home
 
 // CreateVerificationHome makes the home for the Hermes home whose
 // configuration file is target, run by the installed launcher program in
-// environment: it asks the launcher for its start-up command once, finds the
+// environment: it asks the launcher for its start-up command once, requires a
+// Hermes release that honours the named install-state folder, finds the
 // dependency environment that the installation of the launcher's checkout
-// selects, and copies it into the home. It starts no Hermes command but the
-// launcher's report, and it refuses, removing the home, when any step fails.
+// selects, and copies it into the home within ctx. It starts no Hermes command
+// but the launcher's report, and it refuses, removing the home, when any step
+// fails.
 func CreateVerificationHome(ctx context.Context, runner process.VerificationRunner, target, program string, environment []string) (VerificationHome, error) {
 	root := filepath.Dir(target)
 	if filepath.Base(filepath.Dir(root)) == "profiles" {
@@ -238,13 +240,16 @@ func CreateVerificationHome(ctx context.Context, runner process.VerificationRunn
 	if err != nil {
 		return fail(err)
 	}
+	if err := requireNamedInstallState(command.checkout); err != nil {
+		return fail(err)
+	}
 	generation, venv, err := selectedGeneration(root, command.checkout)
 	if err != nil {
 		return fail(err)
 	}
 	copied := filepath.Join(path, "aigw-environment")
-	if err := platform.CloneTree(generation, copied); err != nil {
-		return fail(errors.New("cannot copy the dependency environment that Hermes selected; verification is not started"))
+	if err := platform.CloneTree(ctx, generation, copied); err != nil {
+		return fail(errors.Join(errors.New("cannot copy the dependency environment that Hermes selected; verification is not started"), ctx.Err()))
 	}
 	home.python, home.command = filepath.Join(copied, venv, "bin", "python"), command
 	return home, nil

@@ -1,33 +1,32 @@
 package platform
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 )
 
 // CloneTree copies the folder tree at source to destination, which must not
-// exist yet: its folders, its regular files with their permissions and
-// modification times, and its symbolic links with their own targets, which it
-// never follows. A regular file shares its blocks with its source where the
-// file system can clone it, and is copied byte for byte otherwise. Any other
-// kind of file refuses the copy, and a refused copy leaves what it created
-// for the caller to remove.
-func CloneTree(source, destination string) error {
+// exist yet: its folders, private to the owner so that the copy can always be
+// removed, its regular files with their permissions and modification times,
+// and its symbolic links with their own targets, which it never follows. A
+// regular file shares its blocks with its source where the file system can
+// clone it, and is copied byte for byte otherwise. Any other kind of file
+// refuses the copy, and so does ctx once it ends; a refused copy leaves what it
+// created for the caller to remove.
+func CloneTree(ctx context.Context, source, destination string) error {
 	if err := os.Mkdir(destination, 0o700); err != nil {
 		return err
 	}
-	type folder struct {
-		path string
-		mode fs.FileMode
-	}
-	var folders []folder
-	err := filepath.WalkDir(source, func(path string, entry fs.DirEntry, err error) error {
+	return filepath.WalkDir(source, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
+			return err
+		}
+		if err := ctx.Err(); err != nil {
 			return err
 		}
 		relative, err := filepath.Rel(source, path)
@@ -41,13 +40,10 @@ func CloneTree(source, destination string) error {
 		}
 		switch mode := info.Mode(); {
 		case mode.IsDir():
-			if relative != "." {
-				if err := os.Mkdir(target, 0o700); err != nil {
-					return err
-				}
+			if relative == "." {
+				return nil
 			}
-			folders = append(folders, folder{path: target, mode: mode.Perm()})
-			return nil
+			return os.Mkdir(target, 0o700)
 		case mode&fs.ModeSymlink != 0:
 			link, err := os.Readlink(path)
 			if err != nil {
@@ -63,17 +59,6 @@ func CloneTree(source, destination string) error {
 			return fmt.Errorf("cannot copy %s: it is not a folder, a regular file or a link", relative)
 		}
 	})
-	if err != nil {
-		return err
-	}
-	// A folder takes its own mode last, so that a read-only folder still
-	// received its entries.
-	for _, created := range slices.Backward(folders) {
-		if err := os.Chmod(created.path, created.mode); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // copyFile writes a new file at target with the bytes, permissions and

@@ -11,7 +11,8 @@ import (
 
 // cloneFile clones the regular file at source to a new file at target, which
 // shares its blocks, through the file system's reflink. A file system without
-// reflinks refuses it, and a refused clone leaves no file at target.
+// reflinks refuses it, and a refused clone leaves no file at target, so that
+// the caller can copy the file instead.
 func cloneFile(source, target string) (err error) {
 	input, err := os.Open(source)
 	if err != nil {
@@ -33,5 +34,8 @@ func cloneFile(source, target string) (err error) {
 	if err := errors.Join(cloned, output.Close()); err != nil {
 		return errors.Join(err, os.Remove(target))
 	}
-	return os.Chtimes(target, info.ModTime(), info.ModTime())
+	if err := os.Chtimes(target, info.ModTime(), info.ModTime()); err != nil {
+		return errors.Join(err, os.Remove(target))
+	}
+	return nil
 }

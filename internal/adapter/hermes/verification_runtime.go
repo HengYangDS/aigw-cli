@@ -1,6 +1,7 @@
 package hermes
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,11 +14,21 @@ import (
 	"unicode"
 
 	"aigw-cli/internal/platform/process"
+
+	"github.com/Masterminds/semver/v3"
 )
 
 // nativeRepair is the remedy that a refusal names: Hermes's own repair of its
 // recorded dependency environment, which AIGW never runs.
 const nativeRepair = "run `hermes pm repair`"
+
+// namedInstallStateRelease is the first Hermes release whose start-up honours
+// HERMES_INSTALL_STATE_DIR. An earlier release ignores the variable, so from
+// the verification home it would still repair from and collect the operator's
+// installation.
+const namedInstallStateRelease = "0.23.5"
+
+var errUnsupportedHermes = errors.New("the installed Hermes records no release of " + namedInstallStateRelease + " or later, the first that runs on a private install-state folder; update Hermes; verification is not started")
 
 var errNoRuntimeCommand = errors.New("the installed Hermes launcher did not report a start-up command that AIGW can run in isolation; verification is not started")
 
@@ -71,8 +82,9 @@ func pythonString(literal string) (string, bool) {
 		escape, width := body[i+1], map[byte]int{'x': 2, 'u': 4, 'U': 8}[body[i+1]]
 		switch {
 		case width > 0 && i+2+width <= len(body):
-			point, err := strconv.ParseInt(body[i+2:i+2+width], 16, 32)
-			if err != nil || point < 0 || point > unicode.MaxRune {
+			digits := body[i+2 : i+2+width]
+			point, err := strconv.ParseInt(digits, 16, 32)
+			if err != nil || strings.Trim(digits, "0123456789abcdefABCDEF") != "" || point < 0 || point > unicode.MaxRune {
 				return "", false
 			}
 			text.WriteRune(rune(point))
@@ -127,7 +139,27 @@ func selectedGeneration(dataRoot, checkout string) (generation, environment stri
 	return filepath.Dir(venv), filepath.Base(venv), nil
 }
 
+// requireNamedInstallState reads the release that the checkout's install stamp
+// records, Hermes's own record of its version, and refuses a release before
+// the named install-state folder, or a stamp it cannot read.
+func requireNamedInstallState(checkout string) error {
+	var stamp struct {
+		BaseVersion string `json:"baseVersion"`
+	}
+	data, err := os.ReadFile(filepath.Join(checkout, "install-stamp.json"))
+	if err != nil || json.Unmarshal(bytes.TrimPrefix(data, []byte("\uFEFF")), &stamp) != nil {
+		return errUnsupportedHermes
+	}
+	release, err := semver.StrictNewVersion(stamp.BaseVersion)
+	if err != nil || release.LessThan(semver.MustParse(namedInstallStateRelease)) {
+		return errUnsupportedHermes
+	}
+	return nil
+}
+
 // checkoutInstall finds the installation folder whose record names checkout.
+// Two installations of one data root that record it leave the selection
+// ambiguous, and verification refuses rather than choose one.
 func checkoutInstall(dataRoot, checkout string) (string, error) {
 	resolved, err := filepath.EvalSymlinks(checkout)
 	if err != nil {
@@ -142,6 +174,7 @@ func checkoutInstall(dataRoot, checkout string) (string, error) {
 		if err != nil {
 			return "", errors.New("cannot read the installed Hermes dependency state")
 		}
+		var matches []string
 		for _, entry := range entries {
 			recorded, err := os.ReadFile(filepath.Join(installs, entry.Name(), "inputs", ".project-root"))
 			if err != nil {
@@ -149,8 +182,16 @@ func checkoutInstall(dataRoot, checkout string) (string, error) {
 			}
 			named, err := filepath.EvalSymlinks(strings.TrimSpace(strings.TrimPrefix(string(recorded), "\uFEFF")))
 			if err == nil && named == resolved {
-				return filepath.Join(installs, entry.Name()), nil
+				matches = append(matches, filepath.Join(installs, entry.Name()))
 			}
+		}
+		switch len(matches) {
+		case 0:
+			continue
+		case 1:
+			return matches[0], nil
+		default:
+			return "", errors.New("more than one Hermes installation records the installed checkout; verification is not started")
 		}
 	}
 	return "", errors.New("no Hermes installation records the installed checkout; " + nativeRepair)

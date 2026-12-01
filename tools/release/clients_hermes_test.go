@@ -401,6 +401,7 @@ func testHermesNativeClientInputs(t *testing.T) {
 	venv := filepath.Join(installation, "installs", "native", "environments", "selected", "venv")
 	for path, content := range map[string]string{
 		filepath.Join(checkout, "hermes_cli", "__init__.py"):                         "",
+		filepath.Join(checkout, "install-stamp.json"):                                `{"baseVersion": "0.23.5"}`,
 		filepath.Join(installation, "installs", "native", "inputs", ".project-root"): checkout,
 		filepath.Join(installation, "installs", "native", "facts.json"):              `{"packages": {"venv": {"environment": "` + venv + `"}}}`,
 		filepath.Join(venv, "pyvenv.cfg"):                                            "relocatable = true\n",

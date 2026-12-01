@@ -37,7 +37,8 @@ activate operator plugins or memory providers.
 
 - **WHEN** default or live named profiles contribute plugin or memory-provider members to the committed
   dependency environment
-- **THEN** the copy carries those members as installed, without copying credentials or profile configuration
+- **THEN** the copy carries those members as Hermes installed them, editable members still naming their
+  sources, without copying credentials or profile configuration
 - **AND** the inference probe disables plugin and memory-provider activation.
 
 #### Scenario: Native launch effects cannot be isolated
@@ -51,7 +52,7 @@ activate operator plugins or memory providers.
 #### Scenario: Required installation state is unavailable
 
 - **WHEN** the configured installation records no selected environment, or records one that is missing or lies
-  outside the installation
+  outside the installation, or two installations of one data root record the installed checkout
 - **THEN** verification fails before starting Hermes and names Hermes's own repair as the remedy
 - **AND** it does not repair, provision another dependency environment, retry, or disclose private paths.
 
@@ -60,4 +61,13 @@ activate operator plugins or memory providers.
 - **WHEN** the operator's checkout carries the marker of an unfinished dependency update or refresh, or the
   selected environment is older than a day and no operator process leases it
 - **THEN** the probe neither repairs nor collects, and the marker, the environment, and its selection record are
-  unchanged afterwards.
+  unchanged afterwards
+- **AND** a checkout that a killed update left half-moved is restored only as every start of the installed
+  Hermes restores it.
+
+#### Scenario: The installed Hermes predates the named folder
+
+- **WHEN** the checkout's install stamp records a release before the first that honours a named install-state
+  folder, or records none
+- **THEN** verification refuses before copying the environment and names Hermes's update as the remedy
+- **AND** it starts no Hermes command but the launcher's report.

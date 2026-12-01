@@ -56,12 +56,16 @@ func parentSessionVariable(key string) bool {
 // as program, the launcher that Hermes's declaration resolves to, reports, with
 // target, its configuration file.
 func verifyIsolated(ctx context.Context, deps adapter.Dependencies, target, program string, data []byte) (_ adapter.Verification, result error) {
-	probeCtx, cancel := context.WithTimeout(ctx, clientverification.ProtocolTimeout)
-	defer cancel()
-	home, err := CreateVerificationHome(probeCtx, deps.Runner, target, program, os.Environ())
+	// Building the home and running the probes each have their own bound, so a
+	// slow copy is reported as such and does not shorten the probes.
+	setupCtx, cancelSetup := context.WithTimeout(ctx, clientverification.ProtocolTimeout)
+	home, err := CreateVerificationHome(setupCtx, deps.Runner, target, program, os.Environ())
+	cancelSetup()
 	if err != nil {
 		return adapter.Verification{}, err
 	}
+	probeCtx, cancel := context.WithTimeout(ctx, clientverification.ProtocolTimeout)
+	defer cancel()
 	environment := verificationEnvironment(os.Environ(), home.Variables())
 	plan := func(args ...string) process.Plan {
 		executable, arguments := home.Command(args...)

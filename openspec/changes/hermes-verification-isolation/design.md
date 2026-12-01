@@ -24,7 +24,9 @@ throwaway reproduction and the comparison of four options are in the main checko
   refuses dependency changes. A launcher that is not a Hermes process "uses an interpreter it controls"
   (`website/docs/reference/environment-variables.md`; `pm/environments.py`, `named_install_state_dir`; tests in
   `tests/pm/test_named_install_state.py`). The store Python refuses to start under it (no committed environment);
-  a venv interpreter starts (M-3).
+  a venv interpreter starts (M-3). The variable first appears in v0.23.5 (commit `4f676af2cf`, 2026-11-24);
+  v0.23.4 does not read it. Hermes records its release in the checkout's `install-stamp.json` (`baseVersion`),
+  the only source its own version report reads (`hermes_cli/__init__.py`).
 - **The launcher reports its own command.** `<launcher> --print-runtime-command -- <args>` prints a JSON array
   `[python, -I, -c, <bootstrap>, args…]` and is documented as the "machine boundary for consumers holding the
   exact published launcher" (`hermes_cli/_launchers.py`). Its bootstrap inserts the checkout path first on
@@ -40,6 +42,9 @@ throwaway reproduction and the comparison of four options are in the main checko
 - **Measured, 2026-12-01 16:29 to 16:30.** The native test of task 3.1 passed in 13.6 s on the generation then
   selected. With `HERMES_INSTALL_STATE_DIR` removed and downloads blocked, the same test failed: Hermes counted a
   repair attempt in both checkout markers.
+- **Measured, 2026-12-01 16:41 to 16:42.** `aigw check hermes --depth client` of a locally signed build of
+  lane head `12e906f7f` reported Hermes ready in 45 s. The operator's selection records, generations, leases, locks and
+  checkout markers were identical before and after, and the disposable home was removed.
 
 ## Goals / Non-Goals
 
@@ -64,10 +69,12 @@ install from a disposable home.
 
 Facts: the store Python refuses under a named folder; AIGW cannot take Hermes's leases without reimplementing
 their layout. Decision: copy the selected generation (the parent folder of the recorded `venv`) into the home,
-preserving symbolic links and modes, cloning each regular file where the file system offers a clone (`clonefile`
-on darwin, `FICLONE` on Linux) and copying it otherwise; run its `venv/bin/python`. Alternative: run the
-operator's environment directly (no lease, so the operator's own collection may remove it mid-run). Trade-off:
-about 5 s on APFS; on Linux without reflinks a full copy, unmeasured.
+preserving symbolic links and file modes, cloning each regular file where the file system offers a clone
+(`clonefile` on darwin, `FICLONE` on Linux) and copying it otherwise; run its `venv/bin/python`. Every folder of
+the copy is private to the owner, so a source folder without write permission cannot keep the home from being
+removed. Building the home, the copy included, and running the probes each have their own one-minute bound, and
+the copy stops with its bound. Alternative: run the operator's environment directly (no lease, so the operator's
+own collection may remove it mid-run). Trade-off: about 5 s on APFS; elsewhere a full copy, see the risks.
 
 ### D3: The command comes from the launcher, the selection from Hermes's records
 
@@ -76,9 +83,15 @@ environment, require a JSON array of at least four strings whose fourth names th
 `sys.path.insert(0, '<absolute path>')`, and start each probe with the copy's interpreter followed by the
 remaining elements and the probe's arguments. The install is the one, under the configured home's data root and
 then under the checkout's parent, whose `inputs/.project-root` names the checkout; its `facts.json` names the
-selected `venv`, which must lie inside that install's `environments` and hold `pyvenv.cfg`. Anything else refuses
-before Hermes starts, naming Hermes's own repair. Alternative: compute Hermes's install key (a hash of the
-checkout path): another Hermes internal to keep in step, and no better than the record Hermes writes for this.
+selected `venv`, which must lie inside that install's `environments` and hold `pyvenv.cfg`. Two installs of one
+data root that record the checkout refuse rather than choose. Anything else refuses before Hermes starts, naming
+Hermes's own repair. Alternative: compute Hermes's install key (a hash of the checkout path): another Hermes
+internal to keep in step, and no better than the record Hermes writes for this.
+
+The checkout's install stamp must record release 0.23.5 or later; an older release, an unreadable stamp or a
+version that is not plain semantic versioning refuses before the copy, naming Hermes's update. An older Hermes
+would ignore the named folder and repair from the home, so verification must not start it. Alternative: read
+`pm/environments.py` for the variable's name: a test of Hermes's source text instead of its own version record.
 
 ### D4: One construction for AIGW and the release journey
 
@@ -93,14 +106,21 @@ member links of the old home go: a process with a named folder neither syncs nor
   not misbehave; the refusal names the cause.
 - Hermes's own start-up repair in a borrowing home acting on the owner's markers is a Hermes defect; a draft
   report is in the design study and is posted only with the owner's agreement.
-- The launcher query runs the installed launcher, which first puts back a checkout that a killed
-  `hermes update` left half-moved (`restore_interrupted_pull`) and relaunches itself, as every start of that
-  launcher does. It acts only when that update's owner is gone and the checkout is still at the pre-update
-  commit, restores only files git wrote, and touches no environment, selection, lease or dependency marker. AIGW
-  learns the checkout from the launcher's answer, so it cannot refuse beforehand; the operator's next launch would
-  make the same restore.
+- The installed Hermes puts back a checkout that a killed `hermes update` left half-moved
+  (`restore_interrupted_pull`) in the launcher query and again at each start through `hermes_bootstrap`, with or
+  without the named folder, then relaunches, as every start of the operator's Hermes does. It acts only when that
+  update's owner is gone and the checkout is still at the pre-update commit, restores only files git wrote, and
+  touches no environment, selection, lease or dependency marker. AIGW learns the checkout from the launcher's
+  answer, so it cannot refuse beforehand; the operator's next launch would make the same restore.
 - The copy's interpreter maps Hermes's packages to the source generation's workspace through its editable
   finder, which Python consults after the module path. The checkout comes first on that path, so the probe
   imports from the checkout; a module found only through the finder would be read from the operator's
   generation, and if Hermes collected that generation mid-run the import would fail and verification would
-  report Hermes not ready (unmeasured).
+  report Hermes not ready (unmeasured). Bytecode that Python writes beside the sources it imports lands where
+  those sources are, as in any start of the operator's Hermes; the native test leaves bytecode caches out of its
+  comparison.
+- On Linux, and on darwin when the temporary folder lies on another volume than the data root, every file is
+  copied, about 444 MB per check, and where the temporary folder is a tmpfs the copy is held in memory for the
+  check (unmeasured). The operator chooses the place through `TMPDIR`.
+- A Hermes without installation records, such as a sealed desktop bundle or a Nix package, refuses, as the
+  borrowing home did; its refusal names Hermes's repair, which does not apply to those installs.
