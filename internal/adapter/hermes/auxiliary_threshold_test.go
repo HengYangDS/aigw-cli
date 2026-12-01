@@ -1,10 +1,10 @@
 package hermes
 
 // The tests in this file hold the requirements "Hermes compresses on the
-// auxiliary model only when its window holds the threshold" and "The previous
-// release keeps every auxiliary setting as written": Hermes' compression
-// threshold, the compression slot that AIGW withholds, and the ownership
-// record that the slots leave as it was.
+// auxiliary model only when its window holds the threshold" and "A record that
+// the previous release reads keeps its shape": Hermes' compression threshold,
+// the compression slot that AIGW withholds, and the ownership record that the
+// slots leave as it was.
 
 import (
 	"bytes"
