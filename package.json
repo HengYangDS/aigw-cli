@@ -8,6 +8,9 @@
     "prettier": "3.10.1"
   },
   "overrides": {
+    "@fission-ai/openspec": {
+      "cross-spawn": "7.1.0"
+    },
     "katex": "0.19.1"
   }
 }
