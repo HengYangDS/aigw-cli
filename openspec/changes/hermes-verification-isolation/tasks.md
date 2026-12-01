@@ -18,6 +18,9 @@
       verification tests pass with the new command shape.
 - [x] 2.2 Move the release journey's isolated Hermes onto the same construction; its build-tagged files compile.
 - [x] 2.3 Record the fix under `[Unreleased]` in `CHANGELOG.md`; the changelog validation passes.
+- [x] 2.4 Lay out the installed Hermes of every test that verifies Hermes through the one fixture
+      `internal/adapter/hermes/hermestest`, with fake launchers that report their start-up command; the tests of
+      `./internal/...` and the release journey's native resource cases pass.
 
 ## 3. Evidence
 

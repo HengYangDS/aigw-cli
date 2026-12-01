@@ -102,6 +102,14 @@ environment to start Hermes in it. The journey's isolated Hermes uses it for its
 Hermes process of the journey runs from a home that links into a data root either. The selector-only profiles and
 member links of the old home go: a process with a named folder neither syncs nor checks a dependency union.
 
+The tests share one fixture for the same reason. Every package whose tests verify Hermes, the adapter's own, the
+adapter registry's, the command acceptance tests and the release journey's resource cases, lays out the installed
+Hermes through `internal/adapter/hermes/hermestest`: a checkout with its install stamp and one installation whose
+records select a generation. Their fake launchers answer `--print-runtime-command --` with that checkout. In the
+release journey the generation's interpreter links to the journey's fake client program, which answers as Hermes
+behind the reported bootstrap. The first proof of the archive head found four groups of these tests still starting
+a fake Hermes that answered no launcher query; the adapter's own tests had passed alone.
+
 ## Risks / Trade-offs
 
 - A Hermes release that changes the runtime command's shape or the install records makes verification refuse,

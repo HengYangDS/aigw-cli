@@ -16,6 +16,7 @@ import (
 	"aigw-cli/internal/adapter/codex"
 	"aigw-cli/internal/adapter/discovery"
 	"aigw-cli/internal/adapter/hermes"
+	"aigw-cli/internal/adapter/hermes/hermestest"
 	"aigw-cli/internal/clients"
 	"aigw-cli/internal/domain"
 	"aigw-cli/internal/platform/process"
@@ -165,7 +166,13 @@ func TestMissingCodexTargetRetainsExplicitIntentAndCredentialPolicy(t *testing.T
 	}
 }
 
-type rejectingClient struct{ calls int }
+// rejectingClient fails every client command after the version, with a
+// secret canary in its output. It answers the launcher query of an installed
+// Hermes whose checkout is hermes.
+type rejectingClient struct {
+	calls  int
+	hermes string
+}
 
 func (runner *rejectingClient) RunCaptureStreams(ctx context.Context, plan process.Plan) ([]byte, []byte, error) {
 	output, err := runner.RunCapture(ctx, plan)
@@ -177,7 +184,10 @@ func (runner *rejectingClient) RunCaptureStreams(ctx context.Context, plan proce
 
 func (runner *rejectingClient) RunCapture(_ context.Context, plan process.Plan) ([]byte, error) {
 	runner.calls++
-	if reflect.DeepEqual(plan.Args, []string{"--version"}) {
+	if hermestest.IsRuntimeQuery(plan.Args) {
+		return hermestest.RuntimeCommand(runner.hermes), nil
+	}
+	if reflect.DeepEqual(hermestest.Arguments(plan.Args), []string{"--version"}) {
 		return []byte("codex-cli 0.1.0"), nil
 	}
 	return []byte("public-secret-canary"), errors.New("public-secret-canary")
@@ -199,6 +209,9 @@ func TestExternalCredentialFailuresKeepUnknownSecretsOutOfDiagnostics(t *testing
 				t.Fatal(err)
 			}
 			runner := &rejectingClient{}
+			if id == hermes.ID {
+				runner.hermes = hermestest.Installed(t, t.TempDir(), "")
+			}
 			deps.Runner = runner
 			_, err = registry.Verify(context.Background(), deps, cfg, id, clientRuntime, "")
 			if id == claudedesktop.ID {
@@ -212,6 +225,10 @@ func TestExternalCredentialFailuresKeepUnknownSecretsOutOfDiagnostics(t *testing
 			}
 			wantCalls := 1
 			if id != claude.ID {
+				wantCalls++
+			}
+			if id == hermes.ID {
+				// Hermes's launcher first reports its start-up command.
 				wantCalls++
 			}
 			if runner.calls != wantCalls {

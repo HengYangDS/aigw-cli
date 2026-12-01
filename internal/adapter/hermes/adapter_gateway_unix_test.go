@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"aigw-cli/internal/adapter/hermes/hermestest"
 	"aigw-cli/internal/platform/process"
 )
 
@@ -64,7 +65,7 @@ func TestHermesVerificationDeletesItsHomeOnlyAfterItsGatewayExits(t *testing.T) 
 	holder := &gatewayLockHolder{}
 	runner := launcherRunner(fixtureCheckout(cfg), "Hermes Agent v1\n", "AIGW_OK\n")
 	runner.observe = func(plan process.Plan) {
-		if hermesArguments(plan)[0] == "chat" {
+		if hermestest.Arguments(plan.Args)[0] == "chat" {
 			holder.take(t, plan.Directory)
 			time.AfterFunc(300*time.Millisecond, holder.release)
 		}
@@ -98,7 +99,7 @@ func TestHermesVerificationWaitsForItsGatewayProcessAfterTheLock(t *testing.T) {
 	reaped := make(chan struct{})
 	runner := launcherRunner(fixtureCheckout(cfg), "Hermes Agent v1\n", "AIGW_OK\n")
 	runner.observe = func(plan process.Plan) {
-		if hermesArguments(plan)[0] != "chat" {
+		if hermestest.Arguments(plan.Args)[0] != "chat" {
 			return
 		}
 		holder.take(t, plan.Directory)
@@ -140,9 +141,9 @@ func TestHermesVerificationStopsItsGatewayOnceAfterTheIdleBound(t *testing.T) {
 	runner := launcherRunner(fixtureCheckout(cfg), "Hermes Agent v1\n", "AIGW_OK\n")
 	runner.observe = func(plan process.Plan) {
 		switch {
-		case hermesArguments(plan)[0] == "chat":
+		case hermestest.Arguments(plan.Args)[0] == "chat":
 			holder.take(t, plan.Directory)
-		case slices.Equal(hermesArguments(plan), []string{"gateway", "stop"}):
+		case slices.Equal(hermestest.Arguments(plan.Args), []string{"gateway", "stop"}):
 			holder.release()
 		}
 	}
@@ -172,7 +173,7 @@ func TestHermesVerificationRetainsAHomeItsGatewayStillHolds(t *testing.T) {
 	holder := &gatewayLockHolder{}
 	runner := launcherRunner(fixtureCheckout(cfg), "Hermes Agent v1\n", "AIGW_OK\n")
 	runner.observe = func(plan process.Plan) {
-		if hermesArguments(plan)[0] == "chat" {
+		if hermestest.Arguments(plan.Args)[0] == "chat" {
 			holder.take(t, plan.Directory)
 		}
 	}

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"aigw-cli/internal/adapter"
+	"aigw-cli/internal/adapter/hermes/hermestest"
 	"aigw-cli/internal/domain"
 	"aigw-cli/internal/platform/process"
 	"aigw-cli/internal/secret"
@@ -40,7 +41,7 @@ func hermesVerificationFixture(t *testing.T) (domain.Config, domain.Runtime, ada
 	if err := store.Set("gateway", "token"); err != nil {
 		t.Fatal(err)
 	}
-	installedHermes(t, filepath.Dir(target))
+	hermestest.Installed(t, filepath.Dir(target), "")
 	return cfg, selected, adapter.Dependencies{Secrets: store, AIGWExecutable: filepath.Join(t.TempDir(), "aigw")}
 }
 
@@ -59,8 +60,8 @@ func TestHermesVerificationUsesTheOfficialSingleTurnContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"chat", "--quiet", "--query-file", "-", "--oneshot", "--max-turns", "1", "--run-budget", "45", "--ignore-rules", "--source", "tool"}
-	if len(runner.plans) != 3 || !launcherQuery(runner.plans[0]) || !slices.Equal(hermesArguments(runner.plans[1]), []string{"--version"}) ||
-		!slices.Equal(hermesArguments(runner.plans[2]), want) || slices.Contains(runner.deadlines, false) {
+	if len(runner.plans) != 3 || !hermestest.IsRuntimeQuery(runner.plans[0].Args) || !slices.Equal(hermestest.Arguments(runner.plans[1].Args), []string{"--version"}) ||
+		!slices.Equal(hermestest.Arguments(runner.plans[2].Args), want) || slices.Contains(runner.deadlines, false) {
 		t.Fatalf("Hermes verification plans = %#v", runner.plans)
 	}
 	requireHermesVerificationCleanup(t, runner.plans[0].Directory, root, before)
@@ -142,7 +143,7 @@ func requireHermesVerificationHome(t *testing.T, plan process.Plan, root string,
 	if !slices.Contains(plan.Env, "HERMES_INSTALL_STATE_DIR="+filepath.Join(plan.Directory, "install-state")) {
 		t.Fatal("verification does not name its own install-state folder")
 	}
-	if launcherQuery(plan) {
+	if hermestest.IsRuntimeQuery(plan.Args) {
 		return
 	}
 	if plan.Executable != filepath.Join(plan.Directory, "aigw-environment", "venv", "bin", "python") || !slices.Equal(plan.Args[:2], []string{"-I", "-c"}) {
@@ -216,7 +217,7 @@ func TestHermesVerificationPreservesNativeModelSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	runner.observe = func(plan process.Plan) {
-		if launcherQuery(plan) {
+		if hermestest.IsRuntimeQuery(plan.Args) {
 			return
 		}
 		if got := requireHermesVerificationSettings(t, plan)["mistral-large-3"]; got != "none" {
@@ -293,7 +294,7 @@ func requireHermesVerificationLeavesOutExtensions(t *testing.T, operator []byte)
 	}
 	runner := launcherRunner(fixtureCheckout(cfg), "Hermes fixture", "AIGW_OK")
 	runner.observe = func(plan process.Plan) {
-		if launcherQuery(plan) {
+		if hermestest.IsRuntimeQuery(plan.Args) {
 			return
 		}
 		data, err := os.ReadFile(filepath.Join(plan.Directory, "config.yaml"))

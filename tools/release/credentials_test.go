@@ -4,6 +4,7 @@ import (
 	"aigw-cli/internal/adapter/claude"
 	"aigw-cli/internal/adapter/codex"
 	"aigw-cli/internal/adapter/hermes"
+	"aigw-cli/internal/adapter/hermes/hermestest"
 	"aigw-cli/internal/clients"
 	"aigw-cli/internal/domain"
 	"aigw-cli/internal/platform"
@@ -33,7 +34,16 @@ func runInstalledClientFixture(executable string, args []string) (bool, int) {
 		return true, runVerificationResourceRole(role)
 	}
 	client := filepath.Base(executable)
+	// The interpreter of the installed Hermes fixture's generation runs Hermes
+	// behind the bootstrap that its launcher reported.
+	if client == "python" {
+		client, args = hermes.ID, hermestest.Arguments(args)
+	}
 	if client == hermes.ID {
+		if hermestest.IsRuntimeQuery(args) {
+			_, _ = os.Stdout.Write(hermestest.RuntimeCommand(filepath.Join(filepath.Dir(executable), hermesInstallation, "hermes-agent")))
+			return true, 0
+		}
 		if slices.Equal(args, []string{"--version"}) {
 			_, _ = fmt.Fprintln(os.Stdout, "hermes 0.0.0-resource-fixture")
 			return true, 0

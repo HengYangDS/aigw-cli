@@ -45,6 +45,7 @@ package_children."tools" = [
   "release",
 ]
 package_children."internal/adapter/codex" = ["modelcatalog"]
+package_children."internal/adapter/hermes" = ["hermestest", "testdata"]
 package_children."internal/adapter" = [
   "claude",
   "claudedesktop",

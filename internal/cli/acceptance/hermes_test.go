@@ -74,7 +74,8 @@ primary = {model = "team/model-test", protocol = "anthropic"}
 			t.Fatal("public command exposed its fixture credential")
 		}
 	}
-	wantPlans := 2
+	// The launcher's report of its start-up command, the version and one turn.
+	wantPlans := 3
 	if len(runner.plans) != wantPlans {
 		t.Fatalf("native verification invocation count = %d, want %d", len(runner.plans), wantPlans)
 	}
