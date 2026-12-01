@@ -44,6 +44,7 @@ type publishedNativeJourney struct {
 	session                           string
 	clients                           []string
 	retained                          map[string]process.Plan
+	auxiliaryBefore                   auxiliarySettings
 }
 
 func TestNativePublishedPredecessorJourney(t *testing.T) {
@@ -428,8 +429,10 @@ func (state *publishedNativeJourney) upgrade(t *testing.T) {
 		journey.requireCredential(state.retained[client], "native-journey-token")
 		journey.requireCredential(journey.retainedCredential(client), "native-journey-token")
 	}
-	// The candidate writes the auxiliary settings of both clients, and the
-	// configuration without `auxiliary` is restored for the rollback.
+	// The candidate writes the auxiliary settings of both clients over what
+	// they held before, and the configuration without `auxiliary` is restored
+	// for the rollback.
+	state.auxiliaryBefore = journey.readAuxiliarySettings()
 	without := journey.declareAuxiliaryModel()
 	journey.requireAuxiliarySettings()
 	journey.restoreConfiguration(without)
@@ -473,9 +476,10 @@ func (state *publishedNativeJourney) rollbackAndRecover(t *testing.T, predecesso
 	if !bytes.Equal(readFile(t, journey.config), state.predecessor) {
 		t.Fatal("published predecessor synchronization changed the configuration")
 	}
-	// The predecessor synchronized with Claude Code and Hermes enabled and
-	// kept every auxiliary setting as the candidate wrote it.
-	journey.requireAuxiliarySettings()
+	// The predecessor synchronized with Claude Code and Hermes enabled. It
+	// owns the auxiliary settings too, and the restored configuration declares
+	// no auxiliary family, so it returned them to what they held before.
+	journey.requireAuxiliarySettingsReturned(state.auxiliaryBefore)
 	for _, client := range state.clients {
 		journey.requireCredential(journey.retainedCredential(client), "native-journey-token")
 	}
@@ -487,9 +491,8 @@ func (state *publishedNativeJourney) rollbackAndRecover(t *testing.T, predecesso
 	}
 	journey.crossSchema(journey.binary)
 	journey.run("sync")
-	// The candidate found the settings its own: the configuration declares no
-	// auxiliary family now, so it returned them to what they held before.
-	journey.requireNoAuxiliarySettings()
+	// The candidate leaves the settings as the predecessor returned them.
+	journey.requireAuxiliarySettingsReturned(state.auxiliaryBefore)
 	journey.requireHermesModelWindows()
 	journey.run("check")
 	journey.requireVersion(state.version)

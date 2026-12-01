@@ -2,7 +2,9 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
+	"reflect"
 	"strings"
 
 	"aigw-cli/internal/adapter/hermes"
@@ -55,7 +57,9 @@ func (j *journeyFixture) declareAuxiliaryModel() []byte {
 }
 
 // restoreConfiguration writes data back as the configuration, without a
-// synchronization, as a person restores a copy before a rollback.
+// synchronization, as a person restores a copy before a rollback. Without
+// `auxiliary`, the previous release can tell the settings its own only by the
+// record's digests, which is what the rollback step exercises.
 func (j *journeyFixture) restoreConfiguration(data []byte) {
 	j.testing.Helper()
 	if err := os.WriteFile(j.config, data, 0o600); err != nil {
@@ -96,15 +100,6 @@ func (j *journeyFixture) requireClaudeAuxiliaryModel(want string) {
 	}
 }
 
-// requireNoClaudeAuxiliaryModel requires that Claude Code's settings hold no
-// auxiliary variable, as before AIGW wrote one.
-func (j *journeyFixture) requireNoClaudeAuxiliaryModel() {
-	j.testing.Helper()
-	if got, present := j.claudeAuxiliaryModel(); present {
-		j.testing.Fatalf("Claude Code's settings still hold ANTHROPIC_DEFAULT_HAIKU_MODEL %q", got)
-	}
-}
-
 // hermesAuxiliaryTasks are the tasks whose slots AIGW writes in Hermes' file.
 var hermesAuxiliaryTasks = []string{"approval", "title_generation", "compression"}
 
@@ -141,14 +136,45 @@ func (j *journeyFixture) requireAuxiliarySettings() {
 	}
 }
 
-// requireNoAuxiliarySettings requires that neither client holds a setting of
-// AIGW's auxiliary model.
-func (j *journeyFixture) requireNoAuxiliarySettings() {
+// auxiliarySettings is what Claude Code's settings and Hermes' file hold
+// where AIGW writes the auxiliary model: the variable, whether the settings
+// hold it, and Hermes' `auxiliary` section as the file holds it.
+type auxiliarySettings struct {
+	claude        string
+	claudePresent bool
+	hermes        any
+}
+
+// readAuxiliarySettings reads the auxiliary settings of both clients.
+func (j *journeyFixture) readAuxiliarySettings() auxiliarySettings {
 	j.testing.Helper()
-	j.requireNoClaudeAuxiliaryModel()
-	for task, slot := range j.hermesAuxiliarySlots() {
-		if strings.HasPrefix(slot.Provider, "aigw-") || slot.Model == auxiliaryProbeModel.ID() {
-			j.testing.Fatalf("Hermes' %s slot still names AIGW's auxiliary model: %+v", task, slot)
-		}
+	value, present := j.claudeAuxiliaryModel()
+	var file map[string]any
+	if err := yaml.Unmarshal(readFile(j.testing, j.clientProjectionPaths(hermes.ID)[0]), &file); err != nil {
+		j.testing.Fatalf("Hermes' file: %v", err)
+	}
+	return auxiliarySettings{claude: value, claudePresent: present, hermes: file["auxiliary"]}
+}
+
+// requireAuxiliarySettingsReturned requires both clients' auxiliary settings
+// as they were before AIGW wrote them, and no entry of the auxiliary variable
+// in Claude Code's record of owned settings.
+func (j *journeyFixture) requireAuxiliarySettingsReturned(before auxiliarySettings) {
+	j.testing.Helper()
+	if after := j.readAuxiliarySettings(); !reflect.DeepEqual(after, before) {
+		j.testing.Fatalf("the auxiliary settings = %+v, want them as before AIGW wrote them: %+v", after, before)
+	}
+	data, err := os.ReadFile(j.claudeOwnedKeysRecord())
+	if errors.Is(err, os.ErrNotExist) {
+		return
+	}
+	var record struct {
+		Keys map[string]json.RawMessage `json:"keys"`
+	}
+	if err != nil || json.Unmarshal(data, &record) != nil {
+		j.testing.Fatalf("the record of owned settings: %v", err)
+	}
+	if _, recorded := record.Keys["env.ANTHROPIC_DEFAULT_HAIKU_MODEL"]; recorded {
+		j.testing.Fatal("the record of owned settings still has an entry of the auxiliary variable")
 	}
 }

@@ -1,10 +1,10 @@
 package hermes
 
 // The tests in this file hold the requirements "Hermes compresses on the
-// auxiliary model only when its window holds the threshold" and "The previous
-// release keeps every auxiliary setting as written": Hermes' compression
-// threshold, the compression slot that AIGW withholds, and the ownership
-// record that the slots leave as it was.
+// auxiliary model only when its window holds the threshold" and "A record that
+// the previous release reads keeps its shape": Hermes' compression threshold,
+// the compression slot that AIGW withholds, and the ownership record that the
+// slots leave as it was.
 
 import (
 	"bytes"
@@ -115,7 +115,8 @@ func TestCompressionStaysWhereTheAuxiliaryWindowIsBelowTheThreshold(t *testing.T
 
 // D5: the ownership record and its digest are what they would be without
 // the slots, so the previous release reads the file after a rollback, finds
-// nothing changed outside AIGW, and keeps the slots.
+// nothing changed outside AIGW, and decides the slots by the record of owned
+// settings alone.
 func TestTheOwnershipRecordIsTheSameWithAndWithoutTheSlots(t *testing.T) {
 	original := canonical(t, auxiliaryFile)
 	with := auxiliaryDesired(domain.DefaultContextWindow, domain.DefaultContextWindow)

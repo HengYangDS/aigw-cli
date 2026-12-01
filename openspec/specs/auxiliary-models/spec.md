@@ -208,11 +208,11 @@ change, to what it held before.
 - **THEN** the slot SHALL keep the user's values and AIGW SHALL report no outside edit
 - **AND** a later withdrawal SHALL leave the slot as the user set it.
 
-### Requirement: The previous release keeps every auxiliary setting as written
+### Requirement: The previous release returns the auxiliary settings after a rollback
 
-AIGW SHALL record each auxiliary setting that it owns in the record of newly owned settings beside the client file.
-That record SHALL keep an entry that the release does not know and SHALL leave that entry's setting as it is. The
-digests that the previous published release reads SHALL NOT cover an auxiliary setting.
+AIGW SHALL record each auxiliary setting that it owns in the record of newly owned settings beside the client file,
+which the previous published release reads as its own. Release acceptance SHALL roll the program back to that release
+with every auxiliary setting written and a configuration without `auxiliary` restored.
 
 #### Scenario: The previous release synchronizes after a rollback
 
@@ -220,9 +220,10 @@ digests that the previous published release reads SHALL NOT cover an auxiliary s
   Hermes, and a configuration without `auxiliary` was then restored
 - **WHEN** the program is rolled back to the previous release and that release synchronizes
 - **THEN** the synchronization SHALL succeed with Claude Code and Hermes enabled
-- **AND** the variable and the slots SHALL stay as the newer program wrote them.
+- **AND** the previous release SHALL find the variable and the slots its own and return them to what they held
+  before AIGW wrote them.
 
 #### Scenario: The newer program returns
 
-- **WHEN** the newer program is activated again and synchronizes
-- **THEN** it SHALL find the variable and the slots its own and write the selection's values.
+- **WHEN** the newer program is activated again and synchronizes with the same configuration
+- **THEN** the variable and the slots SHALL stay as the previous release returned them.
