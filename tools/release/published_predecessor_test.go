@@ -473,9 +473,10 @@ func (state *publishedNativeJourney) rollbackAndRecover(t *testing.T, predecesso
 	if !bytes.Equal(readFile(t, journey.config), state.predecessor) {
 		t.Fatal("published predecessor synchronization changed the configuration")
 	}
-	// The predecessor synchronized with Claude Code and Hermes enabled and
-	// kept every auxiliary setting as the candidate wrote it.
-	journey.requireAuxiliarySettings()
+	// The predecessor synchronized with Claude Code and Hermes enabled. It
+	// owns the auxiliary settings too, and the restored configuration declares
+	// no auxiliary family, so it returned them to what they held before.
+	journey.requireNoAuxiliarySettings()
 	for _, client := range state.clients {
 		journey.requireCredential(journey.retainedCredential(client), "native-journey-token")
 	}
@@ -487,8 +488,7 @@ func (state *publishedNativeJourney) rollbackAndRecover(t *testing.T, predecesso
 	}
 	journey.crossSchema(journey.binary)
 	journey.run("sync")
-	// The candidate found the settings its own: the configuration declares no
-	// auxiliary family now, so it returned them to what they held before.
+	// The candidate leaves the settings as the predecessor returned them.
 	journey.requireNoAuxiliarySettings()
 	journey.requireHermesModelWindows()
 	journey.run("check")
