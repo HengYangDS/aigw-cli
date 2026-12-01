@@ -34,22 +34,23 @@ func runInstalledClientFixture(executable string, args []string) (bool, int) {
 		return true, runVerificationResourceRole(role)
 	}
 	client := filepath.Base(executable)
-	// The installed Hermes fixture runs Hermes only on its generation's
-	// interpreter behind the bootstrap that its launcher reported; the launcher
-	// itself answers its start-up command and its version, and refuses the rest.
-	// A probe that ran anywhere else fails.
-	checkout := os.Getenv(hermesCheckoutVariable)
+	// The installed Hermes fixture runs Hermes only on an interpreter inside the
+	// verification home, HERMES_HOME of every probe, behind the bootstrap that
+	// its launcher reported; the launcher itself answers its start-up command
+	// and refuses the rest. A probe that ran anywhere else, the operator's own
+	// generation included, fails.
+	checkout, home := os.Getenv(hermesCheckoutVariable), os.Getenv("HERMES_HOME")
 	switch {
 	case client == "python":
 		probe, ok := hermestest.ProbeArguments(args, checkout)
-		if !ok {
+		if !ok || home == "" || !strings.HasPrefix(executable, home+string(filepath.Separator)) {
 			return true, 2
 		}
 		client, args = hermes.ID, probe
 	case client == hermes.ID && hermestest.IsRuntimeQuery(args):
 		_, _ = os.Stdout.Write(hermestest.RuntimeCommand(checkout))
 		return true, 0
-	case client == hermes.ID && !slices.Equal(args, []string{"--version"}):
+	case client == hermes.ID:
 		return true, 2
 	}
 	if client == hermes.ID {
