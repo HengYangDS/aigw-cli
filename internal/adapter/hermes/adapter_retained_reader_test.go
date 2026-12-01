@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"aigw-cli/internal/adapter"
+	"aigw-cli/internal/adapter/hermes/hermestest"
 	"aigw-cli/internal/domain"
 	"aigw-cli/internal/platform/process"
 	"aigw-cli/internal/secret"
@@ -116,9 +117,9 @@ func testHermesRetainedReader(t *testing.T, retained, current string) {
 
 func requireHermesVerificationReader(t *testing.T, deps adapter.Dependencies, cfg domain.Config, selected domain.Runtime, retained string, before []byte) {
 	t.Helper()
-	runner := launcherRunner(installedHermes(t, filepath.Dir(cfg.Clients[ID].Targets[0])), "Hermes fixture", "AIGW_OK")
+	runner := launcherRunner(hermestest.Installed(t, filepath.Dir(cfg.Clients[ID].Targets[0]), ""), "Hermes fixture", "AIGW_OK")
 	runner.observe = func(plan process.Plan) {
-		if launcherQuery(plan) {
+		if hermestest.IsRuntimeQuery(plan.Args) {
 			return
 		}
 		data, err := os.ReadFile(filepath.Join(plan.Directory, "config.yaml"))

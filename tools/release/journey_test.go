@@ -4,6 +4,7 @@ import (
 	"aigw-cli/internal/adapter/claude"
 	"aigw-cli/internal/adapter/claudedesktop"
 	"aigw-cli/internal/adapter/hermes"
+	"aigw-cli/internal/adapter/hermes/hermestest"
 	clientverification "aigw-cli/internal/adapter/verification"
 	builtinclients "aigw-cli/internal/clients"
 	"aigw-cli/internal/domain"
@@ -319,6 +320,10 @@ primary = {model = %[4]q}
 	return journey
 }
 
+// hermesInstallation is the folder beside the Hermes fixture's launcher that
+// holds its installation; the launcher reports the checkout in it.
+const hermesInstallation = "hermes-installation"
+
 func (j *journeyFixture) installClientFixture(client string) {
 	j.testing.Helper()
 	// Synchronous copied clients need no race-runtime exit grace; keep all other options.
@@ -341,6 +346,9 @@ func (j *journeyFixture) installClientFixture(client string) {
 	}
 	if err := os.WriteFile(target, readFile(j.testing, program), 0o700); err != nil {
 		j.testing.Fatal(err)
+	}
+	if client == hermes.ID {
+		hermestest.Installed(j.testing, filepath.Join(filepath.Dir(target), hermesInstallation), target)
 	}
 }
 

@@ -7,6 +7,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"aigw-cli/internal/adapter/hermes/hermestest"
 )
 
 func TestVerificationHomePreservesTheNativeRoot(t *testing.T) {
@@ -24,7 +26,7 @@ func TestVerificationHomePreservesTheNativeRoot(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			installedHermes(t, root)
+			hermestest.Installed(t, root, "")
 			before := nativeTree(t, root)
 			created := newVerificationHome(t, target)
 			home, cleanup := created.Path, created.Remove
@@ -49,7 +51,7 @@ func TestVerificationHomesHaveIndependentCleanup(t *testing.T) {
 	for first, name := range []string{"older-first", "newer-first"} {
 		t.Run(name, func(t *testing.T) {
 			root := t.TempDir()
-			installedHermes(t, root)
+			hermestest.Installed(t, root, "")
 			before := nativeTree(t, root)
 			var homes [2]string
 			var cleanup [2]func() error
@@ -240,7 +242,7 @@ func newVerificationHome(t *testing.T, target string) VerificationHome {
 	t.Helper()
 	if target == "" {
 		target = filepath.Join(t.TempDir(), "config.yaml")
-		installedHermes(t, filepath.Dir(target))
+		hermestest.Installed(t, filepath.Dir(target), "")
 	}
 	root := filepath.Dir(target)
 	if filepath.Base(filepath.Dir(root)) == "profiles" {

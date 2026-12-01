@@ -19,6 +19,7 @@ import (
 	"aigw-cli/internal/adapter/claude"
 	"aigw-cli/internal/adapter/codex"
 	"aigw-cli/internal/adapter/discovery"
+	"aigw-cli/internal/adapter/hermes/hermestest"
 	"aigw-cli/internal/cli"
 	"aigw-cli/internal/clients"
 	"aigw-cli/internal/domain"
@@ -72,6 +73,9 @@ func writeFile(t *testing.T, path string, data []byte, mode os.FileMode) {
 
 type fakeRunner struct {
 	challenge string
+	// hermes is the checkout of the installed Hermes whose launcher the
+	// runner answers for.
+	hermes string
 
 	plans   []process.Plan
 	output  []byte
@@ -81,7 +85,7 @@ type fakeRunner struct {
 
 func (r *fakeRunner) RunCaptureStreams(ctx context.Context, plan process.Plan) ([]byte, []byte, error) {
 	output, err := r.RunCapture(ctx, plan)
-	if slices.Equal(plan.Args, []string{"--version"}) {
+	if slices.Equal(hermestest.Arguments(plan.Args), []string{"--version"}) || hermestest.IsRuntimeQuery(plan.Args) {
 		return output, nil, err
 	}
 	if err != nil {
@@ -92,7 +96,10 @@ func (r *fakeRunner) RunCaptureStreams(ctx context.Context, plan process.Plan) (
 
 func (r *fakeRunner) RunCapture(_ context.Context, plan process.Plan) ([]byte, error) {
 	r.plans = append(r.plans, plan)
-	if len(plan.Args) == 1 && plan.Args[0] == "--version" {
+	if hermestest.IsRuntimeQuery(plan.Args) {
+		return hermestest.RuntimeCommand(r.hermes), nil
+	}
+	if slices.Equal(hermestest.Arguments(plan.Args), []string{"--version"}) {
 		return []byte("codex-cli 0.0.0-test\n"), nil
 	}
 	if r.capture != nil {
@@ -222,7 +229,7 @@ func testApp(t *testing.T, stdin string) (*cli.App, *bytes.Buffer, secret.Store,
 	if err != nil {
 		t.Fatal(err)
 	}
-	runner := &fakeRunner{}
+	runner := &fakeRunner{hermes: hermestest.Installed(t, t.TempDir(), "")}
 	httpClient := &fakeHTTP{status: 200}
 	app := &cli.App{Clients: clients.Registry(),
 		Version:       "0.1.0-test",

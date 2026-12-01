@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"aigw-cli/internal/adapter/hermes/hermestest"
 	clientverification "aigw-cli/internal/adapter/verification"
 	"aigw-cli/internal/platform"
 	"aigw-cli/internal/platform/process"
@@ -90,7 +91,7 @@ func syntheticHermes(t *testing.T, source string, environment []string) (root, l
 	if err := os.WriteFile(filepath.Join(install, "inputs", ".project-root"), []byte(checkout+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	writeFacts(t, install, filepath.Join(generation, "venv"))
+	hermestest.WriteFacts(t, install, filepath.Join(generation, "venv"))
 	operatorCheckout, err := os.ReadFile(filepath.Join(filepath.Dir(filepath.Dir(source)), "inputs", ".project-root"))
 	if err != nil {
 		t.Fatal(err)

@@ -11,98 +11,16 @@ import (
 	"strings"
 	"testing"
 
-	"aigw-cli/internal/platform/process"
+	"aigw-cli/internal/adapter/hermes/hermestest"
 )
-
-// fixtureInstall names the Hermes installation that installedHermes lays out.
-// Hermes derives its own name from the checkout path; AIGW finds the
-// installation by its record, so any name serves.
-const fixtureInstall = "0123456789abcdef"
-
-// installedHermes lays out what an installed Hermes keeps under its data root
-// root, as this host's Hermes v0.23.5 does: the checkout at hermes-agent, the
-// managed Python under tools, and one installation whose records name the
-// checkout and select the generation gen-1, which holds a venv whose
-// interpreter links to the managed Python, a workspace and a lease marker. The
-// checkout's install stamp records release 0.23.5. It returns the checkout.
-func installedHermes(t *testing.T, root string) string {
-	t.Helper()
-	checkout := filepath.Join(root, "hermes-agent")
-	install := filepath.Join(root, "installs", fixtureInstall)
-	generation := filepath.Join(install, "environments", "gen-1")
-	venv := filepath.Join(generation, "venv")
-	python := filepath.Join(root, "tools", "python", "bin", "python3")
-	files := map[string]string{
-		filepath.Join(checkout, "hermes_cli", "__init__.py"): "",
-		filepath.Join(checkout, "install-stamp.json"):        `{"schemaVersion": 2, "baseVersion": "0.23.5", "updateMechanism": "self"}`,
-		python: "managed interpreter",
-		filepath.Join(install, "inputs", ".project-root"):        checkout + "\n",
-		filepath.Join(venv, "pyvenv.cfg"):                        "home = " + filepath.Dir(python) + "\nrelocatable = true\n",
-		filepath.Join(venv, "lib", "site-packages", "dep.py"):    "dependency",
-		filepath.Join(generation, "workspace", "pyproject.toml"): "[project]\nname = 'hermes-agent'\n",
-		filepath.Join(generation, ".lease-managed"):              "",
-	}
-	for path, content := range files {
-		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for link, target := range map[string]string{filepath.Join(venv, "bin", "python"): python, filepath.Join(venv, "bin", "python3"): "python"} {
-		if err := os.MkdirAll(filepath.Dir(link), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Symlink(target, link); err != nil {
-			t.Fatal(err)
-		}
-	}
-	writeFacts(t, install, venv)
-	return checkout
-}
-
-// writeFacts records venv as the selected environment of install.
-func writeFacts(t *testing.T, install, venv string) {
-	t.Helper()
-	facts, err := json.Marshal(map[string]any{"packages": map[string]any{"venv": map[string]string{"environment": venv}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(install, "facts.json"), facts, 0o600); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// launcherReport is what the installed launcher of checkout prints for
-// --print-runtime-command with no further arguments.
-func launcherReport(checkout string) []byte {
-	bootstrap := "import sys\nsys.path.insert(0, '" + checkout + "')\nfrom hermes_cli.main import main\nmain()\n"
-	report, _ := json.Marshal([]string{"/store/python3", "-I", "-c", bootstrap})
-	return report
-}
 
 // launcherRunner answers the launcher's report for checkout, then outputs.
 func launcherRunner(checkout string, outputs ...string) *captureAdapterRunner {
-	runner := &captureAdapterRunner{outputs: [][]byte{launcherReport(checkout)}}
+	runner := &captureAdapterRunner{outputs: [][]byte{hermestest.RuntimeCommand(checkout)}}
 	for _, output := range outputs {
 		runner.outputs = append(runner.outputs, []byte(output))
 	}
 	return runner
-}
-
-// launcherQuery reports whether plan asks the launcher for its command.
-func launcherQuery(plan process.Plan) bool {
-	return slices.Equal(plan.Args, []string{"--print-runtime-command", "--"})
-}
-
-// hermesArguments are the arguments that a probe passes to Hermes, after the
-// interpreter's options and the launcher's bootstrap.
-func hermesArguments(plan process.Plan) []string {
-	if len(plan.Args) >= 3 && plan.Args[0] == "-I" && plan.Args[1] == "-c" {
-		return plan.Args[3:]
-	}
-	return plan.Args
 }
 
 // nativeTree records every entry below root by kind, permissions, content and
@@ -208,16 +126,16 @@ func TestParseRuntimeCommandRefusesWhatIsNotAHermesStartUp(t *testing.T) {
 
 func TestSelectedGenerationFollowsTheInstallationRecords(t *testing.T) {
 	root := t.TempDir()
-	checkout := installedHermes(t, root)
+	checkout := hermestest.Installed(t, root, "")
 	generation, venv, err := selectedGeneration(root, checkout)
-	want, _ := filepath.EvalSymlinks(filepath.Join(root, "installs", fixtureInstall, "environments", "gen-1"))
+	want, _ := filepath.EvalSymlinks(filepath.Join(root, "installs", hermestest.InstallName, "environments", "gen-1"))
 	if err != nil || generation != want || venv != "venv" {
 		t.Fatalf("selected generation = %q, %q, %v; want %q", generation, venv, err, want)
 	}
 	// A record with a byte-order mark and the configured home without
 	// installation records: the journey's isolated home keeps none, so the
 	// checkout's own data root holds them.
-	record := filepath.Join(root, "installs", fixtureInstall, "inputs", ".project-root")
+	record := filepath.Join(root, "installs", hermestest.InstallName, "inputs", ".project-root")
 	if err := os.WriteFile(record, []byte("\uFEFF"+checkout+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +165,7 @@ func TestSelectedGenerationRefusesMissingOrForeignSelections(t *testing.T) {
 			removeFixture(t, filepath.Join(install, "facts.json"))
 		}},
 		{"no selection", "records no dependency environment", func(t *testing.T, _, install string) {
-			writeFacts(t, install, "")
+			hermestest.WriteFacts(t, install, "")
 		}},
 		{"missing environment", "is missing", func(t *testing.T, _, install string) {
 			removeFixture(t, filepath.Join(install, "environments", "gen-1", "venv"))
@@ -257,7 +175,7 @@ func TestSelectedGenerationRefusesMissingOrForeignSelections(t *testing.T) {
 			if err := os.MkdirAll(foreign, 0o700); err != nil {
 				t.Fatal(err)
 			}
-			writeFacts(t, install, foreign)
+			hermestest.WriteFacts(t, install, foreign)
 		}},
 		{"incomplete environment", "is incomplete", func(t *testing.T, _, install string) {
 			removeFixture(t, filepath.Join(install, "environments", "gen-1", "venv", "pyvenv.cfg"))
@@ -278,8 +196,8 @@ func TestSelectedGenerationRefusesMissingOrForeignSelections(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			root := t.TempDir()
-			checkout := installedHermes(t, root)
-			test.breakIt(t, root, filepath.Join(root, "installs", fixtureInstall))
+			checkout := hermestest.Installed(t, root, "")
+			test.breakIt(t, root, filepath.Join(root, "installs", hermestest.InstallName))
 			if _, _, err := selectedGeneration(root, checkout); err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Fatalf("selection refusal = %v, want %q", err, test.want)
 			}
@@ -301,7 +219,7 @@ func removeFixture(t *testing.T, path string) {
 func TestVerificationHomeRunsACopyOfTheSelectedEnvironment(t *testing.T) {
 	root, temporary := t.TempDir(), t.TempDir()
 	t.Setenv("TMPDIR", temporary)
-	checkout := installedHermes(t, root)
+	checkout := hermestest.Installed(t, root, "")
 	before := nativeTree(t, root)
 	program := filepath.Join(checkout, ".hermes", "bin", "hermes")
 	runner := launcherRunner(checkout)
@@ -310,7 +228,7 @@ func TestVerificationHomeRunsACopyOfTheSelectedEnvironment(t *testing.T) {
 		t.Fatal(err)
 	}
 	query := runner.plans[0]
-	if len(runner.plans) != 1 || !launcherQuery(query) || query.Executable != program || query.Directory != home.Path ||
+	if len(runner.plans) != 1 || !hermestest.IsRuntimeQuery(query.Args) || query.Executable != program || query.Directory != home.Path ||
 		!slices.Equal(query.Env, append([]string{"PATH=/usr/bin"}, home.Variables()...)) {
 		t.Fatalf("launcher query = %#v", runner.plans)
 	}
@@ -326,7 +244,7 @@ func TestVerificationHomeRunsACopyOfTheSelectedEnvironment(t *testing.T) {
 		!strings.Contains(arguments[2], checkout) || !slices.Equal(arguments[3:], []string{"--version"}) {
 		t.Fatalf("probe command = %q %q", executable, arguments)
 	}
-	generation := filepath.Join(root, "installs", fixtureInstall, "environments", "gen-1")
+	generation := filepath.Join(root, "installs", hermestest.InstallName, "environments", "gen-1")
 	source := nativeTree(t, generation)
 	if cloned := nativeTree(t, copied); len(cloned) != len(source) {
 		t.Fatalf("copy holds %d entries, the selected generation %d", len(cloned), len(source))
@@ -389,10 +307,10 @@ func TestVerificationHomeRefusesBeforeHermesStarts(t *testing.T) {
 			removeFixture(t, filepath.Join(checkout, "install-stamp.json"))
 		}},
 		{"no selection", "hermes pm repair", func(t *testing.T, root, _ string, _ *captureAdapterRunner) {
-			removeFixture(t, filepath.Join(root, "installs", fixtureInstall, "facts.json"))
+			removeFixture(t, filepath.Join(root, "installs", hermestest.InstallName, "facts.json"))
 		}},
 		{"uncopyable environment", "cannot copy the dependency environment", func(t *testing.T, root, _ string, _ *captureAdapterRunner) {
-			private := filepath.Join(root, "installs", fixtureInstall, "environments", "gen-1", "venv", "private")
+			private := filepath.Join(root, "installs", hermestest.InstallName, "environments", "gen-1", "venv", "private")
 			if err := os.WriteFile(private, nil, 0o000); err != nil {
 				t.Fatal(err)
 			}
@@ -404,7 +322,7 @@ func TestVerificationHomeRefusesBeforeHermesStarts(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			root, temporary := t.TempDir(), t.TempDir()
 			t.Setenv("TMPDIR", temporary)
-			checkout := installedHermes(t, root)
+			checkout := hermestest.Installed(t, root, "")
 			runner := launcherRunner(checkout)
 			test.prepare(t, root, checkout, runner)
 			before := nativeTree(t, root)
@@ -423,7 +341,7 @@ func TestVerificationHomeRefusesBeforeHermesStarts(t *testing.T) {
 // A launcher that does not answer within the probe's bound is reported as such.
 func TestVerificationHomeNamesALauncherThatTimedOut(t *testing.T) {
 	root := t.TempDir()
-	checkout := installedHermes(t, root)
+	checkout := hermestest.Installed(t, root, "")
 	runner := launcherRunner(checkout)
 	runner.err = context.DeadlineExceeded
 	ctx, cancel := context.WithCancel(t.Context())
@@ -463,7 +381,7 @@ func TestRequireNamedInstallStateReadsTheInstallStamp(t *testing.T) {
 func TestVerificationHomeNamesACopyThatOutlivedItsBound(t *testing.T) {
 	root, temporary := t.TempDir(), t.TempDir()
 	t.Setenv("TMPDIR", temporary)
-	checkout := installedHermes(t, root)
+	checkout := hermestest.Installed(t, root, "")
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	_, err := CreateVerificationHome(ctx, launcherRunner(checkout), filepath.Join(root, "config.yaml"), "/installed/hermes", nil)

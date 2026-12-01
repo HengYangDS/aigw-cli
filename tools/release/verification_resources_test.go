@@ -202,10 +202,14 @@ func TestVerificationResourceCleanupStopsOwnedFixture(t *testing.T) {
 	}
 }
 
+// verificationResourceFile is the state of one entry of a protected tree: its
+// mode, a regular file's digest and modification time, and a link's own
+// target, which the inventory records without following it.
 type verificationResourceFile struct {
 	Mode   fs.FileMode
 	Digest [sha256.Size]byte
 	Mtime  time.Time
+	Link   string
 }
 
 func verificationInventory(t *testing.T, root string) map[string]verificationResourceFile {
@@ -222,17 +226,19 @@ func verificationInventory(t *testing.T, root string) map[string]verificationRes
 		if err != nil {
 			return err
 		}
-		if info.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("resource fixture contains unowned link %s", path)
-		}
 		name, err := filepath.Rel(root, path)
 		if err != nil {
 			return err
 		}
 		file := verificationResourceFile{Mode: info.Mode()}
-		if info.Mode().IsRegular() {
+		switch {
+		case info.Mode().IsRegular():
 			file.Digest = sha256.Sum256(readFile(t, path))
 			file.Mtime = info.ModTime()
+		case info.Mode()&os.ModeSymlink != 0:
+			if file.Link, err = os.Readlink(path); err != nil {
+				return err
+			}
 		}
 		files[name] = file
 		return nil
