@@ -2,8 +2,9 @@
 
 `dev` holds one Change archived since 0.14.0 that reaches users: `hermes-verification-isolation`. Hermes
 verification no longer links the operator's dependency state into its home, which on 2026-12-01 let a home built the
-same way delete the operator's selected environment. `dev` also carries `cross-spawn-override`, which moves only
-development tooling and records no changelog entry.
+same way delete the operator's selected environment. `dev` also carries three Changes that record no changelog entry:
+`cross-spawn-override` and `cross-spawn-highest-fixed`, which move only development tooling, and
+`auxiliary-rollback-owning-predecessor`, which makes the release acceptance expect what 0.14.0 does after a rollback.
 
 ## What Changes
 
