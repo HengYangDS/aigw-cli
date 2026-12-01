@@ -1,0 +1,25 @@
+## 1. Verification home
+
+- [ ] 1.1 Resolve the configured installation's selected generation from Hermes's records and refuse, before
+      starting Hermes, when it is absent, missing or outside the install; unit tests cover each refusal.
+- [ ] 1.2 Copy the selected generation into the home, cloning files where the file system can, and remove it
+      with the home; a unit test shows the copy's tree and modes and no link into the source.
+- [ ] 1.3 Read the launcher's runtime command and refuse one that is not a Hermes start-up command; unit tests
+      cover a valid command and each refusal.
+- [ ] 1.4 Replace the borrowed home with the named install-state folder and the copy, and delete the borrowing
+      code and its tests; a unit test shows the home holds no link into a native data root.
+
+## 2. Verification run
+
+- [ ] 2.1 Start every probe and the gateway stop with the copy's interpreter, the reported command and
+      `HERMES_INSTALL_STATE_DIR`, which also joins the removed parent-session variables; the adapter's
+      verification tests pass with the new command shape.
+- [ ] 2.2 Move the release journey's isolated Hermes onto the same construction; its build-tagged files compile.
+
+## 3. Evidence
+
+- [ ] 3.1 A native test, built with `native_hermes`, runs the real installed Hermes through the new home with an
+      interrupted-update marker in a synthetic checkout and shows the operator-side install unchanged.
+- [ ] 3.2 One `aigw check --depth client` of a build of the lane head on this host reports Hermes ready, and the
+      operator's environments, selection records and checkout markers are identical before and after.
+- [ ] 3.3 One independent review of the whole Change is answered in code or in this design.
