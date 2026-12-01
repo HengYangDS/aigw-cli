@@ -29,7 +29,7 @@ const hermesAuxiliaryRouting = "auxiliary task routing resolves: "
 // at its entry's host, with a credential, and none to fail; it logs the Hermes
 // version that it measured. The diagnosis exits non-zero for an issue
 // elsewhere in the home, so only its auxiliary lines decide.
-func (j *journeyFixture) requireHermesAuxiliaryRouting(executable string) {
+func (j *journeyFixture) requireHermesAuxiliaryRouting() {
 	j.testing.Helper()
 	cfg, err := store.NewStore(j.config, clients.Admission()).Load()
 	if err != nil {
@@ -52,8 +52,9 @@ func (j *journeyFixture) requireHermesAuxiliaryRouting(executable string) {
 	}
 	ctx, cancel := context.WithTimeout(j.testing.Context(), 2*clientverification.ProtocolTimeout)
 	defer cancel()
-	version, _, _ := strings.Cut(strings.TrimSpace(string(j.runWith(executable, "--version"))), "\n")
-	stdout, _, err := (process.Runner{}).RunCaptureStreams(ctx, process.Plan{Executable: executable, Args: []string{"doctor"}, Env: j.environment})
+	version, _, _ := strings.Cut(strings.TrimSpace(string(j.runHermes("--version"))), "\n")
+	executable, arguments := j.hermes.Command("doctor")
+	stdout, _, err := (process.Runner{}).RunCaptureStreams(ctx, process.Plan{Executable: executable, Args: arguments, Env: j.environment})
 	if ctx.Err() != nil {
 		j.testing.Fatalf("hermes doctor did not finish: %v", err)
 	}

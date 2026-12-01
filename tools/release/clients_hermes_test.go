@@ -20,6 +20,7 @@ import (
 
 	"aigw-cli/internal/adapter/hermes"
 	"aigw-cli/internal/domain"
+	"aigw-cli/internal/platform/processtest"
 	"aigw-cli/internal/store"
 
 	"aigw-cli/internal/clients"
@@ -37,7 +38,7 @@ type hermesSessionRecorder struct {
 	toolHistoryRequired                                 bool
 }
 
-func (j *journeyFixture) verifyNativeHermesSelection(executable string) {
+func (j *journeyFixture) verifyNativeHermesSelection() {
 	j.testing.Helper()
 	configStore := store.NewStore(j.config, clients.Admission())
 	before, err := configStore.Load()
@@ -60,7 +61,7 @@ func (j *journeyFixture) verifyNativeHermesSelection(executable string) {
 		j.testing.Fatal("native Hermes selection requires another owned model on the same protocol")
 	}
 	target := j.clientProjectionPaths(hermes.ID)[0]
-	j.runWith(executable, "config", "set", "model.default", alternative.UpstreamModel)
+	j.runHermes("config", "set", "model.default", alternative.UpstreamModel)
 	nativeBefore, stateBefore := readFile(j.testing, target), readFile(j.testing, target+".aigw-state.json")
 	type followedSelection struct {
 		Client string `json:"client"`
@@ -114,7 +115,7 @@ func (j *journeyFixture) verifyNativeHermesSelection(executable string) {
 	}
 	j.run("use", hermes.ID, j.modelName(selected.Model), "--protocol", selected.Protocol.Name())
 	j.run("check")
-	j.requireHermesAuxiliaryRouting(executable)
+	j.requireHermesAuxiliaryRouting()
 	j.requireNativePreferences(hermes.ID)
 }
 
@@ -315,7 +316,7 @@ func (recorder *hermesSessionRecorder) fileReadVerified() bool {
 // created with a title because Hermes otherwise asks the model for one in the
 // background, a request that is not part of the turn; a titled creation is
 // itself a resume of the new session, so no turn passes a frozen option.
-func (j *journeyFixture) requireHermesContinuedTurn(executable string, recorder *hermesSessionRecorder, completions *atomic.Int64, previousItems int, session string) (int, string) {
+func (j *journeyFixture) requireHermesContinuedTurn(recorder *hermesSessionRecorder, completions *atomic.Int64, previousItems int, session string) (int, string) {
 	j.testing.Helper()
 	before := len(recorder.inputCounts())
 	completed := completions.Load()
@@ -338,7 +339,7 @@ func (j *journeyFixture) requireHermesContinuedTurn(executable string, recorder 
 	}
 	recorder.requireToolHistory(true)
 	defer recorder.requireToolHistory(false)
-	output, diagnostics := j.runStreamsWithContext(j.testing.Context(), executable, prompt, args...)
+	output, diagnostics := j.runHermesStreams(j.testing.Context(), prompt, args...)
 	if !strings.Contains(string(output), "AIGW_OK") {
 		j.testing.Fatal("Hermes lifecycle turn did not return the model marker")
 	}
@@ -395,28 +396,41 @@ func testHermesSessionIdentifier(t *testing.T) {
 }
 
 func testHermesNativeClientInputs(t *testing.T) {
-	root := t.TempDir()
+	root, installation := t.TempDir(), t.TempDir()
+	checkout := filepath.Join(installation, "hermes-agent")
+	venv := filepath.Join(installation, "installs", "native", "environments", "selected", "venv")
+	for path, content := range map[string]string{
+		filepath.Join(checkout, "hermes_cli", "__init__.py"):                         "",
+		filepath.Join(installation, "installs", "native", "inputs", ".project-root"): checkout,
+		filepath.Join(installation, "installs", "native", "facts.json"):              `{"packages": {"venv": {"environment": "` + venv + `"}}}`,
+		filepath.Join(venv, "pyvenv.cfg"):                                            "relocatable = true\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The launcher reports its command, as the installed Hermes launcher does.
+	report, err := json.Marshal([]string{"/store/python3", "-I", "-c", "import sys\nsys.path.insert(0, '" + checkout + "')\n"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	file := filepath.Join(root, "program")
-	if err := os.WriteFile(file, []byte("program"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	installation := t.TempDir()
-	lock := filepath.Join(installation, "installs", "native", ".install.lock")
-	if err := os.MkdirAll(filepath.Dir(lock), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(lock, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	processtest.Write(t, file, "#!/bin/sh\ncat <<'REPORT'\n"+string(report)+"\nREPORT\n")
 	t.Setenv("AIGW_ACCEPTANCE_HERMES_HOME", installation)
 	journey := &journeyFixture{
 		testing: t, root: root, manifest: filepath.Join(root, "team.toml"),
 		endpoint: "http://127.0.0.1:1/v1", firstProgramSchema: domain.ConfigVersion,
 	}
-	err := journey.prepareNativeClient(hermes.ID, file, readFile(t, filepath.Join("..", "..", "manifests", "team.toml")))
-	home := environmentValues(journey.environment)["HERMES_HOME"]
+	err = journey.prepareNativeClient(hermes.ID, file, readFile(t, filepath.Join("..", "..", "manifests", "team.toml")))
 	if err != nil {
 		t.Fatal(err)
+	}
+	home := environmentValues(journey.environment)["HERMES_HOME"]
+	if home != journey.hermes.Path || environmentValues(journey.environment)["HERMES_INSTALL_STATE_DIR"] != filepath.Join(home, "install-state") {
+		t.Fatalf("Hermes acceptance does not run in its own home with its own install-state folder: %q", journey.environment)
 	}
 	if lazy := environmentValues(journey.environment)["HERMES_DISABLE_LAZY_INSTALLS"]; lazy != "1" {
 		t.Fatalf("Hermes acceptance may install dependencies on demand: HERMES_DISABLE_LAZY_INSTALLS=%q", lazy)
@@ -432,8 +446,11 @@ func testHermesNativeClientInputs(t *testing.T) {
 	if relative, err := filepath.Rel(physicalRoot, physicalHome); err != nil || relative != ".." && !strings.HasPrefix(relative, ".."+string(os.PathSeparator)) {
 		t.Fatalf("Hermes acceptance home %q is not physically isolated from %q", home, installation)
 	}
-	if borrowed, err := os.Readlink(filepath.Join(home, "installs", "native", ".install.lock")); err != nil || borrowed != lock {
-		t.Fatalf("Hermes acceptance did not retain its native dependency lock: %q, %v", borrowed, err)
+	if executable, arguments := journey.hermes.Command("--version"); executable != filepath.Join(home, "aigw-environment", "venv", "bin", "python") || arguments[len(arguments)-1] != "--version" {
+		t.Fatalf("Hermes acceptance does not start on its copy of the selected environment: %q %q", executable, arguments)
+	}
+	if _, err := os.Lstat(filepath.Join(home, "installs")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("Hermes acceptance home shares the installation's records: %v", err)
 	}
 	requireFileContains(t, filepath.Join(home, "config.yaml"), "updates:", "security:", "cli:", "expose_on_path: false", "allow_lazy_installs: false", "check: false")
 }

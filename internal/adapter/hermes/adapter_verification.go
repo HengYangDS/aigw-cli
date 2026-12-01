@@ -26,13 +26,13 @@ var (
 )
 
 // verificationEnvironment is env as Hermes' verification runs with it: the
-// disposable home and its gateway lock, and none of the variables through
-// which a parent Hermes session selects its own provider, model, profile and
-// session, nor the ones that its launch flags --safe-mode,
+// home's own variables, and none of the variables through which a parent
+// Hermes session selects its own provider, model, profile, session and
+// install-state folder, nor the ones that its launch flags --safe-mode,
 // --ignore-user-config, --ignore-rules, --yolo and --accept-hooks export to
 // its children, since the check verifies the configuration that AIGW wrote.
 // PATH, HOME, proxies, locale and Hermes' other settings stay.
-func verificationEnvironment(env []string, home, lockDirectory string) []string {
+func verificationEnvironment(env, variables []string) []string {
 	environment := []string{}
 	for _, entry := range env {
 		key, _, _ := strings.Cut(entry, "=")
@@ -40,37 +40,41 @@ func verificationEnvironment(env []string, home, lockDirectory string) []string 
 			environment = append(environment, entry)
 		}
 	}
-	return append(environment, "HERMES_HOME="+home, "HERMES_DISABLE_LAZY_INSTALLS=1", "HERMES_GATEWAY_LOCK_DIR="+lockDirectory)
+	return append(environment, variables...)
 }
 
 func parentSessionVariable(key string) bool {
 	return strings.HasPrefix(key, "HERMES_SESSION_") || slices.Contains([]string{
-		"HERMES_HOME", "HERMES_DISABLE_LAZY_INSTALLS", "HERMES_GATEWAY_LOCK_DIR", "HERMES_GATEWAY_SESSION", "HERMES_INTERACTIVE", "HERMES_EXEC_ASK",
+		"HERMES_HOME", "HERMES_DISABLE_LAZY_INSTALLS", "HERMES_INSTALL_STATE_DIR", "HERMES_GATEWAY_LOCK_DIR", "HERMES_GATEWAY_SESSION", "HERMES_INTERACTIVE", "HERMES_EXEC_ASK",
 		"HERMES_CRON_SESSION", "HERMES_INFERENCE_PROVIDER", "HERMES_INFERENCE_MODEL", "HERMES_MODEL", "HERMES_PROFILE",
 		"HERMES_SAFE_MODE", "HERMES_IGNORE_USER_CONFIG", "HERMES_IGNORE_RULES", "HERMES_YOLO_MODE", "HERMES_ACCEPT_HOOKS",
 	}, key)
 }
 
-// verifyIsolated runs the bounded probes from a disposable home that borrows the
-// configured installation's committed dependencies, running program, the one
-// that Hermes's declaration resolves to, with target, its configuration file.
+// verifyIsolated runs the bounded probes from a disposable home that runs a
+// private copy of the configured installation's selected dependencies, started
+// as program, the launcher that Hermes's declaration resolves to, reports, with
+// target, its configuration file.
 func verifyIsolated(ctx context.Context, deps adapter.Dependencies, target, program string, data []byte) (_ adapter.Verification, result error) {
-	home, cleanup, err := CreateVerificationHome(target)
+	probeCtx, cancel := context.WithTimeout(ctx, clientverification.ProtocolTimeout)
+	defer cancel()
+	home, err := CreateVerificationHome(probeCtx, deps.Runner, target, program, os.Environ())
 	if err != nil {
 		return adapter.Verification{}, err
 	}
-	environment := verificationEnvironment(os.Environ(), home, GatewayLockDirectory(home))
+	environment := verificationEnvironment(os.Environ(), home.Variables())
+	plan := func(args ...string) process.Plan {
+		executable, arguments := home.Command(args...)
+		return process.Plan{Executable: executable, Directory: home.Path, Env: environment, Args: arguments}
+	}
 	defer func() {
-		releaseVerificationGateway(ctx, deps.Runner, process.Plan{Executable: program, Directory: home, Env: environment, Args: []string{"gateway", "stop"}})
-		result = errors.Join(result, cleanup())
+		releaseVerificationGateway(ctx, deps.Runner, plan("gateway", "stop"))
+		result = errors.Join(result, home.Remove())
 	}()
-	if err := os.WriteFile(filepath.Join(home, "config.yaml"), data, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(home.Path, "config.yaml"), data, 0o600); err != nil {
 		return adapter.Verification{}, fmt.Errorf("prepare isolated Hermes verification policy: %w", err)
 	}
-	probeCtx, cancel := context.WithTimeout(ctx, clientverification.ProtocolTimeout)
-	defer cancel()
-	probe := process.Plan{Executable: program, Directory: home, Env: environment, Args: []string{"--version"}}
-	version, diagnostic, err := deps.Runner.RunCaptureStreams(probeCtx, probe)
+	version, diagnostic, err := deps.Runner.RunCaptureStreams(probeCtx, plan("--version"))
 	if err != nil {
 		switch {
 		case errors.Is(err, context.DeadlineExceeded):
@@ -84,7 +88,7 @@ func verifyIsolated(ctx context.Context, deps adapter.Dependencies, target, prog
 	if process.DiagnosticFailure(diagnostic) {
 		return adapter.Verification{}, errors.New("hermes emitted a native-client warning or error; verification is incomplete; diagnostics suppressed")
 	}
-	probe.Args = []string{"chat", "--quiet", "--query-file", "-", "--oneshot", "--max-turns", "1", "--run-budget", "45", "--ignore-rules", "--source", "tool"}
+	probe := plan("chat", "--quiet", "--query-file", "-", "--oneshot", "--max-turns", "1", "--run-budget", "45", "--ignore-rules", "--source", "tool")
 	probe.Stdin = "Reply with exactly AIGW_OK."
 	response, diagnostic, err := deps.Runner.RunCaptureStreams(probeCtx, probe)
 	if err != nil {

@@ -40,15 +40,7 @@ func hermesVerificationFixture(t *testing.T) (domain.Config, domain.Runtime, ada
 	if err := store.Set("gateway", "token"); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"installs", "tools"} {
-		path := filepath.Join(filepath.Dir(target), name)
-		if err := os.Mkdir(path, 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(path, "state"), []byte(name), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
+	installedHermes(t, filepath.Dir(target))
 	return cfg, selected, adapter.Dependencies{Secrets: store, AIGWExecutable: filepath.Join(t.TempDir(), "aigw")}
 }
 
@@ -56,8 +48,8 @@ func TestHermesVerificationUsesTheOfficialSingleTurnContract(t *testing.T) {
 	cfg, selected, deps := hermesVerificationFixture(t)
 	t.Setenv("HERMES_GATEWAY_LOCK_DIR", filepath.Join(t.TempDir(), "operator-gateway-locks"))
 	root := filepath.Dir(cfg.Clients[ID].Targets[0])
-	environment := os.Environ()
-	runner := &captureAdapterRunner{outputs: [][]byte{[]byte("Hermes Agent v1\n"), []byte("AIGW_OK\n")}}
+	environment, before := os.Environ(), nativeTree(t, root)
+	runner := launcherRunner(fixtureCheckout(cfg), "Hermes Agent v1\n", "AIGW_OK\n")
 	runner.observe = func(plan process.Plan) {
 		requireHermesVerificationHome(t, plan, root, environment)
 	}
@@ -67,10 +59,17 @@ func TestHermesVerificationUsesTheOfficialSingleTurnContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"chat", "--quiet", "--query-file", "-", "--oneshot", "--max-turns", "1", "--run-budget", "45", "--ignore-rules", "--source", "tool"}
-	if len(runner.plans) != 2 || !slices.Equal(runner.plans[1].Args, want) {
+	if len(runner.plans) != 3 || !launcherQuery(runner.plans[0]) || !slices.Equal(hermesArguments(runner.plans[1]), []string{"--version"}) ||
+		!slices.Equal(hermesArguments(runner.plans[2]), want) || slices.Contains(runner.deadlines, false) {
 		t.Fatalf("Hermes verification plans = %#v", runner.plans)
 	}
-	requireHermesVerificationCleanup(t, runner.plans[0].Directory, root)
+	requireHermesVerificationCleanup(t, runner.plans[0].Directory, root, before)
+}
+
+// fixtureCheckout is the checkout of the Hermes that hermesVerificationFixture
+// installs beside its configuration file.
+func fixtureCheckout(cfg domain.Config) string {
+	return filepath.Join(filepath.Dir(cfg.Clients[ID].Targets[0]), "hermes-agent")
 }
 
 func TestHermesVerificationFailuresPreserveNativeState(t *testing.T) {
@@ -79,21 +78,22 @@ func TestHermesVerificationFailuresPreserveNativeState(t *testing.T) {
 		stage                            int
 		cause                            error
 	}{
-		{name: "deadline", stage: 1, cause: context.DeadlineExceeded, want: "version probe timed out"},
-		{name: "cancellation", stage: 1, cause: context.Canceled, want: "version probe interrupted"},
-		{name: "execution", stage: 1, cause: os.ErrPermission, want: "version probe failed"},
-		{name: "version-warning", stage: 1, diagnostic: "warning: secret=must-not-leak", want: "diagnostics suppressed"},
-		{name: "inference-warning", stage: 2, diagnostic: "warning: secret=must-not-leak", want: "diagnostics suppressed"},
-		{name: "inference-failure", stage: 2, cause: os.ErrPermission, want: "inference failed"},
-		{name: "missing-marker", stage: 2, response: "unexpected response", want: "expected AIGW_OK"},
+		{name: "launcher", stage: 1, cause: os.ErrPermission, want: "did not report a start-up command"},
+		{name: "deadline", stage: 2, cause: context.DeadlineExceeded, want: "version probe timed out"},
+		{name: "cancellation", stage: 2, cause: context.Canceled, want: "version probe interrupted"},
+		{name: "execution", stage: 2, cause: os.ErrPermission, want: "version probe failed"},
+		{name: "version-warning", stage: 2, diagnostic: "warning: secret=must-not-leak", want: "diagnostics suppressed"},
+		{name: "inference-warning", stage: 3, diagnostic: "warning: secret=must-not-leak", want: "diagnostics suppressed"},
+		{name: "inference-failure", stage: 3, cause: os.ErrPermission, want: "inference failed"},
+		{name: "missing-marker", stage: 3, response: "unexpected response", want: "expected AIGW_OK"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			cfg, selected, deps := hermesVerificationFixture(t)
 			root := filepath.Dir(cfg.Clients[ID].Targets[0])
-			environment := os.Environ()
-			runner := &captureAdapterRunner{outputs: [][]byte{[]byte("Hermes Agent v1\n"), []byte("AIGW_OK\n")}}
+			environment, before := os.Environ(), nativeTree(t, root)
+			runner := launcherRunner(fixtureCheckout(cfg), "Hermes Agent v1\n", "AIGW_OK\n")
 			if test.response != "" {
-				runner.outputs[1] = []byte(test.response)
+				runner.outputs[2] = []byte(test.response)
 			}
 			runner.observe = func(plan process.Plan) {
 				requireHermesVerificationHome(t, plan, root, environment)
@@ -106,22 +106,17 @@ func TestHermesVerificationFailuresPreserveNativeState(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), test.want) || strings.Contains(err.Error(), "must-not-leak") || runner.calls != test.stage {
 				t.Fatalf("Hermes refusal = %v after %d calls, want %q at stage %d", err, runner.calls, test.want, test.stage)
 			}
-			requireHermesVerificationCleanup(t, runner.plans[0].Directory, root)
+			requireHermesVerificationCleanup(t, runner.plans[0].Directory, root, before)
 		})
 	}
 }
 
-func requireHermesVerificationCleanup(t *testing.T, home, root string) {
+func requireHermesVerificationCleanup(t *testing.T, home, root string, before map[string]string) {
 	t.Helper()
 	if _, err := os.Lstat(home); !os.IsNotExist(err) {
 		t.Fatalf("verification home survived cleanup: %v", err)
 	}
-	for name, expected := range map[string]string{"config.yaml": "{}\n", "installs/state": "installs", "tools/state": "tools"} {
-		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
-		if err != nil || string(data) != expected {
-			t.Fatalf("verification changed native %s state: %q %v", name, data, err)
-		}
-	}
+	requireUnchangedTree(t, root, before)
 }
 
 func requireHermesVerificationHome(t *testing.T, plan process.Plan, root string, originalEnvironment []string) {
@@ -144,9 +139,14 @@ func requireHermesVerificationHome(t *testing.T, plan process.Plan, root string,
 	if !slices.Equal(locks, []string{"HERMES_GATEWAY_LOCK_DIR=" + filepath.Join(plan.Directory, "gateway-locks")}) {
 		t.Fatalf("verification gateway host locks = %v, want only the verification home's own", locks)
 	}
-	tools, err := os.Readlink(filepath.Join(plan.Directory, "tools"))
-	if err != nil || tools != filepath.Join(root, "tools") {
-		t.Fatalf("verification does not borrow the installed tools: %v", err)
+	if !slices.Contains(plan.Env, "HERMES_INSTALL_STATE_DIR="+filepath.Join(plan.Directory, "install-state")) {
+		t.Fatal("verification does not name its own install-state folder")
+	}
+	if launcherQuery(plan) {
+		return
+	}
+	if plan.Executable != filepath.Join(plan.Directory, "aigw-environment", "venv", "bin", "python") || !slices.Equal(plan.Args[:2], []string{"-I", "-c"}) {
+		t.Fatalf("verification probe %q %q does not start on the home's copy of the selected environment", plan.Executable, plan.Args)
 	}
 	_ = requireHermesVerificationSettings(t, plan)
 }
@@ -206,7 +206,7 @@ func TestHermesVerificationPreservesNativeModelSettings(t *testing.T) {
 	if err := os.WriteFile(foreign, []byte("user-owned"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	runner := &captureAdapterRunner{outputs: [][]byte{[]byte("Hermes fixture"), []byte("AIGW_OK")}}
+	runner := launcherRunner(fixtureCheckout(cfg), "Hermes fixture", "AIGW_OK")
 	deps.Runner = runner
 	if _, err := (hermesAdapter{}).Apply(t.Context(), deps, domain.NewConfig(testAdmission()), cfg); err != nil {
 		t.Fatal(err)
@@ -216,6 +216,9 @@ func TestHermesVerificationPreservesNativeModelSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	runner.observe = func(plan process.Plan) {
+		if launcherQuery(plan) {
+			return
+		}
 		if got := requireHermesVerificationSettings(t, plan)["mistral-large-3"]; got != "none" {
 			t.Fatalf("native per-model reasoning setting was lost: got %q, want none", got)
 		}
@@ -288,8 +291,11 @@ func requireHermesVerificationLeavesOutExtensions(t *testing.T, operator []byte)
 	if err := os.WriteFile(target, operator, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	runner := &captureAdapterRunner{outputs: [][]byte{[]byte("Hermes fixture"), []byte("AIGW_OK")}}
+	runner := launcherRunner(fixtureCheckout(cfg), "Hermes fixture", "AIGW_OK")
 	runner.observe = func(plan process.Plan) {
+		if launcherQuery(plan) {
+			return
+		}
 		data, err := os.ReadFile(filepath.Join(plan.Directory, "config.yaml"))
 		if err != nil {
 			t.Fatal(err)
@@ -312,8 +318,8 @@ func requireHermesVerificationLeavesOutExtensions(t *testing.T, operator []byte)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if runner.calls != 2 {
-		t.Fatalf("verification made %d native calls, want the version probe and one turn", runner.calls)
+	if runner.calls != 3 {
+		t.Fatalf("verification made %d native calls, want the launcher's report, the version probe and one turn", runner.calls)
 	}
 	if after, err := os.ReadFile(target); err != nil || string(after) != string(operator) {
 		t.Fatalf("verification changed the operator's native configuration: %v", err)

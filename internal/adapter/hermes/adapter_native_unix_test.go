@@ -3,170 +3,143 @@
 package hermes
 
 import (
-	"bytes"
-	"encoding/json"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
+
+	clientverification "aigw-cli/internal/adapter/verification"
+	"aigw-cli/internal/platform"
+	"aigw-cli/internal/platform/process"
 )
 
-// The native boot-record resolver remains real; only home-maintenance steps are
-// stubbed because the synthetic install must not maintain the installed client.
-func TestHermesNativeVerificationBootIsolation(t *testing.T) {
+// The installed Hermes, whose generation HERMES_NATIVE_PYTHON belongs to, runs
+// through a verification home built for a synthetic data root: a checkout
+// cloned from the generation's workspace that holds every interrupted-update
+// marker Hermes repairs at start, an installation whose records select a clone
+// of the generation, and the launcher that Hermes's own code writes for that
+// checkout. Hermes answers --version; the synthetic root, its markers
+// included, and the operator's installation of the generation are unchanged.
+func TestHermesNativeVerificationLeavesTheInstallUnchanged(t *testing.T) {
 	_, python := nativeHermesExecutables(t)
-	osHome := t.TempDir()
-	owner, project := filepath.Join(osHome, ".hermes"), filepath.Join(osHome, "payload")
-	env := map[string]string{"HOME": osHome, "HERMES_HOME": owner, "HERMES_BOOT_TEST_ROOT": project}
-	output := runHermesNativeScript(t, python, osHome, env, `
-import json, os
-from pathlib import Path
-from hermes_cli import boot_bootstrap
-from pm.environments import install_state_dir
-root = Path(os.environ["HERMES_BOOT_TEST_ROOT"])
-root.mkdir()
-(root / "install-stamp.json").write_text(json.dumps({"commit": "abcdef012345", "updateMechanism": "external", "distribution": "nix"}))
-state = install_state_dir(root)
-state.mkdir(parents=True)
-(state / "facts.json").write_text("{}\n")
-(state / ".install.lock").touch()
-(state / "environments").mkdir()
-record = boot_bootstrap.record_path(root)
-record.parent.mkdir()
-record.write_text(json.dumps({"schemaVersion": 1, "identity": "previous-revision"}))
-print(json.dumps({"record": str(record)}))
-`)
-	var prepared struct {
-		Record string `json:"record"`
-	}
-	if err := json.Unmarshal(output, &prepared); err != nil {
-		t.Fatal(err)
-	}
-	original, err := os.ReadFile(prepared.Record)
+	source := filepath.Dir(filepath.Dir(filepath.Dir(python)))
+	operator := filepath.Dir(filepath.Dir(source))
+	before := operatorInstall(t, operator, source)
+	environment := []string{"HOME=" + t.TempDir(), "PATH=" + os.Getenv("PATH")}
+	root, launcher := syntheticHermes(t, source, environment)
+	state := nativeTree(t, root)
+	ctx, cancel := context.WithTimeout(t.Context(), clientverification.ProtocolTimeout)
+	defer cancel()
+	home, err := CreateVerificationHome(ctx, process.Runner{}, filepath.Join(root, "config.yaml"), launcher, environment)
 	if err != nil {
 		t.Fatal(err)
 	}
-	home, cleanup, err := CreateVerificationHome(filepath.Join(owner, "config.yaml"))
-	if err != nil {
-		t.Fatal(err)
+	executable, arguments := home.Command("--version")
+	plan := process.Plan{Executable: executable, Directory: home.Path, Env: verificationEnvironment(environment, home.Variables()), Args: arguments}
+	stdout, stderr, err := (process.Runner{}).RunCaptureStreams(ctx, plan)
+	if removed := home.Remove(); removed != nil {
+		t.Error(removed)
 	}
-	t.Cleanup(func() {
-		if err := cleanup(); err != nil {
-			t.Error(err)
-		}
-	})
-	env["HERMES_HOME"], env["HERMES_DISABLE_LAZY_INSTALLS"] = home, "1"
-	output = runHermesNativeScript(t, python, osHome, env, `
-import json, os
-from pathlib import Path
-from hermes_cli import boot_bootstrap, post_update
-root = Path(os.environ["HERMES_BOOT_TEST_ROOT"])
-post_update.run_steps = lambda steps: {}
-boot_bootstrap.run_boot_bootstrap(root)
-record = boot_bootstrap.record_path(root)
-print(json.dumps({"record": str(record), "identity": json.loads(record.read_text())["identity"]}))
-`)
-	var observed struct {
-		Record   string `json:"record"`
-		Identity string `json:"identity"`
+	if err != nil || !strings.Contains(string(stdout), "Hermes Agent") {
+		t.Fatalf("Hermes --version in the verification home: %v\n%s\n%s", err, stdout, stderr)
 	}
-	if err := json.Unmarshal(output, &observed); err != nil {
-		t.Fatal(err)
+	requireUnchangedTree(t, root, state)
+	if after := operatorInstall(t, operator, source); !maps.Equal(after, before) {
+		t.Fatalf("the operator's Hermes installation changed:\nbefore %v\nafter  %v", before, after)
 	}
-	if observed.Identity != "abcdef012345" || !strings.HasPrefix(observed.Record, home+string(os.PathSeparator)) {
-		t.Fatalf("verification wrote boot state outside its home: %+v", observed)
-	}
-	if actual, err := os.ReadFile(prepared.Record); err != nil || !bytes.Equal(actual, original) {
-		t.Fatalf("operator boot record changed: %v", err)
-	}
-	if err := cleanup(); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(observed.Record); !os.IsNotExist(err) {
-		t.Fatalf("verification boot record survived cleanup: %v", err)
-	}
+	version, _, _ := strings.Cut(string(stdout), "\n")
+	t.Logf("measured %s on generation %s of %s", strings.TrimSpace(version), filepath.Base(source), operator)
 }
 
-func TestHermesNativeVerificationRetainsDependencyMembers(t *testing.T) {
-	_, python := nativeHermesExecutables(t)
-	osHome := t.TempDir()
-	owner := filepath.Join(osHome, ".hermes")
-	plugin := filepath.Join(owner, "plugins", "native-member")
-	if err := os.MkdirAll(plugin, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(plugin, "pyproject.toml"), []byte("[project]\nname = 'native-member'\nversion = '1.0.0'\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	target := filepath.Join(owner, "config.yaml")
-	original := []byte("plugins: {enabled: [native-member]}\nproviders: {personal: {api_key: private-selection}}\n")
-	if err := os.WriteFile(target, original, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	profiles := filepath.Join(owner, "profiles")
-	for _, name := range []string{"work", "retired", ".work.staging-hidden", "Bad Name"} {
-		path := filepath.Join(profiles, name)
-		if err := os.MkdirAll(path, 0o700); err != nil {
-			t.Fatal(err)
-		}
-		data := []byte("plugins: [invalid]\n")
-		if name == "work" {
-			data = []byte("plugins: {enabled: [native-member, disabled], disabled: [disabled]}\nmemory: {provider: memory-member}\n")
-			for _, member := range []string{"native-member", "memory-member"} {
-				memberRoot := filepath.Join(path, "plugins", member)
-				if err := os.MkdirAll(memberRoot, 0o700); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(filepath.Join(memberRoot, "pyproject.toml"), []byte("[project]\nname = '"+member+"'\nversion = '1.0.0'\n"), 0o600); err != nil {
-					t.Fatal(err)
-				}
-			}
-		}
-		if err := os.WriteFile(filepath.Join(path, "config.yaml"), data, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := os.MkdirAll(filepath.Join(profiles, ".deleted", "retired"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(owner, filepath.Join(profiles, "default")); err != nil {
-		t.Fatal(err)
-	}
-	env := map[string]string{"HOME": osHome, "HERMES_HOME": owner}
-	probe := `
-import json
-from pm.workspace import enabled_member_dirs, members_stamp
-members = enabled_member_dirs()
-print(json.dumps({"members": [str(p.resolve()) for p in members], "stamp": members_stamp(members)}))
-`
-	var before, after struct {
-		Members []string `json:"members"`
-		Stamp   string   `json:"stamp"`
-	}
-	if err := json.Unmarshal(runHermesNativeScript(t, python, osHome, env, probe), &before); err != nil {
-		t.Fatal(err)
-	}
-	if len(before.Members) != 3 {
-		t.Fatal("native dependency fixture did not select its complete live-profile union")
-	}
-	home, cleanup, err := CreateVerificationHome(target)
+// syntheticHermes lays out a Hermes data root from the installed generation
+// source and returns the root and the launcher of its checkout. The checkout is
+// a clone of the generation's workspace, the source the generation was built
+// from, with Hermes's three repair markers; the installation, under the key
+// Hermes derives from the checkout, records the checkout and selects a clone
+// of the generation. The launcher is written by the checkout's own launcher
+// code for the generation's base interpreter, as Hermes publishes its own.
+func syntheticHermes(t *testing.T, source string, environment []string) (root, launcher string) {
+	t.Helper()
+	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		if err := cleanup(); err != nil {
-			t.Error(err)
+	checkout := filepath.Join(root, "hermes-agent")
+	digest := sha256.Sum256([]byte(checkout))
+	install := filepath.Join(root, "installs", hex.EncodeToString(digest[:])[:16])
+	generation := filepath.Join(install, "environments", filepath.Base(source))
+	for from, to := range map[string]string{filepath.Join(source, "workspace"): checkout, source: generation} {
+		if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
+			t.Fatal(err)
 		}
-	})
-	env["HERMES_HOME"] = home
-	if err := json.Unmarshal(runHermesNativeScript(t, python, osHome, env, probe), &after); err != nil {
+		if err := platform.CloneTree(from, to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(install, "inputs"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(before.Members, after.Members) || before.Stamp != after.Stamp {
-		t.Fatalf("isolated verification changed native dependency identity: before=%+v after=%+v", before, after)
+	if err := os.WriteFile(filepath.Join(install, "inputs", ".project-root"), []byte(checkout+"\n"), 0o600); err != nil {
+		t.Fatal(err)
 	}
-	if actual, err := os.ReadFile(target); err != nil || !bytes.Equal(actual, original) {
-		t.Fatal("dependency borrowing changed the operator configuration")
+	writeFacts(t, install, filepath.Join(generation, "venv"))
+	for _, marker := range []string{filepath.Join(checkout, ".update-incomplete"), filepath.Join(checkout, ".lazy-refresh-incomplete"), filepath.Join(install, ".repair-incomplete")} {
+		if err := os.WriteFile(marker, []byte(`{"attempts": 0}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
+	store, err := filepath.EvalSymlinks(filepath.Join(source, "venv", "bin", "python"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	launcher = filepath.Join(checkout, ".hermes", "bin", "hermes")
+	if err := os.MkdirAll(filepath.Dir(launcher), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	mint := "import pathlib, sys\nsys.path.insert(0, sys.argv[1])\nfrom hermes_cli._launchers import _launcher_script, _write_shell\n" +
+		"root = pathlib.Path(sys.argv[1])\nassert _write_shell(pathlib.Path(sys.argv[3]), [sys.argv[2], '-I', '-c', _launcher_script('hermes', root, None)])\n"
+	if output, err := (process.Runner{}).RunCapture(ctx, process.Plan{Executable: store, Directory: root, Env: environment, Args: []string{"-I", "-c", mint, checkout, store, launcher}}); err != nil {
+		t.Fatalf("write the synthetic checkout's launcher: %v\n%s", err, output)
+	}
+	return root, launcher
+}
+
+// operatorInstall reads what the operator's installation install holds of its
+// selection: the selection record, its generations, the configuration of the
+// generation source, and which repair markers its recorded checkout and the
+// installation hold.
+func operatorInstall(t *testing.T, install, source string) map[string]string {
+	t.Helper()
+	state := map[string]string{}
+	for name, path := range map[string]string{"facts": filepath.Join(install, "facts.json"), "project": filepath.Join(install, "inputs", ".project-root"), "source": filepath.Join(source, "venv", "pyvenv.cfg")} {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read the operator's Hermes %s: %v", name, err)
+		}
+		state[name] = string(data)
+	}
+	var generations []string
+	entries, err := os.ReadDir(filepath.Join(install, "environments"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		generations = append(generations, entry.Name())
+	}
+	state["generations"] = strings.Join(slices.Sorted(slices.Values(generations)), " ")
+	checkout := strings.TrimSpace(state["project"])
+	for _, marker := range []string{filepath.Join(checkout, ".update-incomplete"), filepath.Join(checkout, ".lazy-refresh-incomplete"), filepath.Join(install, ".repair-incomplete")} {
+		_, err := os.Stat(marker)
+		state[marker] = strconv.FormatBool(err == nil)
+	}
+	return state
 }
