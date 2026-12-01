@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -204,7 +205,7 @@ func TestVerificationResourceCleanupStopsOwnedFixture(t *testing.T) {
 
 // verificationResourceFile is the state of one entry of a protected tree: its
 // mode, a regular file's digest and modification time, and a link's own
-// target, which the inventory records without following it.
+// target and time, which the inventory records without following the link.
 type verificationResourceFile struct {
 	Mode   fs.FileMode
 	Digest [sha256.Size]byte
@@ -215,7 +216,11 @@ type verificationResourceFile struct {
 func verificationInventory(t *testing.T, root string) map[string]verificationResourceFile {
 	t.Helper()
 	files := make(map[string]verificationResourceFile)
-	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+	physicalRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -236,9 +241,19 @@ func verificationInventory(t *testing.T, root string) map[string]verificationRes
 			file.Digest = sha256.Sum256(readFile(t, path))
 			file.Mtime = info.ModTime()
 		case info.Mode()&os.ModeSymlink != 0:
+			// A link that left the root would hide what it reaches from the
+			// inventory, so the inventory refuses it.
+			reached, err := filepath.EvalSymlinks(path)
+			if err != nil {
+				return err
+			}
+			if relative, err := filepath.Rel(physicalRoot, reached); err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(os.PathSeparator)) {
+				return fmt.Errorf("resource fixture contains a link out of its root: %s", path)
+			}
 			if file.Link, err = os.Readlink(path); err != nil {
 				return err
 			}
+			file.Mtime = info.ModTime()
 		}
 		files[name] = file
 		return nil

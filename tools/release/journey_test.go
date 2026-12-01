@@ -321,8 +321,13 @@ primary = {model = %[4]q}
 }
 
 // hermesInstallation is the folder beside the Hermes fixture's launcher that
-// holds its installation; the launcher reports the checkout in it.
-const hermesInstallation = "hermes-installation"
+// holds its installation. hermesCheckoutVariable names, for the fixture's
+// processes, the checkout that the launcher reports and that every probe's
+// bootstrap must name.
+const (
+	hermesInstallation     = "hermes-installation"
+	hermesCheckoutVariable = "AIGW_TEST_HERMES_CHECKOUT"
+)
 
 func (j *journeyFixture) installClientFixture(client string) {
 	j.testing.Helper()
@@ -348,7 +353,7 @@ func (j *journeyFixture) installClientFixture(client string) {
 		j.testing.Fatal(err)
 	}
 	if client == hermes.ID {
-		hermestest.Installed(j.testing, filepath.Join(filepath.Dir(target), hermesInstallation), target)
+		j.setEnvironment(hermesCheckoutVariable, hermestest.Installed(j.testing, filepath.Join(filepath.Dir(target), hermesInstallation), target))
 	}
 }
 

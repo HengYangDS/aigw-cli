@@ -102,13 +102,16 @@ environment to start Hermes in it. The journey's isolated Hermes uses it for its
 Hermes process of the journey runs from a home that links into a data root either. The selector-only profiles and
 member links of the old home go: a process with a named folder neither syncs nor checks a dependency union.
 
-The tests share one fixture for the same reason. Every package whose tests verify Hermes, the adapter's own, the
-adapter registry's, the command acceptance tests and the release journey's resource cases, lays out the installed
-Hermes through `internal/adapter/hermes/hermestest`: a checkout with its install stamp and one installation whose
-records select a generation. Their fake launchers answer `--print-runtime-command --` with that checkout. In the
-release journey the generation's interpreter links to the journey's fake client program, which answers as Hermes
-behind the reported bootstrap. The first proof of the archive head found four groups of these tests still starting
-a fake Hermes that answered no launcher query; the adapter's own tests had passed alone.
+The tests share one fixture for the same reason. Every test that verifies Hermes, in the adapter, the adapter
+registry, the command acceptance tests and the release journey, lays out the installed Hermes through
+`internal/adapter/hermes/hermestest`: a checkout with its install stamp and one installation whose records select a
+generation. Their fake launchers answer `--print-runtime-command --` with that checkout, named as Python writes a
+string literal. The release journey's fake is strict, because it is the one end-to-end test of the command shape on a
+real process: its launcher answers only that query and its version, and the generation's interpreter, a link to the
+fake client program, answers as Hermes only behind the bootstrap that names the journey's checkout. Its protected
+inventory records each link with its target and refuses one that leaves the tree. The first proof of the archive head
+found four groups of tests still starting a fake Hermes that answered no launcher query, and the review of the
+fixture found the journey's fake too lenient to show where probes ran; both are answered here.
 
 ## Risks / Trade-offs
 

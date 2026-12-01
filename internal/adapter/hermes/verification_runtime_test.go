@@ -104,6 +104,17 @@ func TestParseRuntimeCommandReadsTheLaunchersCheckout(t *testing.T) {
 	}
 }
 
+// The fixture's launcher report names its checkout as Hermes's launcher does,
+// a quote and a backslash included.
+func TestTheFixtureReportNamesItsCheckout(t *testing.T) {
+	for _, checkout := range []string{"/data/hermes-agent", `/data/it's\here`} {
+		command, err := parseRuntimeCommand(hermestest.RuntimeCommand(checkout))
+		if err != nil || command.checkout != checkout {
+			t.Fatalf("%q: command = %#v, %v", checkout, command, err)
+		}
+	}
+}
+
 func TestParseRuntimeCommandRefusesWhatIsNotAHermesStartUp(t *testing.T) {
 	for name, report := range map[string]string{
 		"not JSON":             `Hermes Agent v0.23.5`,

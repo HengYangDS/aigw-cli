@@ -19,6 +19,7 @@ import (
 	"testing"
 
 	"aigw-cli/internal/adapter/hermes"
+	"aigw-cli/internal/adapter/hermes/hermestest"
 	"aigw-cli/internal/domain"
 	"aigw-cli/internal/platform/processtest"
 	"aigw-cli/internal/store"
@@ -397,27 +398,9 @@ func testHermesSessionIdentifier(t *testing.T) {
 
 func testHermesNativeClientInputs(t *testing.T) {
 	root, installation := t.TempDir(), t.TempDir()
-	checkout := filepath.Join(installation, "hermes-agent")
-	venv := filepath.Join(installation, "installs", "native", "environments", "selected", "venv")
-	for path, content := range map[string]string{
-		filepath.Join(checkout, "hermes_cli", "__init__.py"):                         "",
-		filepath.Join(checkout, "install-stamp.json"):                                `{"baseVersion": "0.23.5"}`,
-		filepath.Join(installation, "installs", "native", "inputs", ".project-root"): checkout,
-		filepath.Join(installation, "installs", "native", "facts.json"):              `{"packages": {"venv": {"environment": "` + venv + `"}}}`,
-		filepath.Join(venv, "pyvenv.cfg"):                                            "relocatable = true\n",
-	} {
-		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
+	checkout := hermestest.Installed(t, installation, "")
 	// The launcher reports its command, as the installed Hermes launcher does.
-	report, err := json.Marshal([]string{"/store/python3", "-I", "-c", "import sys\nsys.path.insert(0, '" + checkout + "')\n"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	report := hermestest.RuntimeCommand(checkout)
 	file := filepath.Join(root, "program")
 	processtest.Write(t, file, "#!/bin/sh\ncat <<'REPORT'\n"+string(report)+"\nREPORT\n")
 	t.Setenv("AIGW_ACCEPTANCE_HERMES_HOME", installation)
@@ -425,7 +408,7 @@ func testHermesNativeClientInputs(t *testing.T) {
 		testing: t, root: root, manifest: filepath.Join(root, "team.toml"),
 		endpoint: "http://127.0.0.1:1/v1", firstProgramSchema: domain.ConfigVersion,
 	}
-	err = journey.prepareNativeClient(hermes.ID, file, readFile(t, filepath.Join("..", "..", "manifests", "team.toml")))
+	err := journey.prepareNativeClient(hermes.ID, file, readFile(t, filepath.Join("..", "..", "manifests", "team.toml")))
 	if err != nil {
 		t.Fatal(err)
 	}
