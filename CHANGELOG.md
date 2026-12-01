@@ -11,6 +11,8 @@ signing, and GA status remain separate evidence.
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-01
+
 ### Fixed
 
 - `aigw check hermes --depth client` no longer links the operator's Hermes
