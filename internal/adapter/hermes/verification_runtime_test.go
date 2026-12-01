@@ -14,16 +14,17 @@ import (
 	"aigw-cli/internal/platform/process"
 )
 
-// fixtureInstall is the install key of the Hermes installation that
-// installedHermes lays out; Hermes derives its own from the checkout path.
-const fixtureInstall = "8c84f5f1cf781a76"
+// fixtureInstall names the Hermes installation that installedHermes lays out.
+// Hermes derives its own name from the checkout path; AIGW finds the
+// installation by its record, so any name serves.
+const fixtureInstall = "0123456789abcdef"
 
 // installedHermes lays out what an installed Hermes keeps under its data root
 // root, as this host's Hermes v0.23.5 does: the checkout at hermes-agent, the
 // managed Python under tools, and one installation whose records name the
 // checkout and select the generation gen-1, which holds a venv whose
-// interpreter links to the managed Python, a workspace and a lease marker. It
-// returns the checkout.
+// interpreter links to the managed Python, a workspace and a lease marker. The
+// checkout's install stamp records release 0.23.5. It returns the checkout.
 func installedHermes(t *testing.T, root string) string {
 	t.Helper()
 	checkout := filepath.Join(root, "hermes-agent")
@@ -33,6 +34,7 @@ func installedHermes(t *testing.T, root string) string {
 	python := filepath.Join(root, "tools", "python", "bin", "python3")
 	files := map[string]string{
 		filepath.Join(checkout, "hermes_cli", "__init__.py"): "",
+		filepath.Join(checkout, "install-stamp.json"):        `{"schemaVersion": 2, "baseVersion": "0.23.5", "updateMechanism": "self"}`,
 		python: "managed interpreter",
 		filepath.Join(install, "inputs", ".project-root"):        checkout + "\n",
 		filepath.Join(venv, "pyvenv.cfg"):                        "home = " + filepath.Dir(python) + "\nrelocatable = true\n",
@@ -196,6 +198,7 @@ func TestParseRuntimeCommandRefusesWhatIsNotAHermesStartUp(t *testing.T) {
 		"unknown escape":       `["/py", "-I", "-c", "import sys\nsys.path.insert(0, '/data/\\q')"]`,
 		"broken code point":    `["/py", "-I", "-c", "import sys\nsys.path.insert(0, '/data/\\xZZ')"]`,
 		"short code point":     `["/py", "-I", "-c", "import sys\nsys.path.insert(0, '/data/\\x4')"]`,
+		"signed code point":    `["/py", "-I", "-c", "import sys\nsys.path.insert(0, '/data/\\x+1')"]`,
 	} {
 		if command, err := parseRuntimeCommand([]byte(report)); !errors.Is(err, errNoRuntimeCommand) {
 			t.Fatalf("%s: command = %#v, %v; want a refusal", name, command, err)
@@ -258,6 +261,19 @@ func TestSelectedGenerationRefusesMissingOrForeignSelections(t *testing.T) {
 		}},
 		{"incomplete environment", "is incomplete", func(t *testing.T, _, install string) {
 			removeFixture(t, filepath.Join(install, "environments", "gen-1", "venv", "pyvenv.cfg"))
+		}},
+		{"two installations", "more than one Hermes installation records", func(t *testing.T, root, install string) {
+			record, err := os.ReadFile(filepath.Join(install, "inputs", ".project-root"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			second := filepath.Join(root, "installs", "fedcba9876543210", "inputs", ".project-root")
+			if err := os.MkdirAll(filepath.Dir(second), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(second, record, 0o600); err != nil {
+				t.Fatal(err)
+			}
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -364,6 +380,14 @@ func TestVerificationHomeRefusesBeforeHermesStarts(t *testing.T) {
 		{"launcher reports another command", "did not report a start-up command", func(_ *testing.T, _, _ string, runner *captureAdapterRunner) {
 			runner.outputs[0] = []byte(`["/py", "-I", "-c", "print(1)"]`)
 		}},
+		{"release before the named folder", "update Hermes", func(t *testing.T, _, checkout string, _ *captureAdapterRunner) {
+			if err := os.WriteFile(filepath.Join(checkout, "install-stamp.json"), []byte(`{"baseVersion": "0.23.4"}`), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"no install stamp", "update Hermes", func(t *testing.T, _, checkout string, _ *captureAdapterRunner) {
+			removeFixture(t, filepath.Join(checkout, "install-stamp.json"))
+		}},
 		{"no selection", "hermes pm repair", func(t *testing.T, root, _ string, _ *captureAdapterRunner) {
 			removeFixture(t, filepath.Join(root, "installs", fixtureInstall, "facts.json"))
 		}},
@@ -407,5 +431,46 @@ func TestVerificationHomeNamesALauncherThatTimedOut(t *testing.T) {
 	_, err := CreateVerificationHome(ctx, runner, filepath.Join(root, "config.yaml"), "/installed/hermes", nil)
 	if !errors.Is(err, errNoRuntimeCommand) || !errors.Is(err, context.Canceled) {
 		t.Fatalf("interrupted launcher report = %v", err)
+	}
+}
+
+// The install stamp decides whether the installed Hermes honours a named
+// install-state folder: release 0.23.5 or later, written as Hermes writes it.
+func TestRequireNamedInstallStateReadsTheInstallStamp(t *testing.T) {
+	for stamp, admitted := range map[string]bool{
+		`{"baseVersion": "0.23.5"}`:            true,
+		`{"baseVersion": "0.24.0"}`:            true,
+		`{"baseVersion": "1.0.0"}`:             true,
+		"\uFEFF" + `{"baseVersion": "0.23.5"}`: true,
+		`{"baseVersion": "0.23.4"}`:            false,
+		`{"baseVersion": "0.23.5rc1"}`:         false,
+		`{"baseVersion": ""}`:                  false,
+		`{"commit": "a428f534"}`:               false,
+		`not JSON`:                             false,
+	} {
+		checkout := t.TempDir()
+		if err := os.WriteFile(filepath.Join(checkout, "install-stamp.json"), []byte(stamp), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := requireNamedInstallState(checkout); (err == nil) != admitted || (err != nil && !errors.Is(err, errUnsupportedHermes)) {
+			t.Errorf("stamp %q: %v, want admitted %t", stamp, err, admitted)
+		}
+	}
+}
+
+// A copy that outlives the bound of building the home is reported as a copy
+// that did not finish, with the bound's own error.
+func TestVerificationHomeNamesACopyThatOutlivedItsBound(t *testing.T) {
+	root, temporary := t.TempDir(), t.TempDir()
+	t.Setenv("TMPDIR", temporary)
+	checkout := installedHermes(t, root)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err := CreateVerificationHome(ctx, launcherRunner(checkout), filepath.Join(root, "config.yaml"), "/installed/hermes", nil)
+	if err == nil || !strings.Contains(err.Error(), "cannot copy the dependency environment") || !errors.Is(err, context.Canceled) {
+		t.Fatalf("copy past its bound = %v", err)
+	}
+	if entries, err := os.ReadDir(temporary); err != nil || len(entries) != 0 {
+		t.Fatalf("refused home left %v, %v", entries, err)
 	}
 }

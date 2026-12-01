@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"os"
@@ -11,8 +12,9 @@ import (
 	"time"
 )
 
-// A cloned tree has the source's folders, files, modes, times and links, and
-// shares no entry with it: a change to the copy leaves the source as it was.
+// A cloned tree has the source's folders, files, file modes, times and links,
+// its folders private to the owner, and shares no entry with the source: a
+// change to the copy leaves the source as it was.
 func TestCloneTreeCopiesFoldersFilesModesAndLinks(t *testing.T) {
 	source := filepath.Join(t.TempDir(), "source")
 	for _, folder := range []string{"bin", "lib/site", "empty"} {
@@ -41,10 +43,9 @@ func TestCloneTreeCopiesFoldersFilesModesAndLinks(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.Chmod(filepath.Join(source, "empty"), 0o700) })
 	destination := filepath.Join(t.TempDir(), "copy")
-	if err := CloneTree(source, destination); err != nil {
+	if err := CloneTree(t.Context(), source, destination); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = os.Chmod(filepath.Join(destination, "empty"), 0o700) })
 	requireSameTree(t, source, destination)
 	if link, err := os.Readlink(filepath.Join(destination, "bin", "python")); err != nil || link != outside {
 		t.Fatalf("an absolute link was rewritten: %q, %v", link, err)
@@ -57,9 +58,10 @@ func TestCloneTreeCopiesFoldersFilesModesAndLinks(t *testing.T) {
 	}
 }
 
-// requireSameTree compares two trees entry by entry: kind, permissions, a
-// regular file's bytes and modification time, and a link's own target. No
-// entry of the copy may be the source's own.
+// requireSameTree compares two trees entry by entry: kind, a file's
+// permissions, a folder's owner-only permissions, a regular file's bytes and
+// modification time, and a link's own target. No entry of the copy may be the
+// source's own.
 func requireSameTree(t *testing.T, source, destination string) {
 	t.Helper()
 	count := 0
@@ -78,8 +80,12 @@ func requireSameTree(t *testing.T, source, destination string) {
 			return err
 		}
 		count++
-		if got.Mode() != want.Mode() || os.SameFile(got, want) {
-			t.Errorf("%s: mode %v, want %v; shared %t", relative, got.Mode(), want.Mode(), os.SameFile(got, want))
+		mode := want.Mode()
+		if mode.IsDir() {
+			mode = fs.ModeDir | 0o700
+		}
+		if got.Mode() != mode || os.SameFile(got, want) {
+			t.Errorf("%s: mode %v, want %v; shared %t", relative, got.Mode(), mode, os.SameFile(got, want))
 		}
 		switch {
 		case want.Mode().IsRegular():
@@ -176,9 +182,26 @@ func TestCloneTreeRefusesWhatItCannotCopy(t *testing.T) {
 				t.Fatal(err)
 			}
 			prepare(t, source, destination)
-			if err := CloneTree(source, destination); err == nil {
+			if err := CloneTree(t.Context(), source, destination); err == nil {
 				t.Fatal("an uncopyable tree was copied")
 			}
 		})
+	}
+}
+
+// A copy whose context has ended stops before its next entry.
+func TestCloneTreeStopsWithItsContext(t *testing.T) {
+	source := filepath.Join(t.TempDir(), "source")
+	if err := os.MkdirAll(filepath.Join(source, "lib"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	destination := filepath.Join(t.TempDir(), "copy")
+	if err := CloneTree(ctx, source, destination); !errors.Is(err, context.Canceled) {
+		t.Fatalf("a cancelled copy = %v, want context.Canceled", err)
+	}
+	if _, err := os.Stat(filepath.Join(destination, "lib")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("a cancelled copy went on: %v", err)
 	}
 }

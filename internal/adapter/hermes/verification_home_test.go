@@ -46,7 +46,7 @@ func TestVerificationHomePreservesTheNativeRoot(t *testing.T) {
 }
 
 func TestVerificationHomesHaveIndependentCleanup(t *testing.T) {
-	for first, name := range []string{"creator-first", "borrower-first"} {
+	for first, name := range []string{"older-first", "newer-first"} {
 		t.Run(name, func(t *testing.T) {
 			root := t.TempDir()
 			installedHermes(t, root)

@@ -61,10 +61,11 @@ func TestHermesNativeVerificationLeavesTheInstallUnchanged(t *testing.T) {
 // syntheticHermes lays out a Hermes data root from the installed generation
 // source and returns the root and the launcher of its checkout. The checkout is
 // a clone of the generation's workspace, the source the generation was built
-// from, with Hermes's three repair markers; the installation, under the key
-// Hermes derives from the checkout, records the checkout and selects a clone
-// of the generation. The launcher is written by the checkout's own launcher
-// code for the generation's base interpreter, as Hermes publishes its own.
+// from, with the operator checkout's install stamp and Hermes's three repair
+// markers; the installation, under the key Hermes derives from the checkout,
+// records the checkout and selects a clone of the generation. The launcher is
+// written by the checkout's own launcher code for the generation's base
+// interpreter, as Hermes publishes its own.
 func syntheticHermes(t *testing.T, source string, environment []string) (root, launcher string) {
 	t.Helper()
 	root, err := filepath.EvalSymlinks(t.TempDir())
@@ -79,7 +80,7 @@ func syntheticHermes(t *testing.T, source string, environment []string) (root, l
 		if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := platform.CloneTree(from, to); err != nil {
+		if err := platform.CloneTree(t.Context(), from, to); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -90,6 +91,17 @@ func syntheticHermes(t *testing.T, source string, environment []string) (root, l
 		t.Fatal(err)
 	}
 	writeFacts(t, install, filepath.Join(generation, "venv"))
+	operatorCheckout, err := os.ReadFile(filepath.Join(filepath.Dir(filepath.Dir(source)), "inputs", ".project-root"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stamp, err := os.ReadFile(filepath.Join(strings.TrimSpace(string(operatorCheckout)), "install-stamp.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(checkout, "install-stamp.json"), stamp, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	for _, marker := range []string{filepath.Join(checkout, ".update-incomplete"), filepath.Join(checkout, ".lazy-refresh-incomplete"), filepath.Join(install, ".repair-incomplete")} {
 		if err := os.WriteFile(marker, []byte(`{"attempts": 0}`), 0o600); err != nil {
 			t.Fatal(err)
