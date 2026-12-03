@@ -36,7 +36,6 @@ func TestChangelogKeepsHeadingsLocalWithExplicitPeerNavigation(t *testing.T) {
 func TestChangelogRequiresKeepAChangelogStructure(t *testing.T) {
 	for name, content := range map[string]string{
 		"missing title":               "## [Unreleased]\n",
-		"missing standards":           "# Changelog\n\n## [Unreleased]\n",
 		"missing unreleased":          validChangelog("## [1.0.0] - 2026-08-07\n\n### Fixed\n\n- Fix.\n"),
 		"duplicate unreleased":        validChangelog("## [Unreleased]\n\n## [Unreleased]\n"),
 		"malformed heading":           validChangelog("## [Unreleased]\n\n## 1.0.0 2026-08-07\n"),
@@ -98,22 +97,88 @@ func TestChangelogRequiresKeepAChangelogStructure(t *testing.T) {
 	}
 }
 
-func TestChangelogRefusesAPinnedConventionVersion(t *testing.T) {
+func TestChangelogRefusesAVersionedConventionPage(t *testing.T) {
 	for name, introduction := range map[string]string{
 		"pinned Keep a Changelog":         "# Changelog\n\nThis project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).\n\n",
+		"pinned page in another language": "# Changelog\n\nThis project follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Versioning](https://semver.org/), as edition [2.0.0](https://keepachangelog.com/zh-CN/2.0.0/) describes.\n\n",
 		"pinned Semantic Versioning":      "# Changelog\n\nThis project follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).\n\n",
-		"both links beside a pinned page": "# Changelog\n\nThis project follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Versioning](https://semver.org/), as released in [2.0.0](https://keepachangelog.com/en/2.0.0/).\n\n",
 	} {
 		t.Run(name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "CHANGELOG.md")
-			if err := os.WriteFile(path, []byte(introduction+"## [Unreleased]\n"), 0o600); err != nil {
-				t.Fatal(err)
+			err := introductionError(t, introduction+"## [Unreleased]\n\n### Changed\n\n- A change.\n")
+			if err == nil {
+				t.Fatal("pinned convention page was accepted")
 			}
-			if _, err := parseChangelog(path); err == nil || !strings.Contains(err.Error(), "must not pin a version") {
-				t.Fatalf("pinned convention page = %v", err)
+			if !strings.Contains(err.Error(), "versioned convention page") {
+				t.Fatalf("pinned convention page refused with %v", err)
 			}
 		})
 	}
+}
+
+func TestChangelogRequiresBothUnversionedLinksInTheIntroduction(t *testing.T) {
+	for name, document := range map[string]string{
+		"neither link":             "# Changelog\n\n## [Unreleased]\n\n### Changed\n\n- A change.\n",
+		"only Keep a Changelog":    "# Changelog\n\nThis project follows [Keep a Changelog](https://keepachangelog.com/).\n\n## [Unreleased]\n\n### Changed\n\n- A change.\n",
+		"only Semantic Versioning": "# Changelog\n\nThis project follows [Semantic Versioning](https://semver.org/).\n\n## [Unreleased]\n\n### Changed\n\n- A change.\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := introductionError(t, document)
+			if err == nil {
+				t.Fatal("an introduction without both unversioned links was accepted")
+			}
+			if !strings.Contains(err.Error(), "must link https://keepachangelog.com/ and https://semver.org/") {
+				t.Fatalf("missing links refused with %v", err)
+			}
+		})
+	}
+}
+
+func TestChangelogAcceptsTheUnversionedConventionsInAnyLinkForm(t *testing.T) {
+	for name, introduction := range map[string]string{
+		"titled inline links": "# Changelog\n\nThis project follows [Keep a Changelog](https://keepachangelog.com/ \"site\") and [Semantic Versioning](https://semver.org/).\n\n",
+		"bare URLs":           "# Changelog\n\nThis project follows the conventions of https://keepachangelog.com/ and https://semver.org/.\n\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if err := introductionError(t, introduction+"## [Unreleased]\n\n### Changed\n\n- A change.\n"); err != nil {
+				t.Fatalf("unversioned conventions refused: %v", err)
+			}
+		})
+	}
+}
+
+func TestChangelogAllowsAVersionedPageBelowTheIntroduction(t *testing.T) {
+	document := validChangelog("## [Unreleased]\n\n### Changed\n\n- Follow [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/).\n")
+	if err := introductionError(t, document); err != nil {
+		t.Fatalf("versioned page below the introduction refused: %v", err)
+	}
+}
+
+func TestLookupReleaseEpochIgnoresTheIntroductionConvention(t *testing.T) {
+	document := "# Changelog\n\nThis project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).\n\n" +
+		"## [Unreleased]\n\n### Changed\n\n- A change.\n\n## [0.14.1] - 2026-12-02\n\n### Fixed\n\n- A fix.\n"
+	path := filepath.Join(t.TempDir(), "CHANGELOG.md")
+	if err := os.WriteFile(path, []byte(document), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	epoch, found, err := LookupReleaseEpoch(path, "0.14.1")
+	if err != nil || !found || epoch == "" {
+		t.Fatalf("epoch of an older preamble = %q, %v, %v; want it found", epoch, found, err)
+	}
+}
+
+// introductionError parses the document and applies the release gate's introduction rule, the way ValidateChangelog
+// does before any tag check.
+func introductionError(t *testing.T, document string) error {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "CHANGELOG.md")
+	if err := os.WriteFile(path, []byte(document), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	parser, err := parseChangelogDocument(path)
+	if err != nil {
+		return err
+	}
+	return parser.validateIntroduction()
 }
 
 func TestChangelogTagBindsTheFirstPublishedVersionToHead(t *testing.T) {

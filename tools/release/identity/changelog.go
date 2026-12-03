@@ -18,6 +18,10 @@ const unreleasedHeading = "## [Unreleased]"
 
 var releaseHeading = regexp.MustCompile(`^## \[([^\]\s]+)\] - (\d{4}-\d{2}-\d{2})(?: \[YANKED])?$`)
 
+// versionedConventionPage matches a page of either convention that names an edition or a spec version, in any
+// language path: keepachangelog.com/en/1.1.0/, keepachangelog.com/zh-CN/2.0.0/, semver.org/spec/v2.0.0.html.
+var versionedConventionPage = regexp.MustCompile(`https://keepachangelog\.com/(?:[A-Za-z-]+/)*\d+\.\d+\.\d+/|https://semver\.org/spec/`)
+
 var changelogCategories = map[string]struct{}{
 	"Added":      {},
 	"Changed":    {},
@@ -44,7 +48,7 @@ type changelogParser struct {
 	hasTitle           bool
 	hasKeepAChangelog  bool
 	hasSemanticVersion bool
-	pinnedConvention   bool
+	versionedPage      string
 }
 
 // SelectedReleaseTag resolves the current Forge release tag without treating a
@@ -68,10 +72,14 @@ func SelectedReleaseTag() string {
 // ValidateChangelog verifies the Keep a Changelog structure, listed release
 // provenance, and any selected release tag against the current product version.
 func ValidateChangelog(root, path, selectedTag string) error {
-	entries, err := parseChangelog(resolveChangelogPath(root, path))
+	parser, err := parseChangelogDocument(resolveChangelogPath(root, path))
 	if err != nil {
 		return err
 	}
+	if err := parser.validateIntroduction(); err != nil {
+		return err
+	}
+	entries := parser.entries
 	selectedVersion, err := validateSelectedReleaseTag(root, entries, selectedTag)
 	if err != nil {
 		return err
@@ -104,6 +112,17 @@ func resolveChangelogPath(root, path string) string {
 }
 
 func parseChangelog(path string) ([]changelogEntry, error) {
+	parser, err := parseChangelogDocument(path)
+	if err != nil {
+		return nil, err
+	}
+	return parser.entries, nil
+}
+
+// parseChangelogDocument parses the whole file and verifies the structure that both the release gate and the
+// release-epoch lookup rely on. The introduction's convention belongs to the gate alone (validateIntroduction), so a
+// checkout of an older release, whose preamble pinned an edition, still answers its release epoch.
+func parseChangelogDocument(path string) (*changelogParser, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, fmt.Errorf("open CHANGELOG.md: %w", err)
@@ -120,21 +139,37 @@ func parseChangelog(path string) ([]changelogEntry, error) {
 	if err := scanner.Err(); err != nil {
 		return nil, err
 	}
-	return parser.result()
+	if err := parser.result(); err != nil {
+		return nil, err
+	}
+	return &parser, nil
+}
+
+// validateIntroduction enforces the owner's shared paradigm of 2026-12-03: the text above the first release section
+// names Keep a Changelog and Semantic Versioning by their unversioned pages and pins neither edition nor spec version.
+func (p *changelogParser) validateIntroduction() error {
+	if p.versionedPage != "" {
+		return fmt.Errorf("CHANGELOG.md: introduction links the versioned convention page %s; link https://keepachangelog.com/ and https://semver.org/ without a version", p.versionedPage)
+	}
+	if !p.hasKeepAChangelog || !p.hasSemanticVersion {
+		return fmt.Errorf("CHANGELOG.md: introduction must link https://keepachangelog.com/ and https://semver.org/ without a version")
+	}
+	return nil
 }
 
 func (p *changelogParser) consume(line string, lineNumber int) error {
 	if lineNumber == 1 {
 		p.hasTitle = line == "# Changelog"
 	}
-	// The introduction is the text above the first release section. The owner's shared paradigm of 2026-12-03 names
-	// each convention without a version, so both unversioned links must appear there, and a pinned edition such as
-	// https://keepachangelog.com/en/1.1.0/ is refused even beside them.
+	// The introduction is the text above the first release section. A link counts by its target URL, so a titled or
+	// bare link reads the same as the bracketed form, and a versioned page of either convention is refused even
+	// beside the unversioned links (validateIntroduction).
 	if p.firstHeading == "" {
-		p.hasKeepAChangelog = p.hasKeepAChangelog || strings.Contains(line, "](https://keepachangelog.com/)")
-		p.hasSemanticVersion = p.hasSemanticVersion || strings.Contains(line, "](https://semver.org/)")
-		p.pinnedConvention = p.pinnedConvention ||
-			strings.Contains(line, "keepachangelog.com/en/") || strings.Contains(line, "semver.org/spec/")
+		p.hasKeepAChangelog = p.hasKeepAChangelog || strings.Contains(line, "https://keepachangelog.com/")
+		p.hasSemanticVersion = p.hasSemanticVersion || strings.Contains(line, "https://semver.org/")
+		if p.versionedPage == "" {
+			p.versionedPage = versionedConventionPage.FindString(line)
+		}
 	}
 
 	if strings.HasPrefix(line, "## ") {
@@ -215,25 +250,19 @@ func (p *changelogParser) consumeCategory(category string, lineNumber int) error
 	return nil
 }
 
-func (p *changelogParser) result() ([]changelogEntry, error) {
+func (p *changelogParser) result() error {
 	if !p.hasTitle {
-		return nil, fmt.Errorf("CHANGELOG.md: first line must be # Changelog")
-	}
-	if p.pinnedConvention {
-		return nil, fmt.Errorf("CHANGELOG.md: introduction must not pin a version of Keep a Changelog or Semantic Versioning")
-	}
-	if !p.hasKeepAChangelog || !p.hasSemanticVersion {
-		return nil, fmt.Errorf("CHANGELOG.md: introduction must link Keep a Changelog and Semantic Versioning without a version")
+		return fmt.Errorf("CHANGELOG.md: first line must be # Changelog")
 	}
 	if p.firstHeading != unreleasedHeading {
-		return nil, fmt.Errorf("CHANGELOG.md: the first release section must be %s", unreleasedHeading)
+		return fmt.Errorf("CHANGELOG.md: the first release section must be %s", unreleasedHeading)
 	}
 	for _, entry := range p.entries {
 		if entry.items == 0 {
-			return nil, fmt.Errorf("CHANGELOG.md: release %s has no categorized change items", entry.version.Original())
+			return fmt.Errorf("CHANGELOG.md: release %s has no categorized change items", entry.version.Original())
 		}
 	}
-	return p.entries, nil
+	return nil
 }
 
 func validateSelectedReleaseTag(root string, entries []changelogEntry, selectedTag string) (string, error) {
