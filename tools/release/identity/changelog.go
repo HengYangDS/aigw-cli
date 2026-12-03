@@ -44,6 +44,7 @@ type changelogParser struct {
 	hasTitle           bool
 	hasKeepAChangelog  bool
 	hasSemanticVersion bool
+	pinnedConvention   bool
 }
 
 // SelectedReleaseTag resolves the current Forge release tag without treating a
@@ -126,10 +127,15 @@ func (p *changelogParser) consume(line string, lineNumber int) error {
 	if lineNumber == 1 {
 		p.hasTitle = line == "# Changelog"
 	}
-	// The owner's shared paradigm of 2026-12-03 names each convention without a version, so the accepted form is
-	// the unversioned link target; a pinned edition such as https://keepachangelog.com/en/1.1.0/ is refused.
-	p.hasKeepAChangelog = p.hasKeepAChangelog || strings.Contains(line, "](https://keepachangelog.com/)")
-	p.hasSemanticVersion = p.hasSemanticVersion || strings.Contains(line, "](https://semver.org/)")
+	// The introduction is the text above the first release section. The owner's shared paradigm of 2026-12-03 names
+	// each convention without a version, so both unversioned links must appear there, and a pinned edition such as
+	// https://keepachangelog.com/en/1.1.0/ is refused even beside them.
+	if p.firstHeading == "" {
+		p.hasKeepAChangelog = p.hasKeepAChangelog || strings.Contains(line, "](https://keepachangelog.com/)")
+		p.hasSemanticVersion = p.hasSemanticVersion || strings.Contains(line, "](https://semver.org/)")
+		p.pinnedConvention = p.pinnedConvention ||
+			strings.Contains(line, "keepachangelog.com/en/") || strings.Contains(line, "semver.org/spec/")
+	}
 
 	if strings.HasPrefix(line, "## ") {
 		p.inItem, p.gapAfterItem = false, false
@@ -212,6 +218,9 @@ func (p *changelogParser) consumeCategory(category string, lineNumber int) error
 func (p *changelogParser) result() ([]changelogEntry, error) {
 	if !p.hasTitle {
 		return nil, fmt.Errorf("CHANGELOG.md: first line must be # Changelog")
+	}
+	if p.pinnedConvention {
+		return nil, fmt.Errorf("CHANGELOG.md: introduction must not pin a version of Keep a Changelog or Semantic Versioning")
 	}
 	if !p.hasKeepAChangelog || !p.hasSemanticVersion {
 		return nil, fmt.Errorf("CHANGELOG.md: introduction must link Keep a Changelog and Semantic Versioning without a version")
