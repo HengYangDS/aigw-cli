@@ -1,7 +1,7 @@
 # Changelog
 
 All notable, user-relevant changes are recorded here. This chronicle follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic
+[Keep a Changelog](https://keepachangelog.com/) and [Semantic
 Versioning](https://semver.org/). The first versioned section may be the single
 pending release named by `VERSION`. Older headings require published tags;
 local-only tags are not release history, and their changes belong in the next

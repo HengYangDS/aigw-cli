@@ -98,6 +98,23 @@ func TestChangelogRequiresKeepAChangelogStructure(t *testing.T) {
 	}
 }
 
+func TestChangelogRefusesAPinnedConventionVersion(t *testing.T) {
+	for name, introduction := range map[string]string{
+		"pinned Keep a Changelog":    "# Changelog\n\nThis project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).\n\n",
+		"pinned Semantic Versioning": "# Changelog\n\nThis project follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).\n\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "CHANGELOG.md")
+			if err := os.WriteFile(path, []byte(introduction+"## [Unreleased]\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := parseChangelog(path); err == nil || !strings.Contains(err.Error(), "without a version") {
+				t.Fatalf("pinned convention page = %v", err)
+			}
+		})
+	}
+}
+
 func TestChangelogTagBindsTheFirstPublishedVersionToHead(t *testing.T) {
 	root := t.TempDir()
 	git(t, root, "init", "-q", "-b", "main")
@@ -316,7 +333,7 @@ func TestChangelogReportsOversizedInput(t *testing.T) {
 }
 
 func validChangelog(sections string) string {
-	return "# Changelog\n\nThis project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).\n\n" + sections
+	return "# Changelog\n\nThis project follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Versioning](https://semver.org/).\n\n" + sections
 }
 
 func git(t *testing.T, root string, args ...string) {
