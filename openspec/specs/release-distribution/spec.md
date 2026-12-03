@@ -11,12 +11,13 @@ ownership, without coupling installation to credentials or client activation.
 
 ### Requirement: Version and changelog identity are consistent
 
-`VERSION` SHALL be the sole strict-SemVer authority. `CHANGELOG.md` SHALL use
-Keep a Changelog 1.1.0 with one leading `Unreleased`, canonical categories and
-descending released versions, each with its local product tag except one newer
-untagged pending release. Tag, `VERSION`, first released section and `HEAD` SHALL
-agree before publication. Change and release review, not syntax or chronology,
-SHALL choose the SemVer increment from public compatibility impact.
+`VERSION` SHALL be the sole strict-SemVer authority. `CHANGELOG.md` SHALL follow
+Keep a Changelog and Semantic Versioning by unversioned link, with one leading
+`Unreleased`, canonical categories and descending released versions, each tagged
+locally except one newer untagged pending release. Tag, `VERSION`, first released
+section and `HEAD` SHALL agree before publication. Change and release review, not
+syntax or chronology, SHALL choose the SemVer increment from public compatibility
+impact.
 
 #### Scenario: Development continues between releases
 
@@ -53,6 +54,12 @@ SHALL choose the SemVer increment from public compatibility impact.
   tag, as `0.2.0-rc.1` to `0.2.0-rc.3` do
 - **AND** a product tag other than the selected one SHALL NOT fail the release
   gate for lacking a section.
+
+#### Scenario: The changelog pins a convention's version
+
+- **WHEN** the introduction of `CHANGELOG.md` links a versioned page of Keep a
+  Changelog or of Semantic Versioning, or lacks the unversioned link of either
+- **THEN** the release gate SHALL fail before construction or publication.
 
 ### Requirement: Platform trust is independent of version identity
 
