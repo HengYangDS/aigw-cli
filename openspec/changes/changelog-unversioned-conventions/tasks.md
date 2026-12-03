@@ -1,17 +1,18 @@
 ## 1. Specification
 
-- [ ] 1.1 Write the `release-distribution` delta that names Keep a Changelog and Semantic Versioning without a
+- [x] 1.1 Write the `release-distribution` delta that names Keep a Changelog and Semantic Versioning without a
       version. Done when `openspec validate changelog-unversioned-conventions --strict` passes and the lane's
       archive rehearsal reports every merged specification within the size limit.
 
 ## 2. The changelog and its gate
 
-- [ ] 2.1 Link both conventions without a version in `CHANGELOG.md`, and make the release gate require those links
+- [x] 2.1 Link both conventions without a version in `CHANGELOG.md`, and make the release gate require those links
       and refuse a pinned version of either. Done when `go run ./tools/release validate-changelog` passes on the lane
       and `TestChangelogRefusesAPinnedConventionVersion` passes.
-- [ ] 2.2 Give every CHANGELOG fixture of `tools/release` and `tools/release/construction` the unversioned links. Done
-      when no tracked file outside `openspec/changes/archive/` links `keepachangelog.com/en/` or `semver.org/spec/`,
-      and the package tests of `tools/release/...` pass.
+- [x] 2.2 Give every CHANGELOG fixture of `tools/release` and `tools/release/construction` the unversioned links. Done
+      when no tracked file outside `openspec/changes/archive/` links `keepachangelog.com/en/` or `semver.org/spec/`
+      except the refusal branch's own comment, its negative fixtures and this Change's documents, and the package
+      tests of `tools/release/...` pass (read 2026-12-03: the four remaining occurrences are those).
 
 ## 3. Review
 

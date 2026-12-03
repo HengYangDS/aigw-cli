@@ -126,9 +126,10 @@ func (p *changelogParser) consume(line string, lineNumber int) error {
 	if lineNumber == 1 {
 		p.hasTitle = line == "# Changelog"
 	}
-	p.hasKeepAChangelog = p.hasKeepAChangelog ||
-		strings.Contains(line, "https://keepachangelog.com/en/1.1.0/")
-	p.hasSemanticVersion = p.hasSemanticVersion || strings.Contains(line, "https://semver.org/")
+	// The owner's shared paradigm of 2026-12-03 names each convention without a version, so the accepted form is
+	// the unversioned link target; a pinned edition such as https://keepachangelog.com/en/1.1.0/ is refused.
+	p.hasKeepAChangelog = p.hasKeepAChangelog || strings.Contains(line, "](https://keepachangelog.com/)")
+	p.hasSemanticVersion = p.hasSemanticVersion || strings.Contains(line, "](https://semver.org/)")
 
 	if strings.HasPrefix(line, "## ") {
 		p.inItem, p.gapAfterItem = false, false
@@ -213,7 +214,7 @@ func (p *changelogParser) result() ([]changelogEntry, error) {
 		return nil, fmt.Errorf("CHANGELOG.md: first line must be # Changelog")
 	}
 	if !p.hasKeepAChangelog || !p.hasSemanticVersion {
-		return nil, fmt.Errorf("CHANGELOG.md: introduction must identify Keep a Changelog 1.1.0 and Semantic Versioning")
+		return nil, fmt.Errorf("CHANGELOG.md: introduction must link Keep a Changelog and Semantic Versioning without a version")
 	}
 	if p.firstHeading != unreleasedHeading {
 		return nil, fmt.Errorf("CHANGELOG.md: the first release section must be %s", unreleasedHeading)

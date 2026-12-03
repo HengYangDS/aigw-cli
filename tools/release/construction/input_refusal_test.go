@@ -163,7 +163,7 @@ func TestNativeAcceptancePublicEntryRejectsVerifierAsArtifactProducer(t *testing
 			t.Fatal(err)
 		}
 	}
-	changelog := "# Changelog\n\nThis project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).\n\n## [Unreleased]\n\n## [1.2.4] - 2026-07-17\n\n### Fixed\n\n- Preserve native inputs.\n"
+	changelog := "# Changelog\n\nThis project follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Versioning](https://semver.org/).\n\n## [Unreleased]\n\n## [1.2.4] - 2026-07-17\n\n### Fixed\n\n- Preserve native inputs.\n"
 	if err := os.WriteFile(filepath.Join(root, "CHANGELOG.md"), []byte(changelog), 0o600); err != nil {
 		t.Fatal(err)
 	}
