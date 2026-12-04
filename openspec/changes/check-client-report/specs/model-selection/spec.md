@@ -48,18 +48,19 @@ copying or owning them.
 - **AND** without `--verbose` neither output SHALL carry them
 - **AND** the Fix SHALL be one sentence and SHALL NOT be `aigw check`.
 
-#### Scenario: AIGW does not accept a completed session
+#### Scenario: AIGW does not accept a client's answer
 
-- **WHEN** the client completes its session but its answer lacks AIGW's marker
-  or challenge, or a Hermes auxiliary probe reports a fallback, an exception, a
-  route other than the one AIGW wrote, or no report
+- **WHEN** the client's answer lacks AIGW's marker or challenge, or a Hermes
+  auxiliary probe reports a fallback, an exception, a route other than the one
+  AIGW wrote, a missing marker, a native warning or no report
 - **THEN** the check SHALL stop at the `client` depth with AIGW's own message,
   which SHALL carry none of the client's sentences
 - **AND** with `--verbose` the text and the JSON output SHALL show the client's
   own lines under the same bounds and redaction as a client's warning, and
   without `--verbose` neither output SHALL carry them
-- **AND** a Hermes auxiliary probe's lines SHALL include the start of the
-  answer and the text of an exception, which only those lines SHALL carry.
+- **AND** the answer, or the auxiliary probe's report line with the start of
+  its answer and of an exception's text, SHALL come first, and only the
+  client's lines SHALL carry that text.
 
 #### Scenario: AIGW does not hold the session's credential
 

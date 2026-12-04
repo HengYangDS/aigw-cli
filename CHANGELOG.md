@@ -13,11 +13,11 @@ signing, and GA status remain separate evidence.
 
 ### Fixed
 
-- `aigw check <client> --depth client --verbose` shows the client's own lines for every completed session that it
-  does not accept: an answer without AIGW's marker from Claude Code, Codex or Hermes, each refusal of a Hermes
+- `aigw check <client> --depth client --verbose` shows the client's own lines, the answer first, for every answer that
+  it does not accept: an answer without AIGW's marker from Claude Code, Codex or Hermes, each refusal of a Hermes
   auxiliary slot, with the start of the slot's answer or of its exception, and Hermes's own warnings, which now get
   the same explanation as Codex's and Claude Code's. These failures kept no lines before, so an intermittent one left
-  nothing to read. The lines stay bounded, redacted and shown only with `--verbose`, also in `--json` as
+  nothing to read. A Codex final response of up to 2 KiB is now read before it is judged. The lines stay bounded, redacted and shown only with `--verbose`, also in `--json` as
   `failure.client_report`. AIGW's messages still carry none of the client's sentences, and every verdict is unchanged.
 
 ## [0.15.1] - 2026-12-04

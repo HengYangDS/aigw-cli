@@ -25,9 +25,10 @@ AIGW's Hermes verification runs this program as "<interpreter> -I -c <program>" 
 AIGW_HERMES_AUXILIARY_PROBE holding the checkout and the task as JSON. The input travels in the environment because
 Hermes's start-up reads the arguments as a Hermes command and may re-execute the process. The program starts as
 Hermes's entry points start, makes one request through Hermes's auxiliary client in the shape of smart approval's,
-and prints one JSON line: the start of the answer and of an exception's text, which AIGW keeps only as the report of
-a failed slot, the route that served the request, whether a fallback answered, Hermes's reason for it, whether the
-answer carries the marker, and the class of an exception. It prints no credential of its own.
+and prints one JSON line in UTF-8: the start of the answer and of an exception's text, which AIGW keeps only as the
+report of a failed slot and redacts before it cuts them, the route that served the request, whether a fallback
+answered, Hermes's reason for it, whether the answer carries the marker, and the class of an exception. It prints no
+credential of its own.
 """
 
 import json
@@ -72,18 +73,19 @@ try:
         ],
     )
     content = response.choices[0].message.content or ""
-    report["answer"] = str(content)[:200]
+    report["answer"] = str(content)[:2000]
     report["answered"] = MARKER in content
 except Exception as exc:  # noqa: BLE001  AIGW judges the class; the text is only its report
     report["error"] = type(exc).__name__
-    report["detail"] = str(exc)[:200]
+    report["detail"] = str(exc)[:2000]
 report.update(
     provider=str(route.get("provider") or ""),
     model=str(route.get("model") or ""),
     fell_back=bool(route.get("fallback_label")),
     reason=str(route.get("failure") or "").split(":", 1)[0].strip(),
 )
-print(json.dumps(report))
+sys.stdout.buffer.write((json.dumps(report, ensure_ascii=False) + "\n").encode("utf-8"))
+sys.stdout.flush()
 `
 
 // auxiliaryProbeVariable carries a probe's checkout and task across Hermes's

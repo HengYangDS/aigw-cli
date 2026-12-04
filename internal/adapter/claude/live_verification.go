@@ -116,7 +116,7 @@ func readClaudeResult(output []byte) (claudeResult, error) {
 		}
 	}
 	if !completed {
-		return result, clientverification.Reported("Claude model response did not return the expected AIGW_OK verification marker", output)
+		return result, clientverification.Reported("Claude model response did not return the expected AIGW_OK verification marker", nil, output)
 	}
 	if fallback {
 		return result, errors.New("Claude selected model was not qualified: native client reported model refusal fallback")

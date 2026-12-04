@@ -375,7 +375,8 @@ func TestVerifyCodexRequiresSuccessfulFinalMessage(t *testing.T) {
 	}{
 		"wrong":     {marker: "wrong", want: "private verification challenge", report: true},
 		"missing":   {missing: true, want: "read Codex final response"},
-		"oversized": {marker: strings.Repeat("x", 1024), want: "exceeds"},
+		"long":      {marker: strings.Repeat("x", 1024), want: "private verification challenge", report: true},
+		"oversized": {marker: strings.Repeat("x", 4096), want: "exceeds"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			runner := &recordingCaptureRunner{version: "codex-cli 9.9.9", marker: test.marker, removeFinalMessage: test.missing}
@@ -388,7 +389,7 @@ func TestVerifyCodexRequiresSuccessfulFinalMessage(t *testing.T) {
 				error
 				ClientReport(credential string) []string
 			}](err)
-			if test.report != reported || reported && !slices.Equal(reporter.ClientReport("session-credential"), []string{test.marker}) {
+			if test.report != reported || reported && !strings.HasPrefix(test.marker, strings.TrimSuffix(reporter.ClientReport("session-credential")[0], "…")) {
 				t.Fatalf("report of %v = %t, want %t", err, reported, test.report)
 			}
 			if outputPath := finalMessagePath(runner.plans[len(runner.plans)-1].Args); outputPath == "" {

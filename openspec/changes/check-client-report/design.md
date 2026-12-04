@@ -11,30 +11,42 @@ client's lines on request, and only with the session's credential) was taken on 
 
 ## Goals / Non-Goals
 
-**Goals:** every completed session that AIGW does not accept keeps what the client printed, through the existing
-channel; one constructor for it.
+**Goals:** every answer that AIGW does not accept, and every judgement of a Hermes auxiliary slot, keeps the client's
+text through the existing channel, the answer first; one constructor for it.
 
-**Non-Goals:** request failures, where the process failed; reports without `--verbose`; any change to a verdict, a
-bound or the redaction; the cause of the Hermes misses.
+**Non-Goals:** request failures, where the process failed or reported a failed turn; judgements of protocol evidence
+(D2); reports without `--verbose`; any change to a verdict or the redaction; the cause of the Hermes misses.
 
 ## Decisions
 
 ### D1. One constructor beside `Diagnostic`
 
-`Reported(message string, output ...[]byte) error` returns a `reportedError` with AIGW's message, no remedy, and the
-outputs joined by newlines. `Diagnostic` keeps its explanations and builds on the same type. A caller passes only the
-client's own text: its streams, the reply that it returned (Claude Code's result), or one of its lines placed first
-(a Hermes probe's report line, which `ClientReport` then does not repeat). Nothing of AIGW's own enters a report.
+`Reported(message string, lead []byte, rest ...[]byte) error` returns a `reportedError` with AIGW's message, no
+remedy, a lead and the rest. `ClientReport` shows the lead's lines first, whatever the rest holds, then fills the four
+lines with the rest's marked lines, or its first lines when none is marked, each distinct line once. The lead is the
+client's answer (Claude Code's result, Codex's final response, Hermes's chat) or a Hermes probe's report line; the
+rest is its streams. Without a lead a marked line of standard error would push the answer out of the report. Each
+part is stripped of terminal sequences on its own, so that a sequence cut at the end of one cannot take the first
+character of the next, such as a credential's. `Diagnostic` keeps its explanations and builds on the same type.
+Nothing of AIGW's own enters a report.
 
 ### D2. Which failures report
 
-A failure reports when the client process completed and AIGW judged what it printed: the main answer without
-`AIGW_OK` (Claude Code at both of its checks, Hermes), Codex's final response without the private challenge, and each
-judgement of a Hermes auxiliary probe after the process ended (no report line, a fallback, an exception before or
-after a route, a route other than AIGW's, a missing `AIGW_AUX_OK`, a native warning). Hermes's warnings on standard
-error at the version probe and the chat go through `Diagnostic("Hermes", ...)`, which the other clients already use;
-a warning while an auxiliary probe serves its slot keeps the slot in its message and reports through `Reported`. The
-chat runs first, so a warning that `Diagnostic` would explain has already failed the session there. A process that failed, timed out or was interrupted keeps its present message: its output, when
+A failure reports when AIGW judged the client's answer: the main answer without `AIGW_OK` (Claude Code at both of its
+checks, Hermes), Codex's final response without the private challenge, and each judgement of a Hermes auxiliary probe
+after the process ended (no report line, a fallback, an exception before or after a route, a route other than AIGW's,
+a missing `AIGW_AUX_OK`, a native warning), since the probe's report line is the only evidence of each. Hermes's
+warnings on standard error at the version probe and the chat go through `Diagnostic("Hermes", ...)`, which the other
+clients already use. A warning while an auxiliary probe serves its slot keeps the slot in its message and reports
+through `Reported`, with the probe's line first; `Diagnostic`'s explanations of a deprecated key or of missing model
+metadata are not applied there, so such a warning on an auxiliary model is reported but not explained.
+
+Not reported, because AIGW judged the client's protocol evidence rather than an answer, and the stream's own lines
+(session start, tool calls, resumed turns) would fill the four lines without the cause: Claude Code's refusal
+fallback, its result that does not parse and its alias that requested another model; Codex's judgements of its event stream
+(a tool instead of recall, evidence outside its session, a changed session, a reply before the tool read, incomplete
+evidence). AIGW's message names what it judged in each. Codex's failed turn inside a stream that exited cleanly is a
+request failure and keeps its summary. A process that failed, timed out or was interrupted keeps its present message: its output, when
 there is any, is the request failure's, which the external credential runner may already have replaced
 (`SuppressExternalCredentialDiagnostics`).
 
@@ -43,9 +55,12 @@ output, and their Fix is the retry command; changing that is a separate decision
 
 ### D3. The auxiliary probe prints its answer and its exception, for the report
 
-The probe's JSON line gains `answer`, the first 200 characters of the reply, and `detail`, the first 200 characters of
-the exception's text, as its first keys: `ClientReport` cuts a line at 300 characters, and at most one of the two is
-filled, so either stays inside the bound. AIGW never puts either into its message: the reason and the class name enter it only through the
+The probe's JSON line gains `answer`, the first 2,000 characters of the reply, and `detail`, the first 2,000
+characters of the exception's text, as its first keys, written in UTF-8 without escapes, so that a reply in Chinese
+is read as itself and takes one character per character. The probe does not cut them to the report's bound: AIGW
+redacts the whole line before `ClientReport` cuts it at 300 characters, so a Token that an exception quotes is
+redacted whole wherever it stands, and a cut at 2,000 lies outside what a reader sees. At most one of the two is
+filled, so either begins inside the bound. AIGW never puts either into its message: the reason and the class name enter it only through the
 short word patterns, as before (D4 of `hermes-aux-verification`). The failure's report is the probe's standard output
 and standard error, so the line, with the answer and the exception, reaches a reader only through `ClientReport`. This
 replaces that design's "it prints no answer, error text or credential": the probe still prints no credential, and the
@@ -56,11 +71,25 @@ redaction covers a Token that an exception quotes.
 A message that ends in "diagnostics suppressed" and now carries a report loses that phrase, which would no longer be
 true. Messages of the failures in the Non-Goals keep it.
 
+### D5. Codex's final response is read up to 2 KiB
+
+The check read the final response up to the challenge's length and two bytes, and refused a longer one with "response
+exceeds", without a report; a wrong answer is usually a sentence. The bound is now 2,048 bytes: a wrong answer of a
+few sentences keeps its report, and a longer one is still refused as before.
+
+### D6. Hermes's external helper, and a failure without a report
+
+Codex's and Claude Code's checks wrap their runner with `SuppressExternalCredentialDiagnostics` when an external
+helper supplies the Token, whose output can stand in the client's; Hermes's now does too, so a Hermes warning under
+such a helper carries the runner's fixed line, never the helper's. The check holds no credential for such a client,
+so no report was shown before either. A failure that keeps no report, because AIGW holds no credential or the client
+printed nothing, sends the reader to run the client itself "to read what it reports", no longer "its warning", which
+a missing marker does not have.
+
 ## Risks / Trade-offs
 
-- **A report shows the client's marked lines first.** When standard error carries a warning, `ClientReport` shows only
-  the marked lines, so the answer may not appear; for the main answer the warning check comes first and has already
-  failed the session.
+- **The rest of a report shows marked lines first.** After the lead, a stream with a marked line shows only its marked
+  lines, so unmarked start-up lines of Hermes do not appear beside a warning.
 - **An answer can quote what the operator sent.** The probes send fixed prompts, and the report is redacted and shown
   only on request.
 - **A report needs the session's credential.** A client whose Token an external helper supplies still shows none.
