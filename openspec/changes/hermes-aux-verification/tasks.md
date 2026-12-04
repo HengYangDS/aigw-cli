@@ -29,8 +29,10 @@
 
 - [x] 4.1 Run the lane's commit gates and `mise run check` on the lane head. Done when both pass. Passed at
       05adbc336: gates ok, check=0 with 95.73% statement coverage (2026-12-04 09:27:15).
-- [ ] 4.2 A fresh review of the whole change by a reviewer who has not seen it. Done when its findings are answered in
-      code or in this Change.
-- [ ] 4.3 Check the operator's Hermes at the `client` depth with the lane's build. Done when it reports the client
+- [x] 4.2 A fresh review of the whole change by a reviewer who has not seen it. Done when its findings are answered in
+      code or in this Change. Reviewed 657723ad8; findings 1–2 closed by b2eec6e2c and 05adbc336, findings 3–6
+      answered by d20b6eced and design D4.
+- [x] 4.3 Check the operator's Hermes at the `client` depth with the lane's build. Done when it reports the client
       depth with a scope that names the slots that AIGW writes there, or its failure names a slot and the cause is
-      recorded in this Change.
+      recorded in this Change. Passed 2026-12-04 with the signed lane build: exit 0 in 61 s, scope names
+      auxiliary.approval and auxiliary.compression; auxiliary.title_generation stays the operator's own value.
