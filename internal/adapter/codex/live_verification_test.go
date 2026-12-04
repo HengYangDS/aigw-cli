@@ -370,17 +370,27 @@ func TestVerifyCodexRequiresSuccessfulFinalMessage(t *testing.T) {
 	target := filepath.Join(t.TempDir(), "codex", "config.toml")
 	cfg, runtime := configuredCodexVerification(t, target)
 	for name, test := range map[string]struct {
-		marker, want string
-		missing      bool
+		marker, want    string
+		missing, report bool
 	}{
-		"wrong":     {marker: "wrong", want: "private verification challenge"},
+		"wrong":     {marker: "wrong", want: "private verification challenge", report: true},
 		"missing":   {missing: true, want: "read Codex final response"},
-		"oversized": {marker: strings.Repeat("x", 1024), want: "exceeds"},
+		"long":      {marker: strings.Repeat("x", 1024), want: "private verification challenge", report: true},
+		"oversized": {marker: strings.Repeat("x", 4096), want: "exceeds"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			runner := &recordingCaptureRunner{version: "codex-cli 9.9.9", marker: test.marker, removeFinalMessage: test.missing}
-			if _, err := VerifyInvocation(t.Context(), runner, cfg, cfg.Clients[ID].Program, runtime, ""); err == nil || !strings.Contains(err.Error(), test.want) {
+			_, err := VerifyInvocation(t.Context(), runner, cfg, cfg.Clients[ID].Program, runtime, "")
+			if err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Fatalf("final message error = %v, want %q", err, test.want)
+			}
+			// A wrong final response is Codex's own answer, kept as the report.
+			reporter, reported := errors.AsType[interface {
+				error
+				ClientReport(credential string) []string
+			}](err)
+			if test.report != reported || reported && !strings.HasPrefix(test.marker, strings.TrimSuffix(reporter.ClientReport("session-credential")[0], "…")) {
+				t.Fatalf("report of %v = %t, want %t", err, reported, test.report)
 			}
 			if outputPath := finalMessagePath(runner.plans[len(runner.plans)-1].Args); outputPath == "" {
 				t.Fatal("request plan has no output path")

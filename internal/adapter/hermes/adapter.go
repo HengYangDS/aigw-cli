@@ -497,5 +497,10 @@ func (clientAdapter hermesAdapter) Verify(ctx context.Context, deps adapter.Depe
 	if err != nil {
 		return adapter.Verification{}, err
 	}
+	// With an external credential helper, whose output can stand in Hermes's,
+	// the runner drops the diagnostics, as it does for Codex and Claude Code.
+	if configured.CredentialCommand != "" {
+		deps.Runner = adapter.SuppressExternalCredentialDiagnostics(deps.Runner)
+	}
 	return verifyIsolated(ctx, deps, configured.Targets[0], program.Path, data, probes)
 }

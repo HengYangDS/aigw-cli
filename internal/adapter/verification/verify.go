@@ -67,10 +67,12 @@ var deprecatedKey = regexp.MustCompile("`(\\[[a-z][a-z0-9_-]{0,31}(?:\\.[a-z][a-
 type reportedError struct {
 	message string
 	remedy  string
-	// output is the client's output without terminal sequences. It is not
-	// redacted: only ClientReport reads it, and redacts what it returns. It
-	// stands behind a pointer, so that no verb prints it, also not %#v of an
-	// error that wraps this one or of a value that holds it.
+	// lead and output are the client's text without terminal sequences: lead
+	// is shown first, whatever output holds. Neither is redacted: only
+	// ClientReport reads them, and redacts what it returns. They stand behind
+	// pointers, so that no verb prints them, also not %#v of an error that
+	// wraps this one or of a value that holds it.
+	lead   *string
 	output *string
 }
 
@@ -80,40 +82,67 @@ func (failure reportedError) Error() string { return failure.message }
 // sentences, or nothing.
 func (failure reportedError) Remedy() string { return failure.remedy }
 
-// ClientReport returns the client's own lines for a reader: the lines that
-// carry a warning marker, or the first lines when none does, each on one line
-// of at most reportLineRunes characters, without credential and with the home
-// directory written as ~. credential is the session's credential, which the
-// client can print in a form that no redaction rule describes; without it
-// there is no report.
+// ClientReport returns the client's own lines for a reader: the lead's lines,
+// then the output's lines that carry a warning marker, or its first lines when
+// none does, each distinct line once, on one line of at most reportLineRunes
+// characters, without credential and with the home directory written as ~.
+// credential is the session's credential, which the client can print in a
+// form that no redaction rule describes; without it there is no report.
 func (failure reportedError) ClientReport(credential string) []string {
 	if failure.output == nil || strings.TrimSpace(credential) == "" {
 		return nil
 	}
 	home, _ := os.UserHomeDir()
-	var marked, plain []string
-	for line := range strings.FieldsFuncSeq(*failure.output, func(r rune) bool { return r == '\n' || r == '\r' }) {
-		line = withoutControl(line)
-		// The line is classified before its redaction, which can take its marker.
-		lines := &plain
-		if process.DiagnosticFailure([]byte(line)) {
-			lines = &marked
-		}
-		// One redaction, of one line: a second one would miss a credential
-		// that the first had cut, and a rule would otherwise reach the next line.
-		line = strings.Join(strings.Fields(domain.Redact(line, credential)), " ")
-		line = shortenHome(line, home)
-		if utf8.RuneCountInString(line) > reportLineRunes {
-			line = string([]rune(line)[:reportLineRunes-1]) + "…"
-		}
-		if line != "" && !slices.Contains(*lines, line) {
-			*lines = append(*lines, line)
+	var lead, marked, plain []string
+	collect := func(text string, classified bool) {
+		for line := range strings.FieldsFuncSeq(text, func(r rune) bool { return r == '\n' || r == '\r' }) {
+			line = withoutControl(line)
+			// The line is classified before its redaction, which can take its marker.
+			lines := &lead
+			if classified {
+				lines = &plain
+				if process.DiagnosticFailure([]byte(line)) {
+					lines = &marked
+				}
+			}
+			// One redaction, of one whole line, before it is cut: a second one
+			// would miss a credential that the first had cut, a cut one would
+			// escape the rule for the whole, and a rule would otherwise reach
+			// the next line.
+			line = strings.Join(strings.Fields(domain.Redact(line, credential)), " ")
+			line = shortenHome(line, home)
+			if utf8.RuneCountInString(line) > reportLineRunes {
+				line = string([]rune(line)[:reportLineRunes-1]) + "…"
+			}
+			if line != "" && !slices.Contains(lead, line) && !slices.Contains(*lines, line) {
+				*lines = append(*lines, line)
+			}
 		}
 	}
+	if failure.lead != nil {
+		collect(*failure.lead, false)
+	}
+	collect(*failure.output, true)
 	if len(marked) == 0 {
 		marked = plain
 	}
-	return marked[:min(len(marked), reportLines)]
+	report := append(lead, marked...)
+	return report[:min(len(report), reportLines)]
+}
+
+// Reported is an answer of the client that AIGW does not accept: message is
+// AIGW's own, and the client's own text is its report, which only
+// ClientReport reads: lead, such as the answer, first, then its streams in
+// rest. Each is stripped of terminal sequences on its own, so that a sequence
+// cut at the end of one cannot take the start of the next.
+func Reported(message string, lead []byte, rest ...[]byte) error {
+	first := ansi.Strip(string(lead))
+	streams := make([]string, 0, len(rest))
+	for _, stream := range rest {
+		streams = append(streams, ansi.Strip(string(stream)))
+	}
+	output := strings.Join(streams, "\n")
+	return reportedError{message: message, lead: &first, output: &output}
 }
 
 // Diagnostic explains a native client's warning or error output, which leaves

@@ -239,10 +239,16 @@ func TestExternalCredentialFailuresKeepUnknownSecretsOutOfDiagnostics(t *testing
 }
 
 // warningClient answers and prints a warning of its own on standard error.
-type warningClient struct{}
+// warningClient warns on every client command after the version, with a
+// secret canary in the warning. It answers the launcher query of an installed
+// Hermes whose checkout is hermes.
+type warningClient struct{ hermes string }
 
-func (warningClient) RunCaptureStreams(_ context.Context, plan process.Plan) ([]byte, []byte, error) {
-	if reflect.DeepEqual(plan.Args, []string{"--version"}) {
+func (runner warningClient) RunCaptureStreams(_ context.Context, plan process.Plan) ([]byte, []byte, error) {
+	if hermestest.IsRuntimeQuery(plan.Args) {
+		return hermestest.RuntimeCommand(runner.hermes), nil, nil
+	}
+	if reflect.DeepEqual(hermestest.Arguments(plan.Args), []string{"--version"}) {
 		return []byte("codex-cli 0.1.0"), nil, nil
 	}
 	return []byte("{}"), []byte("warning: helper printed public-secret-canary"), nil
@@ -258,15 +264,15 @@ func (runner warningClient) RunCapture(ctx context.Context, plan process.Plan) (
 // credential. With an external helper AIGW holds none, so its check asks
 // without one; and what such a client printed never reaches the error, since
 // the helper's output can stand in it. With AIGW's own reader the warning is
-// the report, which Codex shows here: this fixture has no secret store, from
-// which Claude Code's check reads the Token first.
+// the report, which Codex and Hermes show here: this fixture has no secret
+// store, from which Claude Code's check reads the Token first.
 func TestClientWarningsReportOnlyToAReaderWithTheCredential(t *testing.T) {
 	type reporter interface {
 		error
 		ClientReport(credential string) []string
 	}
 	registry := clients.Registry()
-	for _, id := range []string{claude.ID, codex.ID} {
+	for _, id := range []string{claude.ID, codex.ID, hermes.ID} {
 		for name, external := range map[string]bool{"external helper": true, "AIGW's reader": false} {
 			if id == claude.ID && !external {
 				continue
@@ -285,7 +291,11 @@ func TestClientWarningsReportOnlyToAReaderWithTheCredential(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				deps.Runner = warningClient{}
+				runner := warningClient{}
+				if id == hermes.ID {
+					runner.hermes = hermestest.Installed(t, t.TempDir(), "")
+				}
+				deps.Runner = runner
 				_, err = registry.Verify(context.Background(), deps, cfg, id, clientRuntime, "")
 				if err == nil || strings.Contains(err.Error(), "public-secret-canary") || !strings.Contains(err.Error(), "native-client warning or error") {
 					t.Fatalf("verification = %v", err)
