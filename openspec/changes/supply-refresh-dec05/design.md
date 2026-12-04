@@ -79,8 +79,10 @@ Sources, read on 2026-12-05 between 00:35 and 01:10 CST at dev `eb58cf319`:
   Flow and JavaScript formatting; OpenSpec 2.3.0 adds lifecycle actions, which this repository's configuration does
   not declare; sshsig v0.3.0 to v0.5.0 require Go 1.26, refuse trailing data, malformed preambles and NUL bytes in a
   namespace, refuse key types that ssh-keygen refuses, and add allowed-signer, revocation and hybrid ML-DSA support.
-- **Chosen because:** each is admitted. The new ShellCheck checks and typos words, and sshsig's stricter parsing, are
-  covered by the repository's gates and by the artifact package's tests of AIGW's own signatures.
+- **Chosen because:** each is admitted. The new ShellCheck checks and typos words are covered by the repository's
+  gates. sshsig v0.5.0 also refuses SHA-1 `ssh-rsa` signatures, DSA keys, RSA keys outside 1024 to 16384 bits and
+  invalid certificates; every signer in AIGW's two release allowed-signers variables is an `ssh-ed25519` key (read on
+  GitHub on 2026-12-05), which none of these touch, and the artifact package's tests pass with it.
 - **Applies to:** `.config/mise/config.toml` and its lock, `package.json` and its lock, `go.mod` and `go.sum`.
 
 ### The npm overrides follow the override rule
@@ -89,12 +91,15 @@ Sources, read on 2026-12-05 between 00:35 and 01:10 CST at dev `eb58cf319`:
   cross-spawn 7.1.2 itself, so its scenario `The dependency adopts a fixed release` removes the cross-spawn override.
   OpenSpec 2.3.0 pins `skills` 1.9.0, which requires tar `^7.5.22`, inside the range that GHSA-25mm-r35j-6hgm calls
   vulnerable (`>= 7.5.22, < 8.0.0`), so the tar override stays.
-- **Considered:** take tar 8.1.2, the highest fixed stable release, at once; take the highest fixed release that the
-  release age admits; keep 8.0.4.
-- **Chosen because:** the scenario `A direct dependency pins a vulnerable release exactly` skips the release age to
-  close an advisory. With 8.0.4 in place the advisory is closed, no advisory affects 8.0.4, and a later fixed release
-  is an ordinary update, so it waits the release age like any other: 8.1.1 at the sweep, and 8.1.2 if the final sweep
-  admits it. cross-spawn 8.0.0 is not taken: the override that would pin it leaves, and OpenSpec's own pin decides.
+- **Considered:** take tar 8.1.2, the highest fixed stable release, at once, past the release age; take it at the
+  final sweep, after it passes the release age on 2026-12-05 at 04:35 CST; keep 8.0.4.
+- **Chosen because:** the requirement keeps the override at the highest fixed stable release, and the maintenance
+  guide lets only a security fix skip the release age (`docs/governance/dependency-maintenance.md`). 8.0.4 already
+  fixes GHSA-25mm-r35j-6hgm and no advisory affects 8.0.4 or 8.1.1, so 8.1.2 is no security fix; npm's release age
+  also refused it at 01:48. The lock carries 8.1.1 until the final sweep, where 8.1.2 is both the highest fixed
+  release and admitted. cross-spawn 8.0.0 is not taken: the override that would pin it leaves, and OpenSpec's own pin
+  decides. The lock refresh also moves brace-expansion 5.1.0 to 5.1.2 (published 2026-11-30 06:14Z), inside
+  OpenSpec's `^5.0.12`.
 - **Applies to:** `overrides` in `package.json`.
 
 ### The Renovate image is held
@@ -109,8 +114,8 @@ Sources, read on 2026-12-05 between 00:35 and 01:10 CST at dev `eb58cf319`:
 ### The final sweep before the proof takes what has passed the release age by then
 
 - **Rests on:** gh 2.106.1, GoReleaser 2.20.4, uv 0.13.13, Codex 0.174.0, Claude Code 2.1.336, tar 8.1.2 and sshsig
-  v0.5.1 pass 24 hours between 02:09 and 23:28 CST on 2026-12-05; Mise 2026.12.3 moves with the runner-owned
-  executable, which the host installs before the proposal's GitLab pipeline.
+  v0.5.1 pass 24 hours between 02:09 and 23:28 CST on 2026-12-05; Mise 2026.12.3 is held, because the host's
+  runner-owned executable is installed for 2026.12.2.
 - **Chosen because:** the owner asked for the latest stable release, and the proof binds the head it proves; a release
   that becomes admissible after the proof waits for the next refresh. Mise stays at 2026.12.2 in this Change, since the
   host's installation is requested for that release.
@@ -131,6 +136,6 @@ Sources, read on 2026-12-05 between 00:35 and 01:10 CST at dev `eb58cf319`:
    verified executable as `/opt/mise-aigw-cli/2026.12.2/bin/mise` on the GitLab macOS ARM64 host, beside 2026.11.14,
    root-owned and not writable by the runner accounts, and reads back its digest and version under `ci-aigw-review`
    and `ci-aigw-protected`. This session asked for it on 2026-12-05 at 00:44; that session reported it done at
-   01:1x, with the digest and version read back as root and under both runner accounts and 2026.11.14 left in place.
+   about 01:16, with the digest and version read back as root and under both runner accounts and 2026.11.14 left in place.
 2. After the landed commit is on `dev` and `main` of both Forges and no open proposal lacks it, the same owner removes
    `/opt/mise-aigw-cli/2026.11.14`. Until then a ref of the earlier declaration, such as an earlier tag, still runs.
