@@ -59,8 +59,9 @@ The final sweep, read on 2026-12-05 between 04:37 and 04:41 CST at the lane head
 - **Chosen because:** 2026.12.2 is the newest release admitted. `min_version` stays 2026.10.25: it is the oldest Mise
   that may read the configuration, and no repository test asserts a diagnostic that 2026.11.15 to 2026.12.2
   introduced.
-- **Applies to:** `miseImage`, `miseMacosArm64ExecutableSHA256` and the projections that derive the release from
-  them.
+- **Applies to:** `miseImage`, `miseMacosArm64ExecutableSHA256`, the projections that derive the release from them, and
+  the digest of the macOS preflight text in `.config/ci/retained-steps.toml`, whose only change is the release and its
+  executable digest.
 
 ### mise-action v5.5.0 is taken by its release commit
 
