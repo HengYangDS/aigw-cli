@@ -90,6 +90,9 @@ func VerificationPlan(executable, configPath, outputPath string, runtime domain.
 		// A new home starts Codex's memory work on another model; the session
 		// sends requests for the checked model only.
 		"-c", "features.memories=false",
+		// An approval policy that asks a person makes codex exec warn that it
+		// rejects every approval request; the check's read-only turn needs none.
+		"-c", "approval_policy=" + strconv.Quote("never"),
 	}
 	if sessionID != "" {
 		args = append(args, "resume")
