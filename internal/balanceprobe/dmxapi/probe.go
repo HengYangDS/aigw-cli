@@ -4,10 +4,7 @@ package dmxapi
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -19,8 +16,14 @@ import (
 // Kind is the stable manifest identifier for the bundled DMXAPI diagnostic.
 const Kind = "dmxapi"
 
+// Reads is what the probe reads beside its balance token: the user ID that
+// DMXAPI's account API takes, and the provider's Token, which the probe finds
+// among the account's Tokens.
+var Reads = diagnostic.Reads{UserID: true, Token: true}
+
 const (
-	responseLimit  = 2 << 20
+	// quotaPerDollar is the number of DMXAPI quota units in one dollar.
+	quotaPerDollar = 500000
 	tokenPageSize  = 100
 	tokenPageLimit = 100
 )
@@ -31,19 +34,15 @@ func Probe(ctx context.Context, sender diagnostic.Sender, providerAccount domain
 		return diagnostic.Report{}, fmt.Errorf("DMXAPI diagnostic provider is not configured")
 	}
 	base := strings.TrimRight(providerAccount.BalanceProbe.BaseURL, "/")
-	var user struct {
-		Success bool `json:"success"`
-		Data    struct {
-			Quota int64 `json:"quota"`
-		} `json:"data"`
-		Message string `json:"message"`
-	}
-	if err := getJSON(ctx, sender, base+"/api/user/self", auth, &user); err != nil {
+	req, err := newRequest(ctx, base+"/api/user/self", auth)
+	if err != nil {
 		return diagnostic.Report{}, err
 	}
-	if !user.Success {
-		return diagnostic.Report{}, &diagnostic.RefusedError{Text: "DMXAPI balance query failed: " + domain.Redact(user.Message, auth.SystemToken, auth.UserID)}
+	quota, err := diagnostic.AccountQuota(sender, req, "DMXAPI", []string{auth.SystemToken, auth.UserID})
+	if err != nil {
+		return diagnostic.Report{}, err
 	}
+	balance := float64(quota) / quotaPerDollar
 	items, err := fetchTokens(ctx, sender, base, auth)
 	if err != nil {
 		return diagnostic.Report{}, err
@@ -58,16 +57,18 @@ func Probe(ctx context.Context, sender diagnostic.Sender, providerAccount domain
 			status = "enabled"
 		}
 		return diagnostic.Report{
-			AccountBalance: float64(user.Data.Quota) / 500000,
-			TokenName:      token.Name, TokenStatus: status,
-			TokenUsed:           float64(token.UsedQuota) / 500000,
-			TokenRemaining:      float64(token.RemainQuota) / 500000,
-			TokenUnlimitedQuota: token.UnlimitedQuota,
-			TokenRemainingCount: token.RemainCount,
-			TokenUnlimitedCount: token.UnlimitedCount,
+			AccountBalance: balance,
+			Token: &diagnostic.TokenReport{
+				Name: token.Name, Status: status,
+				Used:           float64(token.UsedQuota) / quotaPerDollar,
+				Remaining:      float64(token.RemainQuota) / quotaPerDollar,
+				UnlimitedQuota: token.UnlimitedQuota,
+				RemainingCount: token.RemainCount,
+				UnlimitedCount: token.UnlimitedCount,
+			},
 		}, nil
 	}
-	return diagnostic.Report{AccountBalance: float64(user.Data.Quota) / 500000}, fmt.Errorf("%w at DMXAPI", diagnostic.ErrTokenNotListed)
+	return diagnostic.Report{AccountBalance: balance}, fmt.Errorf("%w at DMXAPI", diagnostic.ErrTokenNotListed)
 }
 
 type token struct {
@@ -107,33 +108,26 @@ func fetchTokens(ctx context.Context, sender diagnostic.Sender, base string, aut
 	return nil, fmt.Errorf("DMXAPI token search is incomplete after %d pages; %w", tokenPageLimit, diagnostic.ErrSearchIncomplete)
 }
 
-func getJSON(ctx context.Context, sender diagnostic.Sender, endpoint string, auth diagnostic.Credential, target any) (resultErr error) {
+// newRequest is a DMXAPI platform API request, which takes the balance token
+// as a bearer token and the user ID in two headers.
+func newRequest(ctx context.Context, endpoint string, auth diagnostic.Credential) (*http.Request, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Authorization", "Bearer "+auth.SystemToken)
 	req.Header.Set("Rix-Api-User", auth.UserID)
 	req.Header.Set("Dmx-Api-User", auth.UserID)
-	resp, err := sender.Send(req)
-	if err != nil {
-		return &diagnostic.UnreachableError{Err: err}
-	}
-	defer func() { resultErr = errors.Join(resultErr, resp.Body.Close()) }()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		body, readErr := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		status := &diagnostic.StatusError{Status: resp.StatusCode}
-		return errors.Join(fmt.Errorf("DMXAPI platform API returned %w: %s", status, domain.Redact(strings.TrimSpace(string(body)), auth.SystemToken, auth.UserID)), readErr)
-	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, responseLimit+1))
+	return req, nil
+}
+
+func getJSON(ctx context.Context, sender diagnostic.Sender, endpoint string, auth diagnostic.Credential, target any) error {
+	req, err := newRequest(ctx, endpoint, auth)
 	if err != nil {
 		return err
 	}
-	if len(body) > responseLimit {
-		return fmt.Errorf("DMXAPI response exceeds %d bytes", responseLimit)
-	}
-	return json.Unmarshal(body, target)
+	return diagnostic.GetJSON(sender, req, "DMXAPI", []string{auth.SystemToken, auth.UserID}, target)
 }
 
 func maskedToken(value string) string {

@@ -145,10 +145,10 @@ func TestEditRefusals(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"edit", "team"}, "provider edit needs --label, --endpoint, --balance-token-stdin with --balance-user-id, or --no-balance-token"},
+		{[]string{"edit", "team"}, "provider edit needs --label, --endpoint, --balance-token-stdin, or --no-balance-token"},
 		{[]string{"edit", "team", "--label", ""}, "--label requires a non-empty value"},
-		{[]string{"edit", "team", "--balance-token-stdin"}, "--balance-token-stdin and --balance-user-id go together"},
-		{[]string{"edit", "team", "--balance-user-id", "7"}, "--balance-token-stdin and --balance-user-id go together"},
+		{[]string{"edit", "team", "--balance-token-stdin"}, "the dmxapi balance probe of provider team reads a user ID with the balance token"},
+		{[]string{"edit", "team", "--balance-user-id", "7"}, "--balance-user-id needs --balance-token-stdin"},
 		{[]string{"edit", "team", "--balance-token-stdin", "--balance-user-id", " "}, "--balance-user-id requires a non-empty value"},
 		{[]string{"edit", "team", "--balance-token-stdin", "--balance-user-id", "7", "--no-balance-token"}, "--no-balance-token removes the balance credentials"},
 		{[]string{"edit", "team", "--endpoint", "responses="}, "--endpoint responses: URL must use http or https"},

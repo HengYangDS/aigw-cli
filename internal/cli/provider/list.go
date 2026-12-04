@@ -90,7 +90,9 @@ func newShowCommand(runtime invocation.Context) *cobra.Command {
 				document.CredentialBackend.Availability = "unavailable"
 			}
 			if provider.BalanceProbe != nil {
-				document.BalanceCredential = credentialState(runtime.Providers.Exists, provider.ID)
+				document.BalanceCredential = credentialState(func(id string) (bool, error) {
+					return invocation.BalanceExists(runtime.Secrets, runtime.Providers, id, provider.BalanceProbe.Kind)
+				}, provider.ID)
 			}
 			if jsonMode {
 				return terminal.WriteDocument(runtime.Out, showSchemaVersion, true, document)
@@ -117,7 +119,7 @@ func renderShow(runtime invocation.Context, document showDocument) error {
 	fields = append(fields, credentialField("Token", document.Token, tokenVariables(runtime.Secrets, document.ID)))
 	if document.BalanceProbe != "" {
 		fields = append(fields, terminal.Field{Label: "Balance probe", Value: document.BalanceProbe},
-			credentialField("Balance token", document.BalanceCredential, balanceVariables(runtime.Secrets, document.ID)))
+			credentialField("Balance token", document.BalanceCredential, invocation.BalanceVariables(runtime.Secrets, document.ID, document.BalanceProbe)))
 	}
 	fields = append(fields, backendField(document.CredentialBackend))
 	r.Rows(fields...)
@@ -182,16 +184,6 @@ func tokenVariables(store secret.Store, id string) []string {
 		return nil
 	}
 	return []string{secret.EnvironmentKey(id)}
-}
-
-// balanceVariables names the variables that supply the provider's balance
-// credentials when the read-only environment backend is selected, and nothing
-// otherwise.
-func balanceVariables(store secret.Store, id string) []string {
-	if !secret.IsReadOnly(store) {
-		return nil
-	}
-	return []string{secret.BalanceTokenEnvironmentKey(id), secret.BalanceUserIDEnvironmentKey(id)}
 }
 
 // providerFields are the rows that identify a provider in a command's result.

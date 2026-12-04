@@ -40,7 +40,7 @@ func TestProbeReturnsAccountAndCurrentTokenDetails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if requests != 2 || report.AccountBalance != 12.5 || report.TokenName != "Codex" || report.TokenRemaining != 5 || report.TokenUsed != 2 || report.TokenStatus != "enabled" || !report.TokenUnlimitedCount {
+	if requests != 2 || report.AccountBalance != 12.5 || report.Token == nil || report.Token.Name != "Codex" || report.Token.Remaining != 5 || report.Token.Used != 2 || report.Token.Status != "enabled" || !report.Token.UnlimitedCount {
 		t.Fatalf("report = %#v requests=%d", report, requests)
 	}
 }
@@ -131,8 +131,8 @@ func TestProbeTokenDisabled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.TokenStatus != "disabled" {
-		t.Errorf("expected status disabled, got %q", report.TokenStatus)
+	if report.Token == nil || report.Token.Status != "disabled" {
+		t.Errorf("expected status disabled, got %#v", report.Token)
 	}
 }
 
@@ -428,5 +428,20 @@ func TestProbeFailuresSpeakTheProductVocabulary(t *testing.T) {
 		if err == nil || retired.MatchString(err.Error()) {
 			t.Errorf("%s: %v names a retired word", name, err)
 		}
+	}
+}
+
+// An account answer without the quota fails before the Tokens are read, and
+// is never reported as a balance of zero.
+func TestProbeRefusesAnAccountAnswerWithoutTheQuota(t *testing.T) {
+	requests := 0
+	client := roundTrip(func(*http.Request) (*http.Response, error) {
+		requests++
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"success":true,"data":null}`))}, nil
+	})
+	providerAccount := domain.Provider{BalanceProbe: &domain.BalanceProbe{Kind: "dmxapi", BaseURL: "https://example.com"}}
+	report, err := dmxapi.Probe(context.Background(), probe.Sender{Client: client}, providerAccount, "sk-abcd-middle-wxyz", diagnostic.Credential{SystemToken: "s", UserID: "1"})
+	if err == nil || !strings.Contains(err.Error(), "without the account's quota") || report != (diagnostic.Report{}) || requests != 1 {
+		t.Fatalf("report %#v, error %v, requests %d", report, err, requests)
 	}
 }

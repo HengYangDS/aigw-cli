@@ -106,10 +106,14 @@ cmp edited.out edited.json
 exitcode 1 aigw provider edit team --json
 cmp stdout edit-nothing.json
 fixloop -input stdout aigw provider edit team --json
-exitcode 1 aigw provider edit team --balance-token-stdin
+exitcode 1 aigw provider edit team --balance-user-id 42
 cmp stdout edit-pair.txt
+# team's DMXAPI probe reads a user ID, which the edit then needs; the fix is
+# the step below, which stores the balance token with it.
+exitcode 1 aigw provider edit team --balance-token-stdin
+cmp stdout edit-user-id.txt
 exitcode 1 aigw provider edit team --json --balance-token-stdin
-fixloop -input stdout aigw provider edit team --json --balance-token-stdin
+cmp stdout edit-user-id.json
 exitcode 1 aigw provider edit spare --balance-token-stdin --balance-user-id 42
 cmp stdout edit-no-probe.txt
 # Its fix runs at the end of this script, in a home of its own: spare has no
@@ -220,6 +224,30 @@ stdin system.txt
 exec aigw provider edit spare --balance-token-stdin --balance-user-id 42 --json
 stdout '"balance_credential": "stored"'
 
+# hub's AIHubMix probe reads no user ID and reports no Token quota: the edit
+# refuses a user ID and stores the balance token alone, the balance needs no
+# Token, and removing the balance token leaves the edit that stores it as the
+# fix.
+mkdir $WORK/hub
+env HOME=$WORK/hub XDG_CONFIG_HOME=$WORK/hub XDG_DATA_HOME=$WORK/hub
+envsubst hub.in hub.toml
+exec aigw setup --from hub.toml
+stdin system.txt
+exitcode 1 aigw provider edit hub --balance-token-stdin --balance-user-id 42
+cmp stdout hub-user-id.txt
+stdin system.txt
+exec aigw provider edit hub --balance-token-stdin --json
+stdout '"balance_credential": "stored"'
+exec aigw provider show hub --json
+stdout '"balance_credential": "present"'
+exec aigw provider balance hub
+cmp stdout hub-balance.txt
+exec aigw provider balance hub --json
+cmp stdout hub-balance.json
+exec aigw provider edit hub --no-balance-token
+exitcode 1 aigw provider balance hub --json
+cmp stdout hub-unstored.json
+
 -- first-token.txt --
 sk-first-token-0001
 -- token.txt --
@@ -228,6 +256,62 @@ sk-team-token-0001
 sk-spare-token-0001
 -- rejected.txt --
 sk-rejected-token
+-- hub.in --
+version = 9
+
+[[providers]]
+id = "hub"
+label = "Hub"
+balance = {kind = "aihubmix", base_url = "$UPSTREAM"}
+endpoints = {anthropic = "$UPSTREAM/hub"}
+-- hub-user-id.txt --
+AIGW  Action required
+────────────────────────────────────────
+
+Problem
+  the aihubmix balance probe of provider hub reads no user ID, so --balance-user-id has no use
+
+Fix
+  aigw provider edit hub --balance-token-stdin
+-- hub-balance.txt --
+AIGW  Balances
+────────────────────────────────────────
+
+Hub
+  Balance              $10.0000
+  · Token quota        Not reported by this provider
+
+Next
+  aigw check
+-- hub-balance.json --
+{
+  "schema_version": 3,
+  "ok": true,
+  "providers": [
+    {
+      "id": "hub",
+      "label": "Hub",
+      "state": "reported",
+      "balance": 10
+    }
+  ],
+  "next_action": "aigw check"
+}
+-- hub-unstored.json --
+{
+  "schema_version": 3,
+  "ok": false,
+  "providers": [
+    {
+      "id": "hub",
+      "label": "Hub",
+      "state": "failed",
+      "problem": "no balance credentials are stored",
+      "next_action": "aigw provider edit hub --balance-token-stdin"
+    }
+  ],
+  "next_action": "aigw provider edit hub --balance-token-stdin"
+}
 -- system.txt --
 dmx-system-token
 -- probe.in --
@@ -584,7 +668,7 @@ Fix
 {
   "schema_version": 3,
   "ok": false,
-  "error": "provider edit needs --label, --endpoint, --balance-token-stdin with --balance-user-id, or --no-balance-token; run `aigw provider edit --help`",
+  "error": "provider edit needs --label, --endpoint, --balance-token-stdin, or --no-balance-token; run `aigw provider edit --help`",
   "next_action": "aigw provider edit --help"
 }
 -- edit-pair.txt --
@@ -592,10 +676,26 @@ AIGW  Action required
 ────────────────────────────────────────
 
 Problem
-  --balance-token-stdin and --balance-user-id go together; run `aigw provider edit --help`
+  --balance-user-id needs --balance-token-stdin; run `aigw provider edit --help`
 
 Fix
   aigw provider edit --help
+-- edit-user-id.txt --
+AIGW  Action required
+────────────────────────────────────────
+
+Problem
+  the dmxapi balance probe of provider team reads a user ID with the balance token
+
+Fix
+  aigw provider edit team --balance-token-stdin --balance-user-id <user-id>
+-- edit-user-id.json --
+{
+  "schema_version": 3,
+  "ok": false,
+  "error": "the dmxapi balance probe of provider team reads a user ID with the balance token",
+  "next_detail": "aigw provider edit team --balance-token-stdin --balance-user-id \u003cuser-id\u003e"
+}
 -- edit-no-probe.txt --
 AIGW  Action required
 ────────────────────────────────────────
@@ -638,7 +738,7 @@ Next
   aigw check
 -- balance.json --
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "ok": false,
   "providers": [
     {
@@ -674,7 +774,7 @@ Next
 }
 -- balance-spare.json --
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "ok": true,
   "providers": [
     {

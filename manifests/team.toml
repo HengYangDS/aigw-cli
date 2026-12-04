@@ -355,6 +355,7 @@ protocols = { chat = [] }
 [[providers]]
 id = 'aihubmix'
 label = 'AIHubMix'
+balance = { kind = 'aihubmix', base_url = 'https://aihubmix.com' }
 endpoints = { anthropic = 'https://api.inferera.com', responses = 'https://api.inferera.com/v1', chat = 'https://api.inferera.com/v1' }
 
 [[providers.models]]

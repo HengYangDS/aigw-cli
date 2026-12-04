@@ -26,10 +26,12 @@ type KeychainItemRefusedError struct {
 	Provider string
 	// Status is the Keychain status with which macOS refused the item.
 	Status int32
-	// rerun is the command that met the refusal, as the last step of the fix,
-	// for a provider that the configuration before that command does not
-	// hold. AfterDeletionRun sets it.
-	rerun string
+	// last is the last step of the fix where the caller knows it better than
+	// the credential's own command: the command that met the refusal, for a
+	// provider that the configuration before that command does not hold,
+	// which AfterDeletionRun sets, or the exact command that stores the
+	// provider's balance credentials, which AfterDeletionStore sets.
+	last string
 }
 
 // Error names the credential and the native status, without a value.
@@ -59,13 +61,16 @@ func (e *KeychainItemRefusedError) Evidence() string {
 // the deletion removes. The credential's own command knows the providers of
 // the configuration alone, so for a provider that the configuration does not
 // hold the last step is the command that met the refusal, which stores the
-// credential itself.
+// credential itself. Without a caller that knows the provider's balance
+// probe, a balance credential's command names the user ID by its condition,
+// since storage does not know whether the probe reads one; `aigw provider
+// edit` refuses the wrong form before it reads input.
 func (e *KeychainItemRefusedError) Fix() string {
-	last := e.rerun
+	last := e.last
 	if last == "" {
 		last = "run `aigw provider rotate " + e.Provider + "`"
 		if e.Kind == ProviderDiagnostic {
-			last = "run `aigw provider edit " + e.Provider + " --balance-token-stdin --balance-user-id <user-id>`"
+			last = "run `aigw provider edit " + e.Provider + " --balance-token-stdin`, with `--balance-user-id <user-id>` when its balance probe reads one"
 		}
 	}
 	return "Have the " + e.credential() + " at hand, delete the item with `security delete-generic-password -s " + Service +
@@ -87,9 +92,20 @@ func AfterDeletionRun(err error, command string, configured map[string]domain.Pr
 	if _, known := configured[refusal.Provider]; known {
 		return err
 	}
-	refusal.rerun = "run the same command again"
+	refusal.last = "run the same command again"
 	if command != "" {
-		refusal.rerun = "run `" + command + "`"
+		refusal.last = "run `" + command + "`"
+	}
+	return err
+}
+
+// AfterDeletionStore makes command, the exact command that stores the
+// balance credentials of the provider whose refused item err wraps, the last
+// step of its fix, and returns err. It serves a caller that knows the
+// provider's balance probe, and so whether the command takes a user ID.
+func AfterDeletionStore(err error, command string) error {
+	if refusal, refused := errors.AsType[*KeychainItemRefusedError](err); refused && refusal.Kind == ProviderDiagnostic && refusal.last == "" {
+		refusal.last = "run `" + command + "`"
 	}
 	return err
 }
