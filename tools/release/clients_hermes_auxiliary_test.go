@@ -134,7 +134,12 @@ func (p nativeClientJourneyPlan) runHermesAuxiliaryModel(t *testing.T) {
 	journey.setEnvironment(secret.EnvironmentKey(route.Provider), token)
 	journey.run("setup", "--from", journey.manifest)
 	journey.enableNativeClient(hermes.ID, executable)
-	output := string(journey.run("check", hermes.ID, "--depth", "client"))
+	// The check runs the version probe, the chat and one probe per slot that
+	// AIGW writes, each within ProtocolTimeout, so its own bound is their sum
+	// rather than the one timeout that bounds every other journey command.
+	ctx, cancel := context.WithTimeout(t.Context(), 5*clientverification.ProtocolTimeout)
+	defer cancel()
+	output := string(journey.runWithContext(ctx, journey.binary, "", "check", hermes.ID, "--depth", "client"))
 	var slots []string
 	if match := provedSlots.FindStringSubmatch(output); match != nil {
 		slots = strings.Split(match[1], ", ")
@@ -142,10 +147,11 @@ func (p nativeClientJourneyPlan) runHermesAuxiliaryModel(t *testing.T) {
 	requests := models.Requests()
 	served := slices.DeleteFunc(slices.Clone(requests), func(request clientModelRequest) bool { return request.Model != auxiliary })
 	t.Logf("Hermes proved %v with requests %v", slots, requests)
-	if !slices.Contains(slots, "auxiliary.approval") {
-		t.Fatalf("the client-depth check of Hermes names no proved approval slot:\n%s", domain.Redact(output, token))
-	}
-	if len(served) != len(slots) || completions.Load() == 0 {
-		t.Fatalf("Hermes sent %d requests on the auxiliary model %s and %d turns for the %d slots it proved: %v", len(served), auxiliary, completions.Load(), len(slots), requests)
+	// The journey's home has no slot of the user's, so AIGW writes all three
+	// and the check must prove each, whatever the check's own scope says.
+	want := []string{"auxiliary.approval", "auxiliary.title_generation", "auxiliary.compression"}
+	if !slices.Equal(slots, want) || len(served) != len(want) || completions.Load() == 0 {
+		t.Fatalf("Hermes proved %v and sent %d requests on the auxiliary model %s for %v, %d turns:\n%s",
+			slots, len(served), auxiliary, want, completions.Load(), domain.Redact(output, token))
 	}
 }

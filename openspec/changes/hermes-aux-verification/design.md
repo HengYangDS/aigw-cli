@@ -70,9 +70,10 @@ error names the bound, so the operator can tell the two apart.
 The program prints one JSON line: the provider and model that `route_info` recorded, whether a fallback answered,
 the reason that Hermes recorded before the colon of its failure text, whether the answer carries `AIGW_AUX_OK`, and
 the class name of an exception. It prints no answer, error text or credential. AIGW judges in this order, and the
-first that holds decides: no report, a fallback, a route other than the one AIGW wrote, an exception, a missing
-marker, an explicit native warning on standard error. A reason or class name enters the error only when it matches
-a short word pattern; anything else is left out.
+first that holds decides: no report, a fallback, an exception that Hermes raised before it recorded a route, a route
+other than the one AIGW wrote, an exception, a missing marker, an explicit native warning on standard error. The
+report is the last line that parses as one, so a line that Hermes prints at start-up or shutdown does not hide it. A
+reason or class name enters the error only when it matches a short word pattern; anything else is left out.
 
 ### D5. Only the slots that AIGW writes
 
