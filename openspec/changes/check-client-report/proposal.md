@@ -35,14 +35,16 @@ None.
 
 ### Modified Capabilities
 
-- `model-selection`: the requirement that runs the client privately names Hermes among the clients whose warnings are
-  explained and reported, and adds the case of a completed session that AIGW does not accept.
+- `client-verification`: it receives the requirement that runs the client privately, which now names Hermes among the
+  clients whose warnings are explained and reported, and adds the case of a completed session that AIGW does not
+  accept.
+- `model-selection`: that requirement leaves it for `client-verification` (design D7).
 
 ## Impact
 
 `internal/adapter/verification` (the shared constructor), the verifications of `internal/adapter/claude`,
-`internal/adapter/codex` and `internal/adapter/hermes` with their tests, the accepted `model-selection`
-specification, the terminal experience page and the changelog.
+`internal/adapter/codex` and `internal/adapter/hermes` with their tests, the accepted `client-verification`
+and `model-selection` specifications, the terminal experience page and the changelog.
 
 Out of scope: request failures, where the client process itself failed or reported a failed turn (they keep their
 fixed summaries and the external credential policy); judgements of a client's protocol evidence rather than its
