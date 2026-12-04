@@ -11,6 +11,18 @@ signing, and GA status remain separate evidence.
 
 ## [Unreleased]
 
+### Changed
+
+- `aigw check hermes --depth client` now also proves the auxiliary slots that
+  AIGW writes. After the chat turn, it makes one short request through Hermes's
+  own auxiliary client for each of `approval`, `title_generation` and
+  `compression` that AIGW wrote, with the timeout that Hermes gives that task,
+  and passes only when Hermes serves it on the route that AIGW wrote, without
+  falling back to another, and the answer returns the verification marker. A
+  failure names the slot and its cause. A slot that the user set is neither
+  written nor probed, and the verification scope names the slots proved. Each
+  check now spends one short request per written slot.
+
 ## [0.14.1] - 2026-12-01
 
 ### Fixed
