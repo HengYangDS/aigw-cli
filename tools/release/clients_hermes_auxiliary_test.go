@@ -148,9 +148,14 @@ func (p nativeClientJourneyPlan) runHermesAuxiliaryModel(t *testing.T) {
 	served := slices.DeleteFunc(slices.Clone(requests), func(request clientModelRequest) bool { return request.Model != auxiliary })
 	t.Logf("Hermes proved %v with requests %v", slots, requests)
 	// The journey's home has no slot of the user's, so AIGW writes all three
-	// and the check must prove each, whatever the check's own scope says.
+	// and the check must prove each, whatever the check's own scope says. Each
+	// proved slot leaves at least one request on the auxiliary route; Hermes
+	// may leave one more of its own, because it titles the session of the
+	// check's chat turn through the same slot (agent/turn_context.py calls
+	// title_generator.generate_title with task="title_generation"), and that
+	// request races the check, so the count is three or four by timing.
 	want := []string{"auxiliary.approval", "auxiliary.title_generation", "auxiliary.compression"}
-	if !slices.Equal(slots, want) || len(served) != len(want) || completions.Load() == 0 {
+	if !slices.Equal(slots, want) || len(served) < len(want) || completions.Load() == 0 {
 		t.Fatalf("Hermes proved %v and sent %d requests on the auxiliary model %s for %v, %d turns:\n%s",
 			slots, len(served), auxiliary, want, completions.Load(), domain.Redact(output, token))
 	}
