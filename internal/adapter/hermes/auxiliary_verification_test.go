@@ -110,6 +110,16 @@ func TestHermesVerificationProvesEveryWrittenAuxiliarySlot(t *testing.T) {
 	requireHermesVerificationCleanup(t, home, root, before)
 }
 
+func TestHermesAuxiliaryReportSurvivesLinesHermesPrintsLater(t *testing.T) {
+	cfg, selected, deps := auxiliaryVerificationFixture(t, "{}\n")
+	report := slotReport(t, auxiliaryRoute()) + "shutting down the client\n"
+	runner := launcherRunner(fixtureCheckout(cfg), "Hermes Agent v1\n", "AIGW_OK\n", report, report, report)
+	deps.Runner = runner
+	if _, err := (hermesAdapter{}).Verify(t.Context(), deps, cfg, selected, ""); err != nil {
+		t.Fatalf("Hermes verification refused a healthy report behind a later line: %v", err)
+	}
+}
+
 func TestHermesVerificationProbesNoSlotOfTheUsers(t *testing.T) {
 	cfg, selected, deps := auxiliaryVerificationFixture(t, "auxiliary:\n  title_generation:\n    provider: custom:ollama\n    model: llama-local\n")
 	report := slotReport(t, auxiliaryRoute())
@@ -162,6 +172,8 @@ func TestHermesAuxiliarySlotFailuresNameTheSlotAndHideTheRest(t *testing.T) {
 		{name: "unnamed-route", report: answered("must-not-leak secret", "x", "", true), want: "routes auxiliary.approval to another route"},
 		{name: "exception", report: answered(route.Provider, route.Model, "APITimeoutError", false), want: "auxiliary.approval request failed on " + route.Provider + "/fast-model (APITimeoutError)"},
 		{name: "unnamed-exception", report: answered(route.Provider, route.Model, "must-not-leak: sk-secret", false), want: "auxiliary.approval request failed on " + route.Provider + "/fast-model; diagnostics suppressed"},
+		{name: "exception-before-route", report: answered("", "", "AuxiliaryClientUnavailable", false), want: "auxiliary.approval request failed on " + route.Provider + "/fast-model (AuxiliaryClientUnavailable)"},
+		{name: "no-route", report: answered("", "", "", true), want: "auxiliary.approval request recorded no route"},
 		{name: "missing-marker", report: answered(route.Provider, route.Model, "", false), want: "auxiliary.approval answer on " + route.Provider + "/fast-model did not return the expected AIGW_AUX_OK"},
 		{name: "warning", report: answered(route.Provider, route.Model, "", true), diagnostic: "⚠ must-not-leak", want: "warning or error while serving auxiliary.approval"},
 		{name: "no-report", report: "Traceback must-not-leak", want: "auxiliary.approval probe printed no report"},

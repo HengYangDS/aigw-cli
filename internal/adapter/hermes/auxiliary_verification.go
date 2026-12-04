@@ -171,13 +171,20 @@ func proveAuxiliarySlot(ctx context.Context, runner process.VerificationRunner, 
 	case err != nil:
 		return fmt.Errorf("hermes %s probe failed; diagnostics suppressed", slot)
 	}
-	var report auxiliaryReport
-	if json.Unmarshal(lastLine(output), &report) != nil {
+	report, reported := reportedLine(output)
+	if !reported {
 		return fmt.Errorf("hermes %s probe printed no report; diagnostics suppressed", slot)
 	}
 	switch {
 	case report.FellBack:
 		return fmt.Errorf("hermes %s did not answer on %s%s; Hermes fell back to another route", slot, wrote, after(report.Reason))
+	case report.Provider == "" && report.Model == "":
+		// Hermes raised before it recorded a route: the exception's class is
+		// the cause and there is no route to compare (design D4).
+		if report.Error != "" {
+			return fmt.Errorf("hermes %s request failed on %s%s; diagnostics suppressed", slot, wrote, after(report.Error))
+		}
+		return fmt.Errorf("hermes %s request recorded no route; diagnostics suppressed", slot)
 	case report.Provider != probe.route.Provider || report.Model != probe.route.Model:
 		return fmt.Errorf("hermes routes %s to %s, not to %s that AIGW wrote", slot, reportedRoute(report), wrote)
 	case report.Error != "":
@@ -190,11 +197,26 @@ func proveAuxiliarySlot(ctx context.Context, runner process.VerificationRunner, 
 	return nil
 }
 
-// lastLine is the last non-empty line of output, where the probe program
-// prints its report after anything that Hermes' start-up printed.
-func lastLine(output []byte) []byte {
-	output = bytes.TrimSpace(output)
-	return output[bytes.LastIndexByte(output, '\n')+1:]
+// reportedLine is the last line of output that parses as the probe's report,
+// after anything that Hermes printed at start-up or shutdown.
+func reportedLine(output []byte) (auxiliaryReport, bool) {
+	lines := bytes.Split(bytes.TrimSpace(output), []byte("\n"))
+	for index := range slices.Backward(lines) {
+		line := bytes.TrimSpace(lines[index])
+		var fields map[string]json.RawMessage
+		if json.Unmarshal(line, &fields) != nil {
+			continue
+		}
+		if _, found := fields["answered"]; !found {
+			continue
+		}
+		var report auxiliaryReport
+		if json.Unmarshal(line, &report) != nil {
+			continue
+		}
+		return report, true
+	}
+	return auxiliaryReport{}, false
 }
 
 // after names cause, a reason or an exception's class, when it is a word.
