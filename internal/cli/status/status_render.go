@@ -8,7 +8,6 @@ import (
 	"aigw-cli/internal/balanceprobe"
 	"aigw-cli/internal/cli/invocation"
 	"aigw-cli/internal/domain"
-	"aigw-cli/internal/secret"
 	"aigw-cli/internal/terminal"
 )
 
@@ -119,7 +118,7 @@ func renderDiagnosticStatus(runtime invocation.Context, r *terminal.Renderer, cf
 			rows = append(rows, terminal.Field{State: terminal.Info, Label: id, Value: "Provider diagnostics unavailable in this version"})
 			continue
 		}
-		available, err := runtime.Providers.Exists(id)
+		available, err := invocation.BalanceExists(runtime.Secrets, runtime.Providers, id, provider.BalanceProbe.Kind)
 		switch {
 		case err != nil:
 			// provider show reports the credential backend that could not tell.
@@ -127,9 +126,9 @@ func renderDiagnosticStatus(runtime invocation.Context, r *terminal.Renderer, cf
 		case available:
 			rows = append(rows, terminal.Field{State: terminal.Info, Label: id, Value: "Balance credentials stored · not verified"})
 		default:
-			action := "aigw provider edit " + id + " --balance-token-stdin --balance-user-id <user-id>"
-			if secret.IsReadOnly(runtime.Secrets) {
-				action = "set `" + secret.BalanceTokenEnvironmentKey(id) + "` and `" + secret.BalanceUserIDEnvironmentKey(id) + "`"
+			action := invocation.BalanceStore(id, provider.BalanceProbe.Kind)
+			if variables := invocation.BalanceVariables(runtime.Secrets, id, provider.BalanceProbe.Kind); len(variables) > 0 {
+				action = "set `" + strings.Join(variables, "` and `") + "`"
 			}
 			rows = append(rows, terminal.Field{State: terminal.Warn, Label: id, Value: "Precise balance not ready · " + action})
 		}

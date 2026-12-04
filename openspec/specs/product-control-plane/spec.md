@@ -120,6 +120,13 @@ failed probe SHALL NOT hide the others.
   provider's fix
 - **AND** the command SHALL exit 1.
 
+#### Scenario: A provider reports only its account balance
+
+- **WHEN** `aigw provider balance` runs for a provider whose probe reports an
+  account balance and no Token quota
+- **THEN** it SHALL report the balance and say that the provider reports no
+  Token quota, and that report SHALL NOT be a failure.
+
 ### Requirement: Foreign applications remain independent
 
 AIGW SHALL NOT depend on, discover, configure, align, verify, repair, or control

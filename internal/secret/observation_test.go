@@ -60,9 +60,9 @@ func TestExistsRejectsInvalidProviderIdentifiers(t *testing.T) {
 	}
 }
 
-func TestEnvironmentDiagnosticExistsRequiresBothValues(t *testing.T) {
+func TestEnvironmentDiagnosticExistsFollowsTheBalanceToken(t *testing.T) {
 	values := map[string]string{
-		BalanceTokenEnvironmentKey("team"): "system-token",
+		BalanceUserIDEnvironmentKey("team"): "user-id",
 	}
 	store := NewEnvironmentStore(func(key string) string { return values[key] })
 	diagnostics, err := ForKind(store, ProviderDiagnostic)
@@ -70,11 +70,12 @@ func TestEnvironmentDiagnosticExistsRequiresBothValues(t *testing.T) {
 		t.Fatal(err)
 	}
 	if present, err := diagnostics.Exists("team"); err != nil || present {
-		t.Fatalf("partial diagnostic Exists() = %v, %v", present, err)
+		t.Fatalf("a user ID alone Exists() = %v, %v", present, err)
 	}
-	values[BalanceUserIDEnvironmentKey("team")] = "user-id"
+	delete(values, BalanceUserIDEnvironmentKey("team"))
+	values[BalanceTokenEnvironmentKey("team")] = "system-token"
 	if present, err := diagnostics.Exists("team"); err != nil || !present {
-		t.Fatalf("complete diagnostic Exists() = %v, %v", present, err)
+		t.Fatalf("a balance token alone Exists() = %v, %v", present, err)
 	}
 }
 
@@ -95,10 +96,9 @@ func TestMemoryExistsDistinguishesAbsenceFromFailure(t *testing.T) {
 
 func TestAvailabilityObservationPreservesPurposeAndLiveReads(t *testing.T) {
 	values := map[string]string{
-		EnvironmentKey("team"):              "first-token",
-		EnvironmentKey("other"):             "other-token",
-		BalanceTokenEnvironmentKey("team"):  "system-token",
-		BalanceUserIDEnvironmentKey("team"): "user-id",
+		EnvironmentKey("team"):             "first-token",
+		EnvironmentKey("other"):            "other-token",
+		BalanceTokenEnvironmentKey("team"): "system-token",
 	}
 	lookups := map[string]int{}
 	backend := NewEnvironmentStore(func(key string) string {

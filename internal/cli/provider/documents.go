@@ -10,14 +10,16 @@ import (
 // 1, plus one: list replaces `aigw account list`, add `aigw add`, edit
 // `aigw account edit` and `aigw account diagnostics`, rotate `aigw rotate` and
 // balance `aigw balance`. show and remove have no predecessor. edit is at 4
-// since it no longer clears a client's forwarding.
+// since it no longer clears a client's forwarding, and balance at 3 since a
+// reported provider's token is absent where the provider reports no Token
+// quota.
 const (
 	listSchemaVersion    = 2
 	showSchemaVersion    = 1
 	addSchemaVersion     = 3
 	editSchemaVersion    = 4
 	rotateSchemaVersion  = 2
-	balanceSchemaVersion = 2
+	balanceSchemaVersion = 3
 	removeSchemaVersion  = 2
 )
 
