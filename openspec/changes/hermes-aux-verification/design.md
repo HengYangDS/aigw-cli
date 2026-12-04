@@ -43,8 +43,10 @@ Hermes against the fixture provider (D6), so a Hermes update that changes them f
 
 ### D2. One process per slot, with its input in the environment
 
-The probe program is embedded in the package and runs as `<home interpreter> -I -c <program>`, the form of
-Hermes's own launcher command, in the home's environment. Its input, the checkout and the task, travels in the
+The probe program is a constant in the package and runs as `<home interpreter> -I -c <program>`, the form of
+Hermes's own launcher command, in the home's environment. It is not a tracked Python file: the repository's carrier
+policy gives every tracked carrier a declared responsibility and measured gate coverage, and no gate checks Python
+source. Its input, the checkout and the task, travels in the
 environment variable `AIGW_HERMES_AUXILIARY_PROBE`, because Hermes's start-up reads the process arguments as a Hermes
 command and may re-execute the process to finish an update; the environment survives that, standard input does not.
 The program pops the variables the launcher pops, puts the checkout first on the module path, and imports
