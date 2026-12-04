@@ -40,9 +40,8 @@ func BalanceUserIDEnvironmentKey(account string) string {
 // EnvironmentVariables names the variables of a provider's credentials that
 // the read-only environment backend sees set, each checked on its own and in
 // a fixed order: the Token's, the balance token's and the balance user ID's.
-// A balance credential needs both of its variables, so one of them alone is
-// listed although the credential is unavailable. Every other backend has
-// none.
+// A balance user ID without its balance token is listed although it supplies
+// no credential. Every other backend has none.
 func EnvironmentVariables(store Store, account string) []string {
 	environment, ok := backendStore(store).(environmentStore)
 	if !ok {
@@ -117,8 +116,8 @@ func (s environmentStore) get(kind Kind, account string) (string, error) {
 		if systemToken == "" && userID == "" {
 			return "", ErrNotFound
 		}
-		if systemToken == "" || userID == "" {
-			return "", errors.New("provider diagnostic environment is incomplete")
+		if systemToken == "" {
+			return "", errors.New("provider diagnostic environment is incomplete: the balance user ID is set without the balance token")
 		}
 		value, _ := json.Marshal(DiagnosticCredential{SystemToken: systemToken, UserID: userID})
 		return string(value), nil
@@ -140,8 +139,7 @@ func (environmentStore) delete(Kind, string) error {
 
 func (s environmentStore) exists(kind Kind, account string) (bool, error) {
 	if kind == ProviderDiagnostic {
-		return s.getenv(BalanceTokenEnvironmentKey(account)) != "" &&
-			s.getenv(BalanceUserIDEnvironmentKey(account)) != "", nil
+		return s.getenv(BalanceTokenEnvironmentKey(account)) != "", nil
 	}
 	return s.getenv(EnvironmentKey(account)) != "", nil
 }

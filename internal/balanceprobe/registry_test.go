@@ -28,9 +28,15 @@ func TestUnknownDiagnosticProviderIsRejectedAtExecutionNotConfiguration(t *testi
 	}
 }
 
-func TestBundledDMXAPIDiagnosticsAreExplicitlyRegistered(t *testing.T) {
-	if !balanceprobe.Supports("dmxapi") {
-		t.Fatal("DMXAPI diagnostics should be an explicit bundled provider integration")
+func TestBundledProbesAreExplicitlyRegisteredWithWhatTheyRead(t *testing.T) {
+	for kind, want := range map[string]diagnostic.Reads{"dmxapi": {UserID: true, Token: true}, "aihubmix": {}} {
+		reads, ok := balanceprobe.Reads(kind)
+		if !balanceprobe.Supports(kind) || !ok || reads != want {
+			t.Fatalf("%s: supported %t, reads %#v (%t)", kind, balanceprobe.Supports(kind), reads, ok)
+		}
+	}
+	if _, ok := balanceprobe.Reads("future-provider"); ok {
+		t.Fatal("an unbundled probe reported what it reads")
 	}
 }
 
@@ -63,7 +69,7 @@ func TestProbeDispatchesToDMXAPI(t *testing.T) {
 		BalanceProbe: &domain.BalanceProbe{Kind: "dmxapi", BaseURL: "https://diagnostic.test"},
 	}
 	report, err := balanceprobe.Probe(t.Context(), probe.Sender{Client: client}, providerAccount, "sk-abcd-middle-wxyz", diagnostic.Credential{SystemToken: "platform-token"})
-	if err != nil || report.AccountBalance != 12.5 || report.TokenRemaining != 5 || report.TokenName != "Selected Token" || report.TokenStatus != "enabled" {
+	if err != nil || report.AccountBalance != 12.5 || report.Token == nil || report.Token.Remaining != 5 || report.Token.Name != "Selected Token" || report.Token.Status != "enabled" {
 		t.Fatalf("dispatched diagnostic = %#v, %v", report, err)
 	}
 	if strings.Join(paths, ",") != "/api/user/self,/api/token/search" {

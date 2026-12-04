@@ -325,8 +325,10 @@ func TestEveryBalanceFixSpeaksTheProductVocabulary(t *testing.T) {
 			"unauthorized":   &diagnostic.StatusError{Status: http.StatusUnauthorized},
 			"service failed": &diagnostic.StatusError{Status: http.StatusServiceUnavailable},
 		} {
-			if fix := probeFix(store, "team", err); retiredWords.MatchString(fix) {
-				t.Errorf("%s backend, %s: the fix names %q: %s", name, failure, retiredWords.FindString(fix), fix)
+			for _, kind := range []string{"dmxapi", "aihubmix"} {
+				if fix := probeFix(store, "team", kind, err); retiredWords.MatchString(fix) {
+					t.Errorf("%s backend, %s, %s: the fix names %q: %s", name, failure, kind, retiredWords.FindString(fix), fix)
+				}
 			}
 		}
 	}

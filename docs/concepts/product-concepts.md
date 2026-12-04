@@ -172,8 +172,11 @@ definition. Claude Code's own model preference stays in Claude Code;
 Endpoint checks are provider-neutral. An exact balance or Token state is an
 optional leaf capability, declared by a provider's balance probe and
 implemented by a bundled diagnostic provider. `aigw provider balance` reports
-it; `aigw provider edit --balance-token-stdin --balance-user-id <id>` stores
-the precise balance credentials that some probes need.
+it; `aigw provider edit --balance-token-stdin` stores the precise balance
+credentials that some probes need, with `--balance-user-id <id>` for a probe
+that reads a user ID. DMXAPI's probe reads one and reports the quota of the
+provider's Token; AIHubMix's reads none and reports the account balance alone,
+because AIHubMix lists no key by which AIGW could find its Token.
 
 An unknown probe kind does not invalidate the provider or a client's
 selection. It makes only the optional balance unavailable.

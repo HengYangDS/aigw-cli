@@ -90,10 +90,8 @@ func TestDiagnosticCredentialStorePreservesBackendErrors(t *testing.T) {
 	if _, err := store.Get("dmx"); err == nil || errors.Is(err, ErrNotFound) {
 		t.Fatalf("incomplete stored credential = %v, want invalid data rather than absence", err)
 	}
-	for _, incomplete := range []DiagnosticCredential{{SystemToken: "system"}, {UserID: "42"}} {
-		if err := store.Set("dmx", incomplete); err == nil {
-			t.Fatalf("incomplete credential accepted: %#v", incomplete)
-		}
+	if err := store.Set("dmx", DiagnosticCredential{UserID: "42"}); err == nil {
+		t.Fatal("a credential without a system token was accepted")
 	}
 	wantBackendErr := errors.New("backend failed")
 	backend.getErr = wantBackendErr
@@ -135,8 +133,29 @@ func TestDiagnosticCredentialStoreValidatesProviderAndCompleteCredential(t *test
 	if err := store.Set("dmx", DiagnosticCredential{UserID: "10000"}); err == nil {
 		t.Fatal("credential without system token accepted")
 	}
-	if err := store.Set("dmx", DiagnosticCredential{SystemToken: "system-secret"}); err == nil {
-		t.Fatal("credential without user ID accepted")
+}
+
+// A probe that reads no user ID stores the system token alone, which reads
+// back without one.
+func TestDiagnosticCredentialStoreKeepsASystemTokenAlone(t *testing.T) {
+	backend := NewMemoryStore()
+	store, err := NewDiagnosticCredentialStore(backend)
+	if err != nil {
+		t.Fatal(err)
+	}
+	alone := DiagnosticCredential{SystemToken: "system"}
+	if err := store.Set("hub", alone); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := store.Get("hub"); err != nil || got != alone {
+		t.Fatalf("token-only credential = %#v, %v", got, err)
+	}
+	slot, err := ForKind(backend, ProviderDiagnostic)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value, err := slot.Get("hub"); err != nil || value != `{"system_token":"system"}` {
+		t.Fatalf("stored token-only credential = %q, %v", value, err)
 	}
 }
 
@@ -183,18 +202,25 @@ func TestEnvironmentDiagnosticCredentialUsesItsDeclaredPair(t *testing.T) {
 	}
 }
 
-func TestEnvironmentDiagnosticRequiresCompletePair(t *testing.T) {
-	for _, values := range []map[string]string{
-		{"AIGW_BALANCE_TOKEN_DMX": "platform-system"},
-		{"AIGW_BALANCE_USER_ID_DMX": "42"},
-	} {
-		backend := NewEnvironmentStore(func(key string) string { return values[key] })
-		diagnostics, err := NewDiagnosticCredentialStore(backend)
+func TestEnvironmentDiagnosticRequiresItsToken(t *testing.T) {
+	read := func(values map[string]string) (DiagnosticCredential, bool, error) {
+		diagnostics, err := NewDiagnosticCredentialStore(NewEnvironmentStore(func(key string) string { return values[key] }))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := diagnostics.Get("dmx"); err == nil || errors.Is(err, ErrNotFound) {
-			t.Fatalf("partial diagnostic variables were reported absent: %v", err)
+		exists, existsErr := diagnostics.Exists("dmx")
+		if existsErr != nil {
+			t.Fatal(existsErr)
 		}
+		credential, err := diagnostics.Get("dmx")
+		return credential, exists, err
+	}
+	credential, exists, err := read(map[string]string{"AIGW_BALANCE_TOKEN_DMX": "platform-system"})
+	if err != nil || !exists || credential != (DiagnosticCredential{SystemToken: "platform-system"}) {
+		t.Fatalf("token-only environment = %#v, exists %t, %v", credential, exists, err)
+	}
+	_, exists, err = read(map[string]string{"AIGW_BALANCE_USER_ID_DMX": "42"})
+	if err == nil || errors.Is(err, ErrNotFound) || exists {
+		t.Fatalf("a user ID without a token = exists %t, %v; want present but incomplete", exists, err)
 	}
 }

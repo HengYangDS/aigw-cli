@@ -11,6 +11,24 @@ signing, and GA status remain separate evidence.
 
 ## [Unreleased]
 
+### Added
+
+- **Breaking:** `aigw provider balance` reports AIHubMix's account balance through a bundled `aihubmix` balance probe,
+  which the shipped team file declares for AIHubMix at `https://aihubmix.com`. It reads `GET /api/user/self` with the
+  account's system access token, which AIHubMix generates on its settings page and which
+  `aigw provider edit aihubmix --balance-token-stdin` stores without a user ID. AIHubMix lists no key by which AIGW
+  could find its Token, so the report has no Token quota and says so; that is not a failure. The JSON document of
+  `aigw provider balance` moves to `schema_version` 3: `token` is absent for a provider that reports no Token quota.
+
+### Changed
+
+- **Breaking:** A balance credential needs a user ID only where the provider's balance probe reads one, as DMXAPI's
+  does. `aigw provider edit` refuses `--balance-user-id` for a probe that reads none, and `--balance-token-stdin`
+  without it for a probe that reads one, after reading the configuration and before reading the balance token;
+  `--balance-user-id` without `--balance-token-stdin` is still refused first. The environment backend reads
+  `AIGW_BALANCE_TOKEN_<PROVIDER>` alone for such a probe, and every fix names only the variables and flags that the
+  provider's probe reads. `aigw provider balance` reads the provider's Token only for a probe that looks it up.
+
 ## [0.15.1] - 2026-12-04
 
 ### Changed
