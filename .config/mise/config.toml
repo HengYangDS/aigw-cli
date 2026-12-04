@@ -39,17 +39,17 @@ npm = "npm:npm"
 [tools]
 # Language runtimes
 go = "1.27.4"
-node = "26.13.1"
+node = "26.14.0"
 npm = "12.2.3"
 # Native client acceptance only; not an AIGW runtime dependency.
-uv = "0.13.10"
+uv = "0.13.12"
 
 # Specification and CI modeling
 cue = "0.18.0"
 
 # Release transport conformance
 gh = "2.106.0"
-glab = "1.133.0"
+glab = "1.135.0"
 
 # Build and supply-chain evidence
 "github:goreleaser/goreleaser" = "2.20.3"
@@ -65,10 +65,10 @@ taplo = "0.10.0"
 "github:editorconfig-checker/editorconfig-checker" = "4.0.2"
 "github:gitleaks/gitleaks" = "8.30.1"
 "github:golangci/golangci-lint" = "2.15.0"
-shellcheck = "0.11.0"
+shellcheck = "0.12.0"
 "github:rhysd/actionlint" = "1.7.12"
 "github:sharkdp/hyperfine" = "2.0.0"
-typos = "1.52.2"
+typos = "1.53.0"
 
 [tools."github:lycheeverse/lychee"]
 version = "lychee-v0.24.2"

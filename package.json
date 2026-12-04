@@ -2,15 +2,14 @@
   "name": "aigw-repository-tools",
   "private": true,
   "devDependencies": {
-    "@fission-ai/openspec": "2.2.0",
+    "@fission-ai/openspec": "2.3.0",
     "js-yaml": "5.5.0",
     "markdownlint": "0.42.2",
-    "prettier": "3.10.1"
+    "prettier": "3.10.2"
   },
   "overrides": {
     "@fission-ai/openspec": {
-      "cross-spawn": "7.1.2",
-      "tar": "8.0.4"
+      "tar": "8.1.1"
     },
     "katex": "0.19.1"
   }
