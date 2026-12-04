@@ -27,7 +27,8 @@
 
 ## 4. Local gates and review
 
-- [ ] 4.1 Run the lane's commit gates and `mise run check` on the lane head. Done when both pass.
+- [x] 4.1 Run the lane's commit gates and `mise run check` on the lane head. Done when both pass. Passed at
+      05adbc336: gates ok, check=0 with 95.73% statement coverage (2026-12-04 09:27:15).
 - [ ] 4.2 A fresh review of the whole change by a reviewer who has not seen it. Done when its findings are answered in
       code or in this Change.
 - [ ] 4.3 Check the operator's Hermes at the `client` depth with the lane's build. Done when it reports the client
