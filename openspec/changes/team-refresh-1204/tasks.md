@@ -14,4 +14,5 @@
       rests on the vendors' pages read as raw text, the guan entry keeps the provider's answer apart from the cell's
       effort, the replacement check names the current successors (and the Muse pair the right way round), the spec
       names ANT, and UCloud Carbon's protocol is explained. Hosted checks are the landing gate of the lane's PR.
-- [ ] 2.2 Pass `mise run check` on the lane head. Done when it passes.
+- [x] 2.2 Pass `mise run check` on the lane head. Done when it passes. Passed on `69a49cfc0` (2026-12-04 18:38,
+      statement coverage 95.73%).
