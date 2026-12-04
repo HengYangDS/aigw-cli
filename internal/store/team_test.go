@@ -161,13 +161,13 @@ func TestTeamRecommendationsPermitSparseProvidersAndPreserveExplicitBindings(t *
 func TestTeamManifestUsesRequestedFamilies(t *testing.T) {
 	_, manifest := loadTeamManifest(t)
 	want := []string{
-		"claude-fable-5-2", "claude-haiku-5-5", "claude-opus-5-5", "claude-sonnet-5-5",
-		"cohere-command-a",
+		"amazon.ergo-1.0", "claude-fable-5-2", "claude-haiku-5-5", "claude-opus-5-5", "claude-sonnet-5-5",
+		"cohere-command-a", "daisyrose-27b",
 		"deepseek-v4.1-flash", "deepseek-v4.1-flash-1017", "doubao-seed-2-1-pro-260915", "ernie-5.1", "gemini-4-argon",
-		"gemini-4-carbon", "gemini-4-hydrogen", "gemini-4-neon", "glm-5.2", "glm-5.3", "gpt-6-luna", "gpt-6.1-terra",
+		"gemini-4-carbon", "gemini-4-hydrogen", "gemini-4-neon", "glm-5.2", "glm-5.4", "gpt-6-luna", "gpt-6.1-terra",
 		"gpt-6.2-astra", "gpt-6.2-sol", "grok-4.7", "hy4", "kimi-k3.1-pro", "laguna-s-2.1", "ling-3.1-flash", "ling-3.2-flash",
-		"longcat-2.0", "longcat-2.5", "mimo-v2.6-pro", "minimax-m2.5", "minimax-m3.1-flash", "mistral-large-3", "muse-spark-1.3",
-		"nemotron-3-ultra-550b-a55b", "qwen4-max", "solar-pro4", "step-3.7-flash",
+		"longcat-2.0", "longcat-2.5", "mimo-v2.6-pro", "minimax-m2.5", "minimax-m4", "mistral-large-3", "muse-spark-1.3",
+		"nemotron-3-ultra-550b-a55b", "qwen4-max", "solar-pro4", "step-5",
 	}
 	if got := slices.Sorted(maps.Keys(manifest.Families)); !slices.Equal(got, want) {
 		t.Fatalf("team logical Models = %v, want %v", got, want)
@@ -237,9 +237,9 @@ func TestTeamManifestKeepsOnlyQualifiedMiMoModels(t *testing.T) {
 
 func TestTeamManifestUsesQualifiedChatProtocolForUCloudGLM(t *testing.T) {
 	_, manifest := loadTeamManifest(t)
-	route, ok := teamModel(t, manifest, "ucloud/glm-5.3")
+	route, ok := teamModel(t, manifest, "ucloud/glm-5.4")
 	if !ok || !slices.Equal(route.AdmittedProtocols(), []domain.EndpointProtocol{domain.ProtocolChat}) {
-		t.Fatalf("UCloud GLM 5.3 protocols = %v, want Chat Completions", route.AdmittedProtocols())
+		t.Fatalf("UCloud GLM 5.4 protocols = %v, want Chat Completions", route.AdmittedProtocols())
 	}
 }
 

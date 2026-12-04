@@ -162,13 +162,37 @@ family = 'gemini-4-hydrogen'
 protocols = { responses = [] }
 
 [[providers.models]]
+id = 'gemini-4-hydrogen-ssvip'
+family = 'gemini-4-hydrogen'
+label = 'DMXAPI · Gemini 4 Hydrogen · SSVIP'
+protocols = { responses = [] }
+
+[[providers.models]]
+id = 'gemini-4-hydrogen-ant'
+family = 'gemini-4-hydrogen'
+label = 'DMXAPI · Gemini 4 Hydrogen · ANT'
+protocols = { responses = [] }
+
+[[providers.models]]
 id = 'gemini-4-neon'
 family = 'gemini-4-neon'
 protocols = { responses = [] }
 
 [[providers.models]]
-id = 'glm-5.3'
-family = 'glm-5.3'
+id = 'gemini-4-neon-ssvip'
+family = 'gemini-4-neon'
+label = 'DMXAPI · Gemini 4 Neon · SSVIP'
+protocols = { responses = [] }
+
+[[providers.models]]
+id = 'gemini-4-neon-ant'
+family = 'gemini-4-neon'
+label = 'DMXAPI · Gemini 4 Neon · ANT'
+protocols = { responses = [] }
+
+[[providers.models]]
+id = 'glm-5.4'
+family = 'glm-5.4'
 protocols = { responses = [] }
 
 [[providers.models]]
@@ -198,8 +222,8 @@ family = 'ling-3.2-flash'
 protocols = { responses = [] }
 
 [[providers.models]]
-id = 'MiniMax-M3.1-Flash'
-family = 'minimax-m3.1-flash'
+id = 'MiniMax-M4'
+family = 'minimax-m4'
 protocols = { responses = [] }
 
 [[providers.models]]
@@ -208,10 +232,9 @@ family = 'qwen4-max'
 protocols = { responses = [] }
 
 [[providers.models]]
-id = 'step-3.7-flash'
-family = 'step-3.7-flash'
+id = 'step-5'
+family = 'step-5'
 protocols = { responses = [] }
-context_window = 256000
 
 [[providers]]
 id = 'ucloud'
@@ -259,6 +282,11 @@ family = 'gpt-6-luna'
 protocols = { responses = [] }
 
 [[providers.models]]
+id = 'amazon.ergo-1.0'
+family = 'amazon.ergo-1.0'
+protocols = { responses = [] }
+
+[[providers.models]]
 id = 'deepseek-v4.1-flash-1017'
 family = 'deepseek-v4.1-flash-1017'
 protocols = { responses = [] }
@@ -290,8 +318,8 @@ family = 'mimo-v2.6-pro'
 protocols = { responses = [] }
 
 [[providers.models]]
-id = 'minimax-m3.1-flash'
-family = 'minimax-m3.1-flash'
+id = 'minimax-m4'
+family = 'minimax-m4'
 protocols = { responses = [] }
 
 [[providers.models]]
@@ -310,13 +338,18 @@ family = 'gemini-4-argon'
 protocols = { chat = [] }
 
 [[providers.models]]
+id = 'gemini-4-carbon'
+family = 'gemini-4-carbon'
+protocols = { responses = [] }
+
+[[providers.models]]
 id = 'gemini-4-neon'
 family = 'gemini-4-neon'
 protocols = { responses = [] }
 
 [[providers.models]]
-id = 'glm-5.3'
-family = 'glm-5.3'
+id = 'glm-5.4'
+family = 'glm-5.4'
 protocols = { chat = [] }
 
 [[providers]]
@@ -365,8 +398,19 @@ family = 'gpt-6-luna'
 protocols = { responses = [] }
 
 [[providers.models]]
+id = 'daisyrose-27b'
+family = 'daisyrose-27b'
+protocols = { responses = [] }
+context_window = 262144
+
+[[providers.models]]
 id = 'deepseek-v4.1-flash-1017'
 family = 'deepseek-v4.1-flash-1017'
+protocols = { responses = [] }
+
+[[providers.models]]
+id = 'ergo-1.0'
+family = 'amazon.ergo-1.0'
 protocols = { responses = [] }
 
 [[providers.models]]
@@ -396,8 +440,8 @@ family = 'gemini-4-neon'
 protocols = { responses = [] }
 
 [[providers.models]]
-id = 'glm-5.3'
-family = 'glm-5.3'
+id = 'glm-5.4'
+family = 'glm-5.4'
 protocols = { responses = [] }
 
 [[providers.models]]
@@ -407,8 +451,8 @@ protocols = { responses = [] }
 context_window = 500000
 
 [[providers.models]]
-id = 'minimax-m3.1-flash'
-family = 'minimax-m3.1-flash'
+id = 'minimax-m4'
+family = 'minimax-m4'
 protocols = { responses = [] }
 
 [[providers.models]]
@@ -419,6 +463,11 @@ protocols = { chat = [] }
 [[providers.models]]
 id = 'qwen4-max'
 family = 'qwen4-max'
+protocols = { responses = [] }
+
+[[providers.models]]
+id = 'step-5'
+family = 'step-5'
 protocols = { responses = [] }
 
 [[providers.models]]
@@ -623,8 +672,16 @@ id = 'gpt-6-luna'
 label = 'GPT-6 Luna'
 
 [[families]]
+id = 'amazon.ergo-1.0'
+label = 'Amazon Ergo 1.0'
+
+[[families]]
 id = 'cohere-command-a'
 label = 'Cohere Command A'
+
+[[families]]
+id = 'daisyrose-27b'
+label = 'RadixArk DaisyRose 27B'
 
 [[families]]
 id = 'deepseek-v4.1-flash-1017'
@@ -658,8 +715,8 @@ label = 'Gemini 4 Neon'
 auxiliary = 'gemini-4-hydrogen'
 
 [[families]]
-id = 'glm-5.3'
-label = 'GLM 5.3'
+id = 'glm-5.4'
+label = 'GLM 5.4'
 
 [[families]]
 id = 'grok-4.7'
@@ -698,8 +755,8 @@ id = 'mimo-v2.6-pro'
 label = 'MiMo V2.6 Pro'
 
 [[families]]
-id = 'minimax-m3.1-flash'
-label = 'MiniMax M3.1 Flash'
+id = 'minimax-m4'
+label = 'MiniMax M4'
 
 [[families]]
 id = 'muse-spark-1.3'
@@ -722,8 +779,8 @@ id = 'solar-pro4'
 label = 'Solar Pro 4'
 
 [[families]]
-id = 'step-3.7-flash'
-label = 'Step 3.7 Flash'
+id = 'step-5'
+label = 'Step 5'
 
 [[families]]
 id = 'deepseek-v4.1-flash'
