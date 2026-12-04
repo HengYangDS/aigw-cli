@@ -86,6 +86,16 @@ so no report was shown before either. A failure that keeps no report, because AI
 printed nothing, sends the reader to run the client itself "to read what it reports", no longer "its warning", which
 a missing marker does not have.
 
+### D7. The requirement moves to `client-verification`
+
+The requirement that runs the client privately lived in `model-selection`, at 496 non-blank lines. This Change's
+additions to it would bring that specification to 508, past the repository's limit of 500
+(`.config/checks/scc/policy.toml`); the first archive showed it, and was compensated before any publication. The
+requirement moves whole, under its title and with every scenario, to `client-verification`, whose purpose is how a
+real client session proves a model at the client depth of `aigw check`: a `REMOVED` delta in `model-selection` names
+the destination, and an `ADDED` delta in `client-verification` carries the complete text. No sentence was shortened
+to fit the count.
+
 ## Risks / Trade-offs
 
 - **The rest of a report shows marked lines first.** After the lead, a stream with a marked line shows only its marked
