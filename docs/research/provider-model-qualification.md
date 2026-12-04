@@ -57,10 +57,10 @@ discovery-only. Preserve this distinction and explicit local selections.
 ## December 4 refresh: GLM-5.4, MiniMax M4, Step 5, Amazon and RadixArk
 
 The owner asked on December 4 whether the file should be updated, and to ship it with release 0.15.1. The providers'
-catalogs of that day were compared with those of November 29: every model in the file is still listed, 32 IDs are new and 42 are gone, none of
-them held. Two runs of the three turns of November 12 used the stock Hermes v0.23.5 (`a428f5344f77`) that CI pins,
-17:38 to 18:03 and 18:03 to 18:07, each with a control of DMXAPI's GLM-5.3. Raw results are in the canonical
-checkout's `build/evidence/team-refresh-20261204/`.
+catalogs of that day were compared with those of November 29: every model in the file is still listed, 32 IDs are new
+and 42 are gone, none of them held. Two runs of the three turns of November 12 used the stock Hermes v0.23.5
+(`a428f5344f77`) that CI pins, 17:38 to 18:03 and 18:03 to 18:07, each with a control of DMXAPI's GLM-5.3. Raw results
+are in the canonical checkout's `build/evidence/team-refresh-20261204/`.
 
 | Model                         | Admitted provider / protocol                            | Note                                   |
 | ----------------------------- | ------------------------------------------------------- | -------------------------------------- |
@@ -73,21 +73,27 @@ checkout's `build/evidence/team-refresh-20261204/`.
 | Amazon Ergo 1.0               | AIHubMix, UCloud / Responses                            | New vendor; family `amazon.ergo-1.0`   |
 | RadixArk DaisyRose-27B        | AIHubMix / Responses                                    | New vendor; declares 262,144           |
 
-Sources. Z.ai opened the GLM-5.4 API on December 2 ([IT之家](https://www.ithome.com/1/035/646.htm), [Z.ai
-pricing](https://docs.z.ai/guides/overview/pricing)), which ends the Coding Plan limit of November 27. MiniMax released
-M4 on December 3 ([Crypto Briefing](https://cryptobriefing.com/minimax-rolls-out-m4-model/)) and StepFun Step 5 on
-December 1 ([Dataconomy](https://dataconomy.com/2026/12/01/stepfun-launches-step-5-with-36-lower-per-task-costs/)).
-[Amazon Bedrock's model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html),
-read as raw text, gives Ergo 1.0 a launch on December 1, the lifecycle "Active" and "1M tokens". RadixArk's
-[DaisyRose-27B card](https://huggingface.co/RadixArk/DaisyRose-27B) gives "Context length | 262,144 tokens". The
-windows of GLM-5.4 (Z.ai, 1M), M4 ([MiniMax](https://platform.minimax.io/docs/guides/models-intro), 1M) and Step 5
-([StepFun](https://platform.stepfun.com/docs/zh/guides/models/step-5), 1M) were relayed by the fetch tool's
-summarising model.
+Sources, read on December 4 as raw page text unless named otherwise; copies are in the evidence's
+`vendor-pages/`. [Z.ai's GLM-5.4 page](https://docs.z.ai/guides/llm/glm-5.4), modified on December 2, gives a Model
+API with the model code `glm-5.4` and "Context Length 1M", and no longer carries the sentence of November 27 that kept
+the API back for a security assessment. [MiniMax's model list](https://platform.minimax.io/docs/guides/models-intro)
+names `MiniMax-M4` first among its language models, with "a 1M token context window". [StepFun's Step 5
+page](https://platform.stepfun.com/docs/zh/guides/models/step-5), modified on December 1, gives the model ID `step-5`
+and "上下文窗口 1M tokens", apart from Step 5 Preview. [Amazon Bedrock's model
+card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html) gives Ergo 1.0 a launch on
+December 1, the lifecycle "Active" and "1M tokens". RadixArk's [DaisyRose-27B
+card](https://huggingface.co/RadixArk/DaisyRose-27B) gives "Context length | 262,144 tokens", and its `config.json`
+sets `max_position_embeddings` to 262144. The release dates come from news reports: GLM-5.4's API on December 2
+([IT之家](https://www.ithome.com/1/035/646.htm)), M4 on December 3 ([Crypto
+Briefing](https://cryptobriefing.com/minimax-rolls-out-m4-model/)) and Step 5 on December 1
+([Dataconomy](https://dataconomy.com/2026/12/01/stepfun-launches-step-5-with-36-lower-per-task-costs/)). On November
+12 UCloud's Gemini 4 Carbon entered over Chat Completions; this refresh ran it over Responses, as UCloud's Gemini 4
+Neon is held, and did not run Chat Completions.
 
 Not admitted:
 
-- DMXAPI's `glm-5.4-guan`: HTTP 400 at the first turn, "该模型始终思考，不支持关闭思考；请使用 low、high 或 max", to
-  the medium reasoning that the cell sends.
+- DMXAPI's `glm-5.4-guan`: HTTP 400 at the first turn, "该模型始终思考，不支持关闭思考；请使用 low、high 或 max". The
+  cell runs Hermes with `--reasoning medium`; the request that Hermes sent is not recorded.
 - Not run, since none could enter under the rule: image, audio and voice models (DMXAPI's MAI-Image 2.7 and its
   Flash, Doubao Seed Audio 1.5 and Seed TTS 3.0, UCloud's two ElevenLabs realtime voices, Suhe.AI's Gemini 2.5 Flash
   Image); models below one the file holds for their vendor (AIHubMix's Qwen4 35B A3B and Mistral Nemo, DMXAPI's

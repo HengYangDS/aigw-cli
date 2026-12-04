@@ -34,12 +34,13 @@ None.
 
 ### Modified Capabilities
 
-None. The line rule of `shipped-team-file` covers each case, so this Change declares `skip_specs: true`.
+- `shipped-team-file`: the scenario for a provider's channel-specific model ID names DMXAPI's ANT channel beside CC,
+  SSVIP and CDX. The file has held one ANT entry since November 27 and holds three with this refresh.
 
 ## Impact
 
-`manifests/team.toml`, the tests that name its families and the replaced models, the qualification record and
-`CHANGELOG.md`. The program does not change; `aigw setup --from manifests/team.toml` takes the new models and keeps
+`manifests/team.toml`, the tests that name its families and the replaced models, the accepted `shipped-team-file`
+specification, the qualification record and `CHANGELOG.md`. The program does not change; `aigw setup --from manifests/team.toml` takes the new models and keeps
 explicit client selections of a replaced one.
 
 - **Not run:** the recommendations name none of these families and are unchanged, so no client check is needed for
