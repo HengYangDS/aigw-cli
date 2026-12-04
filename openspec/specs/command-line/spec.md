@@ -316,9 +316,9 @@ missing argument or flag, or the command's help, never an unrelated command.
 #### Scenario: A provider or model command receives invalid arguments
 
 - **WHEN** `aigw provider add` receives an invalid provider ID or no valid
-  `--endpoint <protocol>=<url>`, `aigw provider edit` only one of
-  `--balance-token-stdin` and `--balance-user-id`, or a model command a
-  malformed `provider/model`
+  `--endpoint <protocol>=<url>`, `aigw provider edit` `--balance-user-id`
+  without `--balance-token-stdin`, or a model command a malformed
+  `provider/model`
 - **THEN** it SHALL refuse before configuration, lock or credential access.
 
 #### Scenario: An edit names nothing to change

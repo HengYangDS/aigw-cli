@@ -337,10 +337,11 @@ SHALL NOT contain the Token.
 ### Requirement: Provider commands manage balance credentials
 
 `aigw provider edit` SHALL store a provider's balance credential from
-`--balance-token-stdin` together with `--balance-user-id`, and delete it with
-`--no-balance-token`, without changing the provider's Token. Output SHALL NOT
-contain it. `aigw provider remove` deletes it as "Providers are removed with
-their models and Tokens" in `product-control-plane` specifies.
+`--balance-token-stdin`, with `--balance-user-id` when the provider's balance
+probe reads a user ID and without it when the probe reads none, and delete it
+with `--no-balance-token`, without changing the provider's Token. Output SHALL
+NOT contain it. `aigw provider remove` deletes it as "Providers are
+removed with their models and Tokens" in `product-control-plane` specifies.
 
 #### Scenario: Balance credentials are stored and removed
 
@@ -352,6 +353,22 @@ their models and Tokens" in `product-control-plane` specifies.
   token as "Interactive Token input is never echoed" requires
 - **AND** `--no-balance-token` SHALL delete the balance credential and leave
   the Token unchanged.
+
+#### Scenario: A balance probe reads no user ID
+
+- **WHEN** `aigw provider edit aihubmix --balance-token-stdin` runs and the
+  provider's balance probe reads no user ID
+- **THEN** the balance token SHALL be stored alone
+- **AND** `--balance-user-id` SHALL be refused before any input is read, as
+  `--balance-token-stdin` without it is for a probe that reads one, such as
+  DMXAPI's.
+
+#### Scenario: This build lacks the provider's balance probe
+
+- **WHEN** `aigw provider edit <provider> --balance-token-stdin` runs for a
+  provider whose balance probe kind this build does not include
+- **THEN** the balance token SHALL be stored with or without
+  `--balance-user-id`, since the build cannot tell whether the probe reads one.
 
 #### Scenario: The environment backend cannot store a balance credential
 
@@ -398,15 +415,16 @@ AIGW SHALL NOT read or write another backend as a compatibility fallback.
 #### Scenario: The environment names the balance credential
 
 - **WHEN** the environment backend reads a provider's balance credential
-- **THEN** AIGW SHALL read it from `AIGW_BALANCE_TOKEN_<PROVIDER>` and
-  `AIGW_BALANCE_USER_ID_<PROVIDER>`, and every fix SHALL name them
+- **THEN** AIGW SHALL read it from `AIGW_BALANCE_TOKEN_<PROVIDER>` and, when
+  the provider's balance probe reads a user ID, `AIGW_BALANCE_USER_ID_<PROVIDER>`,
+  and every fix SHALL name the variables that probe reads
 - **AND** AIGW SHALL read no variable name that a release before 0.7.0 read
   for it.
 
 #### Scenario: A balance credential in the environment is incomplete
 
-- **WHEN** only the balance token or only the balance user ID is present for a
-  provider
+- **WHEN** only the balance user ID is present for a provider, or only the
+  balance token for a provider whose balance probe reads a user ID
 - **THEN** AIGW treats the balance credential as unavailable
 - **AND** never substitutes the provider's Token or another backend
 
@@ -414,8 +432,9 @@ AIGW SHALL NOT read or write another backend as a compatibility fallback.
 
 Readiness SHALL require a provider's Token only for models that clients use, and a client that selects its own
 `credential_command` SHALL need none. `aigw check` SHALL pass a client's `local` depth before reading its Token or
-probing an endpoint, and an unobserved Token SHALL NOT be reported as absent. `aigw model search`, catalog checks and
-`aigw provider balance` SHALL read a selected provider's Token when present.
+probing an endpoint, and an unobserved Token SHALL NOT be reported as absent. `aigw model search` and catalog checks
+SHALL read a selected provider's Token when present, and so SHALL `aigw provider balance` for a provider whose balance
+probe looks the Token up.
 
 #### Scenario: A client's configuration files are not ready
 
@@ -443,12 +462,20 @@ probing an endpoint, and an unobserved Token SHALL NOT be reported as absent. `a
 
 #### Scenario: A command reads a selected provider's Token
 
-- **WHEN** `aigw model search`, `aigw provider balance` or a catalog check
-  selects a provider, whether or not a client uses its models
+- **WHEN** `aigw model search`, a catalog check, or `aigw provider balance`
+  for a provider whose balance probe looks its Token up, selects a provider,
+  whether or not a client uses its models
 - **THEN** it SHALL read that provider's Token when present
 - **AND** a provider without a Token SHALL get its fix while the other selected
   providers still print, and the command SHALL exit 1, as for an unreadable
   catalog.
+
+#### Scenario: A balance probe does not look the Token up
+
+- **WHEN** `aigw provider balance` selects a provider whose balance probe does
+  not look its Token up, such as AIHubMix's
+- **THEN** it SHALL read no Token for that provider
+- **AND** a provider without a Token SHALL still report its balance.
 
 ### Requirement: One connected provider is sufficient
 
