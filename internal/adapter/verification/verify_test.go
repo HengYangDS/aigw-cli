@@ -192,6 +192,39 @@ func TestClientReportNeedsTheSessionsCredential(t *testing.T) {
 	}
 }
 
+// A completed session that AIGW does not accept keeps the client's streams,
+// in order, as its report: under the same bounds, redaction and credential
+// condition as a warning's, with AIGW's message and no remedy.
+func TestReportedKeepsTheClientsStreamsAsItsReport(t *testing.T) {
+	shortHome(t)
+	const message = "Client model response did not return the expected marker"
+	err := fmt.Errorf("wrapped: %w", Reported(message, []byte("Hello \x1b[1mthere\x1b[0m, key "+credential+"\n"), nil, []byte("note: retried once\r\n")))
+	failure, reported := errors.AsType[reportedError](err)
+	if !reported || failure.Error() != message || failure.Remedy() != "" {
+		t.Fatalf("message = %q, remedy = %q", failure.Error(), failure.Remedy())
+	}
+	if got, want := reportOf(t, err), []string{"Hello there, key [REDACTED]", "note: retried once"}; !slices.Equal(got, want) {
+		t.Fatalf("report = %q, want %q", got, want)
+	}
+	if got := failure.ClientReport(""); got != nil {
+		t.Fatalf("a report without a credential: %q", got)
+	}
+	if shown := fmt.Sprintf("%v %+v %#v", err, err, err); strings.Contains(shown, "Hello") || strings.Contains(shown, credential) {
+		t.Fatalf("the error shows its report: %s", shown)
+	}
+	// The lead comes first although a stream carries a marked line, which then
+	// takes the rest's place; a sequence cut at the end of the lead does not
+	// take the start of the next stream, so the credential stays whole.
+	lead := Reported(message, []byte("the answer\x1b["), []byte(credential+" plain"), []byte("warning: retried"))
+	if got, want := reportOf(t, lead), []string{"the answer", "warning: retried"}; !slices.Equal(got, want) {
+		t.Fatalf("report = %q, want %q", got, want)
+	}
+	cut := Reported(message, []byte("the answer\x1b["), []byte(credential+" plain"))
+	if got, want := reportOf(t, cut), []string{"the answer", "[REDACTED] plain"}; !slices.Equal(got, want) {
+		t.Fatalf("report = %q, want %q", got, want)
+	}
+}
+
 // The credential is cut out whole, although a rule describes a part of it:
 // one redaction sees the client's line as the client wrote it.
 func TestClientReportRedactsACredentialThatARuleCutsShort(t *testing.T) {

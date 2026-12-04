@@ -135,9 +135,11 @@ Use the least powerful command that answers the current question:
 5. `aigw check <client> --depth client` invokes the real client to prove its
    selected model path. This request may consume quota even when the `model`
    depth has already passed. When the session stops on a warning or an error
-   that Codex or Claude Code itself reports, `--verbose` adds the client's own
-   lines after AIGW's, without the provider's Token and the known credential
-   forms. A session whose credential AIGW does not hold shows none.
+   that the client itself reports, on an answer without AIGW's marker, or on a
+   Hermes auxiliary slot that AIGW does not accept, `--verbose` adds the
+   client's own lines after AIGW's, without the provider's Token and the known
+   credential forms. A session whose credential AIGW does not hold shows none,
+   and neither does a client process that failed.
 6. `aigw sync --dry-run --json` previews only AIGW-owned reconciliation;
    `aigw sync` applies that bounded plan.
 
