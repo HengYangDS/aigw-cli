@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -107,5 +108,57 @@ func requireAuxiliaryModelServed(t *testing.T, protocol domain.EndpointProtocol)
 	want := []clientModelRequest{{Model: "auxiliary-model"}, {Model: "configured-model"}, {Model: "configured-model"}}
 	if got := models.Requests(); completions.Load() != 1 || !slices.Equal(got, want) {
 		t.Fatalf("requests %v and %d selected turns, want %v and 1", got, completions.Load(), want)
+	}
+}
+
+// auxiliaryMarker is the answer that Hermes verification's auxiliary probe
+// asks for, and the fixture gives to a request that asks for it.
+const auxiliaryMarker = "AIGW_AUX_OK"
+
+// answer is the text that the fixture gives input: the auxiliary marker when
+// its messages or input ask for it, and otherwise fallback.
+func (input clientInferenceRequest) answer(fallback string) string {
+	if bytes.Contains(input.Messages, []byte(auxiliaryMarker)) || bytes.Contains(input.Input, []byte(auxiliaryMarker)) {
+		return auxiliaryMarker
+	}
+	return fallback
+}
+
+// TestNativeClientAnswersTheAuxiliaryMarker shows that the fixture gives a
+// request that asks for the auxiliary marker that marker, streamed or not, and
+// every other request its usual answer.
+func TestNativeClientAnswersTheAuxiliaryMarker(t *testing.T) {
+	const ask = "Reply with exactly " + auxiliaryMarker + "."
+	for _, protocol := range []domain.EndpointProtocol{domain.ProtocolAnthropic, domain.ProtocolResponses, domain.ProtocolChat} {
+		t.Run(string(protocol), func(t *testing.T) {
+			path, stream := streamRequest(protocol, "configured-model")
+			if protocol == domain.ProtocolResponses {
+				stream = strings.Replace(stream, `"ping"`, fmt.Sprintf("%q", ask), 1)
+			} else {
+				stream = strings.Replace(stream, `"stream":true`, fmt.Sprintf(`"stream":true,"messages":[{"role":"user","content":%q}]`, ask), 1)
+			}
+			plain, err := domain.ModelInferenceRequest(t.Context(), "https://fixture.test/v1", protocol, "synthetic", "configured-model")
+			if err != nil {
+				t.Fatal(err)
+			}
+			body, err := io.ReadAll(plain.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, test := range []struct{ body, want string }{
+				{stream, auxiliaryMarker},
+				{strings.Replace(string(body), "Reply with exactly pong.", ask, 1), auxiliaryMarker},
+				{string(body), "pong"},
+			} {
+				var completions atomic.Int64
+				request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(test.body))
+				request.Header.Set("Authorization", "Bearer synthetic")
+				response := httptest.NewRecorder()
+				clientResponseHandler(protocol, map[string]*atomic.Int64{"configured-model": &completions}, "synthetic", "high").ServeHTTP(response, request)
+				if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), fmt.Sprintf("%q", test.want)) {
+					t.Fatalf("%s: status=%d, want an answer of %s: %s", test.body, response.Code, test.want, response.Body.String())
+				}
+			}
+		})
 	}
 }

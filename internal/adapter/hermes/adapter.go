@@ -493,5 +493,9 @@ func (clientAdapter hermesAdapter) Verify(ctx context.Context, deps adapter.Depe
 	if err != nil {
 		return adapter.Verification{}, err
 	}
-	return verifyIsolated(ctx, deps, configured.Targets[0], program.Path, data)
+	probes, err := auxiliaryProbes(data, plan.Auxiliary().Written)
+	if err != nil {
+		return adapter.Verification{}, err
+	}
+	return verifyIsolated(ctx, deps, configured.Targets[0], program.Path, data, probes)
 }

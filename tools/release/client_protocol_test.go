@@ -293,13 +293,14 @@ func clientResponseHandler(protocol domain.EndpointProtocol, completions map[str
 		}
 		if !input.Stream {
 			var body string
+			text := input.answer("pong")
 			switch protocol {
 			case domain.ProtocolAnthropic:
-				body = `{"type":"message","role":"assistant","content":[{"type":"text","text":"pong"}],"stop_reason":"end_turn"}`
+				body = fmt.Sprintf(`{"type":"message","role":"assistant","content":[{"type":"text","text":%q}],"stop_reason":"end_turn"}`, text)
 			case domain.ProtocolResponses:
-				body = `{"status":"completed","output":[{"type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"pong"}]}]}`
+				body = fmt.Sprintf(`{"status":"completed","output":[{"type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":%q}]}]}`, text)
 			case domain.ProtocolChat:
-				body = `{"choices":[{"message":{"role":"assistant","content":"pong"},"finish_reason":"stop"}]}`
+				body = fmt.Sprintf(`{"choices":[{"message":{"role":"assistant","content":%q},"finish_reason":"stop"}]}`, text)
 			}
 			valid := protocol == domain.ProtocolResponses && len(input.Input) > 0 && input.MaxOutputTokens > 0 && !input.Store ||
 				protocol != domain.ProtocolResponses && len(input.Messages) > 0 && input.MaxTokens > 0
@@ -333,7 +334,7 @@ func clientResponseHandler(protocol domain.EndpointProtocol, completions map[str
 }
 
 func (input clientInferenceRequest) writeStream(response http.ResponseWriter, protocol domain.EndpointProtocol) error {
-	text := "AIGW_OK"
+	text := input.answer("AIGW_OK")
 	if protocol == domain.ProtocolResponses && strings.Contains(string(input.Input), "challenge.txt") {
 		var err error
 		text, err = codexChallengeReply(input)
@@ -408,7 +409,7 @@ func clientResponseEvents(protocol domain.EndpointProtocol, model, text string) 
 		return []string{
 			fmt.Sprintf(`{"type":"message_start","message":{"id":"msg_fixture","type":"message","role":"assistant","model":%q,"content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":1,"output_tokens":0}}}`, model),
 			`{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`,
-			`{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"AIGW_OK"}}`,
+			fmt.Sprintf(`{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":%q}}`, text),
 			`{"type":"content_block_stop","index":0}`,
 			`{"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"output_tokens":1}}`,
 			`{"type":"message_stop"}`,
@@ -417,7 +418,7 @@ func clientResponseEvents(protocol domain.EndpointProtocol, model, text string) 
 	if protocol == domain.ProtocolChat {
 		return []string{
 			fmt.Sprintf(`{"id":"chatcmpl_fixture","object":"chat.completion.chunk","model":%q,"choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}`, model),
-			fmt.Sprintf(`{"id":"chatcmpl_fixture","object":"chat.completion.chunk","model":%q,"choices":[{"index":0,"delta":{"content":"AIGW_OK"},"finish_reason":null}]}`, model),
+			fmt.Sprintf(`{"id":"chatcmpl_fixture","object":"chat.completion.chunk","model":%q,"choices":[{"index":0,"delta":{"content":%q},"finish_reason":null}]}`, model, text),
 			fmt.Sprintf(`{"id":"chatcmpl_fixture","object":"chat.completion.chunk","model":%q,"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}`, model),
 			"[DONE]",
 		}
