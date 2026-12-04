@@ -13,7 +13,8 @@
 
 ## 3. Local gates and review
 
-- [ ] 3.1 Run the lane's commit gates and `mise run check` on the lane head. Done when both pass.
+- [x] 3.1 Run the lane's commit gates and `mise run check` on the lane head. Done when both pass. Passed on
+      `69a49cfc0` (2026-12-04 18:38, statement coverage 95.73%).
 - [x] 3.2 A fresh review of the whole change by a reviewer who has not seen it. Done when its findings are answered in
       code or in this Change. Approved with changes; answered in the next commit: the rule moved beside the memory
       override in `model-selection`, design.md names the release journey, the CI-pinned Codex and the offline profile
