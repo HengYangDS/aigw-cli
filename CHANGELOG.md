@@ -11,6 +11,15 @@ signing, and GA status remain separate evidence.
 
 ## [Unreleased]
 
+### Changed
+
+- The shipped team file follows each provider's lines and vendors as of 2026-12-04. GLM-5.4 replaces GLM-5.3 on
+  DMXAPI, UCloud and AIHubMix, MiniMax M4 replaces MiniMax M3.1 Flash on all three, and Step 5 replaces Step 3.7 Flash
+  on DMXAPI and joins on AIHubMix, declaring no context window: StepFun documents 1M tokens. Gemini 4 Carbon joins on
+  UCloud, and DMXAPI's SSVIP and ANT channels of Gemini 4 Hydrogen and Gemini 4 Neon join there. Two vendors join:
+  Amazon with Ergo 1.0 on AIHubMix and UCloud, and RadixArk with DaisyRose-27B on AIHubMix, with a context window of
+  262,144. Applying the file keeps your clients' explicit selections of a model that leaves.
+
 ### Fixed
 
 - The Codex check at the client depth passes when the operator's configuration sets an approval policy that asks a

@@ -54,6 +54,47 @@ Stable tool admission does not make inference models GA. Qualified general-agent
 Previews may remain explicitly named, non-default models; unqualified ones remain
 discovery-only. Preserve this distinction and explicit local selections.
 
+## December 4 refresh: GLM-5.4, MiniMax M4, Step 5, Amazon and RadixArk
+
+The owner asked on December 4 whether the file should be updated, and to ship it with release 0.15.1. The providers'
+catalogs of that day were compared with those of November 29: every model in the file is still listed, 32 IDs are new and 42 are gone, none of
+them held. Two runs of the three turns of November 12 used the stock Hermes v0.23.5 (`a428f5344f77`) that CI pins,
+17:38 to 18:03 and 18:03 to 18:07, each with a control of DMXAPI's GLM-5.3. Raw results are in the canonical
+checkout's `build/evidence/team-refresh-20261204/`.
+
+| Model                         | Admitted provider / protocol                            | Note                                   |
+| ----------------------------- | ------------------------------------------------------- | -------------------------------------- |
+| GLM-5.4                       | DMXAPI, AIHubMix / Responses; UCloud / Chat Completions | Replaces GLM-5.3; API open December 2  |
+| MiniMax M4                    | all three / Responses                                   | Replaces MiniMax M3.1 Flash            |
+| Step 5                        | DMXAPI, AIHubMix / Responses                            | Replaces Step 3.7 Flash; declares none |
+| Gemini 4 Carbon               | UCloud / Responses                                      | Listed there again                     |
+| Gemini 4 Hydrogen, SSVIP, ANT | DMXAPI / Responses                                      | Channels new since November 29         |
+| Gemini 4 Neon, SSVIP, ANT     | DMXAPI / Responses                                      | Channels new since November 29         |
+| Amazon Ergo 1.0               | AIHubMix, UCloud / Responses                            | New vendor; family `amazon.ergo-1.0`   |
+| RadixArk DaisyRose-27B        | AIHubMix / Responses                                    | New vendor; declares 262,144           |
+
+Sources. Z.ai opened the GLM-5.4 API on December 2 ([IT之家](https://www.ithome.com/1/035/646.htm), [Z.ai
+pricing](https://docs.z.ai/guides/overview/pricing)), which ends the Coding Plan limit of November 27. MiniMax released
+M4 on December 3 ([Crypto Briefing](https://cryptobriefing.com/minimax-rolls-out-m4-model/)) and StepFun Step 5 on
+December 1 ([Dataconomy](https://dataconomy.com/2026/12/01/stepfun-launches-step-5-with-36-lower-per-task-costs/)).
+[Amazon Bedrock's model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html),
+read as raw text, gives Ergo 1.0 a launch on December 1, the lifecycle "Active" and "1M tokens". RadixArk's
+[DaisyRose-27B card](https://huggingface.co/RadixArk/DaisyRose-27B) gives "Context length | 262,144 tokens". The
+windows of GLM-5.4 (Z.ai, 1M), M4 ([MiniMax](https://platform.minimax.io/docs/guides/models-intro), 1M) and Step 5
+([StepFun](https://platform.stepfun.com/docs/zh/guides/models/step-5), 1M) were relayed by the fetch tool's
+summarising model.
+
+Not admitted:
+
+- DMXAPI's `glm-5.4-guan`: HTTP 400 at the first turn, "该模型始终思考，不支持关闭思考；请使用 low、high 或 max", to
+  the medium reasoning that the cell sends.
+- Not run, since none could enter under the rule: image, audio and voice models (DMXAPI's MAI-Image 2.7 and its
+  Flash, Doubao Seed Audio 1.5 and Seed TTS 3.0, UCloud's two ElevenLabs realtime voices, Suhe.AI's Gemini 2.5 Flash
+  Image); models below one the file holds for their vendor (AIHubMix's Qwen4 35B A3B and Mistral Nemo, DMXAPI's
+  `gpt-5.6-luna-cdx`, UCloud's `deepseek-v4.1-flash-sg`); DMXAPI's Xing 4.1 Preview; DMXAPI's Spark X2.6 (iFlytek is
+  left out by decision); and AIHubMix's two free Flint listings, whose developer AIHubMix does not name.
+- Suhe.AI lists neither GLM-5.4 nor M4 and keeps GLM-5.2 and MiniMax M2.5.
+
 ## November 27 refresh: every held line and vendor on every provider
 
 The owner asked on November 27 for the file to be updated again, naming UCloud's Gemini 4 Neon. The providers'
