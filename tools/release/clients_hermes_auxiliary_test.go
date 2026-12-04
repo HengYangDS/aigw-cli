@@ -4,15 +4,20 @@ package main
 
 import (
 	"context"
+	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
+	"sync/atomic"
+	"testing"
 
 	"aigw-cli/internal/adapter/hermes"
 	clientverification "aigw-cli/internal/adapter/verification"
 	"aigw-cli/internal/clients"
 	"aigw-cli/internal/domain"
 	"aigw-cli/internal/platform/process"
+	"aigw-cli/internal/secret"
 	"aigw-cli/internal/store"
 
 	"go.yaml.in/yaml/v4"
@@ -86,5 +91,61 @@ func (j *journeyFixture) requireHermesAuxiliaryRouting() {
 	}
 	if checked == 0 {
 		j.testing.Fatalf("AIGW wrote no auxiliary slot of Hermes for %s", selected.Auxiliary.ID)
+	}
+}
+
+// provedSlots is the verification scope that the check prints for Hermes,
+// with the auxiliary slots that it proved.
+var provedSlots = regexp.MustCompile(`Native text response and answers on (auxiliary\.[a-z_]+(?:, auxiliary\.[a-z_]+)*);`)
+
+// runHermesAuxiliaryModel runs the client-depth check of the installed Hermes
+// with the team file's recommendation, whose family names an auxiliary
+// family. AIGW writes the auxiliary model into Hermes's slots, and the check
+// makes one request through Hermes's own auxiliary client for each slot that
+// it writes; the fixture answers the auxiliary model's requests with the
+// marker and records them. A Hermes release that changes its auxiliary client
+// fails here before it reaches an operator.
+func (p nativeClientJourneyPlan) runHermesAuxiliaryModel(t *testing.T) {
+	t.Helper()
+	executable, err := requiredClientInput("AIGW_ACCEPTANCE_HERMES", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	selection := p.manifest.Recommendations[hermes.ID].Primary
+	route := p.manifest.Models[selection.Model]
+	protocol := selection.Protocol
+	if protocol == "" {
+		spec, _ := clients.Admission().Spec(hermes.ID)
+		protocol = spec.EndpointProtocols[0]
+	}
+	auxiliary := p.auxiliaryModelID(t, hermes.ID, selection.Model, protocol)
+	if auxiliary == "" {
+		t.Fatalf("the team file gives Hermes's recommendation %s no auxiliary model", selection.Model)
+	}
+	const token = "native-hermes-auxiliary-token"
+	var completions atomic.Int64
+	models := newClientModels(protocol, clientResponseHandler(protocol, map[string]*atomic.Int64{route.ID: &completions}, token, ""), auxiliary, token)
+	server := httptest.NewServer(models)
+	t.Cleanup(server.Close)
+	journey := newNativeJourney(t, p.candidate, server.URL+"/v1", false)
+	if err := journey.prepareNativeClient(hermes.ID, executable, p.team); err != nil {
+		t.Fatal(err)
+	}
+	journey.setEnvironment(secret.EnvironmentKey(route.Provider), token)
+	journey.run("setup", "--from", journey.manifest)
+	journey.enableNativeClient(hermes.ID, executable)
+	output := string(journey.run("check", hermes.ID, "--depth", "client"))
+	var slots []string
+	if match := provedSlots.FindStringSubmatch(output); match != nil {
+		slots = strings.Split(match[1], ", ")
+	}
+	requests := models.Requests()
+	served := slices.DeleteFunc(slices.Clone(requests), func(request clientModelRequest) bool { return request.Model != auxiliary })
+	t.Logf("Hermes proved %v with requests %v", slots, requests)
+	if !slices.Contains(slots, "auxiliary.approval") {
+		t.Fatalf("the client-depth check of Hermes names no proved approval slot:\n%s", domain.Redact(output, token))
+	}
+	if len(served) != len(slots) || completions.Load() == 0 {
+		t.Fatalf("Hermes sent %d requests on the auxiliary model %s and %d turns for the %d slots it proved: %v", len(served), auxiliary, completions.Load(), len(slots), requests)
 	}
 }

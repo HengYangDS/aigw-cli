@@ -127,6 +127,9 @@ func TestNativeClientJourney(t *testing.T) {
 	if slices.Contains(construction.NativeAcceptanceClients(runtime.GOOS), claude.ID) {
 		t.Run("claude-auxiliary-model", plan.runClaudeAuxiliaryModel)
 	}
+	if slices.Contains(construction.NativeAcceptanceClients(runtime.GOOS), hermes.ID) {
+		t.Run("hermes-auxiliary-model", plan.runHermesAuxiliaryModel)
+	}
 	t.Run("codex-general-routes", plan.runCodexGeneralModels)
 	t.Run("codex-tool-loop", plan.runCodexToolLoop)
 	t.Run("codex-relative-catalog", plan.runCodexRelativeCatalog)
