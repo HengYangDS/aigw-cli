@@ -7,6 +7,7 @@ import (
 	"aigw-cli/internal/secret"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -35,21 +36,36 @@ func TestJourneyEnvironmentUpdatesPreserveOwnedCredentials(t *testing.T) {
 	}
 }
 
-func TestJourneyEnvironmentLeavesOutParentSessions(t *testing.T) {
+func TestNativeJourneyEnvironmentLeavesOutParentSessions(t *testing.T) {
 	// One variable of each client's parent session, the first the marker that a
-	// Claude Code desktop session passed on 2026-12-04, and a neutral one.
-	caller := []string{"CLAUDE_CODE_CHILD_SESSION=1", "CODEX_THREAD_ID=parent", "HERMES_PROFILE=parent", "PATH=/usr/bin"}
-	environment := withoutParentSessions(slices.Clone(caller))
+	// Claude Code desktop session passed on 2026-12-04, the caller's Hermes home
+	// and competing credential, and a neutral variable.
+	caller := []string{"CLAUDE_CODE_CHILD_SESSION=1", "CODEX_THREAD_ID=parent", "HERMES_PROFILE=parent",
+		"HERMES_HOME=/caller/.hermes", "OPENAI_API_KEY=caller", "LANG=C.UTF-8"}
+	root := t.TempDir()
+	home := filepath.Join(root, "home")
+	environment := nativeJourneyEnvironment(slices.Clone(caller), root, home, filepath.Join(root, "bin"))
 	rules := map[string]func([]string) []string{
 		"claude": claude.WithoutParentSession, "codex": codex.WithoutParentSession, "hermes": hermes.WithoutParentSession,
 	}
 	for client, rule := range rules {
-		if got := rule(slices.Clone(environment)); !slices.Equal(got, environment) {
-			t.Errorf("the %s rule still removes variables from the journey environment %v: %v", client, environment, got)
+		kept := rule(slices.Clone(caller))
+		if len(kept) == len(caller) {
+			t.Fatalf("the %s rule removes none of %v, so this test no longer covers it", client, caller)
+		}
+		for _, entry := range caller {
+			if !slices.Contains(kept, entry) && slices.Contains(environment, entry) {
+				t.Errorf("the journey environment keeps %s, which the %s rule removes", entry, client)
+			}
 		}
 	}
-	if !slices.Contains(environment, "PATH=/usr/bin") {
-		t.Fatalf("the journey environment lost a variable that no rule owns: %v", environment)
+	if slices.ContainsFunc(environment, func(entry string) bool { return strings.HasPrefix(entry, "OPENAI_API_KEY=") }) {
+		t.Errorf("the journey environment keeps the caller's OPENAI_API_KEY: %v", environment)
+	}
+	for _, entry := range []string{"HERMES_HOME=" + filepath.Join(home, ".hermes"), "LANG=C.UTF-8"} {
+		if !slices.Contains(environment, entry) {
+			t.Errorf("the journey environment lacks %s: %v", entry, environment)
+		}
 	}
 }
 
@@ -77,6 +93,29 @@ func environmentValues(environment []string) map[string]string {
 		}
 	}
 	return values
+}
+
+// nativeJourneyEnvironment is the environment with which a native journey runs
+// aigw and the clients: the caller's, without every parent session's variables
+// (withoutParentSessions) and OPENAI_API_KEY, then the journey's own homes,
+// PATH and credential backend, last because the Hermes rule removes
+// HERMES_HOME. OPENAI_API_KEY is one of the variables that `aigw check`
+// reports as competing with the Token that AIGW gives a client
+// (conflictingVariables in internal/cli/check). Claude's rule removes the
+// other two, and a repository tool imports no command package (the
+// architecture policy's layer floor for tools), so this one is named here.
+func nativeJourneyEnvironment(caller []string, root, home, clientBin string) []string {
+	return environmentWith(environmentWithout(withoutParentSessions(caller), "OPENAI_API_KEY"), map[string]string{
+		"HOME":                home,
+		"XDG_CONFIG_HOME":     filepath.Join(root, "config"),
+		"XDG_DATA_HOME":       filepath.Join(root, "data"),
+		"CODEX_HOME":          filepath.Join(home, ".codex"),
+		"CLAUDE_CONFIG_DIR":   filepath.Join(home, ".claude"),
+		"HERMES_HOME":         filepath.Join(home, ".hermes"),
+		"PATH":                clientBin,
+		"AIGW_SECRET_BACKEND": "env",
+		"NO_COLOR":            "1",
+	})
 }
 
 // withoutParentSessions is env without the variables through which a parent

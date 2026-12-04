@@ -11,8 +11,9 @@ adapter already owns this rule for its own check, and the journey keeps a partia
 
 - The Claude Code, Codex and Hermes adapters expose their parent-session rules unchanged, and each adapter's own
   check uses the exposed rule.
-- The native journey starts every environment without the variables that these three rules remove, and its client
-  preparation stops listing the names they cover; it keeps `OPENAI_API_KEY`, which no adapter owns.
+- The native journey starts every environment without the variables that these three rules remove and without
+  `OPENAI_API_KEY`, which `aigw check` reports as a credential that competes with AIGW's Token; its client
+  preparation no longer lists any name.
 
 Out of scope: what the product's checks remove (unchanged), CI (whose runners set none of these variables), and
 Claude Desktop, whose adapter starts no client process.

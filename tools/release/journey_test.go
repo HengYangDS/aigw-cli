@@ -266,17 +266,7 @@ func newNativeJourney(t *testing.T, source, endpoint string, installClient bool)
 	default:
 		t.Fatalf("unsupported native journey platform %s", runtime.GOOS)
 	}
-	journey.environment = environmentWith(withoutParentSessions(os.Environ()), map[string]string{
-		"HOME":                home,
-		"XDG_CONFIG_HOME":     filepath.Join(root, "config"),
-		"XDG_DATA_HOME":       filepath.Join(root, "data"),
-		"CODEX_HOME":          filepath.Join(home, ".codex"),
-		"CLAUDE_CONFIG_DIR":   filepath.Join(home, ".claude"),
-		"HERMES_HOME":         filepath.Join(home, ".hermes"),
-		"PATH":                clientBin,
-		"AIGW_SECRET_BACKEND": "env",
-		"NO_COLOR":            "1",
-	})
+	journey.environment = nativeJourneyEnvironment(os.Environ(), root, home, clientBin)
 	if installClient {
 		journey.installClientFixture("claude")
 	}

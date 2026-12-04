@@ -40,25 +40,19 @@ var userVariables = []string{
 	"CLAUDE_CODE_SKIP_BEDROCK_AUTH", "CLAUDE_CODE_SKIP_VERTEX_AUTH", "CLAUDE_CODE_SKIP_FOUNDRY_AUTH",
 }
 
-// WithoutParentSession returns env as a check starts Claude Code with it:
-// without the variables that AIGW's settings file owns and without those of a
-// parent Claude Code session (withoutParentSession). The release journey
-// starts Claude Code with the same rule.
+// WithoutParentSession returns env as a check starts Claude Code with it. It
+// removes the variables that AIGW's settings file owns (managedEnvironmentKeys)
+// and those through which a parent Claude Code session configures its own
+// client: its marker, its effort and process ID, every CLAUDE_CODE_* name but
+// the user's own, so that a host or session variable that a later release adds
+// stays out too, its CLAUDE_AGENT_SDK_* settings, and the model variables that
+// name its own models. The check verifies the settings file that AIGW wrote,
+// so the client must not take any of these from the process that runs it.
+// PATH, HOME, proxies, locale, the client's own configuration folder and
+// userVariables stay. Names compare in upper case, so a variable in another
+// case leaves too. The release journey starts Claude Code with the same rule.
 func WithoutParentSession(env []string) []string {
-	return withoutParentSession(removeEnvironment(env, managedEnvironmentKeys...))
-}
-
-// withoutParentSession removes the variables through which a parent Claude
-// Code session configures its own client: its marker, its effort and process
-// ID, every CLAUDE_CODE_* name but the user's own, so that a host or session
-// variable that a later release adds stays out too, its CLAUDE_AGENT_SDK_*
-// settings, and the model variables that name its own models. The check
-// verifies the settings file that AIGW wrote, so the client must not take any
-// of these from the process that runs the check. PATH, HOME, proxies, locale,
-// the client's own configuration folder and userVariables stay. Names compare
-// in upper case, so a variable in another case leaves too.
-func withoutParentSession(env []string) []string {
-	return slices.DeleteFunc(env, func(entry string) bool {
+	return slices.DeleteFunc(removeEnvironment(env, managedEnvironmentKeys...), func(entry string) bool {
 		key, _, _ := strings.Cut(entry, "=")
 		key = strings.ToUpper(key)
 		if strings.HasPrefix(key, "CLAUDE_CODE_") {
@@ -69,7 +63,7 @@ func withoutParentSession(env []string) []string {
 	})
 }
 
-// removeEnvironment removes keys from env in any case, as withoutParentSession
+// removeEnvironment removes keys from env in any case, as WithoutParentSession
 // compares names.
 func removeEnvironment(env []string, keys ...string) []string {
 	remove := map[string]bool{}

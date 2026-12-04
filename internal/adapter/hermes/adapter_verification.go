@@ -25,20 +25,19 @@ var (
 	hermesGatewayPoll     = 250 * time.Millisecond
 )
 
-// verificationEnvironment is env as Hermes' verification runs with it: the
-// home's own variables, and none of the variables through which a parent
-// Hermes session selects its own provider, model, profile, session and
-// install-state folder, nor the ones that its launch flags --safe-mode,
-// --ignore-user-config, --ignore-rules, --yolo and --accept-hooks export to
-// its children, since the check verifies the configuration that AIGW wrote.
-// PATH, HOME, proxies, locale and Hermes' other settings stay.
+// verificationEnvironment is env as Hermes' verification runs with it:
+// WithoutParentSession's result, then the home's own variables.
 func verificationEnvironment(env, variables []string) []string {
 	return append(WithoutParentSession(env), variables...)
 }
 
-// WithoutParentSession returns env without the variables of a parent Hermes
-// session (parentSessionVariable). A check and the release journey start
-// Hermes with this rule.
+// WithoutParentSession returns env without the variables through which a
+// parent Hermes session selects its own provider, model, profile, session and
+// install-state folder, nor the ones that its launch flags --safe-mode,
+// --ignore-user-config, --ignore-rules, --yolo and --accept-hooks export to
+// its children (parentSessionVariable), since the check verifies the
+// configuration that AIGW wrote. PATH, HOME, proxies, locale and Hermes' other
+// settings stay. A check and the release journey start Hermes with this rule.
 func WithoutParentSession(env []string) []string {
 	environment := []string{}
 	for _, entry := range env {
