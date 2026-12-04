@@ -436,10 +436,8 @@ func (j *journeyFixture) prepareNativeClient(client, executable string, team []b
 	for _, key := range []string{"TMPDIR", "TMP", "TEMP"} {
 		j.setEnvironment(key, temporary)
 	}
-	// The journey left out every parent session's variables when it was built
-	// (withoutParentSessions); OPENAI_API_KEY, which no adapter owns, stays out
-	// of a client too.
-	j.environment = environmentWithout(j.environment, "OPENAI_API_KEY")
+	// The journey left out every parent session's variables and OPENAI_API_KEY
+	// when it was built (nativeJourneyEnvironment).
 	j.setEnvironment("CODEX_HOME", filepath.Join(home, ".codex"))
 	j.setEnvironment("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
 	if client == hermes.ID {

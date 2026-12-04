@@ -136,9 +136,11 @@ var parentSessionVariables = []string{
 }
 
 // WithoutParentSession returns env without parentSessionVariables, in any
-// case. A check and the release journey start Codex with this rule.
+// case, and never nil, since a nil Env starts a process with the whole
+// environment of its parent. A check and the release journey start Codex with
+// this rule.
 func WithoutParentSession(env []string) []string {
-	return slices.DeleteFunc(slices.Clone(env), func(entry string) bool {
+	return slices.DeleteFunc(append(make([]string, 0, len(env)), env...), func(entry string) bool {
 		key, _, _ := strings.Cut(entry, "=")
 		return slices.Contains(parentSessionVariables, strings.ToUpper(key))
 	})
