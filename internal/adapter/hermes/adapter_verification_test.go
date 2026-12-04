@@ -110,8 +110,8 @@ func TestHermesVerificationFailuresPreserveNativeState(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), test.want) || strings.Contains(err.Error(), "must-not-leak") || runner.calls != test.stage {
 				t.Fatalf("Hermes refusal = %v after %d calls, want %q at stage %d", err, runner.calls, test.want, test.stage)
 			}
-			if report := clientReport(err); test.report != "" && !slices.Contains(report, test.report) {
-				t.Fatalf("report of %v = %q, want %q in it", err, report, test.report)
+			if report := clientReport(err); test.report == "" && report != nil || test.report != "" && !slices.Contains(report, test.report) {
+				t.Fatalf("report of %v = %q, want %q", err, report, test.report)
 			}
 			requireHermesVerificationCleanup(t, runner.plans[0].Directory, root, before)
 		})

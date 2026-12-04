@@ -212,6 +212,17 @@ func TestReportedKeepsTheClientsStreamsAsItsReport(t *testing.T) {
 	if shown := fmt.Sprintf("%v %+v %#v", err, err, err); strings.Contains(shown, "Hello") || strings.Contains(shown, credential) {
 		t.Fatalf("the error shows its report: %s", shown)
 	}
+	// The lead comes first although a stream carries a marked line, which then
+	// takes the rest's place; a sequence cut at the end of the lead does not
+	// take the start of the next stream, so the credential stays whole.
+	lead := Reported(message, []byte("the answer\x1b["), []byte(credential+" plain"), []byte("warning: retried"))
+	if got, want := reportOf(t, lead), []string{"the answer", "warning: retried"}; !slices.Equal(got, want) {
+		t.Fatalf("report = %q, want %q", got, want)
+	}
+	cut := Reported(message, []byte("the answer\x1b["), []byte(credential+" plain"))
+	if got, want := reportOf(t, cut), []string{"the answer", "[REDACTED] plain"}; !slices.Equal(got, want) {
+		t.Fatalf("report = %q, want %q", got, want)
+	}
 }
 
 // The credential is cut out whole, although a rule describes a part of it:
