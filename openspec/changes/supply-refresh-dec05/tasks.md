@@ -21,7 +21,7 @@
 - [x] 2.1 Install the verified Mise 2026.12.2 executable as `/opt/mise-aigw-cli/2026.12.2/bin/mise` on the GitLab
       macOS ARM64 host, beside 2026.11.14, root-owned and not writable by the runner accounts, before the proposal's
       first GitLab pipeline. Done when, under `ci-aigw-review` and `ci-aigw-protected`, the path's `shasum -a 256`
-      and `--version` equal the CUE pins. Owner: `ETHOS 仓库纳管`. Done 2026-12-05 01:1x, by that session's relayed
+      and `--version` equal the CUE pins. Owner: `ETHOS 仓库纳管`. Done 2026-12-05 about 01:16, by that session's relayed
       reading.
 
 ## 3. Verification

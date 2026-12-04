@@ -16,7 +16,8 @@ clients, two npm packages and an npm override, and one Go module.
   native clients.
 - OpenSpec 2.2.0 to 2.3.0 and prettier 3.10.1 to 3.10.2 in the npm lock. OpenSpec 2.3.0 pins cross-spawn 7.1.2
   itself, so the cross-spawn override leaves; the tar override stays, because `skills` 1.9.0 under OpenSpec 2.3.0
-  still requires tar 7, and moves to the highest fixed tar that the release age admits.
+  still requires tar 7, and moves to tar 8.1.2, the highest fixed release, once the release age admits it before the
+  proof. The lock also takes brace-expansion 5.1.2, which OpenSpec's range admits.
 - `github.com/hiddeco/sshsig` v0.2.0 to v0.5.0.
 - Held, with the reason in the design: the Renovate image 45.15.1, and releases under 24 hours old at the sweep that
   the final sweep before the proof takes if the release age then admits them.
@@ -31,8 +32,8 @@ None.
 
 None. The refresh applies the accepted supply rules and changes none, so this Change declares `skip_specs: true`.
 The override changes follow the supply-chain requirement `A vulnerable exact transitive pin is overridden`: its
-scenario `The dependency adopts a fixed release` removes the cross-spawn override, and the tar override keeps the
-highest fixed stable release.
+scenario `The dependency adopts a fixed release` removes the cross-spawn override, and the tar override moves to the
+highest fixed stable release (design.md).
 
 ## Impact
 
@@ -45,4 +46,5 @@ highest fixed stable release.
 - **Non-goals:** the held releases; any change of a supply rule; the host's shared Homebrew Mise; the supply of
   openai-responses-proxy, which its own session owns.
 - No product behavior changes, so no changelog entry: sshsig v0.5.0 verifies AIGW's artifact signatures as before,
-  and its stricter checks refuse only inputs that AIGW's own signatures never contain.
+  and its stricter checks refuse only inputs that AIGW's own signatures never contain: every release signer is an
+  Ed25519 key.
