@@ -168,7 +168,9 @@ Check `codex --version`, `claude --version`, or `hermes --version` for the
 installed CLI, then run `aigw check <client> --depth client` for each enabled
 client before rollout. The `client` depth runs Codex in a private home with your settings
 but without your MCP servers, plugins, hooks, memories and notifications, so
-those extensions neither start nor decide the result. Claude Desktop needs
+those extensions neither start nor decide the result. Its Codex turns also run
+with approval disabled, so an approval policy that asks you does not fail them;
+your configuration keeps its policy. Claude Desktop needs
 separate application-version and native verification evidence.
 
 A provider may
