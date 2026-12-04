@@ -38,9 +38,10 @@ func TestTeamManifestKeepsOnlyQualifiedRefreshModels(t *testing.T) {
 	// successor, by the owner's per-provider rule of 2026-11-18: a provider
 	// that does not list the successor keeps the model that works on it.
 	for retired, successor := range map[string]string{
-		"deepseek-v4.1-flash": "deepseek-v4.1-flash-1017", "kimi-k3": "kimi-k3.1-pro", "minimax-m3": "minimax-m3.1-flash",
-		"muse-spark-1.3": "muse-wonder", "qwen3.8-max": "qwen4-max", "qwen3.8-max-0902": "qwen4-max",
-		"glm-5.3": "glm-5.4", "minimax-m3.1-flash": "minimax-m4", "step-3.7-flash": "step-5",
+		"deepseek-v4.1-flash": "deepseek-v4.1-flash-1017", "kimi-k3": "kimi-k3.1-pro", "minimax-m3": "minimax-m4",
+		"muse-wonder": "muse-spark-1.3", "qwen3.8-max": "qwen4-max", "qwen3.8-max-0902": "qwen4-max",
+		"glm-5.2": "glm-5.4", "glm-5.3": "glm-5.4", "minimax-m2.5": "minimax-m4", "minimax-m3.1-flash": "minimax-m4",
+		"step-3.7-flash": "step-5",
 	} {
 		families := map[string]map[string]bool{}
 		for _, model := range manifest.Models {

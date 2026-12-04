@@ -21,16 +21,17 @@ provider's own answer.
 
 ### GLM-5.4, MiniMax M4 and Step 5 replace their predecessors where they pass
 
-- **Rests on:** Z.ai opened the GLM-5.4 API on December 2 ([IT之家](https://www.ithome.com/1/035/646.htm); [Z.ai
-  pricing](https://docs.z.ai/guides/overview/pricing)); on November 27 it was offered only in the GLM Coding Plan,
-  which is why GLM-5.3 stayed then. MiniMax released M4 on December 3 ([Crypto
-  Briefing](https://cryptobriefing.com/minimax-rolls-out-m4-model/)), and StepFun released Step 5 on December 1
-  ([Dataconomy](https://dataconomy.com/2026/12/01/stepfun-launches-step-5-with-36-lower-per-task-costs/)). Each passed
+- **Rests on:** the vendors' own pages, read as raw text on December 4 (copies in the evidence's `vendor-pages/`):
+  [Z.ai's GLM-5.4 page](https://docs.z.ai/guides/llm/glm-5.4) gives a Model API with the code `glm-5.4` and no longer
+  holds the API back for a security assessment, as it did on November 27, when GLM-5.3 stayed for that reason;
+  [MiniMax's model list](https://platform.minimax.io/docs/guides/models-intro) names `MiniMax-M4` first among its
+  language models; [StepFun's Step 5 page](https://platform.stepfun.com/docs/zh/guides/models/step-5) gives `step-5`
+  apart from Step 5 Preview. The release dates come from news reports ([IT之家](https://www.ithome.com/1/035/646.htm),
+  [Crypto Briefing](https://cryptobriefing.com/minimax-rolls-out-m4-model/),
+  [Dataconomy](https://dataconomy.com/2026/12/01/stepfun-launches-step-5-with-36-lower-per-task-costs/)). Each passed
   the three turns on every provider that lists it: GLM-5.4 on DMXAPI and AIHubMix over Responses and on UCloud over
-  Chat Completions, M4 on all three over Responses, Step 5 on DMXAPI and AIHubMix over Responses. Windows, relayed by
-  the fetch tool's summarising model: Z.ai lists GLM-5.4 with 1M, [MiniMax's model
-  list](https://platform.minimax.io/docs/guides/models-intro) gives M4 "a 1M token context window" and [StepFun's
-  model page](https://platform.stepfun.com/docs/zh/guides/models/step-5) gives Step 5 "1M tokens".
+  Chat Completions, M4 on all three over Responses, Step 5 on DMXAPI and AIHubMix over Responses. The same pages give
+  the windows: GLM-5.4 "Context Length 1M", M4 "a 1M token context window" and Step 5 "1M tokens".
 - **Considered:** keep a predecessor on a provider beside its successor; test GLM-5.4 on UCloud over Responses.
 - **Chosen because:** the rule replaces a predecessor on each provider where its successor qualifies. Each successor
   runs on the protocol on which its predecessor qualified on that provider, so UCloud's GLM stays on Chat Completions.
@@ -41,9 +42,10 @@ provider's own answer.
 
 ### New listings of held Gemini lines enter where they pass
 
-- **Rests on:** UCloud lists Gemini 4 Carbon again; it had stopped listing it on November 23. DMXAPI lists SSVIP and
-  ANT channels of Gemini 4 Hydrogen and Gemini 4 Neon. Each passed the three turns over Responses; the SSVIP Neon's
-  first turn took 202 seconds.
+- **Rests on:** UCloud lists Gemini 4 Carbon again; it had stopped listing it on November 23. On November 12 it had
+  entered there over Chat Completions; this refresh ran it over Responses, the protocol of UCloud's Gemini 4 Neon, and
+  did not run Chat Completions. DMXAPI lists SSVIP and ANT channels of Gemini 4 Hydrogen and Gemini 4 Neon. Each
+  passed the three turns over Responses; the SSVIP Neon's first turn took 202 seconds.
 - **Considered:** leave the channels out until DMXAPI documents its suffixes.
 - **Chosen because:** a curated line takes every qualifying channel variant, as the Carbon SSVIP and ANT channels did;
   the exact ID keeps each channel apart in every client, and the label names it.
@@ -58,7 +60,7 @@ provider's own answer.
   date of December 1, the lifecycle "Active", the model ID `amazon.ergo-1.0` and a context window of "1M tokens", read
   as raw page text. RadixArk released DaisyRose-27B, its first model, with open weights under Apache 2.0, post-trained
   from Qwen3.8-27B; [its model card](https://huggingface.co/RadixArk/DaisyRose-27B) gives "Context length | 262,144
-  tokens", relayed by the fetch tool's summarising model. Ergo 1.0 passed the three turns on AIHubMix and UCloud, and
+  tokens" and its `config.json` sets `max_position_embeddings` to 262144, both read as raw text. Ergo 1.0 passed the three turns on AIHubMix and UCloud, and
   DaisyRose-27B on AIHubMix, all over Responses, in a second run with the same control.
 - **Considered:** leave vendors that the file does not hold to a later refresh; name the Amazon family `ergo-1.0`, as
   AIHubMix lists it.
@@ -72,8 +74,8 @@ provider's own answer.
 
 ### The other new listings stay out
 
-- **Rests on:** of the 32 IDs listed since November 29, the 14 candidates above (one failed) and three general models
-  of vendors that the file does not hold were run. The rest:
+- **Rests on:** of the 32 IDs listed since November 29, the 14 candidates above (one failed) and three listings of
+  two vendors that the file does not hold were run. The rest:
   - Not a general text model: DMXAPI's MAI-Image 2.7 and its Flash, Doubao Seed Audio 1.5 and Seed TTS 3.0; UCloud's
     two ElevenLabs realtime voices; Suhe.AI's Gemini 2.5 Flash Image.
   - Below a model that the file holds for its vendor: AIHubMix's Qwen4 35B A3B (Qwen4-Max) and Mistral Nemo (Mistral
@@ -88,7 +90,8 @@ provider's own answer.
 
 ## Risks / Trade-offs
 
-- **One run per cell.** `glm-5.4-guan` refused the medium reasoning that the cell asks for; it may pass at another
-  effort, but a client that sends medium would meet the same refusal, so it stays out.
-- **Relayed windows.** The three windows were read through the fetch tool's summarising model, one step from the page.
-  Each is the same 1M that the predecessor's page gave on November 22, except Step 3.7 Flash's 256K.
+- **One run per cell.** `glm-5.4-guan` answered HTTP 400 that the model always thinks and takes only low, high or
+  max reasoning, in a cell that runs Hermes with `--reasoning medium`; the request that Hermes sent is not recorded.
+  It may pass at another effort. It stays out because it did not qualify, not because of what a client would send.
+- **Dates from news reports.** The release dates are not from the vendors' pages; availability rests on those pages
+  and on the passing cells, not on the dates.
