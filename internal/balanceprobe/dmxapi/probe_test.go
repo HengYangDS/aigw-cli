@@ -430,3 +430,18 @@ func TestProbeFailuresSpeakTheProductVocabulary(t *testing.T) {
 		}
 	}
 }
+
+// An account answer without the quota fails before the Tokens are read, and
+// is never reported as a balance of zero.
+func TestProbeRefusesAnAccountAnswerWithoutTheQuota(t *testing.T) {
+	requests := 0
+	client := roundTrip(func(*http.Request) (*http.Response, error) {
+		requests++
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"success":true,"data":null}`))}, nil
+	})
+	providerAccount := domain.Provider{BalanceProbe: &domain.BalanceProbe{Kind: "dmxapi", BaseURL: "https://example.com"}}
+	report, err := dmxapi.Probe(context.Background(), probe.Sender{Client: client}, providerAccount, "sk-abcd-middle-wxyz", diagnostic.Credential{SystemToken: "s", UserID: "1"})
+	if err == nil || !strings.Contains(err.Error(), "without the account's quota") || report != (diagnostic.Report{}) || requests != 1 {
+		t.Fatalf("report %#v, error %v, requests %d", report, err, requests)
+	}
+}

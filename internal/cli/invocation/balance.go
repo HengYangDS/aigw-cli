@@ -1,6 +1,8 @@
 package invocation
 
 import (
+	"slices"
+
 	"aigw-cli/internal/balanceprobe"
 	"aigw-cli/internal/secret"
 )
@@ -40,4 +42,21 @@ func BalanceVariables(store secret.Store, id, kind string) []string {
 		variables = append(variables, secret.BalanceUserIDEnvironmentKey(id))
 	}
 	return variables
+}
+
+// BalanceExists observes, without reading a value, whether a provider holds
+// the balance credentials that its balance probe of kind reads: with the
+// read-only environment backend, every variable that the probe requires, the
+// balance user ID's only where it requires one; with any other backend, the
+// stored slot, whose contents only the probe's own read checks. show, status
+// and balance's fix all judge availability through it.
+func BalanceExists(store secret.Store, providers secret.DiagnosticCredentialStore, id, kind string) (bool, error) {
+	present, err := providers.Exists(id)
+	if err != nil || !present || !secret.IsReadOnly(store) {
+		return present, err
+	}
+	if required, _ := BalanceUserID(kind); required {
+		return slices.Contains(secret.EnvironmentVariables(store, id), secret.BalanceUserIDEnvironmentKey(id)), nil
+	}
+	return true, nil
 }

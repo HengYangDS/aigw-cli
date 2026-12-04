@@ -277,8 +277,15 @@ func applyEdit(cmd *cobra.Command, runtime invocation.Context, args []string, op
 	}
 	changes, err := changeBalance(runtime, provider.ID, options, credential)
 	if err != nil {
-		if provider.BalanceProbe != nil {
-			err = secret.AfterDeletionStore(err, invocation.BalanceStore(provider.ID, provider.BalanceProbe.Kind))
+		// A refused write's fix stores the credentials again in the form
+		// that this edit used, which admitBalanceChange held to the probe's,
+		// with the user ID as a placeholder.
+		if options.balanceTokenStdin {
+			line := "aigw provider edit " + provider.ID + " --balance-token-stdin"
+			if credential.UserID != "" {
+				line += " --balance-user-id <user-id>"
+			}
+			err = secret.AfterDeletionStore(err, line)
 		}
 		return err
 	}

@@ -139,3 +139,45 @@ func TestEditTakesTheUserIDThatTheProbeReads(t *testing.T) {
 		t.Fatalf("stored for a probe that this build lacks = %+v", credential)
 	}
 }
+
+// show and balance judge an environment's balance credentials alike: for a
+// probe that reads a user ID, the balance token alone is not set.
+func TestShowJudgesTheEnvironmentByTheVariablesThatTheProbeReads(t *testing.T) {
+	f := newFixture(t)
+	f.withEnvironment(map[string]string{"AIGW_TOKEN_TEAM": teamToken, "AIGW_BALANCE_TOKEN_TEAM": "system-token"})
+	var document showDocument
+	if err := f.run("", "show", "team", "--json"); err != nil {
+		t.Fatal(err)
+	}
+	f.decode(t, &document)
+	if document.BalanceCredential != credentialAbsent {
+		t.Fatalf("dmxapi with the balance token alone = %q", document.BalanceCredential)
+	}
+	f.withProbe(t, "aihubmix")
+	if err := f.run("", "show", "team", "--json"); err != nil {
+		t.Fatal(err)
+	}
+	f.decode(t, &document)
+	if document.BalanceCredential != credentialPresent || document.BalanceProbe != "aihubmix" {
+		t.Fatalf("aihubmix with the balance token alone = %+v", document)
+	}
+}
+
+// For a probe that this build lacks, a refused balance write's fix stores
+// the credentials again in the form that the edit used.
+func TestARefusedBalanceWriteKeepsTheFormThatTheEditUsed(t *testing.T) {
+	for _, test := range []struct {
+		args []string
+		last string
+	}{
+		{[]string{"--balance-token-stdin", "--balance-user-id", "9"}, "then run `aigw provider edit team --balance-token-stdin --balance-user-id <user-id>`."},
+		{[]string{"--balance-token-stdin"}, "then run `aigw provider edit team --balance-token-stdin`."},
+	} {
+		f := newFixture(t)
+		f.withProbe(t, "future")
+		f.runtime.Providers = refusedDiagnostics{}
+		if fix := problem(f.run("system\n", append([]string{"edit", "team"}, test.args...)...)).Fix; !strings.HasSuffix(fix, test.last) {
+			t.Fatalf("%q: fix %q", test.args, fix)
+		}
+	}
+}

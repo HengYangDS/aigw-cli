@@ -90,7 +90,9 @@ func newShowCommand(runtime invocation.Context) *cobra.Command {
 				document.CredentialBackend.Availability = "unavailable"
 			}
 			if provider.BalanceProbe != nil {
-				document.BalanceCredential = credentialState(runtime.Providers.Exists, provider.ID)
+				document.BalanceCredential = credentialState(func(id string) (bool, error) {
+					return invocation.BalanceExists(runtime.Secrets, runtime.Providers, id, provider.BalanceProbe.Kind)
+				}, provider.ID)
 			}
 			if jsonMode {
 				return terminal.WriteDocument(runtime.Out, showSchemaVersion, true, document)

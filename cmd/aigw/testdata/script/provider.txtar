@@ -224,6 +224,30 @@ stdin system.txt
 exec aigw provider edit spare --balance-token-stdin --balance-user-id 42 --json
 stdout '"balance_credential": "stored"'
 
+# hub's AIHubMix probe reads no user ID and reports no Token quota: the edit
+# refuses a user ID and stores the balance token alone, the balance needs no
+# Token, and removing the balance token leaves the edit that stores it as the
+# fix.
+mkdir $WORK/hub
+env HOME=$WORK/hub XDG_CONFIG_HOME=$WORK/hub XDG_DATA_HOME=$WORK/hub
+envsubst hub.in hub.toml
+exec aigw setup --from hub.toml
+stdin system.txt
+exitcode 1 aigw provider edit hub --balance-token-stdin --balance-user-id 42
+cmp stdout hub-user-id.txt
+stdin system.txt
+exec aigw provider edit hub --balance-token-stdin --json
+stdout '"balance_credential": "stored"'
+exec aigw provider show hub --json
+stdout '"balance_credential": "present"'
+exec aigw provider balance hub
+cmp stdout hub-balance.txt
+exec aigw provider balance hub --json
+cmp stdout hub-balance.json
+exec aigw provider edit hub --no-balance-token
+exitcode 1 aigw provider balance hub --json
+cmp stdout hub-unstored.json
+
 -- first-token.txt --
 sk-first-token-0001
 -- token.txt --
@@ -232,6 +256,62 @@ sk-team-token-0001
 sk-spare-token-0001
 -- rejected.txt --
 sk-rejected-token
+-- hub.in --
+version = 9
+
+[[providers]]
+id = "hub"
+label = "Hub"
+balance = {kind = "aihubmix", base_url = "$UPSTREAM"}
+endpoints = {anthropic = "$UPSTREAM/hub"}
+-- hub-user-id.txt --
+AIGW  Action required
+────────────────────────────────────────
+
+Problem
+  the aihubmix balance probe of provider hub reads no user ID, so --balance-user-id has no use
+
+Fix
+  aigw provider edit hub --balance-token-stdin
+-- hub-balance.txt --
+AIGW  Balances
+────────────────────────────────────────
+
+Hub
+  Balance              $10.0000
+  · Token quota        Not reported by this provider
+
+Next
+  aigw check
+-- hub-balance.json --
+{
+  "schema_version": 3,
+  "ok": true,
+  "providers": [
+    {
+      "id": "hub",
+      "label": "Hub",
+      "state": "reported",
+      "balance": 10
+    }
+  ],
+  "next_action": "aigw check"
+}
+-- hub-unstored.json --
+{
+  "schema_version": 3,
+  "ok": false,
+  "providers": [
+    {
+      "id": "hub",
+      "label": "Hub",
+      "state": "failed",
+      "problem": "no balance credentials are stored",
+      "next_action": "aigw provider edit hub --balance-token-stdin"
+    }
+  ],
+  "next_action": "aigw provider edit hub --balance-token-stdin"
+}
 -- system.txt --
 dmx-system-token
 -- probe.in --

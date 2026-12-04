@@ -27,7 +27,9 @@ balance` reads the provider's Token.
 - A probe's report carries a Token quota only when the provider reports one. `aigw provider balance` says that the
   provider reports no Token quota, which is not a failure; its JSON omits `token` then, so its `schema_version`
   becomes 3.
-- The DMXAPI probe's request and error handling move into one shared request function that both probes use.
+- The DMXAPI probe's request and error handling move into one shared request function that both probes use, and both
+  read their account answer through one function that fails, rather than reporting a balance of zero, when the answer
+  lacks the account's quota; this also fixes DMXAPI's probe.
 - The team file declares the AIHubMix probe with base URL `https://aihubmix.com`; credentials stay in the selected
   credential backend, which on macOS is the Keychain.
 
@@ -45,7 +47,8 @@ None.
 
 - `product-control-plane`: optional provider-native diagnostics add a provider that reports only its account balance.
 - `secret-storage`: the balance credential's user ID is required only where the provider's probe reads one, in
-  `aigw provider edit` and in the environment backend.
+  `aigw provider edit` and in the environment backend, and `aigw provider balance` reads the provider's Token only for
+  a probe that looks it up.
 - `credential-continuity`: recovery advice names the balance variables and flags that the provider's probe reads.
 - `command-line`: `aigw provider edit` refuses `--balance-user-id` without `--balance-token-stdin` before
   configuration access; whether a provider needs the user ID is checked once its probe is known.
@@ -53,10 +56,12 @@ None.
 ## Impact
 
 - Code: `internal/balanceprobe` (registry, `diagnostic`, `dmxapi`, new `aihubmix`), `internal/secret`
-  (`diagnostic.go`, `env.go`, `recovery.go`), `internal/cli/provider` (`balance.go`, `edit.go`, `list.go`,
-  `documents.go`), `internal/cli/status/status_render.go`, and their tests and command scripts.
+  (`diagnostic.go`, `env.go`, `recovery.go`), `internal/cli/invocation/balance.go`, `internal/cli/provider`
+  (`balance.go`, `edit.go`, `list.go`, `documents.go`), `internal/cli/status/status_render.go`, and their tests and
+  command scripts.
 - Team file: `manifests/team.toml` provider `aihubmix`.
-- Documents: `docs/concepts/product-concepts.md`, `docs/guides/team-rollout.md`, `CHANGELOG.md`.
+- Documents: `docs/concepts/product-concepts.md`, `docs/guides/team-rollout.md`,
+  `docs/architecture/security-model.md`, `CHANGELOG.md`.
 - Specifications: the four capabilities above.
 - Not covered: a live AIHubMix read. It needs a system access token that only the account owner can generate, so the
   probe is tested against a fake server, and a live read after a release stays the owner's step.
