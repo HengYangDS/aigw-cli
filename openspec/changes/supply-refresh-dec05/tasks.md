@@ -13,7 +13,7 @@
       packages that import it pass their tests.
 - [x] 1.5 Advance Codex, Claude Code and Hermes in the CUE authority's `nativeClients` and regenerate the projections.
       Done when `tools/ci project --check` reports no drift and the projection tests pass.
-- [ ] 1.6 Sweep again right before the proof and take every release that the release age admits by then, except Mise
+- [x] 1.6 Sweep again right before the proof and take every release that the release age admits by then, except Mise
       and the Renovate image. Done when the design's sources name the values taken.
 
 ## 2. Host

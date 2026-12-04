@@ -12,15 +12,15 @@ clients, two npm packages and an npm override, and one Go module.
   directory that the release names. `jdx/mise-action` v5.4.0 to v5.5.0 by its release commit.
 - Node 26.13.1 to 26.14.0, uv 0.13.10 to 0.13.12, glab 1.133.0 to 1.135.0, ShellCheck 0.11.0 to 0.12.0 and typos
   1.52.2 to 1.53.0 in the Mise configuration, with their lock.
-- Codex 0.172.0 to 0.173.0, Claude Code 2.1.332 to 2.1.335 and Hermes v0.23.5 to v0.23.6 in the CUE authority's
+- Codex 0.172.0 to 0.173.0, Claude Code 2.1.332 to 2.1.336 and Hermes v0.23.5 to v0.23.6 in the CUE authority's
   native clients.
 - OpenSpec 2.2.0 to 2.3.0 and prettier 3.10.1 to 3.10.2 in the npm lock. OpenSpec 2.3.0 pins cross-spawn 7.1.2
   itself, so the cross-spawn override leaves; the tar override stays, because `skills` 1.9.0 under OpenSpec 2.3.0
-  still requires tar 7, and moves to tar 8.1.2, the highest fixed release, once the release age admits it before the
-  proof. The lock also takes brace-expansion 5.1.2, which OpenSpec's range admits.
+  still requires tar 7, and moves to tar 8.1.2, the highest fixed release, which the release age admitted before the
+  final sweep. The lock also takes brace-expansion 5.1.2, which OpenSpec's range admits.
 - `github.com/hiddeco/sshsig` v0.2.0 to v0.5.0.
-- Held, with the reason in the design: the Renovate image 45.15.1, and releases under 24 hours old at the sweep that
-  the final sweep before the proof takes if the release age then admits them.
+- Held, with the reason in the design: the Renovate image 45.15.1, Mise 2026.12.3, and gh 2.106.1, GoReleaser 2.20.4,
+  uv 0.13.13, sshsig v0.5.1, Codex 0.174.0 and Claude Code 2.1.337, which were under 24 hours old at the final sweep.
 
 ## Capabilities
 
