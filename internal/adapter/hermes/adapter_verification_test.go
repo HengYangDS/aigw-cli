@@ -2,6 +2,7 @@ package hermes
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -78,15 +79,17 @@ func TestHermesVerificationFailuresPreserveNativeState(t *testing.T) {
 		name, want, diagnostic, response string
 		stage                            int
 		cause                            error
+		// report is a line that the failure's report holds, when it keeps one.
+		report string
 	}{
 		{name: "launcher", stage: 1, cause: os.ErrPermission, want: "did not report a start-up command"},
 		{name: "deadline", stage: 2, cause: context.DeadlineExceeded, want: "version probe timed out"},
 		{name: "cancellation", stage: 2, cause: context.Canceled, want: "version probe interrupted"},
 		{name: "execution", stage: 2, cause: os.ErrPermission, want: "version probe failed"},
-		{name: "version-warning", stage: 2, diagnostic: "warning: secret=must-not-leak", want: "diagnostics suppressed"},
-		{name: "inference-warning", stage: 3, diagnostic: "warning: secret=must-not-leak", want: "diagnostics suppressed"},
+		{name: "version-warning", stage: 2, diagnostic: "warning: capability incomplete must-not-leak", want: "Hermes emitted a native-client warning or error", report: "warning: capability incomplete must-not-leak"},
+		{name: "inference-warning", stage: 3, diagnostic: "warning: capability incomplete must-not-leak", want: "Hermes emitted a native-client warning or error", report: "warning: capability incomplete must-not-leak"},
 		{name: "inference-failure", stage: 3, cause: os.ErrPermission, want: "inference failed"},
-		{name: "missing-marker", stage: 3, response: "unexpected response", want: "expected AIGW_OK"},
+		{name: "missing-marker", stage: 3, response: "unexpected response must-not-leak", want: "expected AIGW_OK", report: "unexpected response must-not-leak"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			cfg, selected, deps := hermesVerificationFixture(t)
@@ -107,9 +110,25 @@ func TestHermesVerificationFailuresPreserveNativeState(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), test.want) || strings.Contains(err.Error(), "must-not-leak") || runner.calls != test.stage {
 				t.Fatalf("Hermes refusal = %v after %d calls, want %q at stage %d", err, runner.calls, test.want, test.stage)
 			}
+			if report := clientReport(err); test.report == "" && report != nil || test.report != "" && !slices.Contains(report, test.report) {
+				t.Fatalf("report of %v = %q, want %q", err, report, test.report)
+			}
 			requireHermesVerificationCleanup(t, runner.plans[0].Directory, root, before)
 		})
 	}
+}
+
+// clientReport is the report that err keeps, as a reader who holds the
+// session's credential reads it, or nil when err keeps none.
+func clientReport(err error) []string {
+	reporter, reported := errors.AsType[interface {
+		error
+		ClientReport(credential string) []string
+	}](err)
+	if !reported {
+		return nil
+	}
+	return reporter.ClientReport("session-credential")
 }
 
 func requireHermesVerificationCleanup(t *testing.T, home, root string, before map[string]string) {
