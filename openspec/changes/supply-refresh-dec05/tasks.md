@@ -26,4 +26,4 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Run `mise run check` and `mise run dependencies:check` on the lane head. Done when both pass.
+- [x] 3.1 Run `mise run check` and `mise run dependencies:check` on the lane head. Done when both pass.
