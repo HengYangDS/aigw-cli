@@ -367,12 +367,12 @@ _graphOrder: {
 	}
 }
 
-miseImage:   "docker.io/jdxcode/mise:2026.11.14-debian@sha256:a7df8beaeca2fc6d2e829278e5eef253330db5cde50bb196462616573107b120"
+miseImage:   "docker.io/jdxcode/mise:2026.12.2-debian@sha256:815eaa02f9c410d44e212b5b7c12073283c14ffa176de3f91e13d5d4fa55e375"
 miseVersion: strings.TrimSuffix(strings.Split(strings.Split(miseImage, ":")[1], "@")[0], "-debian")
 // AIGW's runner-owned Mise on GitLab's macOS ARM64 host; the other projects
 // keep the host's shared Homebrew Mise. The directory names its release, so the
 // host can hold the next release beside the one that running jobs verify.
-miseMacosArm64ExecutableSHA256: "ad39dddb61236cc546ecbd0294aa3fc72a5ae7f1f8c7e6dc6fd4211f99eb3b79"
+miseMacosArm64ExecutableSHA256: "9acf9d2f2ffcaef48f49be45367e0651a40e87ace707694e2e0f3ac1ad3199e1"
 miseMacosArm64Directory:        "/opt/mise-aigw-cli/\(miseVersion)/bin"
 // GitLab's macOS jobs verify that Mise before any locked tool runs and make
 // the word `mise` run it for the rest of the job: first on PATH, and without
@@ -399,13 +399,13 @@ macosRunnerMise: #"""
 // Official native clients for real-client acceptance, pinned once. Each GitHub
 // native job installs the clients its host declares.
 nativeClients: {
-	codex:  "0.172.0"
-	claude: "2.1.332"
+	codex:  "0.173.0"
+	claude: "2.1.335"
 	// The Hermes release commit with its tag, and the SHA-256 of that
 	// release's scripts/install.sh.
 	hermes: {
-		commit:    "a428f5344f777ccafe389c79d5b09384abef1437" // v0.23.5
-		installer: "c73dad4dcf7c9ecadb98578e28cc763d23d7be3fa1b513545319038795493214"
+		commit:    "a6d60eda2aa6d0bf59189a79647ca8e35600a141" // v0.23.6
+		installer: "8d965a522cc93defb2690c3928591fb0a2a8b85e8ed727efe385cf868a89068a"
 	}
 }
 
@@ -436,7 +436,7 @@ nativeArtifactScope: {
 
 actions: {
 	checkout: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"        // v7.0.1
-	mise:     "jdx/mise-action@3277a0f272901982804abc53abd93520db809be4"         // v5.4.0
+	mise:     "jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92"         // v5.5.0
 	upload:   "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9" // v7.0.2
 }
 

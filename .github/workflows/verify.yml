@@ -99,11 +99,11 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - name: Install the locked toolchain
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92
         env:
           GODEBUG: http2client=0
         with:
-          version: 2026.11.14
+          version: 2026.12.2
           install: true
           install_args: --locked
           cache: true
@@ -124,11 +124,11 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - name: Install the locked toolchain
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92
         env:
           GODEBUG: http2client=0
         with:
-          version: 2026.11.14
+          version: 2026.12.2
           install: true
           install_args: --locked
           cache: true
@@ -190,11 +190,11 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - name: Install the locked toolchain
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92
         env:
           GODEBUG: http2client=0
         with:
-          version: 2026.11.14
+          version: 2026.12.2
           install: true
           install_args: --locked
           cache: true
@@ -222,11 +222,11 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - name: Install the locked toolchain
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92
         env:
           GODEBUG: http2client=0
         with:
-          version: 2026.11.14
+          version: 2026.12.2
           install: true
           install_args: --locked
           cache: true
@@ -249,11 +249,11 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - name: Install the locked toolchain
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92
         env:
           GODEBUG: http2client=0
         with:
-          version: 2026.11.14
+          version: 2026.12.2
           install: true
           install_args: --locked
           cache: true
@@ -294,7 +294,7 @@ jobs:
           GH_TOKEN: ""
           GITHUB_TOKEN: ""
           GIT_TERMINAL_PROMPT: "0"
-        run: mise exec --locked -- go run ./tools/ci native-clients supply --root "$RUNNER_TEMP" --github-env "$GITHUB_ENV" --codex 0.172.0 --claude 2.1.332 --hermes-commit a428f5344f777ccafe389c79d5b09384abef1437 --hermes-installer-sha256 c73dad4dcf7c9ecadb98578e28cc763d23d7be3fa1b513545319038795493214
+        run: mise exec --locked -- go run ./tools/ci native-clients supply --root "$RUNNER_TEMP" --github-env "$GITHUB_ENV" --codex 0.173.0 --claude 2.1.335 --hermes-commit a6d60eda2aa6d0bf59189a79647ca8e35600a141 --hermes-installer-sha256 8d965a522cc93defb2690c3928591fb0a2a8b85e8ed727efe385cf868a89068a
       - name: Prepare native source trust
         if: github.event_name == 'workflow_dispatch' && (inputs.baseline_tag != '' || inputs.candidate_tag != '' || inputs.native_clients || inputs.diagnostic_client != '' || inputs.macos_keychain || inputs.performance || inputs.performance_attribution)
         env:
@@ -374,11 +374,11 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - name: Install the locked toolchain
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92
         env:
           GODEBUG: http2client=0
         with:
-          version: 2026.11.14
+          version: 2026.12.2
           install: true
           install_args: --locked
           cache: true
@@ -435,7 +435,7 @@ jobs:
           GH_TOKEN: ""
           GITHUB_TOKEN: ""
           GIT_TERMINAL_PROMPT: "0"
-        run: mise exec --locked -- go run ./tools/ci native-clients supply --root "$RUNNER_TEMP" --github-env "$GITHUB_ENV" --codex 0.172.0 --claude 2.1.332 --hermes-commit a428f5344f777ccafe389c79d5b09384abef1437 --hermes-installer-sha256 c73dad4dcf7c9ecadb98578e28cc763d23d7be3fa1b513545319038795493214
+        run: mise exec --locked -- go run ./tools/ci native-clients supply --root "$RUNNER_TEMP" --github-env "$GITHUB_ENV" --codex 0.173.0 --claude 2.1.335 --hermes-commit a6d60eda2aa6d0bf59189a79647ca8e35600a141 --hermes-installer-sha256 8d965a522cc93defb2690c3928591fb0a2a8b85e8ed727efe385cf868a89068a
       - name: Prepare native source trust
         if: github.event_name == 'workflow_dispatch' && (inputs.baseline_tag != '' || inputs.candidate_tag != '' || inputs.native_clients || inputs.diagnostic_client != '' || inputs.macos_keychain || inputs.performance || inputs.performance_attribution)
         env:
@@ -521,11 +521,11 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - name: Install the locked toolchain
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92
         env:
           GODEBUG: http2client=0
         with:
-          version: 2026.11.14
+          version: 2026.12.2
           install: true
           install_args: --locked
           cache: true
