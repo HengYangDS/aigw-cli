@@ -171,7 +171,7 @@ func TestHermesAuxiliarySlotFailuresNameTheSlotAndHideTheRest(t *testing.T) {
 		{name: "elsewhere", report: answered("custom", "other-model", "", true), want: "routes auxiliary.approval to custom/other-model, not to " + route.Provider + "/fast-model"},
 		{name: "unnamed-route", report: answered("must-not-leak secret", "x", "", true), want: "routes auxiliary.approval to another route"},
 		{name: "exception", report: answered(route.Provider, route.Model, "APITimeoutError", false), want: "auxiliary.approval request failed on " + route.Provider + "/fast-model (APITimeoutError)"},
-		{name: "unnamed-exception", report: answered(route.Provider, route.Model, "must-not-leak: sk-secret", false), want: "auxiliary.approval request failed on " + route.Provider + "/fast-model; diagnostics suppressed"},
+		{name: "unnamed-exception", report: answered(route.Provider, route.Model, "must-not-leak: sk-secret", false), want: "auxiliary.approval request failed on " + route.Provider + "/fast-model"},
 		{name: "exception-before-route", report: answered("", "", "AuxiliaryClientUnavailable", false), want: "auxiliary.approval request failed on " + route.Provider + "/fast-model (AuxiliaryClientUnavailable)"},
 		{name: "no-route", report: answered("", "", "", true), want: "auxiliary.approval request recorded no route"},
 		{name: "missing-marker", report: answered(route.Provider, route.Model, "", false), want: "auxiliary.approval answer on " + route.Provider + "/fast-model did not return the expected AIGW_AUX_OK"},
@@ -196,6 +196,19 @@ func TestHermesAuxiliarySlotFailuresNameTheSlotAndHideTheRest(t *testing.T) {
 			}
 			if runner.calls != 4 {
 				t.Fatalf("verification ran %d commands, want it to stop at the first slot", runner.calls)
+			}
+			// What the probe printed is the failure's report, its report line first;
+			// a native warning's marked lines come before every other line. A
+			// process that failed reports nothing.
+			report, want := clientReport(err), test.report
+			if test.diagnostic != "" {
+				want = test.diagnostic
+			}
+			if test.cause != nil {
+				want = ""
+			}
+			if want == "" && report != nil || want != "" && (len(report) == 0 || report[0] != want) {
+				t.Fatalf("report of %v = %q, want it to begin with %q", err, report, want)
 			}
 			requireHermesVerificationCleanup(t, runner.plans[0].Directory, root, before)
 		})

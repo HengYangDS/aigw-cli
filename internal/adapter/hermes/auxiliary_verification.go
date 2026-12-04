@@ -16,7 +16,7 @@ import (
 
 // auxiliaryProbeProgram makes one request through Hermes's auxiliary client
 // and prints where Hermes routed it (design D1, D4 and D6 of the Change
-// hermes-aux-verification). The program is a constant, not a tracked Python
+// hermes-aux-verification, D3 of check-client-report). The program is a constant, not a tracked Python
 // file: the repository's carrier policy governs every tracked carrier, and
 // no gate checks Python source.
 const auxiliaryProbeProgram = `"""AIGW's probe of one Hermes auxiliary slot.
@@ -25,8 +25,9 @@ AIGW's Hermes verification runs this program as "<interpreter> -I -c <program>" 
 AIGW_HERMES_AUXILIARY_PROBE holding the checkout and the task as JSON. The input travels in the environment because
 Hermes's start-up reads the arguments as a Hermes command and may re-execute the process. The program starts as
 Hermes's entry points start, makes one request through Hermes's auxiliary client in the shape of smart approval's,
-and prints one JSON line: the route that served the request, whether a fallback answered, Hermes's reason for it,
-whether the answer carries the marker, and the class of an exception. It prints no answer, error text or credential.
+and prints one JSON line: the start of the answer and of an exception's text, which AIGW keeps only as the report of
+a failed slot, the route that served the request, whether a fallback answered, Hermes's reason for it, whether the
+answer carries the marker, and the class of an exception. It prints no credential of its own.
 """
 
 import json
@@ -57,7 +58,7 @@ def reasoning(task):
 
 
 route = {}
-report = {"answered": False, "error": ""}
+report = {"answer": "", "detail": "", "answered": False, "error": ""}
 try:
     response = call_llm(
         task=probe["task"],
@@ -70,9 +71,12 @@ try:
             {"role": "user", "content": "Reply with exactly " + MARKER + "."},
         ],
     )
-    report["answered"] = MARKER in (response.choices[0].message.content or "")
-except Exception as exc:  # noqa: BLE001  the class alone is reported
+    content = response.choices[0].message.content or ""
+    report["answer"] = str(content)[:200]
+    report["answered"] = MARKER in content
+except Exception as exc:  # noqa: BLE001  AIGW judges the class; the text is only its report
     report["error"] = type(exc).__name__
+    report["detail"] = str(exc)[:200]
 report.update(
     provider=str(route.get("provider") or ""),
     model=str(route.get("model") or ""),
@@ -157,7 +161,8 @@ var (
 // proveAuxiliarySlot runs plan, the probe of one slot, within its own bound
 // and judges its report: the first of no report, a fallback, a route other
 // than the one AIGW wrote, an exception, a missing marker and a native warning
-// decides (design D4).
+// decides (design D4). Each judgement keeps what the probe printed, its report
+// line first, as the failure's report (D2 of check-client-report).
 func proveAuxiliarySlot(ctx context.Context, runner process.VerificationRunner, plan process.Plan, probe auxiliaryProbe) error {
 	slot, wrote := auxiliarySlotKey(probe.task), probe.route.Provider+"/"+probe.route.Model
 	probeCtx, cancel := context.WithTimeout(ctx, hermesAuxiliaryProbeWait)
@@ -171,35 +176,38 @@ func proveAuxiliarySlot(ctx context.Context, runner process.VerificationRunner, 
 	case err != nil:
 		return fmt.Errorf("hermes %s probe failed; diagnostics suppressed", slot)
 	}
-	report, reported := reportedLine(output)
-	if !reported {
-		return fmt.Errorf("hermes %s probe printed no report; diagnostics suppressed", slot)
+	report, line := reportedLine(output)
+	failed := func(format string, args ...any) error {
+		return clientverification.Reported(fmt.Sprintf(format, args...), line, output, diagnostic)
 	}
 	switch {
+	case line == nil:
+		return failed("hermes %s probe printed no report", slot)
 	case report.FellBack:
-		return fmt.Errorf("hermes %s did not answer on %s%s; Hermes fell back to another route", slot, wrote, after(report.Reason))
+		return failed("hermes %s did not answer on %s%s; Hermes fell back to another route", slot, wrote, after(report.Reason))
 	case report.Provider == "" && report.Model == "":
 		// Hermes raised before it recorded a route: the exception's class is
 		// the cause and there is no route to compare (design D4).
 		if report.Error != "" {
-			return fmt.Errorf("hermes %s request failed on %s%s; diagnostics suppressed", slot, wrote, after(report.Error))
+			return failed("hermes %s request failed on %s%s", slot, wrote, after(report.Error))
 		}
-		return fmt.Errorf("hermes %s request recorded no route; diagnostics suppressed", slot)
+		return failed("hermes %s request recorded no route", slot)
 	case report.Provider != probe.route.Provider || report.Model != probe.route.Model:
-		return fmt.Errorf("hermes routes %s to %s, not to %s that AIGW wrote", slot, reportedRoute(report), wrote)
+		return failed("hermes routes %s to %s, not to %s that AIGW wrote", slot, reportedRoute(report), wrote)
 	case report.Error != "":
-		return fmt.Errorf("hermes %s request failed on %s%s; diagnostics suppressed", slot, wrote, after(report.Error))
+		return failed("hermes %s request failed on %s%s", slot, wrote, after(report.Error))
 	case !report.Answered:
-		return fmt.Errorf("hermes %s answer on %s did not return the expected AIGW_AUX_OK verification marker", slot, wrote)
+		return failed("hermes %s answer on %s did not return the expected AIGW_AUX_OK verification marker", slot, wrote)
 	case process.DiagnosticFailure(diagnostic):
-		return fmt.Errorf("hermes emitted a native-client warning or error while serving %s; verification is incomplete; diagnostics suppressed", slot)
+		return failed("hermes emitted a native-client warning or error while serving %s; verification is incomplete", slot)
 	}
 	return nil
 }
 
 // reportedLine is the last line of output that parses as the probe's report,
-// after anything that Hermes printed at start-up or shutdown.
-func reportedLine(output []byte) (auxiliaryReport, bool) {
+// after anything that Hermes printed at start-up or shutdown, and that line;
+// the line is nil when none parses.
+func reportedLine(output []byte) (auxiliaryReport, []byte) {
 	lines := bytes.Split(bytes.TrimSpace(output), []byte("\n"))
 	for index := range slices.Backward(lines) {
 		line := bytes.TrimSpace(lines[index])
@@ -214,9 +222,9 @@ func reportedLine(output []byte) (auxiliaryReport, bool) {
 		if json.Unmarshal(line, &report) != nil {
 			continue
 		}
-		return report, true
+		return report, line
 	}
-	return auxiliaryReport{}, false
+	return auxiliaryReport{}, nil
 }
 
 // after names cause, a reason or an exception's class, when it is a word.

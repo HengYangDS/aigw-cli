@@ -142,7 +142,7 @@ func verifyTurn(ctx context.Context, runner process.VerificationRunner, plan pro
 		return "", fmt.Errorf("read Codex final response: %w", err)
 	}
 	if strings.TrimSpace(string(finalMessage)) != marker {
-		return "", fmt.Errorf("Codex final response did not return the private verification challenge")
+		return "", clientverification.Reported("Codex final response did not return the private verification challenge", finalMessage)
 	}
 	return turnEvidence(output, sessionID, marker)
 }
