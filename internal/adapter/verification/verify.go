@@ -3,6 +3,7 @@
 package verification
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -114,6 +115,14 @@ func (failure reportedError) ClientReport(credential string) []string {
 		marked = plain
 	}
 	return marked[:min(len(marked), reportLines)]
+}
+
+// Reported is a session that the client completed and AIGW does not accept:
+// message is AIGW's own, and outputs, the client's own streams, are its
+// report, which only ClientReport reads.
+func Reported(message string, outputs ...[]byte) error {
+	output := ansi.Strip(string(bytes.Join(outputs, []byte("\n"))))
+	return reportedError{message: message, output: &output}
 }
 
 // Diagnostic explains a native client's warning or error output, which leaves
