@@ -104,7 +104,7 @@ protocol evidence, and it SHALL hold no inferred model matrix or proxy endpoint.
 
 #### Scenario: A provider uses a channel-specific model ID
 
-- **WHEN** DMXAPI serves a CC, SSVIP or CDX channel variant of one vendor model
+- **WHEN** DMXAPI serves a CC, SSVIP, CDX or ANT channel variant of one vendor model
 - **THEN** that model SHALL name the same family as its base model and keep the
   provider's exact model ID.
 
