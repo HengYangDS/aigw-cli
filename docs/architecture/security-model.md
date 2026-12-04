@@ -15,8 +15,8 @@ AIGW keeps credentials local, mutations bounded, and client ownership explicit.
 - **Provider Tokens** use one selected local backend. They never appear in
   repository files or public configuration.
 - **Balance credentials** use a separate typed slot in that same backend.
-  Their balance Token and user ID are both required; neither substitutes for a
-  provider Token. They never appear in repository files or public configuration.
+  Their balance token is required, and their user ID where the provider's
+  balance probe reads one; neither substitutes for a provider Token. They never appear in repository files or public configuration.
 - **Forge credentials** belong to the protected CI or operator process, not
   AIGW's provider Token store. They are never tracked in Git.
 

@@ -1,7 +1,6 @@
 package status
 
 import (
-	"slices"
 	"strings"
 
 	"aigw-cli/internal/app"
@@ -9,7 +8,6 @@ import (
 	"aigw-cli/internal/balanceprobe"
 	"aigw-cli/internal/cli/invocation"
 	"aigw-cli/internal/domain"
-	"aigw-cli/internal/secret"
 	"aigw-cli/internal/terminal"
 )
 
@@ -120,13 +118,7 @@ func renderDiagnosticStatus(runtime invocation.Context, r *terminal.Renderer, cf
 			rows = append(rows, terminal.Field{State: terminal.Info, Label: id, Value: "Provider diagnostics unavailable in this version"})
 			continue
 		}
-		available, err := runtime.Providers.Exists(id)
-		// The environment backend tells which of its variables are set, so a
-		// probe that reads a user ID is not ready with the token alone.
-		if variables := invocation.BalanceVariables(runtime.Secrets, id, provider.BalanceProbe.Kind); err == nil && len(variables) > 0 {
-			set := secret.EnvironmentVariables(runtime.Secrets, id)
-			available = !slices.ContainsFunc(variables, func(key string) bool { return !slices.Contains(set, key) })
-		}
+		available, err := invocation.BalanceExists(runtime.Secrets, runtime.Providers, id, provider.BalanceProbe.Kind)
 		switch {
 		case err != nil:
 			// provider show reports the credential backend that could not tell.

@@ -40,18 +40,9 @@ func Probe(ctx context.Context, sender diagnostic.Sender, providerAccount domain
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Authorization", auth.SystemToken)
-	var user struct {
-		Success bool   `json:"success"`
-		Message string `json:"message"`
-		Data    struct {
-			Quota int64 `json:"quota"`
-		} `json:"data"`
-	}
-	if err := diagnostic.GetJSON(sender, req, "AIHubMix", []string{auth.SystemToken}, &user); err != nil {
+	quota, err := diagnostic.AccountQuota(sender, req, "AIHubMix", []string{auth.SystemToken})
+	if err != nil {
 		return diagnostic.Report{}, err
 	}
-	if !user.Success {
-		return diagnostic.Report{}, &diagnostic.RefusedError{Text: "AIHubMix balance query failed: " + domain.Redact(user.Message, auth.SystemToken)}
-	}
-	return diagnostic.Report{AccountBalance: float64(user.Data.Quota) / quotaPerDollar}, nil
+	return diagnostic.Report{AccountBalance: float64(quota) / quotaPerDollar}, nil
 }

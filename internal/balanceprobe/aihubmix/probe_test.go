@@ -94,6 +94,24 @@ func TestProbeFailuresKeepTheirKindAndNoToken(t *testing.T) {
 	}
 }
 
+// An answer that is not the account API's is never a balance of zero, and is
+// not a refusal of the credentials; a refusal without a message says so.
+func TestProbeRefusesAnswersWithoutTheAccountQuota(t *testing.T) {
+	for _, body := range []string{`{"success":true}`, `{"success":true,"data":null}`, `{"success":true,"data":{}}`, `{"data":{"quota":5000000}}`} {
+		server, _ := serve(t, http.StatusOK, body)
+		report, err := run(t, server, server.URL)
+		_, refused := errors.AsType[*diagnostic.RefusedError](err)
+		if err == nil || refused || !strings.Contains(err.Error(), "base URL may not be the account API") || report != (diagnostic.Report{}) {
+			t.Fatalf("%s: report %#v, error %v", body, report, err)
+		}
+	}
+	server, _ := serve(t, http.StatusOK, `{"success":false,"message":""}`)
+	_, err := run(t, server, server.URL)
+	if _, refused := errors.AsType[*diagnostic.RefusedError](err); !refused || err.Error() != "AIHubMix balance query failed: no reason given" {
+		t.Fatalf("a refusal without a message = %v", err)
+	}
+}
+
 func TestProbeWithoutAResponseIsUnreachable(t *testing.T) {
 	server, _ := serve(t, http.StatusOK, `{}`)
 	server.Close()

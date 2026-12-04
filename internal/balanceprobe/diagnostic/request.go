@@ -39,3 +39,36 @@ func GetJSON(sender Sender, request *http.Request, platform string, secrets []st
 	}
 	return json.Unmarshal(body, target)
 }
+
+// AccountQuota reads an account's quota, in the platform's units, from the
+// user API that new-api and one-api serve, which answers
+// {success, message, data: {quota}}. An answer that refuses the query is a
+// RefusedError with its redacted message. An answer without success, or a
+// successful one without the quota, is not that API's, so it fails without
+// being a refusal and its fix points at the probe's settings rather than at
+// the credentials; it is never a balance of zero.
+func AccountQuota(sender Sender, request *http.Request, platform string, secrets []string) (int64, error) {
+	var user struct {
+		Success *bool  `json:"success"`
+		Message string `json:"message"`
+		Data    *struct {
+			Quota *int64 `json:"quota"`
+		} `json:"data"`
+	}
+	if err := GetJSON(sender, request, platform, secrets, &user); err != nil {
+		return 0, err
+	}
+	switch {
+	case user.Success == nil:
+		return 0, fmt.Errorf("%s answered the balance query without its success field; the balance probe's base URL may not be the account API", platform)
+	case !*user.Success:
+		message := domain.Redact(user.Message, secrets...)
+		if strings.TrimSpace(message) == "" {
+			message = "no reason given"
+		}
+		return 0, &RefusedError{Text: platform + " balance query failed: " + message}
+	case user.Data == nil || user.Data.Quota == nil:
+		return 0, fmt.Errorf("%s answered the balance query without the account's quota; the balance probe's base URL may not be the account API", platform)
+	}
+	return *user.Data.Quota, nil
+}

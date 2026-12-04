@@ -29,6 +29,12 @@ signing, and GA status remain separate evidence.
   `AIGW_BALANCE_TOKEN_<PROVIDER>` alone for such a probe, and every fix names only the variables and flags that the
   provider's probe reads. `aigw provider balance` reads the provider's Token only for a probe that looks it up.
 
+### Fixed
+
+- `aigw provider balance` no longer reports a balance of zero when DMXAPI's account API answers without the account's
+  quota; it fails and points at the balance probe's settings. An answer without `success` is no longer reported as a
+  refusal of the balance credentials, and a refusal without a message says "no reason given".
+
 ## [0.15.1] - 2026-12-04
 
 ### Changed
