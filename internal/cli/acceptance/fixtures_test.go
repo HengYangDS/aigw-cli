@@ -28,6 +28,8 @@ import (
 	"aigw-cli/internal/secret"
 	"aigw-cli/internal/store"
 	"aigw-cli/internal/terminal"
+
+	"go.yaml.in/yaml/v4"
 )
 
 // verifiedPath is the verified snapshot beside the configuration at path:
@@ -102,6 +104,9 @@ func (r *fakeRunner) RunCapture(_ context.Context, plan process.Plan) ([]byte, e
 	if slices.Equal(hermestest.Arguments(plan.Args), []string{"--version"}) {
 		return []byte("codex-cli 0.0.0-test\n"), nil
 	}
+	if report, answered := homeRouteReport(plan); answered {
+		return report, nil
+	}
 	if r.capture != nil {
 		return append([]byte(nil), r.output...), r.capture
 	}
@@ -143,6 +148,46 @@ func (r *fakeRunner) RunCapture(_ context.Context, plan process.Plan) ([]byte, e
 		}
 	}
 	return captured.Bytes(), nil
+}
+
+// homeRouteReport answers one of AIGW's auxiliary-slot probes as a Hermes
+// that routes the slot where the verification home's config.yaml says, so the
+// fixtures stand in for a healthy installed Hermes at the same process
+// boundary as the version and chat probes. The probe's arguments carry the
+// answer marker and its input variable names the task.
+func homeRouteReport(plan process.Plan) ([]byte, bool) {
+	if !slices.ContainsFunc(plan.Args, func(argument string) bool { return strings.Contains(argument, "AIGW_AUX_OK") }) {
+		return nil, false
+	}
+	for _, entry := range plan.Env {
+		value, found := strings.CutPrefix(entry, "AIGW_HERMES_AUXILIARY_PROBE=")
+		if !found {
+			continue
+		}
+		var input struct {
+			Task string `json:"task"`
+		}
+		if json.Unmarshal([]byte(value), &input) != nil {
+			return nil, false
+		}
+		var home struct {
+			Auxiliary map[string]struct {
+				Provider string `yaml:"provider"`
+				Model    string `yaml:"model"`
+			} `yaml:"auxiliary"`
+		}
+		data, err := os.ReadFile(filepath.Join(plan.Directory, "config.yaml"))
+		if err != nil || yaml.Unmarshal(data, &home) != nil {
+			return nil, false
+		}
+		slot := home.Auxiliary[input.Task]
+		report, err := json.Marshal(map[string]any{"provider": slot.Provider, "model": slot.Model, "answered": true})
+		if err != nil {
+			return nil, false
+		}
+		return report, true
+	}
+	return nil, false
 }
 
 func planArgumentValue(arguments []string, name string) string {
