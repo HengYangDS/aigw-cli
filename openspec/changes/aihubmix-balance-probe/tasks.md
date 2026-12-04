@@ -31,4 +31,4 @@
 
 - [x] 4.1 A fresh review of this Change by a reviewer who has not seen it. Done when its findings are answered in the
       code or in this design. 2026-12-05 02:38: seven findings, all answered; the negative balance format in Risks.
-- [ ] 4.2 Pass `mise run check` on the lane head.
+- [x] 4.2 Pass `mise run check` on the lane head. `fef5d197b`, 2026-12-05 03:00: passed, statement coverage 95.73%.
