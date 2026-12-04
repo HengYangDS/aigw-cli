@@ -11,6 +11,8 @@ signing, and GA status remain separate evidence.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-04
+
 ### Changed
 
 - `aigw check hermes --depth client` now also proves the auxiliary slots that
