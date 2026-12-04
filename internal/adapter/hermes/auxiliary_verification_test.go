@@ -171,11 +171,12 @@ func TestHermesAuxiliarySlotFailuresNameTheSlotAndHideTheRest(t *testing.T) {
 		{name: "elsewhere", report: answered("custom", "other-model", "", true), want: "routes auxiliary.approval to custom/other-model, not to " + route.Provider + "/fast-model"},
 		{name: "unnamed-route", report: answered("must-not-leak secret", "x", "", true), want: "routes auxiliary.approval to another route"},
 		{name: "exception", report: answered(route.Provider, route.Model, "APITimeoutError", false), want: "auxiliary.approval request failed on " + route.Provider + "/fast-model (APITimeoutError)"},
-		{name: "unnamed-exception", report: answered(route.Provider, route.Model, "must-not-leak: sk-secret", false), want: "auxiliary.approval request failed on " + route.Provider + "/fast-model; diagnostics suppressed"},
+		{name: "unnamed-exception", report: answered(route.Provider, route.Model, "must-not-leak: sk-secret", false), want: "auxiliary.approval request failed on " + route.Provider + "/fast-model"},
 		{name: "exception-before-route", report: answered("", "", "AuxiliaryClientUnavailable", false), want: "auxiliary.approval request failed on " + route.Provider + "/fast-model (AuxiliaryClientUnavailable)"},
 		{name: "no-route", report: answered("", "", "", true), want: "auxiliary.approval request recorded no route"},
 		{name: "missing-marker", report: answered(route.Provider, route.Model, "", false), want: "auxiliary.approval answer on " + route.Provider + "/fast-model did not return the expected AIGW_AUX_OK"},
 		{name: "warning", report: answered(route.Provider, route.Model, "", true), diagnostic: "⚠ must-not-leak", want: "warning or error while serving auxiliary.approval"},
+		{name: "missing-marker-beside-a-warning", report: answered(route.Provider, route.Model, "", false), diagnostic: "WARNING agent.auxiliary_client: retried must-not-leak", want: "did not return the expected AIGW_AUX_OK"},
 		{name: "no-report", report: "Traceback must-not-leak", want: "auxiliary.approval probe printed no report"},
 		{name: "process-failure", cause: os.ErrPermission, diagnostic: "must-not-leak", want: "auxiliary.approval probe failed; diagnostics suppressed"},
 	} {
@@ -197,8 +198,37 @@ func TestHermesAuxiliarySlotFailuresNameTheSlotAndHideTheRest(t *testing.T) {
 			if runner.calls != 4 {
 				t.Fatalf("verification ran %d commands, want it to stop at the first slot", runner.calls)
 			}
+			// What the probe printed is the failure's report, its report line
+			// first, also beside a native warning; the message no longer says that
+			// diagnostics were suppressed. A process that failed reports nothing.
+			report, failed := clientReport(err), test.cause != nil
+			if failed && report != nil || !failed && (len(report) == 0 || report[0] != test.report) {
+				t.Fatalf("report of %v = %q, want it to begin with %q", err, report, test.report)
+			}
+			if strings.Contains(err.Error(), "diagnostics suppressed") != failed {
+				t.Fatalf("Hermes refusal = %v; diagnostics are suppressed only for a failed process", err)
+			}
 			requireHermesVerificationCleanup(t, runner.plans[0].Directory, root, before)
 		})
+	}
+}
+
+// The probe's report line carries the start of the answer and of an
+// exception's text; the report redacts the session's credential in them
+// before it cuts the line, and AIGW's message carries neither.
+func TestHermesAuxiliaryReportShowsTheAnswerAndTheExceptionRedacted(t *testing.T) {
+	route := auxiliaryRoute()
+	line := `{"answer": "", "detail": "` + strings.Repeat("ä", 150) + ` invalid key session-credential", "answered": false, "error": "AuthenticationError", "provider": "` + route.Provider + `", "model": "` + route.Model + `", "fell_back": false, "reason": ""}`
+	cfg, selected, deps := auxiliaryVerificationFixture(t, "{}\n")
+	runner := launcherRunner(fixtureCheckout(cfg), "Hermes Agent v1\n", "AIGW_OK\n", line+"\n")
+	deps.Runner = runner
+	_, err := (hermesAdapter{}).Verify(t.Context(), deps, cfg, selected, "")
+	if err == nil || !strings.Contains(err.Error(), "request failed on "+route.Provider+"/fast-model (AuthenticationError)") || strings.Contains(err.Error(), "invalid key") {
+		t.Fatalf("Hermes refusal = %v", err)
+	}
+	report := clientReport(err)
+	if len(report) == 0 || !strings.Contains(report[0], strings.Repeat("ä", 150)+" invalid key [REDACTED]") || strings.Contains(strings.Join(report, "\n"), "session-credential") {
+		t.Fatalf("report = %q", report)
 	}
 }
 

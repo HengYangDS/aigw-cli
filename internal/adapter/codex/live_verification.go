@@ -137,15 +137,20 @@ func verifyTurn(ctx context.Context, runner process.VerificationRunner, plan pro
 	if process.DiagnosticFailure(diagnostic) {
 		return "", clientverification.Diagnostic("Codex", diagnostic)
 	}
-	finalMessage, err := clientverification.ReadBoundedFile(outputPath, int64(len(marker)+2))
+	finalMessage, err := clientverification.ReadBoundedFile(outputPath, finalResponseLimit)
 	if err != nil {
 		return "", fmt.Errorf("read Codex final response: %w", err)
 	}
 	if strings.TrimSpace(string(finalMessage)) != marker {
-		return "", fmt.Errorf("Codex final response did not return the private verification challenge")
+		return "", clientverification.Reported("Codex final response did not return the private verification challenge", finalMessage)
 	}
 	return turnEvidence(output, sessionID, marker)
 }
+
+// finalResponseLimit bounds the final response that verification reads: the
+// challenge fits many times over, and a wrong answer of a few sentences stays
+// whole for its report.
+const finalResponseLimit = 2048
 
 type nativeEvent struct {
 	Type     string `json:"type"`

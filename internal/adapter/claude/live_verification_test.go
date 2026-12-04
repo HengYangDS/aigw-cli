@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -73,17 +74,19 @@ func TestVerifyClaude(t *testing.T) {
 	for _, test := range []struct {
 		name, output, diagnostic, want string
 		cause                          error
+		// report is the client's own lines that the failure keeps, when it keeps any.
+		report []string
 	}{
-		{"native result", "{\"type\":\"system\",\"subtype\":\"init\"}\n{\"type\":\"result\",\"is_error\":false,\"result\":\" AIGW_OK \\n\"}", "", "", nil},
-		{"missing result", `{"type":"assistant","message":"AIGW_OK"}`, "", "expected AIGW_OK", nil},
-		{"wrong result", `{"type":"result","is_error":false,"result":"wrong"}`, "", "expected AIGW_OK", nil},
-		{"text is not a result", "AIGW_OK\n", "", "invalid native Claude result", nil},
-		{"failed result", `{"type":"result","is_error":true,"result":"AIGW_OK"}`, "", "minimal verification request failed", nil},
-		{"refusal fallback", "{\"type\":\"system\",\"subtype\":\"model_refusal_fallback\",\"trigger\":\"refusal\",\"scope\":\"session\",\"original_model\":\"claude-test\",\"fallback_model\":\"private-fallback must-not-leak\"}\n{\"type\":\"result\",\"is_error\":false,\"result\":\"AIGW_OK\"}", "", "selected model was not qualified", nil},
-		{"private stderr", "", "/Users/operator/private", "minimal verification request failed", cause},
-		{"model rejection", "[claude-code:unrecognized_model] claude-next token=must-not-leak request id=secret-request", "", "selected model is unavailable", cause},
-		{"context rejection", compatibility, "", "CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1", cause},
-		{"authorization before timeout", `{"type":"system","subtype":"api_retry","error_status":403}`, "", "timed out after endpoint HTTP 403", context.DeadlineExceeded},
+		{"native result", "{\"type\":\"system\",\"subtype\":\"init\"}\n{\"type\":\"result\",\"is_error\":false,\"result\":\" AIGW_OK \\n\"}", "", "", nil, nil},
+		{"missing result", `{"type":"assistant","message":"AIGW_OK"}`, "", "expected AIGW_OK", nil, []string{`{"type":"assistant","message":"AIGW_OK"}`}},
+		{"wrong result", `{"type":"result","is_error":false,"result":"wrong"}`, "note: answered once\n", "expected AIGW_OK", nil, []string{"wrong", "note: answered once"}},
+		{"text is not a result", "AIGW_OK\n", "", "invalid native Claude result", nil, nil},
+		{"failed result", `{"type":"result","is_error":true,"result":"AIGW_OK"}`, "", "minimal verification request failed", nil, nil},
+		{"refusal fallback", "{\"type\":\"system\",\"subtype\":\"model_refusal_fallback\",\"trigger\":\"refusal\",\"scope\":\"session\",\"original_model\":\"claude-test\",\"fallback_model\":\"private-fallback must-not-leak\"}\n{\"type\":\"result\",\"is_error\":false,\"result\":\"AIGW_OK\"}", "", "selected model was not qualified", nil, nil},
+		{"private stderr", "", "/Users/operator/private", "minimal verification request failed", cause, nil},
+		{"model rejection", "[claude-code:unrecognized_model] claude-next token=must-not-leak request id=secret-request", "", "selected model is unavailable", cause, nil},
+		{"context rejection", compatibility, "", "CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1", cause, nil},
+		{"authorization before timeout", `{"type":"system","subtype":"api_retry","error_status":403}`, "", "timed out after endpoint HTTP 403", context.DeadlineExceeded, nil},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			runner := captureRunner{output: []byte(test.output), stderr: []byte(test.diagnostic), err: test.cause}
@@ -93,6 +96,15 @@ func TestVerifyClaude(t *testing.T) {
 			}
 			if test.cause != nil && !errors.Is(err, test.cause) {
 				t.Fatalf("native process cause was lost: %v", err)
+			}
+			if test.report != nil {
+				reporter, reported := errors.AsType[interface {
+					error
+					ClientReport(credential string) []string
+				}](err)
+				if !reported || !slices.Equal(reporter.ClientReport("session-credential"), test.report) {
+					t.Fatalf("report of %v = %t, want %q", err, reported, test.report)
+				}
 			}
 			if err != nil {
 				for _, secret := range []string{"must-not-leak", "/Users/operator", "secret-request", "claude-next"} {

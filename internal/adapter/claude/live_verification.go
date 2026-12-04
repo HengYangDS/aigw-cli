@@ -62,7 +62,7 @@ func verifyRuntime(ctx context.Context, runner process.VerificationRunner, execu
 		return result, clientverification.Failure("Claude", ID, explicitRoute, output, errors.New("native Claude result reports an error"), failureAdvice)
 	}
 	if strings.TrimSpace(result.response) != responseSentinel {
-		return result, fmt.Errorf("Claude model response did not return the expected AIGW_OK verification marker")
+		return result, clientverification.Reported("Claude model response did not return the expected AIGW_OK verification marker", []byte(result.response), diagnostic)
 	}
 	return result, nil
 }
@@ -116,7 +116,7 @@ func readClaudeResult(output []byte) (claudeResult, error) {
 		}
 	}
 	if !completed {
-		return result, errors.New("Claude model response did not return the expected AIGW_OK verification marker")
+		return result, clientverification.Reported("Claude model response did not return the expected AIGW_OK verification marker", nil, output)
 	}
 	if fallback {
 		return result, errors.New("Claude selected model was not qualified: native client reported model refusal fallback")
