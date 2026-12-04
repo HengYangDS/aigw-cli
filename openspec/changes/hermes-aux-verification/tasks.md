@@ -15,6 +15,9 @@
 - [x] 2.2 Name the proved slots in Hermes's verification scope. Done when a check of a selection with written slots
       prints them, one without prints the scope as before, and `go test ./internal/adapter/... ./cmd/aigw/...`
       passes.
+- [x] 2.3 Record the change under Unreleased in `CHANGELOG.md`, since it reaches users of
+      `aigw check hermes --depth client`. Done when the entry is there and `./tools/release validate-changelog`
+      passes.
 
 ## 3. Native client acceptance
 
