@@ -12,7 +12,7 @@ warns; with `-c approval_policy="never"` it answers without the warning, the ove
 
 - The check's Codex turns, the first and the resumed one, run with `approval_policy="never"` on the command line,
   beside the overrides that the check already passes. No configuration file changes.
-- A test pins the override on both turns, as it pins the memory override.
+- One table-driven test pins this override and the memory override on both turns.
 
 Not breaking: no command, flag, file format or exit code changes. A check that failed on this warning passes.
 
@@ -24,12 +24,14 @@ None.
 
 ### Modified Capabilities
 
-- `client-verification`: the Codex check's turns never wait for approval.
+- `model-selection`: the scenario that keeps the private client session to the check, which already turns Codex's
+  memory work off, also disables approval on each Codex turn.
 
 ## Impact
 
-`internal/adapter/codex` (the verification plan) and its tests, and the accepted `client-verification`
-specification.
+`internal/adapter/codex` (the verification plan) and its tests, the accepted `model-selection` specification, and the
+release tool's tool-loop journey, which builds its Codex turn with the same plan. The team rollout guide says which
+setting the check overrides.
 
 Authority: the override applies to the check's own disposable session only. The operator's `approval_policy`, every
 other setting of the operator's configuration and the operator's Codex sessions are unchanged, and AIGW writes no

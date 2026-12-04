@@ -1,6 +1,6 @@
 ## 1. Specification
 
-- [x] 1.1 Write the `client-verification` delta that requires the Codex check's turns to run with approval disabled.
+- [x] 1.1 Write the `model-selection` delta that requires the Codex check's turns to run with approval disabled.
       Done when `openspec validate codex-check-approval-policy --strict` passes.
 
 ## 2. The verification plan
@@ -14,7 +14,9 @@
 ## 3. Local gates and review
 
 - [ ] 3.1 Run the lane's commit gates and `mise run check` on the lane head. Done when both pass.
-- [ ] 3.2 A fresh review of the whole change by a reviewer who has not seen it. Done when its findings are answered in
-      code or in this Change.
+- [x] 3.2 A fresh review of the whole change by a reviewer who has not seen it. Done when its findings are answered in
+      code or in this Change. Approved with changes; answered in the next commit: the rule moved beside the memory
+      override in `model-selection`, design.md names the release journey, the CI-pinned Codex and the offline profile
+      reproduction (a legacy profile key is refused by Codex 0.174.0), and the rollout guide names the override.
 - [ ] 3.3 Check the operator's Codex at the `client` depth with the lane's build. Done when it reports the client
       depth, or its failure and cause are recorded in this Change.
