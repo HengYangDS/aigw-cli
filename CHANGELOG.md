@@ -11,6 +11,8 @@ signing, and GA status remain separate evidence.
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-04
+
 ### Changed
 
 - The shipped team file follows each provider's lines and vendors as of 2026-12-04. GLM-5.4 replaces GLM-5.3 on
