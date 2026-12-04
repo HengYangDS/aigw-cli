@@ -578,7 +578,10 @@ copying or owning them.
 - **THEN** the client SHALL run in a private home or its native isolation mode
   without starting the operator's MCP servers, plugins, hooks, notifications or
   memory providers
-- **AND** Codex's own memory work SHALL be off in that home
+- **AND** Codex's own memory work SHALL be off in that home, and each Codex
+  turn SHALL run with approval disabled on its command line, so that an
+  approval policy that asks a person does not decide the result, and no
+  configuration file SHALL change
 - **AND** an operator extension that cannot start or authorize there SHALL NOT
   decide the result
 - **AND** for Hermes the private home SHALL name no MCP servers or shell hooks
