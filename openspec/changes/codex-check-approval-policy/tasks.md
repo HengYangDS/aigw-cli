@@ -18,5 +18,7 @@
       code or in this Change. Approved with changes; answered in the next commit: the rule moved beside the memory
       override in `model-selection`, design.md names the release journey, the CI-pinned Codex and the offline profile
       reproduction (a legacy profile key is refused by Codex 0.174.0), and the rollout guide names the override.
-- [ ] 3.3 Check the operator's Codex at the `client` depth with the lane's build. Done when it reports the client
-      depth, or its failure and cause are recorded in this Change.
+- [x] 3.3 Check the operator's Codex at the `client` depth with the lane's build. Done when it reports the client
+      depth, or its failure and cause are recorded in this Change. It stopped at the local Token check on
+      2026-12-04 18:15, before any Codex turn: the Keychain item trusts the installed, signed aigw, not an unsigned
+      lane build. design.md records this and where the full check runs.

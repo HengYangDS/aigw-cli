@@ -42,9 +42,11 @@ person; the owner's configuration sets `approval_policy = "on-request"` for inte
 
 ## Risks / Trade-offs
 
-- The real-client evidence for the warning and the fix is the two reproductions above and this Change's check of
-  the operator's Codex. CI pins Codex 0.172.0, which does not print the warning, so the hosted acceptance neither
-  reproduces it nor proves the fix.
+- The real-client evidence for the warning and the fix is the two reproductions above. An unsigned lane build cannot
+  read the operator's Token, which the Keychain keeps for the installed, signed aigw, so its check stopped before any
+  Codex turn (canonical checkout, `build/evidence/codex-check-approval-20261204/lane-check/`). The full check of the
+  operator's Codex runs on the installed 0.15.1, in the release's acceptance. CI pins Codex 0.172.0, which does not
+  print the warning, so the hosted acceptance neither reproduces it nor proves the fix.
 - A Codex release that renames or drops `approval_policy` would make the override inert or refused; the warning would
   then come back and the check would fail on it, as it did before this Change, not pass wrongly.
 - With approval disabled the check cannot observe a turn that would have asked for approval; the check's prompt asks
