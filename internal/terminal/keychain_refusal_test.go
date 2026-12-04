@@ -40,7 +40,7 @@ func TestKeychainItemRefusalIsPresentedWithItsFix(t *testing.T) {
 			err: fmt.Errorf("write AIGW_TOKEN/diagnostic@team to system keyring: %w", balance),
 			want: Problem{Title: "Another program stored provider team's balance credentials in the Keychain", Evidence: evidence, Impact: impact,
 				Fix: "Have the balance credentials at hand, delete the item with `security delete-generic-password -s AIGW_TOKEN -a diagnostic@team`, " +
-					"then run `aigw provider edit team --balance-token-stdin --balance-user-id <user-id>`."},
+					"then run `aigw provider edit team --balance-token-stdin`, with `--balance-user-id <user-id>` when its balance probe reads one."},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -407,13 +407,16 @@ success alone is not authentication or inference proof.
 
 Optional balance credentials do not take part in `aigw check`, in either human
 or JSON output. Use
-`aigw provider edit <provider> --balance-token-stdin --balance-user-id <id>` to
-store them, which prompts with echo off in a terminal, and
-`aigw provider balance <provider>` to request the provider's balance. An
-unavailable balance service does not make a working client unhealthy. For
-unattended setup, pipe the balance token line to the same edit; it is separate
-from the provider's API Token, and the two flags go together, refused before
-standard input is read. `--no-balance-token` removes them.
+`aigw provider edit <provider> --balance-token-stdin` to store them, which
+prompts with echo off in a terminal, and `aigw provider balance <provider>` to
+request the provider's balance. DMXAPI's balance probe also reads a user ID,
+given with `--balance-user-id <id>`; AIHubMix's reads none, and its balance
+token is the system access token that AIHubMix generates on its settings page.
+The edit refuses the form that the provider's probe does not read before
+standard input is read. An unavailable balance service does not make a working
+client unhealthy. For unattended setup, pipe the balance token line to the same
+edit; it is separate from the provider's API Token. `--no-balance-token`
+removes them.
 
 Claude Code, Hermes, and Codex clients that use a provider's Token call
 credential helpers that match their client files. Changing the provider or

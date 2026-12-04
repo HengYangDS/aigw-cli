@@ -166,6 +166,7 @@ func TestRunStatusDescribesTransportAndOptionalProviderDiagnostics(t *testing.T)
 		{name: "missing probe credential", probe: &domain.BalanceProbe{Kind: "dmxapi", BaseURL: "https://probe.test"}, want: "Precise balance not ready"},
 		{name: "available probe credential", probe: &domain.BalanceProbe{Kind: "dmxapi", BaseURL: "https://probe.test"}, credential: true, want: "Balance credentials stored · not verified"},
 		{name: "incomplete environment pair", probe: &domain.BalanceProbe{Kind: "dmxapi", BaseURL: "https://probe.test"}, environment: true, want: secret.BalanceUserIDEnvironmentKey("one")},
+		{name: "environment token for a probe without a user ID", probe: &domain.BalanceProbe{Kind: "aihubmix", BaseURL: "https://probe.test"}, environment: true, want: "Balance credentials stored · not verified"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			runtime, cfg, buffer := configuredReadinessRuntime(t)

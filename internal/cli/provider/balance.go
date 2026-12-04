@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"aigw-cli/internal/balanceprobe"
@@ -29,13 +30,18 @@ const (
 // balanceTimeout bounds one provider's balance probe.
 const balanceTimeout = 15 * time.Second
 
+// errNoBalanceUserID reports balance credentials without the user ID that the
+// provider's balance probe reads.
+var errNoBalanceUserID = errors.New("the balance credentials hold no balance user ID")
+
 func newBalanceCommand(runtime invocation.Context) *cobra.Command {
 	var jsonMode bool
 	cmd := &cobra.Command{
 		Use:   "balance [provider...]",
 		Short: "Report the balance and Token quota of every provider, or of those named",
 		Long: "Report the balance and Token quota of every provider, or of those named, through each provider's balance probe.\n" +
-			"A provider without a balance probe says so and does not fail; a probe that fails hides no other provider.",
+			"A provider without a balance probe says so and does not fail; a probe that fails hides no other provider. " +
+			"A provider that reports no Token quota, such as AIHubMix, reports its balance alone.",
 		Example:           "aigw provider balance\naigw provider balance dmxapi\naigw provider balance dmxapi ucloud --json",
 		ValidArgsFunction: invocation.CompleteProviders(runtime),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -123,54 +129,79 @@ func probeBalance(ctx context.Context, runtime invocation.Context, cfg domain.Co
 		item.Detail = "This AIGW build has no " + provider.BalanceProbe.Kind + " balance probe"
 		return item, ""
 	}
+	kind := provider.BalanceProbe.Kind
+	reads, _ := balanceprobe.Reads(kind)
 	item.State = balanceFailed
 	credential, err := runtime.Providers.Get(id)
+	if err == nil && reads.UserID && credential.UserID == "" {
+		err = errNoBalanceUserID
+	}
 	if err != nil {
-		problem, fix := balanceCredentialProblem(runtime.Secrets, id, err)
+		problem, fix := balanceCredentialProblem(runtime.Secrets, id, kind, err)
 		item.Problem = problem
 		return item, fix
 	}
-	token, err := runtime.Secrets.Get(id)
-	if err != nil {
-		problem, fix := tokenProblem(runtime.Secrets, id, err)
-		item.Problem = problem
-		return item, fix
+	// A probe that does not look for the provider's Token among the
+	// account's Tokens does not read it.
+	var token string
+	if reads.Token {
+		if token, err = runtime.Secrets.Get(id); err != nil {
+			problem, fix := tokenProblem(runtime.Secrets, id, err)
+			item.Problem = problem
+			return item, fix
+		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, balanceTimeout)
 	defer cancel()
 	report, err := balanceprobe.Probe(ctx, probe.Sender{Client: runtime.HTTP}, provider, token, diagnostic.Credential(credential))
 	if err != nil {
 		item.Problem = err.Error()
-		return item, probeFix(runtime.Secrets, id, err)
+		return item, probeFix(runtime.Secrets, id, kind, err)
 	}
 	item.State, item.Balance = balanceReported, &report.AccountBalance
-	item.Token = &balanceToken{
-		Name: report.TokenName, State: report.TokenStatus, Used: report.TokenUsed, Remaining: report.TokenRemaining,
-		UnlimitedQuota: report.TokenUnlimitedQuota, RemainingRequests: report.TokenRemainingCount, UnlimitedRequests: report.TokenUnlimitedCount,
+	if quota := report.Token; quota != nil {
+		item.Token = &balanceToken{
+			Name: quota.Name, State: quota.Status, Used: quota.Used, Remaining: quota.Remaining,
+			UnlimitedQuota: quota.UnlimitedQuota, RemainingRequests: quota.RemainingCount, UnlimitedRequests: quota.UnlimitedCount,
+		}
 	}
 	return item, ""
 }
 
-// balanceCredentialProblem says why the balance credentials cannot be read,
-// and what fixes it. None stored: store them, or with the read-only
-// environment backend set the variables that are not set, which it checks one
-// by one, since one of the two alone supplies nothing. A Keychain item that
-// macOS refuses AIGW names its own fix. Any other failure is the backend's,
-// which the provider's credential report shows.
-func balanceCredentialProblem(store secret.Store, id string, err error) (string, string) {
-	if variables := balanceVariables(store, id); len(variables) > 0 {
+// balanceCredentialProblem says why the balance credentials of a provider
+// whose balance probe is of kind cannot be read or lack what the probe reads,
+// and what fixes it. None stored, or no user ID for a probe that reads one:
+// store them, or with the read-only environment backend set the variables that
+// the probe reads and that are not set, which it checks one by one, since the
+// user ID alone supplies nothing and the token alone not enough for such a
+// probe. A Keychain item that macOS refuses AIGW names its own fix. Any other
+// failure is the backend's, which the provider's credential report shows.
+func balanceCredentialProblem(store secret.Store, id, kind string, err error) (string, string) {
+	if variables := invocation.BalanceVariables(store, id, kind); len(variables) > 0 {
 		set := secret.EnvironmentVariables(store, id)
 		missing := slices.DeleteFunc(slices.Clone(variables), func(key string) bool { return slices.Contains(set, key) })
-		if len(missing) == 1 {
+		if len(missing) == 1 && len(variables) == 2 {
 			return "the balance credentials are incomplete: " + missing[0] + " is not set, and the other balance variable alone supplies nothing",
 				"Set " + missing[0] + " in aigw's environment."
 		}
-		return "no balance credentials: " + variables[0] + " and " + variables[1] + " are not set", "Set " + variables[0] + " and " + variables[1] + " in aigw's environment."
+		if len(missing) == 0 {
+			missing = variables
+		}
+		verb := " is not set"
+		if len(missing) == 2 {
+			verb = " are not set"
+		}
+		names := strings.Join(missing, " and ")
+		return "no balance credentials: " + names + verb, "Set " + names + " in aigw's environment."
+	}
+	if errors.Is(err, errNoBalanceUserID) {
+		return "the balance credentials are incomplete: they hold no balance user ID, which the " + kind + " balance probe reads",
+			invocation.BalanceStore(id, kind)
 	}
 	if errors.Is(err, secret.ErrNotFound) {
-		return "no balance credentials are stored", "aigw provider edit " + id + " --balance-token-stdin --balance-user-id <user-id>"
+		return "no balance credentials are stored", invocation.BalanceStore(id, kind)
 	}
-	if refusal, refused := errors.AsType[*secret.KeychainItemRefusedError](err); refused {
+	if refusal, refused := errors.AsType[*secret.KeychainItemRefusedError](secret.AfterDeletionStore(err, invocation.BalanceStore(id, kind))); refused {
 		return refusal.Title(), refusal.Fix()
 	}
 	return "the credential backend could not read the balance credentials", "aigw provider show " + id
@@ -204,9 +235,9 @@ func tokenProblem(store secret.Store, id string, err error) (string, string) {
 // probe's pages hold needs fewer, which no setting changes. Any other
 // failure, such as another status or a response that is not the platform's,
 // points at the probe's settings in the configuration file. With the
-// read-only environment backend the fix sets the variables and then runs the
-// probe.
-func probeFix(store secret.Store, id string, err error) string {
+// read-only environment backend the fix sets the variables that the probe of
+// kind reads and then runs the probe.
+func probeFix(store secret.Store, id, kind string, err error) string {
 	status, answered := errors.AsType[*diagnostic.StatusError](err)
 	_, unreachable := errors.AsType[*diagnostic.UnreachableError](err)
 	_, refused := errors.AsType[*diagnostic.RefusedError](err)
@@ -216,10 +247,10 @@ func probeFix(store secret.Store, id string, err error) string {
 	case unreachable, answered && invocation.TransientStatus(status.Status):
 		return rerun
 	case refused, answered && (status.Status == http.StatusUnauthorized || status.Status == http.StatusForbidden):
-		if variables := balanceVariables(store, id); readOnly {
-			return "Set " + variables[0] + " and " + variables[1] + " to balance credentials that the provider accepts, then run `" + rerun + "`."
+		if readOnly {
+			return "Set " + strings.Join(invocation.BalanceVariables(store, id, kind), " and ") + " to balance credentials that the provider accepts, then run `" + rerun + "`."
 		}
-		return "aigw provider edit " + id + " --balance-token-stdin --balance-user-id <user-id>"
+		return invocation.BalanceStore(id, kind)
 	case errors.Is(err, diagnostic.ErrTokenNotListed) && readOnly:
 		return "Set " + secret.EnvironmentKey(id) + " to the Token that the provider lists, then run `" + rerun + "`."
 	case errors.Is(err, diagnostic.ErrTokenNotListed):
@@ -249,9 +280,14 @@ func renderBalance(runtime invocation.Context, document balanceDocument, next st
 	return r.Err()
 }
 
-// balanceRows are a reported balance and the quota of the provider's Token.
+// balanceRows are a reported balance and the quota of the provider's Token,
+// or a note that the provider reports none.
 func balanceRows(item balanceItem) []terminal.Field {
+	balance := terminal.Field{Label: "Balance", Value: fmt.Sprintf("$%.4f", *item.Balance)}
 	token := item.Token
+	if token == nil {
+		return []terminal.Field{balance, {State: terminal.Info, Label: "Token quota", Value: "Not reported by this provider"}}
+	}
 	state, status := terminal.OK, "Enabled"
 	if token.State != "enabled" {
 		state, status = terminal.Fail, "Disabled"
@@ -265,7 +301,7 @@ func balanceRows(item balanceItem) []terminal.Field {
 		requests = "Unlimited requests"
 	}
 	return []terminal.Field{
-		{Label: "Balance", Value: fmt.Sprintf("$%.4f", *item.Balance)},
+		balance,
 		{Label: "Token", Value: token.Name},
 		{State: state, Label: "Token status", Value: status},
 		{Label: "Quota used", Value: fmt.Sprintf("$%.4f", token.Used)},

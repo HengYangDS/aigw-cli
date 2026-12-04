@@ -37,7 +37,8 @@ func newEditCommand(runtime invocation.Context) *cobra.Command {
 			"which were qualified on the old endpoint; a client that forwards keeps its forwarding, whose destination follows the new endpoint.",
 		Example: "aigw provider edit dmxapi --label DMXAPI\n" +
 			"aigw provider edit ucloud --endpoint anthropic=https://api.modelverse.cn --dry-run\n" +
-			"aigw provider edit dmxapi --balance-token-stdin --balance-user-id 42",
+			"aigw provider edit dmxapi --balance-token-stdin --balance-user-id 42\n" +
+			"aigw provider edit aihubmix --balance-token-stdin",
 		Args: func(cmd *cobra.Command, args []string) error {
 			if err := providerArgument(cmd, args); err != nil {
 				return err
@@ -55,8 +56,8 @@ func newEditCommand(runtime invocation.Context) *cobra.Command {
 	invocation.BindText(cmd, &options.label, "label", "New display name")
 	bindEndpoints(cmd, &options.endpoints, "The new endpoint for one protocol")
 	cmd.Flags().BoolVar(&options.balanceTokenStdin, "balance-token-stdin", false,
-		"Read the token of the provider's balance probe from standard input, or from a prompt at a terminal; needs --balance-user-id")
-	invocation.BindText(cmd, &options.balanceUserID, "balance-user-id", "The user ID that the balance token belongs to; needs --balance-token-stdin")
+		"Read the token of the provider's balance probe from standard input, or from a prompt at a terminal; with --balance-user-id when the probe reads a user ID")
+	invocation.BindText(cmd, &options.balanceUserID, "balance-user-id", "The user ID that the balance token belongs to, for a balance probe that reads one; needs --balance-token-stdin")
 	cmd.Flags().BoolVar(&options.noBalanceToken, "no-balance-token", false, "Remove the provider's balance credentials")
 	cmd.Flags().BoolVar(&options.dryRun, "dry-run", false, "Show the edit without reading a balance token or writing anything")
 	cmd.Flags().BoolVar(&options.jsonMode, "json", false, "Write the edited provider as JSON")
@@ -66,17 +67,19 @@ func newEditCommand(runtime invocation.Context) *cobra.Command {
 }
 
 // checkEdit checks an edit's flags before any configuration access: at least
-// one change, a label and endpoints that a provider may have, and either the
-// two balance flags together or --no-balance-token alone.
+// one change, a label and endpoints that a provider may have, a balance user
+// ID only with --balance-token-stdin, and --no-balance-token alone. Whether
+// the provider's balance probe reads a user ID is checked once the provider is
+// read.
 func checkEdit(cmd *cobra.Command, options editOptions) error {
 	path, changed := cmd.CommandPath(), cmd.Flags().Changed
 	switch {
 	case !slices.ContainsFunc([]string{"label", "endpoint", "balance-token-stdin", "balance-user-id", "no-balance-token"}, changed):
-		return fmt.Errorf("provider edit needs --label, --endpoint, --balance-token-stdin with --balance-user-id, or --no-balance-token; run `%s --help`", path)
+		return fmt.Errorf("provider edit needs --label, --endpoint, --balance-token-stdin, or --no-balance-token; run `%s --help`", path)
 	case changed("label") && strings.TrimSpace(options.label) == "":
 		return fmt.Errorf("--label requires a non-empty value; run `%s --help`", path)
-	case options.balanceTokenStdin != changed("balance-user-id"):
-		return fmt.Errorf("--balance-token-stdin and --balance-user-id go together; run `%s --help`", path)
+	case changed("balance-user-id") && !options.balanceTokenStdin:
+		return fmt.Errorf("--balance-user-id needs --balance-token-stdin; run `%s --help`", path)
 	case changed("balance-user-id") && strings.TrimSpace(options.balanceUserID) == "":
 		return fmt.Errorf("--balance-user-id requires a non-empty value; run `%s --help`", path)
 	case options.noBalanceToken && options.balanceTokenStdin:
@@ -145,23 +148,42 @@ func runEdit(cmd *cobra.Command, runtime invocation.Context, args []string, opti
 
 // admitBalanceChange refuses a change of the balance credentials that cannot
 // apply, before any input is read: the read-only environment backend reads
-// them from its variables, and a provider without a balance probe has no use
-// for a balance token. A team file sets a balance probe.
+// them from its variables, a provider without a balance probe has no use for
+// a balance token, and its probe decides whether a user ID comes with it. A
+// team file sets a balance probe.
 func admitBalanceChange(runtime invocation.Context, provider domain.Provider, options editOptions) error {
 	if !options.balanceTokenStdin && !options.noBalanceToken {
 		return nil
 	}
-	if variables := balanceVariables(runtime.Secrets, provider.ID); len(variables) > 0 {
-		action, fix := "store", "Set "+variables[0]+" and "+variables[1]+" in aigw's environment."
-		if options.noBalanceToken {
-			action, fix = "remove", "Unset "+variables[0]+" and "+variables[1]+" in aigw's environment."
-		}
-		return terminal.ProblemError(fmt.Sprintf("the environment backend reads the %s balance credentials from %s and %s and cannot %s them",
-			provider.ID, variables[0], variables[1], action), "", "", fix, nil)
+	kind := ""
+	if provider.BalanceProbe != nil {
+		kind = provider.BalanceProbe.Kind
 	}
-	if options.balanceTokenStdin && provider.BalanceProbe == nil {
+	if variables := invocation.BalanceVariables(runtime.Secrets, provider.ID, kind); len(variables) > 0 {
+		names := strings.Join(variables, " and ")
+		action, fix := "store", "Set "+names+" in aigw's environment."
+		if options.noBalanceToken {
+			action, fix = "remove", "Unset "+names+" in aigw's environment."
+		}
+		return terminal.ProblemError(fmt.Sprintf("the environment backend reads the %s balance credentials from %s and cannot %s them",
+			provider.ID, names, action), "", "", fix, nil)
+	}
+	if !options.balanceTokenStdin {
+		return nil
+	}
+	if provider.BalanceProbe == nil {
 		return terminal.ProblemError("provider "+provider.ID+" has no balance probe, so a balance token has no use",
 			"A team file sets a provider's balance probe; `aigw setup --from <file>` applies it.", "", "aigw config export", nil)
+	}
+	required, allowed := invocation.BalanceUserID(kind)
+	given := strings.TrimSpace(options.balanceUserID) != ""
+	switch {
+	case required && !given:
+		return terminal.ProblemError("the "+kind+" balance probe of provider "+provider.ID+" reads a user ID with the balance token",
+			"", "", invocation.BalanceStore(provider.ID, kind), nil)
+	case !allowed && given:
+		return terminal.ProblemError("the "+kind+" balance probe of provider "+provider.ID+" reads no user ID, so --balance-user-id has no use",
+			"", "", invocation.BalanceStore(provider.ID, kind), nil)
 	}
 	return nil
 }
@@ -255,6 +277,9 @@ func applyEdit(cmd *cobra.Command, runtime invocation.Context, args []string, op
 	}
 	changes, err := changeBalance(runtime, provider.ID, options, credential)
 	if err != nil {
+		if provider.BalanceProbe != nil {
+			err = secret.AfterDeletionStore(err, invocation.BalanceStore(provider.ID, provider.BalanceProbe.Kind))
+		}
 		return err
 	}
 	if reflect.DeepEqual(before, after) {

@@ -1,6 +1,7 @@
 package status
 
 import (
+	"slices"
 	"strings"
 
 	"aigw-cli/internal/app"
@@ -120,6 +121,12 @@ func renderDiagnosticStatus(runtime invocation.Context, r *terminal.Renderer, cf
 			continue
 		}
 		available, err := runtime.Providers.Exists(id)
+		// The environment backend tells which of its variables are set, so a
+		// probe that reads a user ID is not ready with the token alone.
+		if variables := invocation.BalanceVariables(runtime.Secrets, id, provider.BalanceProbe.Kind); err == nil && len(variables) > 0 {
+			set := secret.EnvironmentVariables(runtime.Secrets, id)
+			available = !slices.ContainsFunc(variables, func(key string) bool { return !slices.Contains(set, key) })
+		}
 		switch {
 		case err != nil:
 			// provider show reports the credential backend that could not tell.
@@ -127,9 +134,9 @@ func renderDiagnosticStatus(runtime invocation.Context, r *terminal.Renderer, cf
 		case available:
 			rows = append(rows, terminal.Field{State: terminal.Info, Label: id, Value: "Balance credentials stored · not verified"})
 		default:
-			action := "aigw provider edit " + id + " --balance-token-stdin --balance-user-id <user-id>"
-			if secret.IsReadOnly(runtime.Secrets) {
-				action = "set `" + secret.BalanceTokenEnvironmentKey(id) + "` and `" + secret.BalanceUserIDEnvironmentKey(id) + "`"
+			action := invocation.BalanceStore(id, provider.BalanceProbe.Kind)
+			if variables := invocation.BalanceVariables(runtime.Secrets, id, provider.BalanceProbe.Kind); len(variables) > 0 {
+				action = "set `" + strings.Join(variables, "` and `") + "`"
 			}
 			rows = append(rows, terminal.Field{State: terminal.Warn, Label: id, Value: "Precise balance not ready · " + action})
 		}

@@ -8,15 +8,18 @@ import (
 
 // DiagnosticCredential carries provider-owned values used only
 // for optional Account diagnostics, independently of inference API Tokens.
+// The system token is required; the user ID is present for a balance probe
+// that reads one, which storage does not know.
 type DiagnosticCredential struct {
 	SystemToken string `json:"system_token"`
-	UserID      string `json:"user_id"`
+	UserID      string `json:"user_id,omitempty"`
 }
 
 // DiagnosticCredentialStore reads and writes provider-diagnostic credentials
 // belonging to Account identifiers in one selected backend.
 type DiagnosticCredentialStore interface {
-	// Get decodes both required fields; it does not authenticate with the Provider.
+	// Get decodes the required system token and the optional user ID; it
+	// does not authenticate with the Provider.
 	// Missing storage and invalid stored data produce different errors.
 	Get(account string) (DiagnosticCredential, error)
 	Set(account string, credential DiagnosticCredential) error
@@ -46,15 +49,15 @@ func (store diagnosticCredentialStore) Get(account string) (DiagnosticCredential
 	if err := json.Unmarshal([]byte(value), &credential); err != nil {
 		return DiagnosticCredential{}, fmt.Errorf("parse provider diagnostic credential: %w", err)
 	}
-	if credential.SystemToken == "" || credential.UserID == "" {
-		return DiagnosticCredential{}, errors.New("stored provider diagnostic credential requires a system token and user ID")
+	if credential.SystemToken == "" {
+		return DiagnosticCredential{}, errors.New("stored provider diagnostic credential requires a system token")
 	}
 	return credential, nil
 }
 
 func (store diagnosticCredentialStore) Set(account string, credential DiagnosticCredential) error {
-	if credential.SystemToken == "" || credential.UserID == "" {
-		return errors.New("system token and user ID are required")
+	if credential.SystemToken == "" {
+		return errors.New("a system token is required")
 	}
 	value, _ := json.Marshal(credential)
 	return store.backend.Set(account, string(value))

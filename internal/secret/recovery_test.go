@@ -44,7 +44,7 @@ func TestKeychainItemRefusalNamesTheCredentialAndItsFix(t *testing.T) {
 			title:    "Another program stored provider team-gateway's balance credentials in the Keychain",
 			evidence: "macOS refused AIGW the item while its keychain was unlocked (Keychain OSStatus -25293).",
 			fix: "Have the balance credentials at hand, delete the item with `security delete-generic-password -s AIGW_TOKEN -a diagnostic@team-gateway`, " +
-				"then run `aigw provider edit team-gateway --balance-token-stdin --balance-user-id <user-id>`.",
+				"then run `aigw provider edit team-gateway --balance-token-stdin`, with `--balance-user-id <user-id>` when its balance probe reads one.",
 		},
 	} {
 		if got := test.refusal.Title(); got != test.title {
@@ -127,7 +127,7 @@ func TestTheLastStepOfTheFixFollowsTheConfiguration(t *testing.T) {
 		{"a configured provider", "aigw setup", APIToken, configured, token + "`aigw provider rotate team`."},
 		{"a configured provider and a line that needs quoting", "", APIToken, configured, token + "`aigw provider rotate team`."},
 		{"configured balance credentials", "aigw setup", ProviderDiagnostic, configured,
-			balance + "`aigw provider edit team --balance-token-stdin --balance-user-id <user-id>`."},
+			balance + "`aigw provider edit team --balance-token-stdin`, with `--balance-user-id <user-id>` when its balance probe reads one."},
 		{"a provider that the configuration does not hold", "aigw setup", APIToken, elsewhere, token + "`aigw setup`."},
 		{"such a provider and a line that needs quoting", "", APIToken, elsewhere, token + "the same command again."},
 		{"such balance credentials", "aigw setup", ProviderDiagnostic, nil, balance + "`aigw setup`."},
@@ -137,5 +137,33 @@ func TestTheLastStepOfTheFixFollowsTheConfiguration(t *testing.T) {
 		if got := AfterDeletionRun(wrapped, test.command, test.providers); !errors.Is(got, wrapped) || refusal.Fix() != test.fix {
 			t.Errorf("%s: error %v, fix %q, want %q", test.name, got, refusal.Fix(), test.fix)
 		}
+	}
+}
+
+// A caller that knows the provider's balance probe makes the exact command
+// that stores its balance credentials the last step of the fix of a refused
+// balance item. It leaves a refused Token's fix and a last step that the
+// configuration already decided alone.
+func TestTheExactBalanceCommandIsTheLastStepWhereTheProbeIsKnown(t *testing.T) {
+	t.Parallel()
+
+	const command = "aigw provider edit team --balance-token-stdin"
+	balance := &KeychainItemRefusedError{Kind: ProviderDiagnostic, Provider: "team", Status: -25293}
+	if got := AfterDeletionStore(fmt.Errorf("balance: %w", balance), command); !errors.Is(got, balance) ||
+		!strings.HasSuffix(balance.Fix(), "then run `"+command+"`.") {
+		t.Fatalf("error %v, fix %q", got, balance.Fix())
+	}
+	token := &KeychainItemRefusedError{Kind: APIToken, Provider: "team", Status: -25293}
+	if err := AfterDeletionStore(token, command); !errors.Is(err, token) || strings.Contains(token.Fix(), command) {
+		t.Fatalf("a Token's fix names the balance command: %v, %q", err, token.Fix())
+	}
+	decided := &KeychainItemRefusedError{Kind: ProviderDiagnostic, Provider: "team", Status: -25293}
+	if err := AfterDeletionStore(AfterDeletionRun(decided, "aigw setup", nil), command); !errors.Is(err, decided) ||
+		!strings.HasSuffix(decided.Fix(), "then run `aigw setup`.") {
+		t.Fatalf("the configuration's last step was replaced: %v, %q", err, decided.Fix())
+	}
+	other := errors.New("other")
+	if err := AfterDeletionStore(other, command); !errors.Is(err, other) || err.Error() != "other" {
+		t.Fatal("another failure changed")
 	}
 }
