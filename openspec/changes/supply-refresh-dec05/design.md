@@ -24,6 +24,16 @@ Sources, read on 2026-12-05 between 00:35 and 01:10 CST at dev `eb58cf319`:
   `8d965a522cc93defb2690c3928591fb0a2a8b85e8ed727efe385cf868a89068a`;
 - the release notes of each move, summarized under the decisions below.
 
+The final sweep, read on 2026-12-05 between 04:37 and 04:41 CST at the lane head `049917cb0` (dev `3db646945`):
+
+- the same Renovate dry run: two updates, Claude Code 2.1.336 and tar 8.1.2; held by the release age were Claude Code
+  2.1.337, gh 2.106.1, GoReleaser 2.20.4, uv 0.13.13, sshsig v0.5.1, Codex 0.174.0, the Mise image 2026.12.3 and the
+  Renovate image 45.15.1;
+- npm's publish times: Claude Code 2.1.336's platform packages at 2026-12-03 18:11:25Z (darwin-arm64), 18:13:44Z
+  (linux-arm64) and 18:14:53Z (linux-x64); Claude Code 2.1.337 at 2026-12-04 17:10:04Z;
+- Hermes: the newest stable release is still v0.23.6; `mise outdated --bump` reports every Mise tool up to date;
+- GitHub's advisory database: no advisory affects tar 8.1.2 or Claude Code 2.1.336.
+
 ## Goals / Non-Goals
 
 **Goals:**
@@ -62,12 +72,13 @@ Sources, read on 2026-12-05 between 00:35 and 01:10 CST at dev `eb58cf319`:
 ### Native clients move together
 
 - **Rests on:** Codex 0.173.0's notes add status line layout, Markdown rendering, shared MCP connections and hook
-  options; Claude Code 2.1.335's add commands and fix defects; Hermes v0.23.6 rolls up the window since v0.23.5, moves
-  Feishu, QQ Bot, DingTalk and Weixin into plugins (Feishu installed and idle until configured) and removes two memory
-  providers that AIGW does not configure.
+  options; Claude Code 2.1.335's add commands and fix defects, and 2.1.336's add Enterprise Admin Console settings and
+  search in `/help` and fix freezes and hangs, none in the settings or credential helper that AIGW projects; Hermes
+  v0.23.6 rolls up the window since v0.23.5, moves Feishu, QQ Bot, DingTalk and Weixin into plugins (Feishu installed
+  and idle until configured) and removes two memory providers that AIGW does not configure.
 - **Considered:** take the admitted releases now; wait for Codex 0.174.0 and Claude Code 2.1.336.
 - **Chosen because:** the admitted releases are the newest the rule allows now; the final sweep takes the later ones if
-  they pass the release age before the proof.
+  they pass the release age before the proof. It took Claude Code 2.1.336; Codex 0.174.0 was still held.
 - **Applies to:** `nativeClients`; the hosted native jobs are the evidence that each client still passes AIGW's
   journeys.
 
@@ -93,13 +104,13 @@ Sources, read on 2026-12-05 between 00:35 and 01:10 CST at dev `eb58cf319`:
   vulnerable (`>= 7.5.22, < 8.0.0`), so the tar override stays.
 - **Considered:** take tar 8.1.2, the highest fixed stable release, at once, past the release age; take it at the
   final sweep, after it passes the release age on 2026-12-05 at 04:35 CST; keep 8.0.4.
-- **Chosen because:** the requirement keeps the override at the highest fixed stable release, and the maintenance
-  guide lets only a security fix skip the release age (`docs/governance/dependency-maintenance.md`). 8.0.4 already
-  fixes GHSA-25mm-r35j-6hgm and no advisory affects 8.0.4 or 8.1.1, so 8.1.2 is no security fix; npm's release age
-  also refused it at 01:48. The lock carries 8.1.1 until the final sweep, where 8.1.2 is both the highest fixed
-  release and admitted. cross-spawn 8.0.0 is not taken: the override that would pin it leaves, and OpenSpec's own pin
-  decides. The lock refresh also moves brace-expansion 5.1.0 to 5.1.2 (published 2026-11-30 06:14Z), inside
-  OpenSpec's `^5.0.12`.
+- **Chosen because:** the requirement keeps the override at the highest fixed stable release, and the maintenance guide
+  lets only a security fix skip the release age (`docs/governance/dependency-maintenance.md`). 8.0.4 already fixes
+  GHSA-25mm-r35j-6hgm and no advisory affects 8.0.4 or 8.1.1, so 8.1.2 is no security fix; npm's release age also
+  refused it at 01:48. The lock carried 8.1.1 until the final sweep, which took 8.1.2 at 04:40, five minutes after it
+  passed the release age; no advisory affects it. cross-spawn 8.0.0 is not taken: the override that would pin it leaves,
+  and OpenSpec's own pin decides. The lock refresh also moves brace-expansion 5.1.0 to 5.1.2 (published 2026-11-30
+  06:14Z), inside OpenSpec's `^5.0.12`.
 - **Applies to:** `overrides` in `package.json`.
 
 ### The Renovate image is held
@@ -117,8 +128,9 @@ Sources, read on 2026-12-05 between 00:35 and 01:10 CST at dev `eb58cf319`:
   v0.5.1 pass 24 hours between 02:09 and 23:28 CST on 2026-12-05; Mise 2026.12.3 is held, because the host's
   runner-owned executable is installed for 2026.12.2.
 - **Chosen because:** the owner asked for the latest stable release, and the proof binds the head it proves; a release
-  that becomes admissible after the proof waits for the next refresh. Mise stays at 2026.12.2 in this Change, since the
-  host's installation is requested for that release.
+  that becomes admissible after the proof waits for the next refresh. The sweep at 04:37 took Claude Code 2.1.336 and
+  tar 8.1.2; the others were still under 24 hours old and wait for the next refresh. Mise stays at 2026.12.2 in this
+  Change, since the host's installation is requested for that release.
 - **Applies to:** every input except `miseImage`, `miseMacosArm64ExecutableSHA256` and `vars.renovate_image`.
 
 ## Risks / Trade-offs
