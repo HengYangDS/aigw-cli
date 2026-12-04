@@ -11,6 +11,13 @@ signing, and GA status remain separate evidence.
 
 ## [Unreleased]
 
+### Fixed
+
+- The Codex check at the client depth passes when the operator's configuration sets an approval policy that asks a
+  person. Codex 0.174 warns that `codex exec` rejects approval requests under such a policy, and the check failed on
+  that warning; its first and resumed turns now run with approval disabled on the command line, and no configuration
+  file changes.
+
 ## [0.15.0] - 2026-12-04
 
 ### Changed
