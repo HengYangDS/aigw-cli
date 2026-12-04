@@ -1,6 +1,9 @@
 package main
 
 import (
+	"aigw-cli/internal/adapter/claude"
+	"aigw-cli/internal/adapter/codex"
+	"aigw-cli/internal/adapter/hermes"
 	"aigw-cli/internal/secret"
 	"maps"
 	"os"
@@ -32,6 +35,24 @@ func TestJourneyEnvironmentUpdatesPreserveOwnedCredentials(t *testing.T) {
 	}
 }
 
+func TestJourneyEnvironmentLeavesOutParentSessions(t *testing.T) {
+	// One variable of each client's parent session, the first the marker that a
+	// Claude Code desktop session passed on 2026-12-04, and a neutral one.
+	caller := []string{"CLAUDE_CODE_CHILD_SESSION=1", "CODEX_THREAD_ID=parent", "HERMES_PROFILE=parent", "PATH=/usr/bin"}
+	environment := withoutParentSessions(slices.Clone(caller))
+	rules := map[string]func([]string) []string{
+		"claude": claude.WithoutParentSession, "codex": codex.WithoutParentSession, "hermes": hermes.WithoutParentSession,
+	}
+	for client, rule := range rules {
+		if got := rule(slices.Clone(environment)); !slices.Equal(got, environment) {
+			t.Errorf("the %s rule still removes variables from the journey environment %v: %v", client, environment, got)
+		}
+	}
+	if !slices.Contains(environment, "PATH=/usr/bin") {
+		t.Fatalf("the journey environment lost a variable that no rule owns: %v", environment)
+	}
+}
+
 func TestJourneyEnvironmentValuesAreAssignable(t *testing.T) {
 	environment := []string{"AIGW_TEST_VALUE=a=b", "AIGW_TEST_EMPTY=", "unassigned"}
 	values := environmentValues(environment)
@@ -56,6 +77,14 @@ func environmentValues(environment []string) map[string]string {
 		}
 	}
 	return values
+}
+
+// withoutParentSessions is env without the variables through which a parent
+// Claude Code, Codex or Hermes session configures its own client, each by its
+// adapter's rule, so that a journey started from inside an agent session
+// starts its clients as the product's checks start them.
+func withoutParentSessions(env []string) []string {
+	return hermes.WithoutParentSession(codex.WithoutParentSession(claude.WithoutParentSession(env)))
 }
 
 // environmentWith returns current with replacements set, and without any

@@ -135,11 +135,20 @@ var parentSessionVariables = []string{
 	"CODEX_EXEC_SERVER_URL", "CODEX_INTERNAL_ORIGINATOR_OVERRIDE", "CODEX_API_KEY", "CODEX_ACCESS_TOKEN", "CODEX_SQLITE_HOME",
 }
 
+// WithoutParentSession returns env without parentSessionVariables, in any
+// case. A check and the release journey start Codex with this rule.
+func WithoutParentSession(env []string) []string {
+	return slices.DeleteFunc(slices.Clone(env), func(entry string) bool {
+		key, _, _ := strings.Cut(entry, "=")
+		return slices.Contains(parentSessionVariables, strings.ToUpper(key))
+	})
+}
+
 func codexEnvironment(home, temporary string) []string {
-	environment := slices.DeleteFunc(os.Environ(), func(entry string) bool {
+	environment := slices.DeleteFunc(WithoutParentSession(os.Environ()), func(entry string) bool {
 		key, _, _ := strings.Cut(entry, "=")
 		key = strings.ToUpper(key)
-		return key == "CODEX_HOME" || slices.Contains(parentSessionVariables, key) || temporary != "" && slices.Contains([]string{"TMPDIR", "TMP", "TEMP"}, key)
+		return key == "CODEX_HOME" || temporary != "" && slices.Contains([]string{"TMPDIR", "TMP", "TEMP"}, key)
 	})
 	if home != "" {
 		environment = append(environment, "CODEX_HOME="+home)

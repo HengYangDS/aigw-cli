@@ -22,7 +22,7 @@ func VerificationPlan(executable, settingsPath, prompt string, currentEnv []stri
 	return process.Plan{
 		Executable: executable,
 		Args:       []string{"--bare", "--settings", settingsPath, "--disable-slash-commands", "--no-session-persistence", "--tools", "", "--system-prompt", "You are a concise assistant.", "--print", "--output-format", "stream-json", "--verbose", prompt},
-		Env:        withoutParentSession(removeEnvironment(currentEnv, managedEnvironmentKeys...)),
+		Env:        WithoutParentSession(currentEnv),
 	}, nil
 }
 
@@ -38,6 +38,14 @@ var userVariables = []string{
 	"CLAUDE_CODE_TMPDIR", "CLAUDE_CODE_API_KEY_HELPER_TTL_MS",
 	"CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY",
 	"CLAUDE_CODE_SKIP_BEDROCK_AUTH", "CLAUDE_CODE_SKIP_VERTEX_AUTH", "CLAUDE_CODE_SKIP_FOUNDRY_AUTH",
+}
+
+// WithoutParentSession returns env as a check starts Claude Code with it:
+// without the variables that AIGW's settings file owns and without those of a
+// parent Claude Code session (withoutParentSession). The release journey
+// starts Claude Code with the same rule.
+func WithoutParentSession(env []string) []string {
+	return withoutParentSession(removeEnvironment(env, managedEnvironmentKeys...))
 }
 
 // withoutParentSession removes the variables through which a parent Claude

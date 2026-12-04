@@ -266,7 +266,7 @@ func newNativeJourney(t *testing.T, source, endpoint string, installClient bool)
 	default:
 		t.Fatalf("unsupported native journey platform %s", runtime.GOOS)
 	}
-	journey.environment = environmentWith(os.Environ(), map[string]string{
+	journey.environment = environmentWith(withoutParentSessions(os.Environ()), map[string]string{
 		"HOME":                home,
 		"XDG_CONFIG_HOME":     filepath.Join(root, "config"),
 		"XDG_DATA_HOME":       filepath.Join(root, "data"),

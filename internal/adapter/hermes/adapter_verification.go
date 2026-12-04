@@ -33,6 +33,13 @@ var (
 // its children, since the check verifies the configuration that AIGW wrote.
 // PATH, HOME, proxies, locale and Hermes' other settings stay.
 func verificationEnvironment(env, variables []string) []string {
+	return append(WithoutParentSession(env), variables...)
+}
+
+// WithoutParentSession returns env without the variables of a parent Hermes
+// session (parentSessionVariable). A check and the release journey start
+// Hermes with this rule.
+func WithoutParentSession(env []string) []string {
 	environment := []string{}
 	for _, entry := range env {
 		key, _, _ := strings.Cut(entry, "=")
@@ -40,7 +47,7 @@ func verificationEnvironment(env, variables []string) []string {
 			environment = append(environment, entry)
 		}
 	}
-	return append(environment, variables...)
+	return environment
 }
 
 func parentSessionVariable(key string) bool {
