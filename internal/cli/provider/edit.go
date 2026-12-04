@@ -35,8 +35,7 @@ func newEditCommand(runtime invocation.Context) *cobra.Command {
 		Long: "Change a provider's label, endpoints or balance credentials; its Token stays.\n" +
 			"Replacing a protocol's endpoint clears the capabilities of the provider's models on that protocol, " +
 			"which were qualified on the old endpoint; a client that forwards keeps its forwarding, whose destination follows the new endpoint.",
-		Example: "aigw provider edit dmxapi --label DMXAPI\n" +
-			"aigw provider edit ucloud --endpoint anthropic=https://api.modelverse.cn --dry-run\n" +
+		Example: "aigw provider edit ucloud --endpoint anthropic=https://api.modelverse.cn --dry-run\n" +
 			"aigw provider edit dmxapi --balance-token-stdin --balance-user-id 42\n" +
 			"aigw provider edit aihubmix --balance-token-stdin",
 		Args: func(cmd *cobra.Command, args []string) error {
