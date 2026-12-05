@@ -84,6 +84,11 @@ requires for an added field.
 A notice is reported at every depth that ran the session, not only at the client depth: `aigw check` at its default
 depth names the deeper check that a session would run, and a notice from a session that did run must be visible.
 
+A session whose Token an external credential helper supplies gives the check no credential, and `ClientReport` then
+yields no line by design: AIGW cannot take out a credential it does not hold. The row says so in place of the
+`--verbose` pointer, which would send the reader to an empty report, and names the client itself as the way to read
+what it printed.
+
 ### D4. The classifier keeps its meaning for every other caller
 
 `process.DiagnosticFailure` stays as it is: a warning is still a warning for the credential-helper suppression, the
