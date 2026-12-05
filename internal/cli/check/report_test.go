@@ -166,3 +166,24 @@ func stubNotice(t *testing.T, line string) *clientverification.Notice {
 	}
 	return notice
 }
+
+// A session whose Token an external credential helper supplies gives AIGW no
+// credential, so its notice has no line to show even under --verbose. The
+// row without --verbose then sends the reader to the client itself, not to an
+// empty report.
+func TestANoticeWithoutASessionCredentialPointsAtTheClient(t *testing.T) {
+	passed := result{spec: domain.ClientSpec{ID: codex.ID, Label: "Codex"}, model: "one/gpt-test", reached: depthClient,
+		notices: []*clientverification.Notice{stubNotice(t, "warning: capability impaired")}}
+
+	if lines := passed.noticeLines(); len(lines) != 0 {
+		t.Fatalf("notice lines without a credential = %q", lines)
+	}
+	want := "1 notice; run Codex itself with the same model to read what it reports"
+	if got := passed.noticeSummary(false); got != want {
+		t.Fatalf("summary without a credential = %q, want %q", got, want)
+	}
+	held := passed.row(false)
+	if !slices.Contains(held.Details, want) {
+		t.Fatalf("row without --verbose details = %q", held.Details)
+	}
+}

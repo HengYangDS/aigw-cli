@@ -87,44 +87,41 @@ cmp stdout snapshot.txt
 [!darwin] cp $HOME/aigw/aigw.verified.json verified.json
 grep '"client": "claude",\n\s+"depth": "client"' verified.json
 grep '"client": "claude-desktop",\n\s+"depth": "model"' verified.json
-# A client that answers and reports a warning of its own stops at the client
-# depth. AIGW's message carries none of the client's text. It names the key
-# that the client calls deprecated, and the fix is to remove that key.
-# --verbose shows the client's own line with its credential redacted, after
-# AIGW's own lines in the text and in the document alike. No fix is
-# `aigw check`: at its default depth it starts no client and passes.
+# A client that answers and reports a warning of its own, naming no
+# configuration key that AIGW writes for it, leaves the verdict to the answer:
+# the check passes and reports a notice. Without --verbose the row says how
+# many notices there are; with it, the client's own line follows AIGW's, with
+# its credential redacted, in the text and in the document alike.
 env SCRIPTED_CLIENT_NOTICE='warning: `[legacy].flag` is deprecated. Use `[modern].flag`. token=sk-leak-0009'
-exitcode 1 aigw check claude --depth client
-cmp stdout notice.txt
+exec aigw check claude --depth client
+stdout '✓ No checked client failed'
+stdout '1 notice; run the same check with --verbose to read what Claude reported'
 ! stdout 'sk-leak|modern'
-exitcode 1 aigw check claude --depth client --verbose
-cmp stdout notice-verbose.txt
+exec aigw check claude --depth client --verbose
+stdout 'Claude reported: warning: `\[legacy\].flag` is deprecated\. Use `\[modern\].flag`\. token=\[REDACTED\]'
 ! stdout 'sk-leak'
-exitcode 1 aigw check claude --depth client --json
-! stdout 'sk-leak|modern|client_report|next_action'
-stdout '"next_detail": "Remove \[legacy\].flag from Claude''s configuration, or replace it as Claude advises."'
-exitcode 1 aigw check claude --depth client --verbose --json
-! stdout 'sk-leak|next_action'
-stdout '"client_report": \[\n\s+"warning: `\[legacy\].flag` is deprecated. Use `\[modern\].flag`. token=\[REDACTED\]"\n\s+\]'
-# A warning that names no key: the fix is to read the report, and, once the
-# output shows it, to resolve what the client reported.
+exec aigw check claude --depth client --json
+stdout '"schema_version": 8'
+! stdout 'sk-leak|modern|client_report|notices'
+exec aigw check claude --depth client --verbose --json
+! stdout 'sk-leak'
+stdout '"notices": \[\n\s+"warning: `\[legacy\].flag` is deprecated\. Use `\[modern\].flag`\. token=\[REDACTED\]"\n\s+\]'
+# A warning that names no key is a notice too, shown only on request.
 env SCRIPTED_CLIENT_NOTICE='warning: capability degraded for Authorization: Bearer live-leak-0010'
-exitcode 1 aigw check claude --depth client
-stdout 'Claude emitted a native-client warning or error; verification is incomplete'
-stdout 'Fix: Run the same check with --verbose to read what Claude reported\.'
+exec aigw check claude --depth client
+stdout '1 notice; run the same check with --verbose to read what Claude reported'
 ! stdout 'live-leak|degraded'
-exitcode 1 aigw check claude --depth client --verbose
+exec aigw check claude --depth client --verbose
 stdout 'Claude reported: warning: capability degraded for Authorization: \[REDACTED\]'
-stdout 'Fix: Resolve what Claude reported, then run the same check again\.'
 ! stdout 'live-leak'
 # The provider's Token is taken out by its value: no redaction rule describes
 # this one.
 env SCRIPTED_CLIENT_NOTICE='warning: the endpoint rejected sk-team-token-0001 twice'
-exitcode 1 aigw check claude --depth client --verbose
+exec aigw check claude --depth client --verbose
 stdout 'Claude reported: warning: the endpoint rejected \[REDACTED\] twice'
 ! stdout 'sk-team-token'
-exitcode 1 aigw check claude --depth client --verbose --json
-stdout '"client_report": \[\n\s+"warning: the endpoint rejected \[REDACTED\] twice"\n\s+\]'
+exec aigw check claude --depth client --verbose --json
+stdout '"notices": \[\n\s+"warning: the endpoint rejected \[REDACTED\] twice"\n\s+\]'
 ! stdout 'sk-team-token'
 env SCRIPTED_CLIENT_NOTICE=
 # A client that stops leaves the verified snapshot as it was: here a variable
@@ -212,16 +209,18 @@ stdout 'Endpoint skipped: An external credential helper gives Claude Code its To
 stdout 'Model skipped: An external credential helper gives Claude Code its Token, which only a session of it proves'
 stdout 'Deeper check: aigw check claude --depth client'
 # AIGW holds no credential of such a session, so it cannot take one out of
-# the client's lines: --verbose shows none, and the fix is to run the client.
+# the client's lines: there is no report to show, and the row says so even
+# under --verbose, which then adds no line.
 exec aigw check claude --depth client
 env SCRIPTED_CLIENT_NOTICE='warning: capability impaired'
-exitcode 1 aigw check claude --depth client --verbose
-stdout 'Claude emitted a native-client warning or error; verification is incomplete'
-stdout 'Fix: Run Claude itself with the same model to read what it reports\.'
-! stdout 'reported|impaired'
-exitcode 1 aigw check claude --depth client --verbose --json
-stdout '"next_detail": "Run Claude itself with the same model to read what it reports\."'
-! stdout 'client_report|next_action|impaired'
+exec aigw check claude --depth client
+stdout '1 notice; run Claude itself with the same model to read what it reports'
+! stdout 'impaired'
+exec aigw check claude --depth client --verbose
+stdout '1 notice; run Claude itself with the same model to read what it reports'
+! stdout 'reported:|impaired'
+exec aigw check claude --depth client --verbose --json
+! stdout 'notices|client_report|next_action|impaired'
 env SCRIPTED_CLIENT_NOTICE=
 
 [darwin] cp $HOME/Library/Application' 'Support/aigw/aigw.toml good.toml
@@ -240,7 +239,7 @@ sk-team-token-0001
 sk-once-token-0002
 -- once.json --
 {
-  "schema_version": 7,
+  "schema_version": 8,
   "ok": true,
   "depth": "endpoint",
   "model": "team/spare-model",
@@ -344,7 +343,7 @@ Fix
   aigw setup
 -- empty.json --
 {
-  "schema_version": 7,
+  "schema_version": 8,
   "ok": false,
   "depth": "model",
   "clients": [],
@@ -383,7 +382,7 @@ Fix
 }
 -- local.json --
 {
-  "schema_version": 7,
+  "schema_version": 8,
   "ok": true,
   "depth": "local",
   "clients": [
@@ -469,37 +468,6 @@ Clients
 
 Result
   ✓ No checked client failed
--- notice.txt --
-AIGW  Check
-────────────────────────────────────────
-
-Clients
-  ✗ Claude             team/team-model · client
-                       Claude reports the deprecated configuration key [legacy].flag; verification is incomplete
-                       Fix: Remove [legacy].flag from Claude's configuration, or replace it as Claude advises.
-
-Next
-  Remove [legacy].flag from Claude's configuration, or replace it as Claude advises.
--- notice-verbose.txt --
-AIGW  Check
-────────────────────────────────────────
-
-Clients
-  ✗ Claude             team/team-model · client
-                       Claude reports the deprecated configuration key [legacy].flag; verification is incomplete
-                       Fix: Remove [legacy].flag from Claude's configuration, or replace it as Claude advises.
-                       Claude reported: warning: `[legacy].flag` is deprecated. Use `[modern].flag`. token=[REDACTED]
-
-Local checks
-  ✓ Environment          No ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN or OPENAI_API_KEY is set
-  ✓ Configuration        Valid
-  ✓ Credential backend   file, read and write
-  ✓ Claude model         team/team-model on Anthropic Messages
-  ✓ Claude Token         Provider team has a Token
-  ✓ Claude client files  Match the selection
-
-Next
-  Remove [legacy].flag from Claude's configuration, or replace it as Claude advises.
 -- client.txt --
 AIGW  Check
 ────────────────────────────────────────
@@ -533,7 +501,7 @@ Result
   ✓ No checked client failed
 -- native.json --
 {
-  "schema_version": 7,
+  "schema_version": 8,
   "ok": true,
   "depth": "model",
   "clients": [
@@ -653,7 +621,7 @@ Next
   aigw check claude-desktop
 -- down.json --
 {
-  "schema_version": 7,
+  "schema_version": 8,
   "ok": false,
   "depth": "model",
   "clients": [
@@ -759,7 +727,7 @@ Next
 }
 -- disabled.json --
 {
-  "schema_version": 7,
+  "schema_version": 8,
   "ok": true,
   "depth": "client",
   "clients": [
@@ -841,7 +809,7 @@ Fix
   aigw client enable claude
 -- no-model-list.json --
 {
-  "schema_version": 7,
+  "schema_version": 8,
   "ok": true,
   "depth": "endpoint",
   "clients": [
@@ -910,7 +878,7 @@ Fix
 }
 -- external-helper.json --
 {
-  "schema_version": 7,
+  "schema_version": 8,
   "ok": true,
   "depth": "model",
   "clients": [
