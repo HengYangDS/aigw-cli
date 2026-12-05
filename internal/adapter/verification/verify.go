@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -43,22 +42,11 @@ func ReadBoundedFile(path string, limit int64) ([]byte, error) {
 }
 
 // A client's report is at most reportLines distinct lines of at most
-// reportLineRunes characters. A message names at most deprecatedKeyLimit
-// configuration keys of at most deprecatedKeyLength characters.
+// reportLineRunes characters.
 const (
-	reportLines         = 4
-	reportLineRunes     = 300
-	deprecatedKeyLimit  = 3
-	deprecatedKeyLength = 64
+	reportLines     = 4
+	reportLineRunes = 300
 )
-
-// deprecatedKey is a configuration key that a client calls deprecated, in the
-// form in which Codex names one: in backticks before the words, a table in
-// brackets and at least one name after it, in lowercase names that start with
-// a letter. A message is AIGW's own text, so the grammar admits no sentence,
-// and no path without a table: a provider's error can quote one of its own
-// request fields that way.
-var deprecatedKey = regexp.MustCompile("`(\\[[a-z][a-z0-9_-]{0,31}(?:\\.[a-z][a-z0-9_-]{0,31})*\\](?:\\.[a-z][a-z0-9_-]{0,31})+)` is deprecated")
 
 // reportedError is a verification that a native client's own warning or error
 // leaves unqualified. Its message and remedy are AIGW's and carry none of the
@@ -89,16 +77,30 @@ func (failure reportedError) Remedy() string { return failure.remedy }
 // credential is the session's credential, which the client can print in a
 // form that no redaction rule describes; without it there is no report.
 func (failure reportedError) ClientReport(credential string) []string {
-	if failure.output == nil || strings.TrimSpace(credential) == "" {
+	if failure.output == nil {
+		return nil
+	}
+	return clientLines(failure.lead, *failure.output, credential)
+}
+
+// clientLines is the report of a client's text for a reader who holds
+// credential: lead's lines first when one is non-nil, then output's lines that
+// carry a warning marker, or its first lines when none does, each distinct
+// line once, on one line of at most reportLineRunes characters, without the
+// credential and with the home directory written as ~. A missing credential
+// yields no report, because the client can print it in a form that no
+// redaction rule describes.
+func clientLines(lead *string, output, credential string) []string {
+	if strings.TrimSpace(credential) == "" {
 		return nil
 	}
 	home, _ := os.UserHomeDir()
-	var lead, marked, plain []string
+	var first, marked, plain []string
 	collect := func(text string, classified bool) {
 		for line := range strings.FieldsFuncSeq(text, func(r rune) bool { return r == '\n' || r == '\r' }) {
 			line = withoutControl(line)
 			// The line is classified before its redaction, which can take its marker.
-			lines := &lead
+			lines := &first
 			if classified {
 				lines = &plain
 				if process.DiagnosticFailure([]byte(line)) {
@@ -114,19 +116,19 @@ func (failure reportedError) ClientReport(credential string) []string {
 			if utf8.RuneCountInString(line) > reportLineRunes {
 				line = string([]rune(line)[:reportLineRunes-1]) + "…"
 			}
-			if line != "" && !slices.Contains(lead, line) && !slices.Contains(*lines, line) {
+			if line != "" && !slices.Contains(*lines, line) {
 				*lines = append(*lines, line)
 			}
 		}
 	}
-	if failure.lead != nil {
-		collect(*failure.lead, false)
+	if lead != nil {
+		collect(*lead, false)
 	}
-	collect(*failure.output, true)
+	collect(output, true)
 	if len(marked) == 0 {
 		marked = plain
 	}
-	report := append(lead, marked...)
+	report := append(first, marked...)
 	return report[:min(len(report), reportLines)]
 }
 
@@ -145,40 +147,66 @@ func Reported(message string, lead []byte, rest ...[]byte) error {
 	return reportedError{message: message, lead: &first, output: &output}
 }
 
-// Diagnostic explains a native client's warning or error output, which leaves
-// verification unqualified, and keeps that output as the error's report.
-func Diagnostic(label string, diagnostic []byte) error {
+// Diagnostic decides what a native client's warning or error output means for
+// a client-depth check. A diagnostic that names configuration AIGW writes —
+// a key of declared.Keys, or declared.Model in a model-metadata warning — is a
+// failure: AIGW's projection is then wrong and AIGW owns the repair. Any other
+// diagnostic is a notice, which the check reports and lets its verdict rest on
+// the session's answer.
+//
+// The failure's message is AIGW's own and carries none of the client's
+// sentences; the client's lines stay behind ClientReport, for a reader who
+// holds the session's credential.
+func Diagnostic(declared Declaration, diagnostic []byte) (notice *Notice, failure error) {
+	label := declared.Label
 	output := ansi.Strip(string(diagnostic))
-	failure := reportedError{output: &output}
 	lower := strings.ToLower(output)
-	keys := deprecatedKeys(output)
-	switch {
-	case strings.Contains(lower, "model metadata") && strings.Contains(lower, "fallback metadata"):
-		failure.message = fmt.Sprintf("%s emitted a model-metadata warning; native metadata is incomplete and verification is unqualified", label)
-		failure.remedy = fmt.Sprintf("Select a model that %s supports, or update %s.", label, label)
-	case len(keys) > 0:
-		noun, named := "key", strings.Join(keys, ", ")
-		if len(keys) > 1 {
-			noun = "keys"
+	if strings.Contains(lower, "model metadata") && strings.Contains(lower, "fallback metadata") {
+		if !declared.namesModel(output) {
+			return &Notice{label: label, output: &output}, nil
 		}
-		failure.message = fmt.Sprintf("%s reports the deprecated configuration %s %s; verification is incomplete", label, noun, named)
-		failure.remedy = fmt.Sprintf("Remove %s from %s's configuration, or replace it as %s advises.", named, label, label)
-	default:
-		failure.message = fmt.Sprintf("%s emitted a native-client warning or error; verification is incomplete", label)
+		reported := reportedError{output: &output}
+		reported.message = fmt.Sprintf("%s emitted a model-metadata warning about the selected model; native metadata is incomplete and verification is unqualified", label)
+		reported.remedy = fmt.Sprintf("Select a model that %s supports, or update %s.", label, label)
+		return nil, reported
 	}
-	return failure
+	named, owned := declared.Keys.Owns(output)
+	if !owned {
+		return &Notice{label: label, output: &output}, nil
+	}
+	reported := reportedError{output: &output}
+	reported.message = fmt.Sprintf("%s reports the configuration %s as deprecated or invalid; verification is incomplete", label, named)
+	reported.remedy = fmt.Sprintf("Correct %s in %s's configuration, or replace it as %s advises.", named, label, label)
+	return nil, reported
 }
 
-// deprecatedKeys returns the distinct configuration keys that output calls
-// deprecated, in the order in which it names them.
-func deprecatedKeys(output string) []string {
-	var keys []string
-	for _, match := range deprecatedKey.FindAllStringSubmatch(output, -1) {
-		if key := match[1]; len(key) <= deprecatedKeyLength && !slices.Contains(keys, key) && len(keys) < deprecatedKeyLimit {
-			keys = append(keys, key)
-		}
+// namesModel reports whether text names declared.Model: a client prints a
+// model ID as a run of its characters bounded by something else, so that
+// `grok-4.7` does not name `grok-4.70`.
+func (declared Declaration) namesModel(text string) bool {
+	if declared.Model == "" {
+		return false
 	}
-	return keys
+	for start := 0; start < len(text); {
+		at := strings.Index(text[start:], declared.Model)
+		if at < 0 {
+			return false
+		}
+		at += start
+		end := at + len(declared.Model)
+		before := at == 0 || !modelRune(rune(text[at-1]))
+		after := end == len(text) || !modelRune(rune(text[end]))
+		if before && after {
+			return true
+		}
+		start = at + 1
+	}
+	return false
+}
+
+// modelRune is a character that continues a model ID.
+func modelRune(r rune) bool {
+	return r == '.' || r == '_' || r == '-' || r == '/' || r == ':' || unicode.IsLetter(r) || unicode.IsDigit(r)
 }
 
 // withoutControl drops the control and format characters of line, such as a

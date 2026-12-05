@@ -12,6 +12,7 @@ import (
 	"slices"
 
 	"aigw-cli/internal/adapter/discovery"
+	clientverification "aigw-cli/internal/adapter/verification"
 	"aigw-cli/internal/domain"
 	"aigw-cli/internal/platform"
 	"aigw-cli/internal/platform/process"
@@ -135,10 +136,15 @@ type Check struct {
 }
 
 // Verification is the non-sensitive result of one explicit live client probe.
+//
+// Notices are the client's own warnings and errors that name no configuration
+// key AIGW writes for it. They leave the probe's verdict alone and are reported
+// with the check, their text only to a reader who asks for it.
 type Verification struct {
 	Scope   string
 	Version string
 	SHA256  string
+	Notices []*clientverification.Notice
 }
 
 // Adapter is the complete operational boundary for one admitted client.

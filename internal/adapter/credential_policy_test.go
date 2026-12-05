@@ -3,6 +3,7 @@ package adapter_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -239,10 +240,13 @@ func TestExternalCredentialFailuresKeepUnknownSecretsOutOfDiagnostics(t *testing
 }
 
 // warningClient answers and prints a warning of its own on standard error.
-// warningClient warns on every client command after the version, with a
-// secret canary in the warning. It answers the launcher query of an installed
-// Hermes whose checkout is hermes.
-type warningClient struct{ hermes string }
+// warningClient warns on every client command after the version, naming owned
+// as a configuration key and carrying a secret canary. It answers the launcher
+// query of an installed Hermes whose checkout is hermes.
+type warningClient struct {
+	hermes string
+	owned  string
+}
 
 func (runner warningClient) RunCaptureStreams(_ context.Context, plan process.Plan) ([]byte, []byte, error) {
 	if hermestest.IsRuntimeQuery(plan.Args) {
@@ -251,7 +255,7 @@ func (runner warningClient) RunCaptureStreams(_ context.Context, plan process.Pl
 	if reflect.DeepEqual(hermestest.Arguments(plan.Args), []string{"--version"}) {
 		return []byte("codex-cli 0.1.0"), nil, nil
 	}
-	return []byte("{}"), []byte("warning: helper printed public-secret-canary"), nil
+	return []byte("{}"), fmt.Appendf(nil, "warning: `%s` is deprecated public-secret-canary", runner.owned), nil
 }
 
 func (runner warningClient) RunCapture(ctx context.Context, plan process.Plan) ([]byte, error) {
@@ -259,56 +263,92 @@ func (runner warningClient) RunCapture(ctx context.Context, plan process.Plan) (
 	return output, err
 }
 
-// A client's own warning leaves its verification unqualified, and the error
-// gives the client's lines only to a reader who names the session's
-// credential. With an external helper AIGW holds none, so its check asks
-// without one; and what such a client printed never reaches the error, since
-// the helper's output can stand in it. With AIGW's own reader the warning is
-// the report, which Codex and Hermes show here: this fixture has no secret
-// store, from which Claude Code's check reads the Token first.
+// clientReporter is an error that keeps the client's own lines, for a reader
+// who names the session's credential.
+type clientReporter interface {
+	error
+	ClientReport(credential string) []string
+}
+
+// A client's own diagnostic leaves its verification unqualified when it names
+// configuration AIGW writes, and the error gives the client's lines only to a
+// reader who names the session's credential. With an external helper AIGW
+// holds none, so its check asks without one and the helper's output never
+// reaches the error, since that output can stand in it.
 func TestClientWarningsReportOnlyToAReaderWithTheCredential(t *testing.T) {
-	type reporter interface {
-		error
-		ClientReport(credential string) []string
-	}
-	registry := clients.Registry()
 	for _, id := range []string{claude.ID, codex.ID, hermes.ID} {
 		for name, external := range map[string]bool{"external helper": true, "AIGW's reader": false} {
 			if id == claude.ID && !external {
 				continue
 			}
 			t.Run(id+"/"+name, func(t *testing.T) {
-				cfg, deps, _ := configuredClient(t, id)
-				if external {
-					clientAdapter := cfg.Clients[id]
-					clientAdapter.CredentialCommand = filepath.Join(t.TempDir(), "credential adapter")
-					cfg.Clients[id] = clientAdapter
-				}
-				if _, _, err := registry.Apply(context.Background(), deps, domain.NewConfig(clients.Admission()), cfg, id); err != nil {
-					t.Fatal(err)
-				}
-				clientRuntime, err := cfg.ResolveRuntime(id, domain.ModelRef{})
-				if err != nil {
-					t.Fatal(err)
-				}
-				runner := warningClient{}
-				if id == hermes.ID {
-					runner.hermes = hermestest.Installed(t, t.TempDir(), "")
-				}
-				deps.Runner = runner
-				_, err = registry.Verify(context.Background(), deps, cfg, id, clientRuntime, "")
-				if err == nil || strings.Contains(err.Error(), "public-secret-canary") || !strings.Contains(err.Error(), "native-client warning or error") {
-					t.Fatalf("verification = %v", err)
-				}
-				found, reported := errors.AsType[reporter](err)
-				if !reported || found.ClientReport("") != nil {
-					t.Fatalf("report found = %t; without a credential: %q", reported, found.ClientReport(""))
-				}
-				report := strings.Join(found.ClientReport("session-credential"), "\n")
-				if canary := strings.Contains(report, "public-secret-canary"); report == "" || canary == external {
-					t.Fatalf("report with a credential = %q with an external helper = %t", report, external)
-				}
+				requireClientReportGate(t, id, external)
 			})
 		}
 	}
+}
+
+// requireClientReportGate verifies id with a warning about configuration AIGW
+// writes, from an external helper or from AIGW's own reader, and checks that
+// only the reader's own line reaches a credential-bearing report.
+func requireClientReportGate(t *testing.T, id string, external bool) {
+	t.Helper()
+	cfg, deps, _ := configuredClient(t, id)
+	if external {
+		clientAdapter := cfg.Clients[id]
+		clientAdapter.CredentialCommand = filepath.Join(t.TempDir(), "credential adapter")
+		cfg.Clients[id] = clientAdapter
+	}
+	if _, _, err := clients.Registry().Apply(context.Background(), deps, domain.NewConfig(clients.Admission()), cfg, id); err != nil {
+		t.Fatal(err)
+	}
+	clientRuntime, err := cfg.ResolveRuntime(id, domain.ModelRef{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runner := warningClient{owned: warningKey(id)}
+	if id == hermes.ID {
+		runner.hermes = hermestest.Installed(t, t.TempDir(), "")
+	}
+	deps.Runner = runner
+	_, err = clients.Registry().Verify(context.Background(), deps, cfg, id, clientRuntime, "")
+	requireOwnedDiagnosticNotCarryingTheCanary(t, err, external)
+
+	found, reported := errors.AsType[clientReporter](err)
+	if !reported {
+		// Nothing AIGW holds describes the failure, so there is no report to gate.
+		return
+	}
+	if found.ClientReport("") != nil {
+		t.Fatalf("a report without a credential: %q", found.ClientReport(""))
+	}
+	canary := strings.Contains(strings.Join(found.ClientReport("session-credential"), "\n"), "public-secret-canary")
+	if external && canary {
+		t.Fatalf("an external helper's own output reached a report")
+	}
+	if !external && !canary {
+		t.Fatalf("the client's own line is missing from its report")
+	}
+}
+
+// requireOwnedDiagnosticNotCarryingTheCanary asserts that err is the owned
+// diagnostic's failure, and that AIGW's own sentence carries no canary: with
+// an external helper only a suppressed diagnostic reaches it.
+func requireOwnedDiagnosticNotCarryingTheCanary(t *testing.T, err error, external bool) {
+	t.Helper()
+	if err == nil || strings.Contains(err.Error(), "public-secret-canary") {
+		t.Fatalf("verification = %v", err)
+	}
+	if !external && !strings.Contains(err.Error(), "verification is incomplete") {
+		t.Fatalf("an owned diagnostic did not fail the check: %v", err)
+	}
+}
+
+// warningKey is the configuration key that a warning about configuration AIGW
+// writes for id names, in the form that client prints it.
+func warningKey(id string) string {
+	if id == hermes.ID {
+		return "model.provider"
+	}
+	return "model"
 }

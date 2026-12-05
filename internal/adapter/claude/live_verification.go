@@ -53,7 +53,11 @@ func verifyRuntime(ctx context.Context, runner process.VerificationRunner, execu
 		return result, clientverification.Failure("Claude", ID, explicitRoute, bytes.Join([][]byte{diagnostic, output}, []byte("\n")), err, failureAdvice)
 	}
 	if process.DiagnosticFailure(diagnostic) {
-		return result, clientverification.Diagnostic("Claude", diagnostic)
+		if notice, failure := clientverification.Diagnostic(declaration(clientRuntime), diagnostic); failure != nil {
+			return result, failure
+		} else {
+			result.notices = clientverification.Collect(result.notices, notice)
+		}
 	}
 	if resultErr != nil {
 		return result, resultErr
@@ -76,6 +80,9 @@ type claudeResult struct {
 	response string
 	failed   bool
 	status   int
+	// notices are the client's own warnings and errors that name no
+	// configuration AIGW writes, which leave the verdict to the answer.
+	notices []*clientverification.Notice
 }
 
 func readClaudeResult(output []byte) (claudeResult, error) {

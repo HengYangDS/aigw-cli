@@ -50,16 +50,44 @@ func TestCheckToTheClientDepthWritesTheVerifiedSnapshot(t *testing.T) {
 	}
 }
 
-// A client whose session warns stops at the client depth, and the check
-// writes no verified snapshot.
-func TestACheckWhoseSessionWarnsWritesNoSnapshot(t *testing.T) {
+// A client whose session warns about configuration AIGW does not write leaves
+// the verdict to the session's answer: the check passes, writes the verified
+// snapshot, and shows the warning only to a reader who asks for it.
+func TestACheckWhoseSessionNamesNoOwnedKeyPassesWithItsNotice(t *testing.T) {
 	t.Parallel()
 	app, runner := readyVerificationApp(t)
 	runner.stderr = []byte("warning: native client capability is incomplete\n")
 	out := outputOf(t, app)
+
+	out.Reset()
+	if err := cli.Execute(app, []string{"check", "--depth", "client", "--json"}); err != nil {
+		t.Fatalf("a session whose warning names no owned key failed:\n%s\n%s", err, out)
+	}
+	quiet := out.String()
+	checkpoint, err := app.Config.LoadVerifiedCheckpoint()
+	if err != nil || !slices.Equal(checkpoint.Clients, sessions(claude.ID, codex.ID)) {
+		t.Fatalf("verified snapshot = %+v, %v", checkpoint.Clients, err)
+	}
+
+	out.Reset()
+	if err := cli.Execute(app, []string{"check", "--depth", "client", "--json", "--verbose"}); err != nil {
+		t.Fatalf("check --verbose: %v\n%s", err, out)
+	}
+	if strings.Contains(quiet, "native client capability is incomplete") || !strings.Contains(out.String(), "native client capability is incomplete") {
+		t.Fatalf("the notice is not behind --verbose:\nwithout: %s\nwith: %s", quiet, out)
+	}
+}
+
+// A client whose session's warning names configuration AIGW writes stops at
+// the client depth, and the check writes no verified snapshot.
+func TestACheckWhoseSessionNamesAnOwnedKeyWritesNoSnapshot(t *testing.T) {
+	t.Parallel()
+	app, runner := readyVerificationApp(t)
+	runner.stderr = []byte("warning: `model` was ignored by the client\n")
+	out := outputOf(t, app)
 	out.Reset()
 	if err := cli.Execute(app, []string{"check", "--depth", "client", "--json"}); err == nil {
-		t.Fatalf("a session that warned passed:\n%s", out)
+		t.Fatalf("a session that named an owned key passed:\n%s", out)
 	}
 	report := decodeCheck(t, out)
 	stopped := 0
@@ -69,7 +97,7 @@ func TestACheckWhoseSessionWarnsWritesNoSnapshot(t *testing.T) {
 		}
 	}
 	if report.OK || len(report.Clients) != 2 || stopped != 2 {
-		t.Fatalf("the warning sessions = %s", out)
+		t.Fatalf("the owned-key sessions = %s", out)
 	}
 	if _, err := os.Stat(verifiedPath(app.Config.Path())); !os.IsNotExist(err) {
 		t.Fatalf("a verified snapshot exists: %v", err)

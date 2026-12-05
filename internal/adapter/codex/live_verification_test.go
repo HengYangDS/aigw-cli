@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	clientverification "aigw-cli/internal/adapter/verification"
 	"aigw-cli/internal/domain"
 	"aigw-cli/internal/platform/process"
 )
@@ -32,67 +33,108 @@ type recordingCaptureRunner struct {
 func TestVerifyCodexRejectsTextWithoutToolContinuation(t *testing.T) {
 	cfg, selected := configuredCodexVerification(t, filepath.Join(t.TempDir(), "config.toml"))
 	runner := &recordingCaptureRunner{version: "codex-cli 9.9.9", marker: "AIGW_OK", textOnly: true}
-	if _, err := VerifyInvocation(t.Context(), runner, cfg, cfg.Clients[ID].Program, selected, ""); err == nil || !strings.Contains(err.Error(), "native reply preceded its challenge tool read") {
+	if _, _, err := VerifyInvocation(t.Context(), runner, cfg, cfg.Clients[ID].Program, selected, ""); err == nil || !strings.Contains(err.Error(), "native reply preceded its challenge tool read") {
 		t.Fatalf("correct text without native tool evidence was not rejected by the evidence owner: %v", err)
 	}
 }
 
+const (
+	codexSession   = "{\"type\":\"thread.started\",\"thread_id\":\"00000000-0000-4000-8000-000000000001\"}"
+	codexTool      = "{\"type\":\"item.completed\",\"item\":{\"type\":\"command_execution\",\"status\":\"completed\",\"command\":\"cat challenge.txt\",\"exit_code\":0,\"aggregated_output\":\"challenge\"}}"
+	codexMessage   = "{\"type\":\"item.completed\",\"item\":{\"type\":\"agent_message\",\"text\":\"challenge\"}}"
+	codexCompleted = "{\"type\":\"turn.completed\"}"
+	codexReasoning = "{\"type\":\"item.completed\",\"item\":{\"type\":\"reasoning\"}}"
+	codexPrevious  = "00000000-0000-4000-8000-000000000001"
+	codexPrivate   = "/private/operator token=must-not-leak"
+)
+
 func TestCodexNativeEvidenceRejectsEventsOutsideTheOwnedTurn(t *testing.T) {
-	const (
-		session   = "{\"type\":\"thread.started\",\"thread_id\":\"00000000-0000-4000-8000-000000000001\"}"
-		tool      = "{\"type\":\"item.completed\",\"item\":{\"type\":\"command_execution\",\"status\":\"completed\",\"command\":\"cat challenge.txt\",\"exit_code\":0,\"aggregated_output\":\"challenge\"}}"
-		message   = "{\"type\":\"item.completed\",\"item\":{\"type\":\"agent_message\",\"text\":\"challenge\"}}"
-		completed = "{\"type\":\"turn.completed\"}"
-		reasoning = "{\"type\":\"item.completed\",\"item\":{\"type\":\"reasoning\"}}"
-		previous  = "00000000-0000-4000-8000-000000000001"
-		private   = "/private/operator token=must-not-leak"
-	)
 	for name, test := range map[string]struct {
 		events   []string
 		previous string
 		rejected bool
 	}{
-		"items before session":               {events: []string{tool, message, session, completed}, rejected: true},
-		"completion before items":            {events: []string{session, completed, tool, message}, rejected: true},
-		"items after completion":             {events: []string{session, tool, message, completed, message}, rejected: true},
-		"reply before tool read":             {events: []string{session, message, tool, completed}, rejected: true},
-		"reasoning preserves tool order":     {events: []string{session, reasoning, tool, reasoning, message, completed}},
-		"same session recalls without tools": {events: []string{session, reasoning, message, completed}, previous: previous},
+		"items before session":               {events: []string{codexTool, codexMessage, codexSession, codexCompleted}, rejected: true},
+		"completion before items":            {events: []string{codexSession, codexCompleted, codexTool, codexMessage}, rejected: true},
+		"items after completion":             {events: []string{codexSession, codexTool, codexMessage, codexCompleted, codexMessage}, rejected: true},
+		"reply before tool read":             {events: []string{codexSession, codexMessage, codexTool, codexCompleted}, rejected: true},
+		"reasoning preserves tool order":     {events: []string{codexSession, codexReasoning, codexTool, codexReasoning, codexMessage, codexCompleted}},
+		"same session recalls without tools": {events: []string{codexSession, codexReasoning, codexMessage, codexCompleted}, previous: codexPrevious},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if _, err := turnEvidence([]byte(strings.Join(test.events, "\n")), test.previous, "challenge"); (err != nil) != test.rejected {
+			if _, _, err := turnEvidence([]byte(strings.Join(test.events, "\n")), test.previous, "challenge", declaration(domain.Runtime{})); (err != nil) != test.rejected {
 				t.Fatalf("native turn rejection=%t, want %t: %v", err != nil, test.rejected, err)
 			}
 		})
 	}
-	for name, diagnostic := range map[string]struct{ message, want string }{
-		"metadata":       {"Model metadata for grok-4.7 not found. Defaulting to fallback metadata; " + private, "model-metadata warning"},
-		"native failure": {"Native capability failed " + private, "native-client warning or error"},
-		// Codex 0.169.0's own item, as it arrived on a host whose configuration held the key.
-		"deprecated key": {"`[features].multi_agent` is deprecated. It still controls the V1 fallback. `[agents].enabled = false` disables subagent tools even when the model selects a subagent version, unless `[features].multi_agent_v2` is enabled. " + private, "deprecated configuration key [features].multi_agent;"},
+}
+
+// Codex 0.169.0's own deprecation item names a key AIGW does not write, so it is
+// a notice and the answer decides; a warning about the selected model is AIGW's
+// to repair, and so is one about a key AIGW writes.
+func TestCodexNativeErrorItemClassifiesByItsOwnKey(t *testing.T) {
+	for name, test := range map[string]struct {
+		message, want string
+	}{
+		"metadata":       {"Model metadata for gpt-test not found. Defaulting to fallback metadata; " + codexPrivate, "model-metadata warning"},
+		"native failure": {"Native capability failed " + codexPrivate, ""},
+		"deprecated key": {"`[features].multi_agent` is deprecated. It still controls the V1 fallback. `[agents].enabled = false` disables subagent tools even when the model selects a subagent version, unless `[features].multi_agent_v2` is enabled. " + codexPrivate, ""},
 	} {
-		for phase, prior := range map[string]string{"initial": "", "resume": previous} {
+		for phase, prior := range map[string]string{"initial": "", "resume": codexPrevious} {
 			t.Run(name+"/"+phase, func(t *testing.T) {
-				item := fmt.Sprintf("{\"type\":\"item.completed\",\"item\":{\"id\":\"item_0\",\"type\":\"error\",\"message\":%q}}", diagnostic.message)
-				_, err := turnEvidence([]byte(strings.Join([]string{session, item, tool, message, completed}, "\n")), prior, "challenge")
-				if err == nil || !strings.Contains(err.Error(), diagnostic.want) || strings.Contains(err.Error(), private) {
-					t.Fatalf("native error item classification is missing or unsafe: %v", err)
+				_, selected := configuredCodexVerification(t, filepath.Join(t.TempDir(), "config.toml"))
+				notices, err := codexErrorItem(t, test.message, prior, declaration(selected))
+				if test.want != "" {
+					requireCodexOwnedFailure(t, err, test.want)
+					return
 				}
-				// The item's own text is the report, for a reader who names the session's
-				// credential, and without the credential forms.
-				reporter, reported := errors.AsType[interface {
-					error
-					ClientReport(credential string) []string
-				}](err)
-				if !reported || reporter.ClientReport("") != nil {
-					t.Fatalf("native error item reports without a credential: %v", err)
+				if err != nil {
+					t.Fatalf("an unowned error item failed the turn: %v", err)
 				}
-				report := reporter.ClientReport("session-credential")
-				if len(report) != 1 || strings.Contains(report[0], "must-not-leak") || !strings.Contains(report[0], "token=[REDACTED]") {
-					t.Fatalf("native error item carries no safe report: %q", report)
+				if len(notices) != 1 || strings.Contains(notices[0].Message(), codexPrivate) {
+					t.Fatalf("notices = %v", notices)
+				}
+				if report := notices[0].ClientReport("session-credential"); len(report) != 1 || strings.Contains(report[0], "must-not-leak") {
+					t.Fatalf("notice report = %q", report)
 				}
 			})
 		}
+	}
+}
+
+// codexErrorItem runs one turn whose only native event is an error item, and
+// returns its notices beside the error.
+func codexErrorItem(t *testing.T, message, prior string, declared clientverification.Declaration) ([]*clientverification.Notice, error) {
+	t.Helper()
+	item := fmt.Sprintf("{\"type\":\"item.completed\",\"item\":{\"id\":\"item_0\",\"type\":\"error\",\"message\":%q}}", message)
+	// A continuation recalls the previous turn without a tool, so only the first
+	// turn reads the challenge.
+	events := []string{codexSession, item, codexMessage, codexCompleted}
+	if prior == "" {
+		events = []string{codexSession, item, codexTool, codexMessage, codexCompleted}
+	}
+	_, notices, err := turnEvidence([]byte(strings.Join(events, "\n")), prior, "challenge", declared)
+	return notices, err
+}
+
+// requireCodexOwnedFailure asserts that err is an owned diagnostic's failure
+// saying want, and that its report is the client's own line, for a reader who
+// names the session's credential and never for one who does not.
+func requireCodexOwnedFailure(t *testing.T, err error, want string) {
+	t.Helper()
+	if err == nil || !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), codexPrivate) {
+		t.Fatalf("native error item classification is missing or unsafe: %v", err)
+	}
+	reporter, reported := errors.AsType[interface {
+		error
+		ClientReport(credential string) []string
+	}](err)
+	if !reported || reporter.ClientReport("") != nil {
+		t.Fatalf("native error item reports without a credential: %v", err)
+	}
+	report := reporter.ClientReport("session-credential")
+	if len(report) != 1 || strings.Contains(report[0], "must-not-leak") || !strings.Contains(report[0], "token=[REDACTED]") {
+		t.Fatalf("native error item carries no safe report: %q", report)
 	}
 }
 
@@ -107,30 +149,52 @@ func (runner *recordingCaptureRunner) RunCaptureStreams(ctx context.Context, pla
 	return output, runner.stderr, err
 }
 
-func TestSuccessfulClientDiagnosticsDoNotQualifyVerification(t *testing.T) {
+func TestClientDiagnosticsFailOnlyForConfigurationAIGWWrites(t *testing.T) {
 	for _, input := range []struct {
-		diagnostic, marker string
-		missing            bool
+		name, diagnostic, want string
 	}{
-		{"warning: Model metadata for grok-4.7 not found. Defaulting to fallback metadata. /private/operator token=must-not-leak\n", "AIGW_OK", false},
-		{"2026-10-03T05:00:00Z WARN client_core: degraded native capability\n", "AIGW_OK", false},
-		{"/private/operator/client.py:12: DeprecationWarning: unsupported behavior\n", "AIGW_OK", false},
-		{"2026-10-03T05:00:00Z ERROR client_core: capability unavailable\n", "AIGW_OK", false},
-		{"Traceback (most recent call last):\n/private/operator/client.py:12\n", "AIGW_OK", false},
-		{"fatal: selected native client could not initialize\n", "AIGW_OK", false},
-		{"warning: Model metadata unavailable; defaulting to fallback metadata\n", "wrong", false},
-		{"warning: Model metadata unavailable; defaulting to fallback metadata\n", "wrong", true},
+		// A model-metadata warning about the selected model is AIGW's choice,
+		// and a diagnostic that names an owned key is AIGW's projection.
+		{name: "metadata of the selected model", diagnostic: "warning: Model metadata for gpt-test not found. Defaulting to fallback metadata. /private/operator token=must-not-leak\n", want: "verification is unqualified"},
+		{name: "owned scheduler key", diagnostic: "warning: `[features.multi_agent_v2].max_concurrent_threads_per_session` is deprecated /private/operator token=must-not-leak\n", want: "verification is incomplete"},
+		{name: "owned root selection", diagnostic: "error: `model_provider` is not supported /private/operator token=must-not-leak\n", want: "verification is incomplete"},
+		{name: "owned provider field", diagnostic: "error: `[model_providers.aigw].base_url` is invalid /private/operator token=must-not-leak\n", want: "verification is incomplete"},
+		// Every other native diagnostic is a notice: the answer decides.
+		{name: "warning line", diagnostic: "2026-10-03T05:00:00Z WARN client_core: degraded native capability\n"},
+		{name: "deprecation warning", diagnostic: "/private/operator/client.py:12: DeprecationWarning: unsupported behavior\n"},
+		{name: "error line", diagnostic: "2026-10-03T05:00:00Z ERROR client_core: capability unavailable\n"},
+		{name: "traceback", diagnostic: "Traceback (most recent call last):\n/private/operator/client.py:12\n"},
+		{name: "fatal", diagnostic: "fatal: selected native client could not initialize\n"},
+		{name: "unowned table", diagnostic: "warning: `[features].multi_agent` is deprecated\n"},
+		{name: "metadata of another model", diagnostic: "warning: Model metadata for grok-4.7 not found. Defaulting to fallback metadata\n"},
 	} {
-		t.Run(fmt.Sprintf("%s/missing=%t", input.diagnostic, input.missing), func(t *testing.T) {
+		t.Run(input.name, func(t *testing.T) {
 			cfg, selected := configuredCodexVerification(t, filepath.Join(t.TempDir(), "config.toml"))
-			runner := &recordingCaptureRunner{version: "codex-cli 9.9.9", marker: input.marker, removeFinalMessage: input.missing, stderr: []byte(input.diagnostic)}
-			_, err := VerifyInvocation(t.Context(), runner, cfg, cfg.Clients[ID].Program, selected, "")
-			if err == nil || !strings.Contains(err.Error(), "warning") || strings.Contains(err.Error(), "inference completed") {
-				t.Fatalf("native diagnostics claimed qualified inference: %v", err)
+			runner := &recordingCaptureRunner{version: "codex-cli 9.9.9", marker: "AIGW_OK", stderr: []byte(input.diagnostic)}
+			notices, err := codexVerificationNotices(t, runner, cfg, selected)
+			if input.want != "" {
+				if err == nil || !strings.Contains(err.Error(), input.want) || strings.Contains(err.Error(), "inference completed") {
+					t.Fatalf("an owned diagnostic left the check qualified: %v", err)
+				}
+			} else if err != nil {
+				t.Fatalf("an unowned diagnostic failed the check: %v", err)
+			} else if len(notices) != 1 {
+				t.Fatalf("an unowned diagnostic produced %d notices", len(notices))
 			}
-			for _, forbidden := range []string{"/private/operator", "must-not-leak", "client_core"} {
-				if strings.Contains(err.Error(), forbidden) {
-					t.Fatalf("verification exposed private diagnostic %q", forbidden)
+			if err != nil {
+				for _, forbidden := range []string{"/private/operator", "must-not-leak", "client_core"} {
+					if strings.Contains(err.Error(), forbidden) {
+						t.Fatalf("verification exposed private diagnostic %q", forbidden)
+					}
+				}
+			}
+			if len(notices) == 1 {
+				message := notices[0].Message()
+				if strings.Contains(message, "must-not-leak") || strings.Contains(message, "/private/operator") {
+					t.Fatalf("a notice's message carries the client's text: %q", message)
+				}
+				if report := notices[0].ClientReport(""); report != nil {
+					t.Fatalf("a notice without a credential: %q", report)
 				}
 			}
 		})
@@ -138,10 +202,28 @@ func TestSuccessfulClientDiagnosticsDoNotQualifyVerification(t *testing.T) {
 	t.Run("ordinary stderr is not a warning", func(t *testing.T) {
 		cfg, selected := configuredCodexVerification(t, filepath.Join(t.TempDir(), "config.toml"))
 		runner := &recordingCaptureRunner{version: "codex-cli 9.9.9", marker: "AIGW_OK", stderr: []byte("OpenAI Codex\n2026-10-03T05:00:00Z INFO client initialized\n")}
-		if _, err := VerifyInvocation(t.Context(), runner, cfg, cfg.Clients[ID].Program, selected, ""); err != nil {
-			t.Fatal(err)
+		notices, err := codexVerificationNotices(t, runner, cfg, selected)
+		if err != nil || len(notices) != 0 {
+			t.Fatalf("ordinary stderr: %v, %d notices", err, len(notices))
 		}
 	})
+	t.Run("a missing marker is still refused", func(t *testing.T) {
+		for _, missing := range []bool{false, true} {
+			cfg, selected := configuredCodexVerification(t, filepath.Join(t.TempDir(), "config.toml"))
+			runner := &recordingCaptureRunner{version: "codex-cli 9.9.9", marker: "wrong", removeFinalMessage: missing, stderr: []byte("warning: capability incomplete\n")}
+			if _, err := codexVerificationNotices(t, runner, cfg, selected); err == nil || strings.Contains(err.Error(), "inference completed") {
+				t.Fatalf("wrong answer missing=%t qualified: %v", missing, err)
+			}
+		}
+	})
+}
+
+// codexVerificationNotices runs one Codex verification and returns its notices
+// beside the error.
+func codexVerificationNotices(t *testing.T, runner *recordingCaptureRunner, cfg domain.Config, selected domain.Runtime) ([]*clientverification.Notice, error) {
+	t.Helper()
+	_, notices, err := VerifyInvocation(t.Context(), runner, cfg, cfg.Clients[ID].Program, selected, "")
+	return notices, err
 }
 
 func (runner *recordingCaptureRunner) RunCapture(_ context.Context, plan process.Plan) ([]byte, error) {
@@ -234,7 +316,7 @@ func TestVerifyCodexUsesConfiguredClientAndOneSynchronizedTarget(t *testing.T) {
 	cfg, runtime := configuredCodexVerification(t, first, second)
 	executable := cfg.Clients[ID].Program
 	runner := &recordingCaptureRunner{version: "codex-cli 9.9.9", marker: "AIGW_OK"}
-	identity, err := VerifyInvocation(context.Background(), runner, cfg, cfg.Clients[ID].Program, runtime, "")
+	identity, _, err := VerifyInvocation(context.Background(), runner, cfg, cfg.Clients[ID].Program, runtime, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -303,7 +385,7 @@ func TestVerifyCodexOwnsClientWorkspace(t *testing.T) {
 				}
 				return os.WriteFile(filepath.Join(workspace, "client-output"), []byte("owned"), 0o600)
 			}}
-			_, err := VerifyInvocation(t.Context(), probe, cfg, cfg.Clients[ID].Program, runtime, "")
+			_, _, err := VerifyInvocation(t.Context(), probe, cfg, cfg.Clients[ID].Program, runtime, "")
 			if test.requestErr != nil && !errors.Is(err, test.requestErr) {
 				t.Fatalf("verification outcome = %v", err)
 			}
@@ -333,35 +415,35 @@ func TestVerifyCodexRequiresAvailableCapability(t *testing.T) {
 
 	disabled := cfg.Clone()
 	disabled.Clients[ID] = domain.ClientBinding{}
-	if _, err := VerifyInvocation(context.Background(), &recordingCaptureRunner{}, disabled, disabled.Clients[ID].Program, runtime, ""); err == nil || !strings.Contains(err.Error(), "adapter is disabled") {
+	if _, _, err := VerifyInvocation(context.Background(), &recordingCaptureRunner{}, disabled, disabled.Clients[ID].Program, runtime, ""); err == nil || !strings.Contains(err.Error(), "adapter is disabled") {
 		t.Fatalf("disabled adapter error = %v", err)
 	}
 	missingProgram := cfg.Clone()
 	missingProgram.SetClientActivation(ID, true, "", []string{target})
-	if _, err := VerifyInvocation(context.Background(), &recordingCaptureRunner{}, missingProgram, "", runtime, ""); err == nil || err.Error() != "Codex program was not found" {
+	if _, _, err := VerifyInvocation(context.Background(), &recordingCaptureRunner{}, missingProgram, "", runtime, ""); err == nil || err.Error() != "Codex program was not found" {
 		t.Fatalf("missing program error = %v", err)
 	}
 	missingTarget := cfg.Clone()
 	missingTarget.SetClientActivation(ID, true, executable, nil)
-	if _, err := VerifyInvocation(context.Background(), &recordingCaptureRunner{}, missingTarget, missingTarget.Clients[ID].Program, runtime, ""); err == nil || !strings.Contains(err.Error(), "configuration target is missing") {
+	if _, _, err := VerifyInvocation(context.Background(), &recordingCaptureRunner{}, missingTarget, missingTarget.Clients[ID].Program, runtime, ""); err == nil || !strings.Contains(err.Error(), "configuration target is missing") {
 		t.Fatalf("missing target error = %v", err)
 	}
 	missingModel := runtime
 	missingModel.UpstreamModel = ""
-	if _, err := VerifyInvocation(context.Background(), &recordingCaptureRunner{}, cfg, cfg.Clients[ID].Program, missingModel, ""); err == nil || !strings.Contains(err.Error(), "has no model name") {
+	if _, _, err := VerifyInvocation(context.Background(), &recordingCaptureRunner{}, cfg, cfg.Clients[ID].Program, missingModel, ""); err == nil || !strings.Contains(err.Error(), "has no model name") {
 		t.Fatalf("missing model error = %v", err)
 	}
-	if _, err := VerifyInvocation(context.Background(), nil, cfg, cfg.Clients[ID].Program, runtime, ""); err == nil || !strings.Contains(err.Error(), "capture") {
+	if _, _, err := VerifyInvocation(context.Background(), nil, cfg, cfg.Clients[ID].Program, runtime, ""); err == nil || !strings.Contains(err.Error(), "capture") {
 		t.Fatalf("capture error = %v", err)
 	}
 	missingOnDisk := cfg.Clone()
 	missingOnDisk.SetClientActivation(ID, true, filepath.Join(t.TempDir(), "missing-codex"), []string{target})
-	if _, err := VerifyInvocation(context.Background(), &recordingCaptureRunner{}, missingOnDisk, missingOnDisk.Clients[ID].Program, runtime, ""); err == nil || !strings.Contains(err.Error(), "read Codex executable") {
+	if _, _, err := VerifyInvocation(context.Background(), &recordingCaptureRunner{}, missingOnDisk, missingOnDisk.Clients[ID].Program, runtime, ""); err == nil || !strings.Contains(err.Error(), "read Codex executable") {
 		t.Fatalf("missing executable file error = %v", err)
 	}
 	drifted := cfg.Clone()
 	drifted.Models[domain.NewModelRef("one", "other")] = domain.Model{Label: "Codex", Provider: "one", Family: "other", ID: "other"}
-	if _, err := VerifyInvocation(context.Background(), &recordingCaptureRunner{}, drifted, drifted.Clients[ID].Program, domain.Runtime{Model: domain.NewModelRef("test", "other"), UpstreamModel: "other"}, ""); err == nil || !strings.Contains(err.Error(), "synchronized") {
+	if _, _, err := VerifyInvocation(context.Background(), &recordingCaptureRunner{}, drifted, drifted.Clients[ID].Program, domain.Runtime{Model: domain.NewModelRef("test", "other"), UpstreamModel: "other"}, ""); err == nil || !strings.Contains(err.Error(), "synchronized") {
 		t.Fatalf("projection error = %v", err)
 	}
 }
@@ -380,7 +462,7 @@ func TestVerifyCodexRequiresSuccessfulFinalMessage(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			runner := &recordingCaptureRunner{version: "codex-cli 9.9.9", marker: test.marker, removeFinalMessage: test.missing}
-			_, err := VerifyInvocation(t.Context(), runner, cfg, cfg.Clients[ID].Program, runtime, "")
+			_, _, err := VerifyInvocation(t.Context(), runner, cfg, cfg.Clients[ID].Program, runtime, "")
 			if err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Fatalf("final message error = %v, want %q", err, test.want)
 			}
@@ -405,7 +487,7 @@ func TestVerifyCodexRequiresSuccessfulFinalMessage(t *testing.T) {
 		stderr:        []byte("workdir: /Users/operator/private\n"),
 		requestErr:    errors.New("exit status 1"),
 	}
-	_, err := VerifyInvocation(context.Background(), requestFailure, cfg, cfg.Clients[ID].Program, runtime, "")
+	_, _, err := VerifyInvocation(context.Background(), requestFailure, cfg, cfg.Clients[ID].Program, runtime, "")
 	if err == nil {
 		t.Fatal("failed Codex request was accepted")
 	}

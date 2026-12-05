@@ -13,6 +13,7 @@ import (
 
 	"aigw-cli/internal/adapter"
 	clientverification "aigw-cli/internal/adapter/verification"
+	"aigw-cli/internal/domain"
 	"aigw-cli/internal/platform/process"
 )
 
@@ -62,7 +63,7 @@ func parentSessionVariable(key string) bool {
 // as program, the launcher that Hermes's declaration resolves to, reports, with
 // target, its configuration file: the version, one chat turn, and then one
 // request for each auxiliary slot in probes.
-func verifyIsolated(ctx context.Context, deps adapter.Dependencies, target, program string, data []byte, probes []auxiliaryProbe) (_ adapter.Verification, result error) {
+func verifyIsolated(ctx context.Context, deps adapter.Dependencies, target, program string, selected domain.Runtime, data []byte, probes []auxiliaryProbe) (_ adapter.Verification, result error) {
 	// Building the home and running the probes each have their own bound, so a
 	// slow copy is reported as such and does not shorten the probes.
 	setupCtx, cancelSetup := context.WithTimeout(ctx, clientverification.ProtocolTimeout)
@@ -73,6 +74,9 @@ func verifyIsolated(ctx context.Context, deps adapter.Dependencies, target, prog
 	}
 	probeCtx, cancel := context.WithTimeout(ctx, clientverification.ProtocolTimeout)
 	defer cancel()
+	// notices are the client's own warnings and errors that name no
+	// configuration AIGW writes, which leave the verdict to the answer.
+	var notices []*clientverification.Notice
 	environment := verificationEnvironment(os.Environ(), home.Variables())
 	plan := func(args ...string) process.Plan {
 		executable, arguments := home.Command(args...)
@@ -97,7 +101,11 @@ func verifyIsolated(ctx context.Context, deps adapter.Dependencies, target, prog
 		}
 	}
 	if process.DiagnosticFailure(diagnostic) {
-		return adapter.Verification{}, clientverification.Diagnostic("Hermes", diagnostic)
+		notice, failure := clientverification.Diagnostic(declaration(selected), diagnostic)
+		if failure != nil {
+			return adapter.Verification{}, failure
+		}
+		notices = clientverification.Collect(notices, notice)
 	}
 	probe := plan("chat", "--quiet", "--query-file", "-", "--oneshot", "--max-turns", "1", "--run-budget", "45", "--ignore-rules", "--source", "tool")
 	probe.Stdin = "Reply with exactly AIGW_OK."
@@ -106,7 +114,11 @@ func verifyIsolated(ctx context.Context, deps adapter.Dependencies, target, prog
 		return adapter.Verification{}, errors.Join(errors.New("hermes inference failed; external credential diagnostics suppressed"), probeCtx.Err())
 	}
 	if process.DiagnosticFailure(diagnostic) {
-		return adapter.Verification{}, clientverification.Diagnostic("Hermes", diagnostic)
+		notice, failure := clientverification.Diagnostic(declaration(selected), diagnostic)
+		if failure != nil {
+			return adapter.Verification{}, failure
+		}
+		notices = clientverification.Collect(notices, notice)
 	}
 	if !strings.Contains(string(response), "AIGW_OK") {
 		return adapter.Verification{}, clientverification.Reported("hermes model response did not return the expected AIGW_OK verification marker", response, diagnostic)
@@ -120,7 +132,7 @@ func verifyIsolated(ctx context.Context, deps adapter.Dependencies, target, prog
 	if err != nil {
 		return adapter.Verification{}, err
 	}
-	return adapter.Verification{Version: strings.TrimSpace(string(version)), SHA256: fmt.Sprintf("%x", sha256.Sum256(executable)), Scope: verificationScope(probes)}, nil
+	return adapter.Verification{Version: strings.TrimSpace(string(version)), SHA256: fmt.Sprintf("%x", sha256.Sum256(executable)), Scope: verificationScope(probes), Notices: notices}, nil
 }
 
 // releaseVerificationGateway waits for the verification gateway to exit on

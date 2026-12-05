@@ -84,7 +84,7 @@ func (claudeAdapter) Verify(ctx context.Context, deps adapter.Dependencies, cfg 
 		runner = adapter.SuppressExternalCredentialDiagnostics(runner)
 	}
 	reported, err := verifyRuntime(verifyCtx, runner, program.Path, settingsPath, runtime, explicitRoute, "")
-	verification := adapter.Verification{Version: reported.version, Scope: "Native text response; tools and continuation are not probed"}
+	verification := adapter.Verification{Version: reported.version, Scope: "Native text response; tools and continuation are not probed", Notices: reported.notices}
 	if err != nil || !runtime.Auxiliary.Present() {
 		return verification, err
 	}

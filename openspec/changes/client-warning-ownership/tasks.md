@@ -25,7 +25,7 @@
 - [ ] 3.3 Carry the notice through the check: `result` holds each client's notices, the text output shows them under
       `--verbose`, and every depth that ran a session reports them. Done when a client that prints an unowned warning
       passes the client-depth check and shows that warning only with `--verbose`.
-- [ ] 3.4 Add `clients[].notices` to the JSON document and move `schema_version` to 6. Done when the golden document
+- [ ] 3.4 Add `clients[].notices` to the JSON document and move `schema_version` to 8. Done when the golden document
       test carries the field and the version, and no other field of the document changes.
 
 ## 4. Verification

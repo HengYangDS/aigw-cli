@@ -86,8 +86,8 @@ func TestHermesVerificationFailuresPreserveNativeState(t *testing.T) {
 		{name: "deadline", stage: 2, cause: context.DeadlineExceeded, want: "version probe timed out"},
 		{name: "cancellation", stage: 2, cause: context.Canceled, want: "version probe interrupted"},
 		{name: "execution", stage: 2, cause: os.ErrPermission, want: "version probe failed"},
-		{name: "version-warning", stage: 2, diagnostic: "warning: capability incomplete must-not-leak", want: "Hermes emitted a native-client warning or error", report: "warning: capability incomplete must-not-leak"},
-		{name: "inference-warning", stage: 3, diagnostic: "warning: capability incomplete must-not-leak", want: "Hermes emitted a native-client warning or error", report: "warning: capability incomplete must-not-leak"},
+		{name: "owned-version-warning", stage: 2, diagnostic: "warning: `model.provider` is deprecated must-not-leak", want: "Hermes reports the configuration model.provider", report: "warning: `model.provider` is deprecated must-not-leak"},
+		{name: "owned-inference-warning", stage: 3, diagnostic: "warning: `providers.aigw-gateway-anthropic.base_url` is invalid must-not-leak", want: "Hermes reports the configuration providers.aigw-gateway-anthropic.base_url", report: "warning: `providers.aigw-gateway-anthropic.base_url` is invalid must-not-leak"},
 		{name: "inference-failure", stage: 3, cause: os.ErrPermission, want: "inference failed"},
 		{name: "missing-marker", stage: 3, response: "unexpected response must-not-leak", want: "expected AIGW_OK", report: "unexpected response must-not-leak"},
 	} {
@@ -112,6 +112,50 @@ func TestHermesVerificationFailuresPreserveNativeState(t *testing.T) {
 			}
 			if report := clientReport(err); test.report == "" && report != nil || test.report != "" && !slices.Contains(report, test.report) {
 				t.Fatalf("report of %v = %q, want %q", err, report, test.report)
+			}
+			requireHermesVerificationCleanup(t, runner.plans[0].Directory, root, before)
+		})
+	}
+}
+
+// TestHermesVerificationNoticesLeaveTheAnswerDeciding covers the diagnostics
+// that name no configuration AIGW writes: the check reports them and the
+// session's answer decides, at both the version and the inference probe.
+func TestHermesVerificationNoticesLeaveTheAnswerDeciding(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		stage int
+	}{
+		{name: "version-warning", stage: 2},
+		{name: "inference-warning", stage: 3},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			cfg, selected, deps := hermesVerificationFixture(t)
+			root := filepath.Dir(cfg.Clients[ID].Targets[0])
+			environment, before := os.Environ(), nativeTree(t, root)
+			runner := launcherRunner(fixtureCheckout(cfg), "Hermes Agent v1\n", "AIGW_OK\n")
+			runner.observe = func(plan process.Plan) {
+				requireHermesVerificationHome(t, plan, root, environment)
+				if runner.calls+1 == test.stage {
+					runner.stderr = []byte("⚠ install out of sync (npm: not installed or outdated) — run `hermes pm install` session-credential\n")
+				}
+			}
+			deps.Runner = runner
+			verification, err := (hermesAdapter{}).Verify(t.Context(), deps, cfg, selected, "")
+			if err != nil {
+				t.Fatalf("an unowned diagnostic failed the check: %v", err)
+			}
+			if len(verification.Notices) != 1 {
+				t.Fatalf("notices = %d, want 1", len(verification.Notices))
+			}
+			notice := verification.Notices[0]
+			if strings.Contains(notice.Message(), "session-credential") || strings.Contains(notice.Message(), "hermes pm install") {
+				t.Fatalf("a notice's message carries the client's text: %q", notice.Message())
+			}
+			// A reader that holds the credential reads the client's own line,
+			// bounded and with the credential redacted.
+			if report := notice.ClientReport("session-credential"); len(report) != 1 || !strings.Contains(report[0], "install out of sync") || strings.Contains(report[0], "session-credential") {
+				t.Fatalf("notice report = %q", report)
 			}
 			requireHermesVerificationCleanup(t, runner.plans[0].Directory, root, before)
 		})

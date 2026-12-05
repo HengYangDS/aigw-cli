@@ -502,5 +502,5 @@ func (clientAdapter hermesAdapter) Verify(ctx context.Context, deps adapter.Depe
 	if configured.CredentialCommand != "" {
 		deps.Runner = adapter.SuppressExternalCredentialDiagnostics(deps.Runner)
 	}
-	return verifyIsolated(ctx, deps, configured.Targets[0], program.Path, data, probes)
+	return verifyIsolated(ctx, deps, configured.Targets[0], program.Path, selected, data, probes)
 }
