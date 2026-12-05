@@ -32,8 +32,11 @@
 
 - [x] 4.1 Run the repository's local gates on the change. Done when `mise run check` passes on the lane head and the
       coverage floor of `.config/checks/coverage/policy.toml` is met for every changed package.
-- [ ] 4.2 Have the change reviewed by a reviewer that has not seen it, and answer every finding in code or in this
-      Change's design. Done when each finding names its disposition.
+- [x] 4.2 Have the change reviewed by a reviewer that has not seen it, and answer every finding in code or in this
+      Change's design. Done when each finding names its disposition. Two reviewers that had not seen the Change ran
+      on 2026-12-05 and 2026-12-06; their findings are 5.1–5.5 and 5.6–5.8, each answered in code, tests or D2's
+      table, and the second review's fourth finding was this ledger, answered by rerunning the gates on the head
+      that carries the first three.
 
 ## 5. The review's findings
 
