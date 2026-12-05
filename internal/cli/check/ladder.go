@@ -127,12 +127,15 @@ func (c *checker) session(ctx context.Context, r *result) {
 	}
 	// A named model takes its own isolated session, which its retry names.
 	verification, err := c.deps.Synchronizer().Verify(ctx, c.cfg, r.spec.ID, r.runtime, c.named.name())
+	// The notices precede the verdict: a client that failed still printed
+	// lines that are not AIGW's to repair, and the reader who runs --verbose
+	// after a failure needs them.
+	r.notices = verification.Notices
 	if err != nil {
 		r.fail(c.sessionFailure(*r, err))
 		return
 	}
 	r.reached, r.session, r.deeper = depthClient, &verification, ""
-	r.notices = verification.Notices
 }
 
 // clientReporter is a verification that a client's own warning or error left

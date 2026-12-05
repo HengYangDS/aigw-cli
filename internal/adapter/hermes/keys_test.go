@@ -1,8 +1,11 @@
 package hermes
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
+	clientverification "aigw-cli/internal/adapter/verification"
 	"aigw-cli/internal/domain"
 
 	"go.yaml.in/yaml/v4"
@@ -13,6 +16,11 @@ import (
 // reads, so a field it misses would leave a wrong projection of that field
 // passing with a notice. The fields come from `project` itself, on a selection
 // whose provider entry AIGW owns.
+//
+// Each written path is matched against the declaration entry that names it
+// exactly, not against a shorter entry that happens to contain it. A provider
+// entry's own path would otherwise stand in for every field beneath it, and
+// the test could not fail for a missing field.
 func TestOwnedKeysCoverEveryWrittenField(t *testing.T) {
 	selected := domain.Runtime{
 		ProviderID:    "gateway",
@@ -36,11 +44,35 @@ func TestOwnedKeysCoverEveryWrittenField(t *testing.T) {
 	project(root, desired)
 
 	keys := ownedKeys(selected)
-	for _, written := range writtenPaths(root, "") {
-		if _, owned := keys.Owns("`" + written + "`"); !owned {
-			t.Errorf("the projection writes %q and the declaration omits it", written)
+	written := writtenPaths(root, "")
+	for _, path := range written {
+		if !owned(keys, path) {
+			t.Errorf("the projection writes %q and the declaration omits it", path)
 		}
 	}
+	// A declared provider entry must be one the projection wrote whole: an
+	// entry that drifts ahead of the projection would claim ownership of
+	// configuration AIGW does not write.
+	for _, declared := range keys {
+		if !strings.HasPrefix(declared, "providers.") {
+			continue
+		}
+		below := declared + "."
+		if !slices.ContainsFunc(written, func(path string) bool { return strings.HasPrefix(path, below) }) {
+			t.Errorf("the declaration names %q and the projection does not write it", declared)
+		}
+	}
+}
+
+// owned reports whether the declaration covers path: the path is one of its
+// keys, or lies beneath one that `project` writes whole.
+func owned(keys clientverification.OwnedKeys, path string) bool {
+	for _, key := range keys {
+		if path == key || strings.HasPrefix(path, key+".") {
+			return true
+		}
+	}
+	return false
 }
 
 // writtenPaths returns the dotted paths of node's scalar fields, a mapping

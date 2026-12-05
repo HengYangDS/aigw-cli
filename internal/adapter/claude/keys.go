@@ -9,14 +9,19 @@ import (
 // the form in which Claude Code prints one: a settings key as `model`, and a
 // variable of the settings' `env` as `env.NAME`.
 //
-// The declaration is computed from the structures that write the settings, so
-// a key that `projectSettings` or the record of owned settings begins to write
-// joins it without a second list: `managedEnvironmentKeys`, the two root keys
-// that `projectSettings` sets, and every key of `ownedSettings`.
+// The declaration is computed from the names that write the settings, so a key
+// that `projectSettings` or the record of owned settings begins to write joins
+// it without a second list: the constants `projectSettings` sets,
+// `managedEnvironmentKeys`, and every key of `ownedSettings`.
 func ownedKeys() clientverification.OwnedKeys {
-	keys := clientverification.OwnedKeys{"model", "apiKeyHelper"}
+	keys := clientverification.OwnedKeys{settingsKeyModel, settingsKeyAPIKeyHelper}
 	for _, variable := range managedEnvironmentKeys {
-		keys = append(keys, "env."+variable)
+		// The settings path and the variable name are the two forms in which
+		// Claude Code prints one of these: `env.X` is the setting, and `X` is
+		// the variable that its messages name. Both are declared, so that
+		// neither form relies on a matcher guessing that a shorter name means
+		// the longer key.
+		keys = append(keys, settingsKeyEnvironment+"."+variable, variable)
 	}
 	for _, setting := range ownedSettings {
 		keys = append(keys, setting.key)

@@ -14,7 +14,23 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-var modelKeys = []string{"provider", "default", "base_url", "api_mode"}
+// The fields of the selection and of each provider entry, named once: the
+// projection writes them and the declaration reads them.
+const (
+	modelKeyProvider = "provider"
+	modelKeyDefault  = "default"
+	modelKeyBaseURL  = "base_url"
+	modelKeyAPIMode  = "api_mode"
+
+	providerFieldName           = "name"
+	providerFieldBaseURL        = "base_url"
+	providerFieldTransport      = "transport"
+	providerFieldKeyCommand     = "key_cmd"
+	providerFieldModels         = "models"
+	providerFieldDiscoverModels = "discover_models"
+)
+
+var modelKeys = []string{modelKeyProvider, modelKeyDefault, modelKeyBaseURL, modelKeyAPIMode}
 
 const legacyProviderID = "aigw"
 
@@ -230,12 +246,12 @@ func project(root *yaml.Node, desired Desired) {
 		model = mapping()
 		setField(root, "model", model)
 	}
-	setString(model, "provider", desired.SelectedProvider)
-	setString(model, "default", desired.SelectedModel)
+	setString(model, modelKeyProvider, desired.SelectedProvider)
+	setString(model, modelKeyDefault, desired.SelectedModel)
 	selected := desired.Providers[slices.IndexFunc(desired.Providers, func(provider Provider) bool { return provider.ID == desired.SelectedProvider })]
-	setString(model, "base_url", selected.Endpoint)
+	setString(model, modelKeyBaseURL, selected.Endpoint)
 	protocol, _ := nativeProtocol(selected.Protocol)
-	setString(model, "api_mode", protocol)
+	setString(model, modelKeyAPIMode, protocol)
 	providers := field(root, "providers")
 	if providers == nil {
 		providers = mapping()
@@ -244,15 +260,15 @@ func project(root *yaml.Node, desired Desired) {
 	for _, desiredProvider := range desired.Providers {
 		provider := mapping()
 		if desiredProvider.Name != "" {
-			setString(provider, "name", desiredProvider.Name)
+			setString(provider, providerFieldName, desiredProvider.Name)
 		}
-		setString(provider, "base_url", desiredProvider.Endpoint)
+		setString(provider, providerFieldBaseURL, desiredProvider.Endpoint)
 		protocol, _ := nativeProtocol(desiredProvider.Protocol)
-		setString(provider, "transport", protocol)
-		setString(provider, "key_cmd", desiredProvider.CredentialCommand)
-		setField(provider, "models", modelsNode(desiredProvider.Models))
+		setString(provider, providerFieldTransport, protocol)
+		setString(provider, providerFieldKeyCommand, desiredProvider.CredentialCommand)
+		setField(provider, providerFieldModels, modelsNode(desiredProvider.Models))
 		discovery := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!bool", Value: "false"}
-		setField(provider, "discover_models", discovery)
+		setField(provider, providerFieldDiscoverModels, discovery)
 		setField(providers, desiredProvider.ID, provider)
 	}
 }

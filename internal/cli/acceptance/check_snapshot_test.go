@@ -76,6 +76,30 @@ func TestACheckWhoseSessionNamesNoOwnedKeyPassesWithItsNotice(t *testing.T) {
 	if strings.Contains(quiet, "native client capability is incomplete") || !strings.Contains(out.String(), "native client capability is incomplete") {
 		t.Fatalf("the notice is not behind --verbose:\nwithout: %s\nwith: %s", quiet, out)
 	}
+	// The document carries the same lines under the same condition: a reader
+	// of --json meets the notice where the text output shows it, and nowhere
+	// else.
+	if report := decodeCheck(t, bytes.NewBufferString(quiet)); noticesOf(report) != 0 {
+		t.Fatalf("a document without --verbose carries %d notices", noticesOf(report))
+	}
+	report := decodeCheck(t, bytes.NewBufferString(out.String()))
+	if noticesOf(report) != 2 {
+		t.Fatalf("the document with --verbose carries %d notices, want one for each client:\n%s", noticesOf(report), out)
+	}
+	for _, client := range report.Clients {
+		if !slices.Equal(client.Notices, []string{"warning: native client capability is incomplete"}) {
+			t.Fatalf("client %q notices = %q", client.ID, client.Notices)
+		}
+	}
+}
+
+// noticesOf counts the notices that a document carries across its clients.
+func noticesOf(report checkReport) int {
+	count := 0
+	for _, client := range report.Clients {
+		count += len(client.Notices)
+	}
+	return count
 }
 
 // A client whose session's warning names configuration AIGW writes stops at

@@ -35,9 +35,11 @@ type checkedClient struct {
 	Failure   *checkFailure  `json:"failure"`
 	Checks    []checkedLocal `json:"checks"`
 	Native    bool           `json:"native_model_preference"`
-	// NextAction and NextDetail are the client's one next step.
-	NextAction string `json:"next_action"`
-	NextDetail string `json:"next_detail"`
+	// NextAction and NextDetail are the client's one next step, and Notices
+	// are the client's own lines that name no configuration AIGW writes.
+	NextAction string   `json:"next_action"`
+	NextDetail string   `json:"next_detail"`
+	Notices    []string `json:"notices"`
 }
 
 type checkSkip struct {

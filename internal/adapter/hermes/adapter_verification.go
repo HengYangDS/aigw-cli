@@ -103,7 +103,7 @@ func verifyIsolated(ctx context.Context, deps adapter.Dependencies, target, prog
 	if process.DiagnosticFailure(diagnostic) {
 		notice, failure := clientverification.Diagnostic(declaration(selected), diagnostic)
 		if failure != nil {
-			return adapter.Verification{}, failure
+			return adapter.Verification{Notices: notices}, failure
 		}
 		notices = clientverification.Collect(notices, notice)
 	}
@@ -111,26 +111,26 @@ func verifyIsolated(ctx context.Context, deps adapter.Dependencies, target, prog
 	probe.Stdin = "Reply with exactly AIGW_OK."
 	response, diagnostic, err := deps.Runner.RunCaptureStreams(probeCtx, probe)
 	if err != nil {
-		return adapter.Verification{}, errors.Join(errors.New("hermes inference failed; external credential diagnostics suppressed"), probeCtx.Err())
+		return adapter.Verification{Notices: notices}, errors.Join(errors.New("hermes inference failed; external credential diagnostics suppressed"), probeCtx.Err())
 	}
 	if process.DiagnosticFailure(diagnostic) {
 		notice, failure := clientverification.Diagnostic(declaration(selected), diagnostic)
 		if failure != nil {
-			return adapter.Verification{}, failure
+			return adapter.Verification{Notices: notices}, failure
 		}
 		notices = clientverification.Collect(notices, notice)
 	}
 	if !strings.Contains(string(response), "AIGW_OK") {
-		return adapter.Verification{}, clientverification.Reported("hermes model response did not return the expected AIGW_OK verification marker", response, diagnostic)
+		return adapter.Verification{Notices: notices}, clientverification.Reported("hermes model response did not return the expected AIGW_OK verification marker", response, diagnostic)
 	}
 	for _, probe := range probes {
 		if err := proveAuxiliarySlot(ctx, deps.Runner, auxiliaryProbePlan(home, environment, probe.task), probe); err != nil {
-			return adapter.Verification{}, err
+			return adapter.Verification{Notices: notices}, err
 		}
 	}
 	executable, err := os.ReadFile(program)
 	if err != nil {
-		return adapter.Verification{}, err
+		return adapter.Verification{Notices: notices}, err
 	}
 	return adapter.Verification{Version: strings.TrimSpace(string(version)), SHA256: fmt.Sprintf("%x", sha256.Sum256(executable)), Scope: verificationScope(probes), Notices: notices}, nil
 }

@@ -167,22 +167,23 @@ acceptance inside the app. `status` makes no request.
 
 The JSON vocabulary follows that evidence boundary:
 
-| Field or state            | Exact meaning                                                              |
-| ------------------------- | -------------------------------------------------------------------------- |
-| `depth`                   | The depth that `check` asked for, and the deepest that each client reached |
-| `skipped`                 | Each depth that a client could not run, with its reason                    |
-| `failure`                 | The depth at which a client failed, its problem and its HTTP status        |
-| `failure.client_report`   | With `--verbose`: the client's own lines behind a failed session, redacted |
-| `endpoint_configured`     | The selected model resolves an endpoint address.                           |
-| `client_files_ready`      | Status: the client's files match its selection.                            |
-| `client_files_deferred`   | Status: the client's files wait for the client or its Token.               |
-| `native_model_preference` | Claude has a sidecar-proven native model preference.                       |
-| `configured`              | Local prerequisites pass; no successful endpoint evidence.                 |
-| `snapshot_written`        | `check --depth client` wrote the verified snapshot for a rollback.         |
-| `ok`                      | The command's stated check scope passed.                                   |
-| `enabled_clients`         | Number of enabled clients examined.                                        |
-| `next_action`             | A next command that a script can run as it stands.                         |
-| `next_detail`             | A step for a person: a placeholder, prose or a prompt.                     |
+| Field or state            | Exact meaning                                                                                                           |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `depth`                   | The depth that `check` asked for, and the deepest that each client reached                                              |
+| `skipped`                 | Each depth that a client could not run, with its reason                                                                 |
+| `failure`                 | The depth at which a client failed, its problem and its HTTP status                                                     |
+| `failure.client_report`   | With `--verbose`: the client's own lines behind a failed session, redacted                                              |
+| `notices`                 | With `--verbose`: each client's own lines that name no configuration AIGW writes, redacted; they leave its depth passed |
+| `endpoint_configured`     | The selected model resolves an endpoint address.                                                                        |
+| `client_files_ready`      | Status: the client's files match its selection.                                                                         |
+| `client_files_deferred`   | Status: the client's files wait for the client or its Token.                                                            |
+| `native_model_preference` | Claude has a sidecar-proven native model preference.                                                                    |
+| `configured`              | Local prerequisites pass; no successful endpoint evidence.                                                              |
+| `snapshot_written`        | `check --depth client` wrote the verified snapshot for a rollback.                                                      |
+| `ok`                      | The command's stated check scope passed.                                                                                |
+| `enabled_clients`         | Number of enabled clients examined.                                                                                     |
+| `next_action`             | A next command that a script can run as it stands.                                                                      |
+| `next_detail`             | A step for a person: a placeholder, prose or a prompt.                                                                  |
 
 Neither `ok` nor the `model` depth proves real-client execution, future
 availability, or the provider's retention policy. The `endpoint` depth does

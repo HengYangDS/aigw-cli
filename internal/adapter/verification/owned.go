@@ -12,7 +12,9 @@ import (
 //
 // An adapter builds its own from the tables and structures that write them, so
 // a key AIGW writes and does not declare is a bug that the adapter's test
-// catches, not a verdict that goes wrong on an operator's host.
+// catches, not a verdict that goes wrong on an operator's host. Every entry
+// names one concrete key: a wildcard would claim ownership of entries AIGW
+// never wrote, such as another provider's table.
 type OwnedKeys []string
 
 // Owns reports the first declared key that text names, in the form in which a
@@ -74,57 +76,38 @@ func normalizeKey(span string) string {
 }
 
 // matchKey reports whether name and key are one key, and returns the form to
-// show for it. They are one key when they are equal, or when one is the other
-// with leading segments, so that a client naming `ANTHROPIC_BASE_URL` names
-// the declared `env.ANTHROPIC_BASE_URL` and is shown the fuller declared
-// form. A declared segment of `*` stands for one segment of any value, so
-// that Codex's `model_providers.*.base_url` names
-// `model_providers.aigw.base_url` and is shown the printed key, which is the
-// concrete one. The match is on whole segments, so that `model` does not name
+// show for it. They are one key when they are equal, or when the name lies
+// beneath a declared key, which is then a value that AIGW writes whole:
+// Hermes's `providers.X.models` holds the entries AIGW writes, so a warning
+// about a field of one of them is AIGW's to repair.
+//
+// A name is never one key merely because it is a suffix of a declared key or
+// a fragment of its path. That direction would make AIGW answer for
+// configuration it never wrote: `base_url` alone, or a provider table that the
+// operator owns, would read as AIGW's own setting, and the check would fail
+// on a fault AIGW cannot repair. A client that prints a key in a shorter form
+// than AIGW declares has that form declared beside the longer one.
+//
+// The match is on whole segments, so that `model` does not name
 // `model_provider`.
 func matchKey(name, key string) (string, bool) {
 	switch {
 	case name == key:
 		return key, true
-	// A declared key names a value that AIGW writes whole, so a name beneath
-	// it is the same configuration: Hermes's `providers.X.models` holds the
-	// entries that AIGW writes, and a warning about one of their fields is
-	// AIGW's to repair.
 	case segmentPrefix(name, key):
 		return name, true
-	case segmentSuffix(name, key):
-		return name, true
-	case segmentSuffix(key, name):
-		return key, true
 	}
 	return "", false
 }
 
-// segmentPrefix reports whether head is a leading run of name's segments,
-// taking a declared `*` segment as any one segment.
+// segmentPrefix reports whether head is a leading run of name's segments.
 func segmentPrefix(name, head string) bool {
 	named, declared := strings.Split(name, "."), strings.Split(head, ".")
 	if len(declared) >= len(named) {
 		return false
 	}
 	for index, segment := range declared {
-		if segment != "*" && segment != named[index] {
-			return false
-		}
-	}
-	return true
-}
-
-// segmentSuffix reports whether whole is one of the keys that name ends with,
-// taking a declared `*` segment as any one segment.
-func segmentSuffix(name, whole string) bool {
-	named, declared := strings.Split(name, "."), strings.Split(whole, ".")
-	if len(declared) > len(named) {
-		return false
-	}
-	offset := len(named) - len(declared)
-	for index, segment := range declared {
-		if segment != "*" && segment != named[offset+index] {
+		if segment != named[index] {
 			return false
 		}
 	}
@@ -172,13 +155,24 @@ func (notice *Notice) ClientReport(credential string) []string {
 	return clientLines(nil, *notice.output, credential)
 }
 
+// NoticeLimit is the number of notices that one client's check keeps. A
+// client that repeats itself every turn must not grow the document without
+// bound, and AIGW's own sentence for each notice is what a reader acts on.
+const NoticeLimit = reportLines
+
 // Collect appends add to notices, dropping one whose client text repeats a
 // notice that notices already holds: a verification runs several turns of one
 // client, and a warning that each of them prints is still one warning about
-// one configuration. A nil notice adds nothing.
+// one configuration. The comparison is on the client's exact text: a rule that
+// ignored the parts that vary between two prints would also read two different
+// warnings as one, and a notice dropped that way is a fault no reader sees.
+// The list stops at NoticeLimit, so a client that prints a new line every turn
+// stays bounded. Prints beyond the limit are not kept: merging them would hide
+// a fault, and one client with more than four distinct warnings is a client
+// whose report its own `--verbose` run of the client shows whole.
 func Collect(notices []*Notice, add ...*Notice) []*Notice {
 	for _, notice := range add {
-		if notice == nil {
+		if notice == nil || len(notices) >= NoticeLimit {
 			continue
 		}
 		repeated := false

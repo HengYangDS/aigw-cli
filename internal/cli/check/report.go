@@ -63,11 +63,13 @@ type clientDocument struct {
 	AuxiliaryModel        string                    `json:"auxiliary_model,omitempty"`
 	AuxiliaryDetail       string                    `json:"auxiliary_detail,omitempty"`
 	Session               *sessionDocument          `json:"session,omitempty"`
+	NextAction            string                    `json:"next_action,omitempty"`
+	NextDetail            string                    `json:"next_detail,omitempty"`
 	// Notices are the client's own warnings and errors that name no
-	// configuration AIGW writes, which only --verbose asks for.
-	Notices    []string `json:"notices,omitempty"`
-	NextAction string   `json:"next_action,omitempty"`
-	NextDetail string   `json:"next_detail,omitempty"`
+	// configuration AIGW writes, which only --verbose asks for. The field
+	// stands last so that adding it leaves the order of the document's other
+	// fields as a reader found them.
+	Notices []string `json:"notices,omitempty"`
 }
 
 // failureDocument is the depth at which a client stopped, with the

@@ -5,33 +5,30 @@ import (
 	"aigw-cli/internal/domain"
 )
 
-// providerFields are the fields that `project` writes into each provider
-// entry of Hermes's configuration.
-var providerFields = []string{"name", "base_url", "transport", "key_cmd", "models", "discover_models"}
-
 // ownedKeys are the configuration keys that AIGW writes for Hermes, as dotted
 // names in the form in which Hermes prints one: its selection as
-// `model.provider`, a field of that selection as `model.default`, and a field
-// of an owned provider entry as `providers.aigw-dmxapi-openai.base_url`.
+// `model.provider`, a field of that selection as `model.default`, and an owned
+// provider entry as `providers.aigw-dmxapi-openai`. A provider entry is one
+// value that `project` writes whole, so the entry names every field beneath
+// it; the selection's own map may hold fields AIGW does not write, so it is
+// named field by field.
 //
-// The declaration is computed from the structures that write the file: the
-// selected model's `modelKeys`, and the provider fields that `project` writes
-// for each owned provider. A field that the projection begins to write joins
-// the declaration without a second list.
+// The declaration is computed from the structures that write the file:
+// `modelKeys` for the selection, and `legacyProviderID` with the selected
+// provider's own ID for the entries `project` writes whole. A provider that
+// the projection begins to write joins the declaration without a second list.
 func ownedKeys(selected domain.Runtime) clientverification.OwnedKeys {
 	keys := clientverification.OwnedKeys{}
 	for _, field := range modelKeys {
 		keys = append(keys, "model."+field)
 	}
-	for _, field := range providerFields {
-		keys = append(keys, "providers.*."+field)
-	}
+	// The selected provider's entry is declared whole, because `project`
+	// writes the entry whole, and it is named concretely, never wildcarded:
+	// Hermes's file may hold provider tables that AIGW neither writes nor
+	// repairs, and its check must not answer for them. The legacy entry
+	// `providers.aigw` is not declared: AIGW removes it and never writes it.
 	if selected.ProviderID != "" {
-		provider := hermesProviderID(selected.ProviderID, selected.Protocol)
-		keys = append(keys, "providers."+provider)
-		for _, field := range providerFields {
-			keys = append(keys, "providers."+provider+"."+field)
-		}
+		keys = append(keys, "providers."+hermesProviderID(selected.ProviderID, selected.Protocol))
 	}
 	return keys
 }
