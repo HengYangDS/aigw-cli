@@ -15,8 +15,9 @@ import (
 // replaces the documents of check, doctor, test and verify, the highest of
 // which was 2. Version 4 adds failure.client_report; version 6 drops each
 // client's authentication, which every client now takes from its provider's
-// Token; version 7 adds each client's auxiliary_model and auxiliary_detail.
-const schemaVersion = 7
+// Token; version 7 adds each client's auxiliary_model and auxiliary_detail;
+// version 8 adds each client's notices.
+const schemaVersion = 8
 
 // document is `aigw check`'s JSON document: the depth asked for, each checked
 // client's climb with its local checks, the checks that every client shares,
@@ -62,8 +63,11 @@ type clientDocument struct {
 	AuxiliaryModel        string                    `json:"auxiliary_model,omitempty"`
 	AuxiliaryDetail       string                    `json:"auxiliary_detail,omitempty"`
 	Session               *sessionDocument          `json:"session,omitempty"`
-	NextAction            string                    `json:"next_action,omitempty"`
-	NextDetail            string                    `json:"next_detail,omitempty"`
+	// Notices are the client's own warnings and errors that name no
+	// configuration AIGW writes, which only --verbose asks for.
+	Notices    []string `json:"notices,omitempty"`
+	NextAction string   `json:"next_action,omitempty"`
+	NextDetail string   `json:"next_detail,omitempty"`
 }
 
 // failureDocument is the depth at which a client stopped, with the
@@ -117,6 +121,9 @@ func (r *result) documented(verbose bool) clientDocument {
 	}
 	if r.session != nil {
 		doc.Session = &sessionDocument{ClientVersion: r.session.Version, ClientSHA256: r.session.SHA256, Scope: r.session.Scope}
+	}
+	if verbose {
+		doc.Notices = r.noticeLines()
 	}
 	next := r.deeper
 	if r.failure != nil {
@@ -270,6 +277,16 @@ func (r *result) row(verbose bool) terminal.Field {
 			kept = r.spec.Label + " still uses " + r.selection
 		}
 		field.Details = append(field.Details, "Tried with --model; "+kept)
+	}
+	// A notice leaves the verdict alone, and its lines belong to a reader who
+	// asks for them: without --verbose the row says how many there are.
+	if notices := r.noticeSummary(verbose); notices != "" {
+		field.Details = append(field.Details, notices)
+	}
+	if verbose {
+		for _, line := range r.noticeLines() {
+			field.Quotes = append(field.Quotes, r.spec.Label+" reported: "+line)
+		}
 	}
 	if r.auxiliary != (app.AuxiliaryReport{}) {
 		field.Details = append(field.Details, "Auxiliary model: "+invocation.AuxiliaryLine(r.auxiliary.Model, r.auxiliary.Detail))

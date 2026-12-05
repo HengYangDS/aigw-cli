@@ -56,11 +56,11 @@ Alternatives rejected:
 Each adapter declares the dotted keys it writes, and the declaration is computed from the same tables and structures
 that the projection writes — not from a second list maintained beside them:
 
-| Client      | Declaration                                                                                                                                     | Source of truth                                                                              |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Claude Code | `model`, `apiKeyHelper`, `env.ANTHROPIC_BASE_URL`, `env.ANTHROPIC_API_KEY`, `env.ANTHROPIC_AUTH_TOKEN`, `env.ANTHROPIC_MODEL`, `modelOverrides` | `managedEnvironmentKeys`, `projectSettings`, `ownedKeyModelOverrides`                        |
-| Codex       | `model`, `model_provider`, `model_catalog_json`, every scheduler target, and the provider table's keys under `[model_providers.<provider>]`     | `codexSchedulerKeys`, `codexRetiredSchedulerKeys`, `projectCodex`, `codexProviderProjection` |
-| Hermes      | `model` and its `modelKeys` fields, and each owned `providers.<id>` entry                                                                       | `modelKeys`, `Desired.Providers`, the ownership record                                       |
+| Client      | Declaration                                                                                                                                                                                                                              | Source of truth                                                                              |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Claude Code | `model`, `apiKeyHelper`, `modelOverrides`, every key of `ownedSettings` (`env.ANTHROPIC_DEFAULT_HAIKU_MODEL`), and `env.<NAME>` for each of `managedEnvironmentKeys`                                                                     | `managedEnvironmentKeys`, `projectSettings`, `ownedSettings`                                 |
+| Codex       | `model`, `model_provider`, `model_catalog_json`, `agents.*` and `features.multi_agent_v2.*` scheduler keys with the retired `agents.max_concurrent_threads_per_session`, and `model_providers.*.<field>` for the provider table's fields | `projectCodex`, `codexSchedulerKeys`, `codexRetiredSchedulerKeys`, `codexProviderProjection` |
+| Hermes      | `model.<field>` for each of `modelKeys`, and `providers.*.<field>` with the concrete `providers.aigw-<provider>-<protocol>` entry for each of `providerFields` (`name`, `base_url`, `transport`, `key_cmd`, `models`, `discover_models`) | `modelKeys`, `providerFields`, `hermesProviderID`                                            |
 
 A key belongs to the declaration when the adapter writes it under AIGW's ownership; the projection guard that already
 refuses an outside edit of a written value is the same ownership. A projection that writes a key the declaration
@@ -68,16 +68,17 @@ omits fails the adapter's own test, so the declaration cannot drift behind a new
 
 The declaration is compared against a diagnostic in the client's own dotted form: `[features].multi_agent` from Codex,
 `model`, `apiKeyHelper` or `env.X` for Claude Code's JSON settings, `model.provider` or `providers.X` for Hermes's
-YAML. A key that the client quotes in another form (a sentence, a value, a provider request field) is not a
-configuration key, and stays a notice — the grammar `deprecatedKey` already enforces for Codex is generalized to the
-dotted names each client uses.
+YAML. A name is a span in backticks, with a bracketed table written as its dotted path, matched on whole segments; a
+declared `*` stands for any one segment, and a declared key that names a value AIGW writes whole (Hermes's
+`providers.X.models`) also names the paths beneath it. A key that the client quotes in another form (a sentence, a
+value, a provider request field) is not a configuration key, and stays a notice.
 
 ### D3. A notice is bounded, redacted, and shown on request
 
 The notice keeps the `reportedError` discipline: AIGW's sentence, none of the client's sentences in the message, the
 client's own lines only through `ClientReport(credential)` under `--verbose`, at most four lines of at most 300
 runes, each redacted against the session's credential and with the home directory written as `~`. The JSON document
-carries the same lines in `clients[].notices`, and `schema_version` moves to 6 as the command-output contract
+carries the same lines in `clients[].notices`, and `schema_version` moves to 8 as the command-output contract
 requires for an added field.
 
 A notice is reported at every depth that ran the session, not only at the client depth: `aigw check` at its default
@@ -100,7 +101,7 @@ declaration and decides ownership there, where the check's question is already f
   the check passes; that is the intended outcome, and the owner's own configuration is the client's to keep.
 - **The declaration drifts.** The declaration is computed from the writing structures and pinned by a test that
   fails when a projection writes a key outside it. The cost is one test per adapter, not a maintained list.
-- **The JSON field is breaking.** `schema_version` 6 is a version bump for a reader, as the contract requires; the
+- **The JSON field is breaking.** `schema_version` 8 is a version bump for a reader, as the contract requires; the
   release notes name the added field.
 
 ## Migration Plan

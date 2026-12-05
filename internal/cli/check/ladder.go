@@ -132,6 +132,7 @@ func (c *checker) session(ctx context.Context, r *result) {
 		return
 	}
 	r.reached, r.session, r.deeper = depthClient, &verification, ""
+	r.notices = verification.Notices
 }
 
 // clientReporter is a verification that a client's own warning or error left

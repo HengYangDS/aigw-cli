@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"aigw-cli/internal/adapter"
+	clientverification "aigw-cli/internal/adapter/verification"
 	"aigw-cli/internal/app"
 	"aigw-cli/internal/app/diagnostics"
 	domainreadiness "aigw-cli/internal/app/readiness"
@@ -79,6 +80,28 @@ type failure struct {
 	cause error
 }
 
+// noticeLines returns the client's own lines behind each notice, for a reader
+// who asks for them: bounded, redacted against the session's Token, and with
+// the home directory written as ~, as a failed session's report is.
+func (r *result) noticeSummary(verbose bool) string {
+	if verbose || len(r.notices) == 0 {
+		return ""
+	}
+	noun := "notice"
+	if len(r.notices) > 1 {
+		noun = "notices"
+	}
+	return fmt.Sprintf("%d %s; run the same check with --verbose to read what %s reported", len(r.notices), noun, r.spec.Label)
+}
+
+func (r *result) noticeLines() []string {
+	var lines []string
+	for _, notice := range r.notices {
+		lines = append(lines, notice.ClientReport(r.token)...)
+	}
+	return lines
+}
+
 // result is one checked client's climb: the model that the check used, the
 // deepest depth that it passed, the depths that it skipped, its local checks,
 // and its failure, if it stopped at one.
@@ -105,6 +128,9 @@ type result struct {
 	auxiliary app.AuxiliaryReport
 	// session is the identity of the client that a session ran.
 	session *adapter.Verification
+	// notices are the client's own warnings and errors that name no
+	// configuration AIGW writes, which the check reports without failing.
+	notices []*clientverification.Notice
 	// deeper is the check that proves what a depth that this one skipped
 	// could not, which only a client session proves.
 	deeper string

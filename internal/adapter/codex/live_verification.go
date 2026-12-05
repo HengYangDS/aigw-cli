@@ -29,19 +29,19 @@ var removeVerificationWorkspace = robustio.RemoveAll
 // running program, the one that Codex's declaration resolves to.
 // explicitRoute is the provider/model that the check named, which its retry
 // advice repeats.
-func VerifyInvocation(ctx context.Context, runner process.VerificationRunner, cfg domain.Config, program string, clientRuntime domain.Runtime, explicitRoute string) (_ ExecutableIdentity, result error) {
+func VerifyInvocation(ctx context.Context, runner process.VerificationRunner, cfg domain.Config, program string, clientRuntime domain.Runtime, explicitRoute string) (_ ExecutableIdentity, notices []*clientverification.Notice, result error) {
 	binding := cfg.Clients[ID]
 	if !binding.Enabled {
-		return ExecutableIdentity{}, fmt.Errorf("Codex adapter is disabled; run `aigw sync`")
+		return ExecutableIdentity{}, nil, fmt.Errorf("Codex adapter is disabled; run `aigw sync`")
 	}
 	if program == "" {
-		return ExecutableIdentity{}, adapter.ProgramNotFound(cfg, ID)
+		return ExecutableIdentity{}, nil, adapter.ProgramNotFound(cfg, ID)
 	}
 	if len(binding.Targets) == 0 {
-		return ExecutableIdentity{}, fmt.Errorf("Codex configuration target is missing; run `aigw sync`")
+		return ExecutableIdentity{}, nil, fmt.Errorf("Codex configuration target is missing; run `aigw sync`")
 	}
 	if clientRuntime.UpstreamModel == "" {
-		return ExecutableIdentity{}, fmt.Errorf("Codex has no model name for %q", clientRuntime.Model)
+		return ExecutableIdentity{}, nil, fmt.Errorf("Codex has no model name for %q", clientRuntime.Model)
 	}
 	targets := append([]string(nil), binding.Targets...)
 	sort.Strings(targets)
@@ -58,14 +58,14 @@ func VerifyInvocation(ctx context.Context, runner process.VerificationRunner, cf
 		err = showsSelection(cfg, clientRuntime, target)
 	}
 	if err != nil {
-		return ExecutableIdentity{}, fmt.Errorf("Codex configuration target is not synchronized: %w; run `aigw sync`", err)
+		return ExecutableIdentity{}, nil, fmt.Errorf("Codex configuration target is not synchronized: %w; run `aigw sync`", err)
 	}
 	if runner == nil {
-		return ExecutableIdentity{}, fmt.Errorf("Codex verification capture runner is unavailable")
+		return ExecutableIdentity{}, nil, fmt.Errorf("Codex verification capture runner is unavailable")
 	}
 	workspace, err := os.MkdirTemp("", "aigw-codex-verification-")
 	if err != nil {
-		return ExecutableIdentity{}, fmt.Errorf("create Codex verification workspace: %w", err)
+		return ExecutableIdentity{}, nil, fmt.Errorf("create Codex verification workspace: %w", err)
 	}
 	defer func() {
 		if err := removeVerificationWorkspace(workspace); err != nil {
@@ -74,22 +74,22 @@ func VerifyInvocation(ctx context.Context, runner process.VerificationRunner, cf
 	}()
 	isolated := filepath.Join(workspace, "home", "config.toml")
 	if err := CopyProjection(target, isolated); err != nil {
-		return ExecutableIdentity{}, fmt.Errorf("copy Codex verification files: %w", err)
+		return ExecutableIdentity{}, nil, fmt.Errorf("copy Codex verification files: %w", err)
 	}
 	identityCtx, cancel := context.WithTimeout(ctx, clientverification.ProtocolTimeout)
 	identity, err := IdentifyExecutable(identityCtx, runner, program, filepath.Dir(isolated), filepath.Join(filepath.Dir(isolated), "tmp"))
 	cancel()
 	if err != nil {
-		return ExecutableIdentity{}, err
+		return ExecutableIdentity{}, nil, err
 	}
 	challenge := filepath.Join(workspace, "challenge.txt")
 	value := make([]byte, 24)
 	if _, err := rand.Read(value); err != nil {
-		return ExecutableIdentity{}, fmt.Errorf("create Codex verification challenge: %w", err)
+		return ExecutableIdentity{}, nil, fmt.Errorf("create Codex verification challenge: %w", err)
 	}
 	marker := hex.EncodeToString(value)
 	if err := os.WriteFile(challenge, []byte(marker+"\n"), 0o600); err != nil {
-		return ExecutableIdentity{}, fmt.Errorf("write Codex verification challenge: %w", err)
+		return ExecutableIdentity{}, nil, fmt.Errorf("write Codex verification challenge: %w", err)
 	}
 	session := ""
 	for index, prompt := range []string{
@@ -98,29 +98,46 @@ func VerifyInvocation(ctx context.Context, runner process.VerificationRunner, cf
 	} {
 		if index == 1 {
 			if err := os.Remove(challenge); err != nil {
-				return ExecutableIdentity{}, fmt.Errorf("remove Codex verification challenge before recall: %w", err)
+				return ExecutableIdentity{}, nil, fmt.Errorf("remove Codex verification challenge before recall: %w", err)
 			}
 		}
 		outputPath := filepath.Join(workspace, "response.txt")
 		plan, err := VerificationPlan(program, isolated, outputPath, clientRuntime, prompt, session)
 		if err != nil {
-			return ExecutableIdentity{}, err
+			return ExecutableIdentity{}, nil, err
 		}
-		session, err = verifyTurn(ctx, runner, plan, outputPath, session, marker, explicitRoute)
+		var turnNotices []*clientverification.Notice
+		session, turnNotices, err = turn{plan: plan, outputPath: outputPath, session: session, marker: marker, route: explicitRoute, declared: declaration(clientRuntime)}.run(ctx, runner)
 		if err != nil {
-			return ExecutableIdentity{}, err
+			return ExecutableIdentity{}, nil, err
 		}
+		notices = clientverification.Collect(notices, turnNotices...)
 	}
-	return identity, nil
+	return identity, notices, nil
 }
 
-func verifyTurn(ctx context.Context, runner process.VerificationRunner, plan process.Plan, outputPath, sessionID, marker, explicitRoute string) (string, error) {
+// turn is one native turn of a Codex verification: its plan, the file the
+// answer is written to, the session that it continues, the marker that the
+// answer must carry, the route a failure's advice names, and what the
+// adapter declared it wrote.
+type turn struct {
+	plan       process.Plan
+	outputPath string
+	session    string
+	marker     string
+	route      string
+	declared   clientverification.Declaration
+}
+
+func (turn turn) run(ctx context.Context, runner process.VerificationRunner) (string, []*clientverification.Notice, error) {
+	outputPath, sessionID, marker, declared := turn.outputPath, turn.session, turn.marker, turn.declared
 	if err := os.Remove(outputPath); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return "", fmt.Errorf("remove preceding Codex final response: %w", err)
+		return "", nil, fmt.Errorf("remove preceding Codex final response: %w", err)
 	}
+	var collected []*clientverification.Notice
 	turnCtx, cancel := context.WithTimeout(ctx, clientverification.ProtocolTimeout)
 	defer cancel()
-	output, diagnostic, err := runner.RunCaptureStreams(turnCtx, plan)
+	output, diagnostic, err := runner.RunCaptureStreams(turnCtx, turn.plan)
 	if err != nil {
 		decoder := json.NewDecoder(bytes.NewReader(output))
 		for {
@@ -132,19 +149,24 @@ func verifyTurn(ctx context.Context, runner process.VerificationRunner, plan pro
 				diagnostic = fmt.Appendf(diagnostic, "\n%s\n%s", event.Message, event.Error.Message)
 			}
 		}
-		return "", clientverification.Failure("Codex", ID, explicitRoute, diagnostic, err, nil)
+		return "", nil, clientverification.Failure("Codex", ID, turn.route, diagnostic, err, nil)
 	}
 	if process.DiagnosticFailure(diagnostic) {
-		return "", clientverification.Diagnostic("Codex", diagnostic)
+		notice, failure := clientverification.Diagnostic(declared, diagnostic)
+		if failure != nil {
+			return "", nil, failure
+		}
+		collected = clientverification.Collect(collected, notice)
 	}
 	finalMessage, err := clientverification.ReadBoundedFile(outputPath, finalResponseLimit)
 	if err != nil {
-		return "", fmt.Errorf("read Codex final response: %w", err)
+		return "", nil, fmt.Errorf("read Codex final response: %w", err)
 	}
 	if strings.TrimSpace(string(finalMessage)) != marker {
-		return "", clientverification.Reported("Codex final response did not return the private verification challenge", finalMessage)
+		return "", nil, clientverification.Reported("Codex final response did not return the private verification challenge", finalMessage)
 	}
-	return turnEvidence(output, sessionID, marker)
+	evidence, turnNotices, err := turnEvidence(output, sessionID, marker, declared)
+	return evidence, clientverification.Collect(collected, turnNotices...), err
 }
 
 // finalResponseLimit bounds the final response that verification reads: the
@@ -170,33 +192,40 @@ type nativeEvent struct {
 	} `json:"item"`
 }
 
-func (event nativeEvent) challengeEvidence(marker, expectedSession string) (tool, message bool, err error) {
+func (event nativeEvent) challengeEvidence(marker, expectedSession string, declared clientverification.Declaration) (tool, message bool, notice *clientverification.Notice, err error) {
 	switch event.Item.Type {
 	case "error":
-		return false, false, clientverification.Diagnostic("Codex", []byte(event.Item.Message))
+		notice, failure := clientverification.Diagnostic(declared, []byte(event.Item.Message))
+		if failure != nil {
+			return false, false, nil, failure
+		}
+		// A notice leaves the event evidence unqualified no further than an
+		// ordinary event does: the answer's marker still decides.
+		return false, false, notice, nil
 	case "agent_message", "reasoning":
 	default:
 		if expectedSession != "" {
-			return false, false, fmt.Errorf("Codex continuation used a tool instead of recalling the previous turn")
+			return false, false, nil, fmt.Errorf("Codex continuation used a tool instead of recalling the previous turn")
 		}
 	}
 	if event.Type != "item.completed" {
-		return false, false, nil
+		return false, false, nil, nil
 	}
 	switch event.Item.Type {
 	case "command_execution":
 		return event.Item.Status == "completed" && event.Item.ExitCode != nil && *event.Item.ExitCode == 0 &&
-			strings.Contains(event.Item.Command, "challenge.txt") && strings.TrimSpace(event.Item.Output) == marker, false, nil
+			strings.Contains(event.Item.Command, "challenge.txt") && strings.TrimSpace(event.Item.Output) == marker, false, nil, nil
 	case "agent_message":
-		return false, strings.TrimSpace(event.Item.Text) == marker, nil
+		return false, strings.TrimSpace(event.Item.Text) == marker, nil, nil
 	default:
-		return false, false, nil
+		return false, false, nil, nil
 	}
 }
 
-func turnEvidence(output []byte, expectedSession, marker string) (string, error) {
+func turnEvidence(output []byte, expectedSession, marker string, declared clientverification.Declaration) (string, []*clientverification.Notice, error) {
 	decoder := json.NewDecoder(bytes.NewReader(output))
 	var session string
+	var notices []*clientverification.Notice
 	var finalMessage, completed bool
 	toolPending := expectedSession == ""
 	for {
@@ -204,34 +233,35 @@ func turnEvidence(output []byte, expectedSession, marker string) (string, error)
 		if err := decoder.Decode(&event); errors.Is(err, io.EOF) {
 			break
 		} else if err != nil {
-			return "", fmt.Errorf("Codex native event evidence is malformed")
+			return "", nil, fmt.Errorf("Codex native event evidence is malformed")
 		}
 		if completed || session == "" && event.Type != "thread.started" {
-			return "", fmt.Errorf("Codex native evidence is outside its owned session or completed turn")
+			return "", nil, fmt.Errorf("Codex native evidence is outside its owned session or completed turn")
 		}
 		switch event.Type {
 		case "thread.started":
 			if session != "" || event.ThreadID == "" || expectedSession != "" && event.ThreadID != expectedSession {
-				return "", fmt.Errorf("Codex native session identity is missing or changed")
+				return "", nil, fmt.Errorf("Codex native session identity is missing or changed")
 			}
 			session = event.ThreadID
 		case "item.started", "item.updated", "item.completed":
-			tool, message, err := event.challengeEvidence(marker, expectedSession)
+			tool, message, notice, err := event.challengeEvidence(marker, expectedSession, declared)
 			if err != nil {
-				return "", err
+				return "", nil, err
 			}
+			notices = clientverification.Collect(notices, notice)
 			if message && toolPending {
-				return "", fmt.Errorf("Codex native reply preceded its challenge tool read")
+				return "", nil, fmt.Errorf("Codex native reply preceded its challenge tool read")
 			}
 			toolPending, finalMessage = toolPending && !tool, finalMessage || message
 		case "turn.completed":
 			completed = true
 		case "error", "turn.failed":
-			return "", fmt.Errorf("Codex native turn failed; diagnostics suppressed")
+			return "", nil, fmt.Errorf("Codex native turn failed; diagnostics suppressed")
 		}
 	}
 	if !completed || !finalMessage || toolPending {
-		return "", fmt.Errorf("Codex native tool/continuation evidence is incomplete")
+		return "", nil, fmt.Errorf("Codex native tool/continuation evidence is incomplete")
 	}
-	return session, nil
+	return session, notices, nil
 }

@@ -56,60 +56,113 @@ func TestFailureReadsItsMarkersBehindACredentialHeader(t *testing.T) {
 	}
 }
 
-// A client's own warning leaves verification unqualified. AIGW's message and
-// remedy are its classification and carry none of the client's sentences. A
-// configuration key that the client calls deprecated is named only in Codex's
-// form, a table in brackets and lowercase names; whatever else stands in
-// backticks can be a value, or a field of a provider's request.
-func TestDiagnosticKeepsTheClientsTextOutOfItsMessage(t *testing.T) {
-	const (
-		private = "token=must-not-leak /Users/operator/private"
-		general = "Client emitted a native-client warning or error; verification is incomplete"
-	)
-	name32 := "a" + strings.Repeat("b", 31)
-	longest := "[" + name32[:29] + "]." + name32
-	for name, test := range map[string]struct{ diagnostic, message, remedy string }{
-		"general":  {"warning: capability failed " + private, general, ""},
-		"metadata": {"Model metadata for grok-4.7 not found. Defaulting to fallback metadata; " + private, "Client emitted a model-metadata warning; native metadata is incomplete and verification is unqualified", "Select a model that Client supports, or update Client."},
-		"deprecated": {"`[features].multi_agent` is deprecated. It still controls the V1 fallback. " + private,
-			"Client reports the deprecated configuration key [features].multi_agent; verification is incomplete",
-			"Remove [features].multi_agent from Client's configuration, or replace it as Client advises."},
-		"in colour": {"\x1b[33m`[features].multi_agent`\x1b[0m is deprecated.",
-			"Client reports the deprecated configuration key [features].multi_agent; verification is incomplete",
-			"Remove [features].multi_agent from Client's configuration, or replace it as Client advises."},
-		"two keys": {"`[a].b` is deprecated.\n`[c.d].e-f` is deprecated; `[a].b` is deprecated. " + private,
-			"Client reports the deprecated configuration keys [a].b, [c.d].e-f; verification is incomplete",
-			"Remove [a].b, [c.d].e-f from Client's configuration, or replace it as Client advises."},
-		"four keys": {"`[a].a` is deprecated `[b].b` is deprecated `[c].c` is deprecated `[d].d` is deprecated",
-			"Client reports the deprecated configuration keys [a].a, [b].b, [c].c; verification is incomplete",
-			"Remove [a].a, [b].b, [c].c from Client's configuration, or replace it as Client advises."},
-		"longest path": {"`" + longest + "` is deprecated",
-			"Client reports the deprecated configuration key " + longest + "; verification is incomplete",
-			"Remove " + longest + " from Client's configuration, or replace it as Client advises."},
-		// Not a configuration key: each can be a value that the client quotes.
-		"sentence":      {"`rm -rf $HOME; echo` is deprecated " + private, general, ""},
-		"one word":      {"API key `sk-live-0123456789abcdef` is deprecated " + private, general, ""},
-		"no table":      {"unexpected status 400: `response_format.json_schema` is deprecated", general, ""},
-		"table alone":   {"`[features]` is deprecated", general, ""},
-		"capital":       {"`[AKIAIOSFODNN7EXAMPLE].wJalrXUtnFEMI` is deprecated", general, ""},
-		"digit name":    {"`[a].0123456789abcdef0123456789abcdef` is deprecated", general, ""},
-		"long name":     {"`[a]." + name32 + "b` is deprecated", general, ""},
-		"long path":     {"`[" + name32 + "]." + name32 + "` is deprecated", general, ""},
-		"other case":    {"`[a].b` IS DEPRECATED", general, ""},
-		"quoted values": {"token=`[abcd].efgh` was rejected; `[abcd].efgh` is not deprecated", general, ""},
+// A client's diagnostic fails verification only when it names a configuration
+// key that the adapter writes for it. AIGW's message and remedy are its own
+// and carry none of the client's sentences; every other diagnostic is a
+// notice that keeps the client's lines behind the report's door.
+func TestDiagnosticFailsOnlyForConfigurationAIGWWrites(t *testing.T) {
+	const private = "token=must-not-leak /Users/operator/private"
+	declared := Declaration{Label: "Client", Model: "grok-4.7", Keys: OwnedKeys{"features.multi_agent", "model", "env.ANTHROPIC_BASE_URL", "model_providers.aigw.base_url"}}
+	for name, test := range map[string]struct {
+		diagnostic, message, remedy string
+		owned                       bool
+	}{
+		"owned table path": {"`[features].multi_agent` is deprecated. It still controls the V1 fallback. " + private,
+			"Client reports the configuration features.multi_agent as deprecated or invalid; verification is incomplete",
+			"Correct features.multi_agent in Client's configuration, or replace it as Client advises.", true},
+		"owned path in colour": {"\x1b[33m`[features].multi_agent`\x1b[0m is deprecated.",
+			"Client reports the configuration features.multi_agent as deprecated or invalid; verification is incomplete",
+			"Correct features.multi_agent in Client's configuration, or replace it as Client advises.", true},
+		"owned settings key": {"warning: `model` was ignored " + private,
+			"Client reports the configuration model as deprecated or invalid; verification is incomplete",
+			"Correct model in Client's configuration, or replace it as Client advises.", true},
+		"owned environment variable without its env prefix": {"warning: `ANTHROPIC_BASE_URL` is set twice",
+			"Client reports the configuration env.ANTHROPIC_BASE_URL as deprecated or invalid; verification is incomplete",
+			"Correct env.ANTHROPIC_BASE_URL in Client's configuration, or replace it as Client advises.", true},
+		"owned provider field": {"warning: `[model_providers.aigw].base_url` is deprecated",
+			"Client reports the configuration model_providers.aigw.base_url as deprecated or invalid; verification is incomplete",
+			"Correct model_providers.aigw.base_url in Client's configuration, or replace it as Client advises.", true},
+		"metadata warning on the selected model": {"Model metadata for grok-4.7 not found. Defaulting to fallback metadata; " + private,
+			"Client emitted a model-metadata warning about the selected model; native metadata is incomplete and verification is unqualified",
+			"Select a model that Client supports, or update Client.", true},
+		// Nothing here names a key AIGW writes or the model it selected: each is a notice.
+		"general":             {"warning: capability failed " + private, "", "", false},
+		"unowned key":         {"`[features].multi_agent_v2` is deprecated " + private, "", "", false},
+		"key as prefix":       {"warning: `model_provider` is deprecated " + private, "", "", false},
+		"prose":               {"warning: the model stopped responding " + private, "", "", false},
+		"value":               {"API key `sk-live-0123456789abcdef` is deprecated " + private, "", "", false},
+		"sentence":            {"`rm -rf $HOME; echo` is deprecated " + private, "", "", false},
+		"outside ticks":       {"warning: model is deprecated " + private, "", "", false},
+		"metadata of another": {"Model metadata for grok-4.70 not found. Defaulting to fallback metadata; " + private, "", "", false},
+		"ordinary note":       {"session_id: 1", "", "", false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			failure, reported := errors.AsType[reportedError](Diagnostic("Client", []byte(test.diagnostic)))
-			if !reported || failure.Error() != test.message || failure.Remedy() != test.remedy {
-				t.Fatalf("message = %q, remedy = %q; want %q, %q", failure.Error(), failure.Remedy(), test.message, test.remedy)
+			notice, failure := Diagnostic(declared, []byte(test.diagnostic))
+			if !test.owned {
+				if failure != nil {
+					t.Fatalf("an unowned diagnostic failed verification: %v", failure)
+				}
+				if notice == nil || strings.Contains(notice.Message(), "must-not-leak") || strings.Contains(notice.Message(), "token=") {
+					t.Fatalf("notice = %v", notice)
+				}
+				if got := notice.ClientReport(""); got != nil {
+					t.Fatalf("a notice without a credential: %q", got)
+				}
+				return
+			}
+			if notice != nil {
+				t.Fatalf("an owned diagnostic became a notice: %v", notice)
+			}
+			reported, ok := errors.AsType[reportedError](failure)
+			if !ok || reported.Error() != test.message || reported.Remedy() != test.remedy {
+				t.Fatalf("message = %q, remedy = %q; want %q, %q", failure, reported.Remedy(), test.message, test.remedy)
 			}
 		})
+	}
+}
+
+// The declaration matches whole segments, so a client warning about
+// `model_provider` does not name the owned `model`, and one that writes a
+// bracketed table path names the dotted path.
+func TestOwnedKeysMatchWholeSegments(t *testing.T) {
+	keys := OwnedKeys{"model", "features.multi_agent"}
+	for text, want := range map[string]string{
+		"`model` was set":                 "model",
+		"`[features].multi_agent` is odd": "features.multi_agent",
+		"`model_provider` is deprecated":  "",
+		"`models` was listed":             "",
+		"`x.model` is deprecated":         "x.model",
+		"model was set without backticks": "",
+		"`[features]` alone":              "",
+	} {
+		got, owned := keys.Owns(text)
+		if got != want || owned != (want != "") {
+			t.Fatalf("Owns(%q) = %q, %v; want %q", text, got, owned, want)
+		}
 	}
 }
 
 // credential is the session's credential in these tests: a value that no
 // redaction rule describes.
 const credential = "opaque.credential/0001+x"
+
+// ownedDiagnostic is Diagnostic for a declaration that owns the key the test's
+// line names, so that a report test reads a failure's report rather than a
+// notice's.
+// clientReport is the report that a client's own text yields, for a reader who
+// holds the session's credential. These tests read the report's bounds and
+// redaction, which a diagnostic's verdict does not decide.
+func clientReport(t *testing.T, text string) []string {
+	t.Helper()
+	output := text
+	return reportedError{output: &output}.ClientReport(credential)
+}
+
+// reportOfText is clientReport's body for a loop that reads it as a helper.
+func reportOfText(t *testing.T, text *string) []string {
+	t.Helper()
+	return reportedError{output: text}.ClientReport(credential)
+}
 
 // reportOf returns the client's report that err carries, for a reader who
 // holds the session's credential.
@@ -147,7 +200,10 @@ func TestClientReportIsBoundedAndRedacted(t *testing.T) {
 		"error: 401 for key " + credential + " and sk-live-\x070123456789abcdef",
 		"error: \u202edesrever\u200b fourth", "error: fifth",
 	}, "\r\n")
-	err := fmt.Errorf("wrapped: %w", Diagnostic("Client", []byte(diagnostic)))
+	// The report is read from the client's text itself, which is what a
+	// failure and a notice each keep: Reported strips the terminal sequences
+	// as each of them does before it classifies a line.
+	err := fmt.Errorf("wrapped: %w", Reported("Client diagnostic", nil, []byte(diagnostic)))
 	report := reportOf(t, err)
 	want := []string{
 		"warning: api_key=[REDACTED] read ~/.config/client.toml",
@@ -181,7 +237,7 @@ func TestClientReportIsBoundedAndRedacted(t *testing.T) {
 // can print its credential in a form that no rule describes. A client whose
 // Token an external credential helper supplies leaves AIGW none.
 func TestClientReportNeedsTheSessionsCredential(t *testing.T) {
-	failure, _ := errors.AsType[reportedError](Diagnostic("Client", []byte("warning: rejected key "+credential)))
+	failure := reportedError{output: new("warning: rejected key " + credential)}
 	for _, none := range []string{"", " \t"} {
 		if got := failure.ClientReport(none); got != nil {
 			t.Fatalf("a report without a credential: %q", got)
@@ -235,7 +291,7 @@ func TestClientReportRedactsACredentialThatARuleCutsShort(t *testing.T) {
 		"url-escaped":       {"a b/c", "warning: GET /v1?k=a+b%2Fc and /v1/a%20b%2Fc", "warning: GET /v1?k=[REDACTED] and /v1/[REDACTED]"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			failure, _ := errors.AsType[reportedError](Diagnostic("Client", []byte(test.line)))
+			failure := reportedError{output: new(test.line)}
 			if got := failure.ClientReport(test.credential); !slices.Equal(got, []string{test.want}) {
 				t.Fatalf("report = %q, want %q", got, test.want)
 			}
@@ -247,29 +303,25 @@ func TestClientReportRedactsACredentialThatARuleCutsShort(t *testing.T) {
 // stays on its line: a marker that a rule takes still marks the line, and a
 // header at the end of a line does not take the next line with it.
 func TestClientReportSelectsMarkedLinesOrTheFirstOnes(t *testing.T) {
-	item := Diagnostic("Codex", []byte("`[features].multi_agent` is deprecated. It still controls the V1 fallback.\n\n  second  line  \nthird\nfourth\nfifth"))
-	if got := reportOf(t, item); !slices.Equal(got, []string{"`[features].multi_agent` is deprecated. It still controls the V1 fallback.", "second line", "third", "fourth"}) {
+	item := new("`[features].multi_agent` is deprecated. It still controls the V1 fallback.\n\n  second  line  \nthird\nfourth\nfifth")
+	if got := reportOfText(t, item); !slices.Equal(got, []string{"`[features].multi_agent` is deprecated. It still controls the V1 fallback.", "second line", "third", "fourth"}) {
 		t.Fatalf("unmarked report = %q", got)
 	}
-	late := Diagnostic("Client", []byte("one\ntwo\nthree\nfour\n"+strings.Repeat("x", 310)+" error: late"))
-	if got := reportOf(t, late); len(got) != 1 || got[0] != strings.Repeat("x", 299)+"…" {
+	if got := clientReport(t, "one\ntwo\nthree\nfour\n"+strings.Repeat("x", 310)+" error: late"); len(got) != 1 || got[0] != strings.Repeat("x", 299)+"…" {
 		t.Fatalf("a marker after the bound: report = %q", got)
 	}
-	taken := Diagnostic("Client", []byte("one\ntwo\nthree\nfour\nfive token: error\nsix"))
-	if got := reportOf(t, taken); !slices.Equal(got, []string{"five token: [REDACTED]"}) {
+	if got := clientReport(t, "one\ntwo\nthree\nfour\nfive token: error\nsix"); !slices.Equal(got, []string{"five token: [REDACTED]"}) {
 		t.Fatalf("a marker that a redaction takes: report = %q", got)
 	}
-	header := Diagnostic("Client", []byte("note Authorization: Bearer\nwarning: capability degraded\nCookie:\nwarning: another"))
-	if got := reportOf(t, header); !slices.Equal(got, []string{"warning: capability degraded", "warning: another"}) {
+	if got := clientReport(t, "note Authorization: Bearer\nwarning: capability degraded\nCookie:\nwarning: another"); !slices.Equal(got, []string{"warning: capability degraded", "warning: another"}) {
 		t.Fatalf("a header that ends its line: report = %q", got)
 	}
 	// A marked line stays, although an unmarked one begins with the same 299 characters.
 	same := strings.Repeat("y", 299)
-	twin := Diagnostic("Client", []byte(same+" progress\nother progress\n"+same+" error: late"))
-	if got := reportOf(t, twin); !slices.Equal(got, []string{same + "…"}) {
+	if got := clientReport(t, same+" progress\nother progress\n"+same+" error: late"); !slices.Equal(got, []string{same + "…"}) {
 		t.Fatalf("a marked line after its unmarked twin: report = %q", got)
 	}
-	if got := reportOf(t, Diagnostic("Client", nil)); len(got) != 0 {
+	if got := clientReport(t, ""); len(got) != 0 {
 		t.Fatalf("an empty output reports %q", got)
 	}
 }
@@ -282,11 +334,11 @@ func TestClientReportShortensOnlyTheHomeItself(t *testing.T) {
 	home := shortHome(t)
 	text := "error: read " + home + "2/file, then " + home + ", then /private" + home + "/file, then " + home + "/file, then " + home + home
 	want := "error: read " + home + "2/file, then ~, then /private" + home + "/file, then ~/file, then ~" + home
-	if got := reportOf(t, Diagnostic("Client", []byte(text))); !slices.Equal(got, []string{want}) {
+	if got := clientReport(t, text); !slices.Equal(got, []string{want}) {
 		t.Fatalf("report = %q, want %q", got, want)
 	}
 	t.Setenv("HOME", home+string(filepath.Separator))
-	if got := reportOf(t, Diagnostic("Client", []byte("error: read "+home+"/file"))); !slices.Equal(got, []string{"error: read ~/file"}) {
+	if got := clientReport(t, "error: read "+home+"/file"); !slices.Equal(got, []string{"error: read ~/file"}) {
 		t.Fatalf("a home with a trailing separator: report = %q", got)
 	}
 }

@@ -26,7 +26,7 @@ error is reported, and the check passes when the answer passes.
 - The classifier distinguishes an owned key from any other quoted text: a diagnostic that names an owned key fails
   with the key and its remedy; a diagnostic that names none is a notice whose text is bounded, redacted and shown
   only on request, as the report of a failed session already is.
-- `aigw check`'s JSON document gains each client's notices and moves to `schema_version` 6, the release notes naming
+- `aigw check`'s JSON document gains each client's notices and moves to `schema_version` 8, the release notes naming
   the new field as the command-output contract requires.
 
 The identity probes (`--version`, the catalog probe) and the repository gates keep their present strictness: this
@@ -48,7 +48,7 @@ None.
 
 - **Breaking** for a reader who relied on any client warning failing the check: Hermes's out-of-sync installation and
   a client's deprecation of a key AIGW does not write now leave the check passing, with a notice.
-- `aigw check --json` gains `clients[].notices` and `schema_version` 6.
+- `aigw check --json` gains `clients[].notices` and `schema_version` 8.
 - No client file, projection, schema of the configuration file or route changes; no stored credential is read for a
   notice.
 - Out of scope: the `aigw sync`, `client list` and `client edit` verdicts; the version and catalog probes' strictness;

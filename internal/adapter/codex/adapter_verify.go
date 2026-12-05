@@ -56,8 +56,8 @@ func (codexAdapter) Verify(ctx context.Context, deps adapter.Dependencies, cfg d
 	if external && runner != nil {
 		runner = adapter.SuppressExternalCredentialDiagnostics(runner)
 	}
-	identity, err := VerifyInvocation(verifyCtx, runner, cfg, program.Path, runtime, explicitRoute)
-	return adapter.Verification{Version: identity.Version, SHA256: identity.SHA256, Scope: "Native file-tool execution and same-session recall"}, err
+	identity, notices, err := VerifyInvocation(verifyCtx, runner, cfg, program.Path, runtime, explicitRoute)
+	return adapter.Verification{Version: identity.Version, SHA256: identity.SHA256, Scope: "Native file-tool execution and same-session recall", Notices: notices}, err
 }
 
 func retainedRuntime(target string, cfg domain.Config, runtime domain.Runtime, currentReader string) (domain.Runtime, error) {
