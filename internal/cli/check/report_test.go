@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"aigw-cli/internal/adapter/codex"
+	clientverification "aigw-cli/internal/adapter/verification"
 	"aigw-cli/internal/domain"
 )
 
@@ -121,4 +122,47 @@ func TestRowShowsAClientsReportOnlyWhenAsked(t *testing.T) {
 	if got := strings.Join(passed.row(true).Details, "\n"); strings.Contains(got, "reported") {
 		t.Fatalf("a passed client shows a report: %q", got)
 	}
+}
+
+// TestNoticesAreReportedWithoutChangingTheVerdict covers a passed client whose
+// session printed a warning that names no configuration AIGW writes: the row
+// counts the notices and points at --verbose, and only --verbose shows the
+// client's own lines, in the row and in the document's clients[].notices.
+func TestNoticesAreReportedWithoutChangingTheVerdict(t *testing.T) {
+	lines := []string{"first line", "second line"}
+	passed := result{spec: domain.ClientSpec{ID: codex.ID, Label: "Codex"}, model: "one/gpt-test", reached: depthClient, token: "stored-token",
+		notices: []*clientverification.Notice{stubNotice(t, lines[0]), stubNotice(t, lines[1])}}
+
+	quiet := passed.row(false)
+	if got := strings.Join(quiet.Details, "\n"); !strings.Contains(got, "2 notices") || strings.Contains(got, "first line") || strings.Contains(got, "second line") {
+		t.Fatalf("row without --verbose = %q", got)
+	}
+	if len(quiet.Quotes) != 0 {
+		t.Fatalf("row without --verbose quotes %q", quiet.Quotes)
+	}
+	if doc := passed.documented(false); len(doc.Notices) != 0 {
+		t.Fatalf("document without --verbose = %q", doc.Notices)
+	}
+
+	shown := passed.row(true)
+	if want := []string{"Codex reported: first line", "Codex reported: second line"}; !slices.Equal(shown.Quotes, want) {
+		t.Fatalf("row with --verbose quotes %q", shown.Quotes)
+	}
+	if doc := passed.documented(true); !slices.Equal(doc.Notices, lines) {
+		t.Fatalf("document with --verbose = %q", doc.Notices)
+	}
+	if schemaVersion != 8 {
+		t.Fatalf("schema version = %d, want 8 for clients[].notices", schemaVersion)
+	}
+}
+
+// stubNotice is the notice that a diagnostic naming no owned key produces,
+// whose client line is line.
+func stubNotice(t *testing.T, line string) *clientverification.Notice {
+	t.Helper()
+	notice, failure := clientverification.Diagnostic(clientverification.Declaration{Label: "Codex"}, []byte(line))
+	if failure != nil || notice == nil {
+		t.Fatalf("a diagnostic naming no owned key: notice %v, failure %v", notice, failure)
+	}
+	return notice
 }
