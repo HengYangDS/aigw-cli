@@ -11,6 +11,8 @@ signing, and GA status remain separate evidence.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-05
+
 ### Added
 
 - **Breaking:** `aigw provider balance` reports AIHubMix's account balance through a bundled `aihubmix` balance probe,
