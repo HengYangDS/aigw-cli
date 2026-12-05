@@ -48,5 +48,11 @@
       when the test matches each written path against a declaration that names it, and fails on a removed key.
 - [x] 5.4 The declaration was a second hand-written list for Claude and Hermes, as D2 denied. Done when each name the
       projection writes is a constant that the declaration reads.
-- [ ] 5.5 No document test carried `clients[].notices`, and the field had moved the document's key order. Done when
+- [x] 5.5 No document test carried `clients[].notices`, and the field had moved the document's key order. Done when
       the acceptance document decodes the field, a `--json --verbose` run asserts it, and the field stands last.
+- [x] 5.6 The second review: Hermes declared only the selected provider while `project` writes every connected one.
+      Done when the declaration reads the plan's written provider IDs and a two-provider fixture is covered.
+- [x] 5.7 The second review: Codex's evidence analysis and its second turn still dropped a notice they had read. Done
+      when every one of those paths returns what it collected, pinned by a failed-evidence test.
+- [x] 5.8 The second review: the failing row returned before its notices were rendered, so the text output showed
+      none. Done when a failing client's row renders them and Hermes's auxiliary slots classify by the declaration.

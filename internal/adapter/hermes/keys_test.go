@@ -40,10 +40,20 @@ func TestOwnedKeysCoverEveryWrittenField(t *testing.T) {
 			Models:            []Model{{ID: "claude-test"}},
 		}},
 	}
+	// Two connected providers: `project` writes both entries, and the
+	// declaration must name both, not only the selected one.
+	desired.Providers = append(desired.Providers, Provider{
+		ID:                "aigw-other-openai",
+		Name:              "Other",
+		Endpoint:          "https://other.test",
+		Protocol:          "openai",
+		CredentialCommand: "/usr/local/bin/aigw credential hermes",
+		Models:            []Model{{ID: "gpt-test"}},
+	})
 	root := mapping()
 	project(root, desired)
 
-	keys := ownedKeys(selected)
+	keys := ownedKeys(selected, []string{"aigw-gateway-anthropic", "aigw-other-openai"})
 	written := writtenPaths(root, "")
 	for _, path := range written {
 		if !owned(keys, path) {

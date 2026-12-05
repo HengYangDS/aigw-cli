@@ -245,6 +245,22 @@ func (o outcome) renderResult(r *terminal.Renderer) {
 // row is one client's line: its model and the depth that it reached, or the
 // depth at which it stopped, with each skip and its reason, the session's
 // client, and the problem and its fix. verbose adds the client's own report
+// appendNotices adds r's notices to field: without --verbose, how many there
+// are, and with it, the client's own lines after AIGW's. A notice leaves the
+// verdict alone either way, which is why its lines belong to a reader who asks
+// for them.
+func appendNotices(field *terminal.Field, r *result, verbose bool) {
+	if notices := r.noticeSummary(verbose); notices != "" {
+		field.Details = append(field.Details, notices)
+	}
+	if !verbose {
+		return
+	}
+	for _, line := range r.noticeLines() {
+		field.Quotes = append(field.Quotes, r.spec.Label+" reported: "+line)
+	}
+}
+
 // of a failed session.
 func (r *result) row(verbose bool) terminal.Field {
 	shown, state := r.reached, terminal.OK
@@ -262,12 +278,15 @@ func (r *result) row(verbose bool) terminal.Field {
 		if loopback && r.failure.probe != nil {
 			field.Details = append(field.Details, r.spec.Label+" uses a loopback endpoint; AIGW does not manage the endpoint runtime")
 		}
-		// The client's own lines stand after AIGW's, as quotes.
+		// The client's own lines stand after AIGW's, as quotes: the failed
+		// session's report first, then the lines it printed that are not
+		// AIGW's to repair, which the reader needs even here.
 		if verbose {
 			for _, line := range r.failure.report {
 				field.Quotes = append(field.Quotes, r.spec.Label+" reported: "+line)
 			}
 		}
+		appendNotices(&field, r, verbose)
 		return field
 	}
 	if loopback && r.reached != depthLocal {
@@ -280,16 +299,7 @@ func (r *result) row(verbose bool) terminal.Field {
 		}
 		field.Details = append(field.Details, "Tried with --model; "+kept)
 	}
-	// A notice leaves the verdict alone, and its lines belong to a reader who
-	// asks for them: without --verbose the row says how many there are.
-	if notices := r.noticeSummary(verbose); notices != "" {
-		field.Details = append(field.Details, notices)
-	}
-	if verbose {
-		for _, line := range r.noticeLines() {
-			field.Quotes = append(field.Quotes, r.spec.Label+" reported: "+line)
-		}
-	}
+	appendNotices(&field, r, verbose)
 	if r.auxiliary != (app.AuxiliaryReport{}) {
 		field.Details = append(field.Details, "Auxiliary model: "+invocation.AuxiliaryLine(r.auxiliary.Model, r.auxiliary.Detail))
 	}

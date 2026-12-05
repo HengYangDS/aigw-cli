@@ -117,6 +117,9 @@ func codexErrorItem(t *testing.T, message, prior string, declared clientverifica
 	return notices, err
 }
 
+// A notice that Codex printed stays with the evidence when the evidence itself
+// then fails: the reader of a failed turn still learns which of Codex's lines
+// are not AIGW's to repair.
 // requireCodexOwnedFailure asserts that err is an owned diagnostic's failure
 // saying want, and that its report is the client's own line, for a reader who
 // names the session's credential and never for one who does not.

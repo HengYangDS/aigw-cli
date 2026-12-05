@@ -60,7 +60,7 @@ that the projection writes — not from a second list maintained beside them:
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | Claude Code | `model`, `apiKeyHelper`, `modelOverrides`, every key of `ownedSettings` (`env.ANTHROPIC_DEFAULT_HAIKU_MODEL`), and both `env.<NAME>` and `<NAME>` for each of `managedEnvironmentKeys`                                                    | `managedEnvironmentKeys`, the constants `projectSettings` writes, `ownedSettings`                                 |
 | Codex       | `model`, `model_provider`, `model_catalog_json`, `agents.*` and `features.multi_agent_v2.*` scheduler keys with the retired `agents.max_concurrent_threads_per_session`, and `model_providers.aigw.<field>` for AIGW's own provider table | `projectCodex`, `codexSchedulerKeys`, `codexRetiredSchedulerKeys`, `codexProviderProjection`, `modelProviderAIGW` |
-| Hermes      | `model.<field>` for each of `modelKeys`, and the whole `providers.aigw-<provider>-<protocol>` entry that `project` rebuilds                                                                                                               | `modelKeys`, `hermesProviderID`                                                                                   |
+| Hermes      | `model.<field>` for each of `modelKeys`, and every `providers.aigw-<provider>-<protocol>` entry that `project` writes — each connected provider's, not only the selected one's, read from the plan                                        | `modelKeys`, `Plan.ProvidedIDs`                                                                                   |
 
 A key belongs to the declaration when the adapter writes it under AIGW's ownership; the projection guard that already
 refuses an outside edit of a written value is the same ownership. A projection that writes a key the declaration
@@ -99,6 +99,10 @@ A check keeps at most four notices per client, the same bound as a report's line
 already holds only when the client's text is identical. Two different warnings are never merged: a notice silently
 merged away is a fault no reader sees, and a client printing more than four distinct warnings is one whose own
 `--verbose` run shows them whole.
+
+The rule holds at every probe of a client, not only at its session: Hermes's auxiliary slots and Claude Code's haiku
+alias classify their own diagnostics by the same declaration, so a warning about configuration AIGW does not write
+leaves that probe's answer deciding there too.
 
 A session whose Token an external credential helper supplies gives the check no credential, and `ClientReport` then
 yields no line by design: AIGW cannot take out a credential it does not hold. The row says so in place of the
