@@ -11,7 +11,9 @@ import (
 // ownedKeys are the configuration keys that AIGW writes for Codex, as dotted
 // names in the form in which Codex prints one: a root selection as `model`, a
 // scheduler key as `features.multi_agent_v2.max_concurrent_threads_per_session`,
-// and a provider field as `model_providers.aigw.base_url`.
+// and a provider field of AIGW's own provider table as
+// `model_providers.aigw.base_url`. The table is named, never wildcarded:
+// Codex may hold other provider tables that AIGW neither writes nor repairs.
 //
 // The declaration is computed from the structures that write the configuration:
 // `projectCodex`'s root selections, `codexSchedulerKeys` with the keys it
@@ -31,7 +33,7 @@ func ownedKeys() clientverification.OwnedKeys {
 		}
 	}
 	for _, field := range tomlPaths(reflect.TypeFor[codexProviderProjection](), "") {
-		keys = append(keys, "model_providers.*."+field)
+		keys = append(keys, "model_providers."+modelProviderAIGW+"."+field)
 	}
 	return keys
 }

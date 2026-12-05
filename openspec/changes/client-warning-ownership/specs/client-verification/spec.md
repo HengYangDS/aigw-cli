@@ -43,6 +43,13 @@ computed from the structures that write them.
 - **WHEN** a diagnostic quotes a value, a sentence, or a provider's request field in backticks
 - **THEN** it SHALL be a notice, not an owned-key failure.
 
+#### Scenario: A diagnostic names another provider's table
+
+- **WHEN** a diagnostic names a provider entry that AIGW does not write, such as `[model_providers.native].base_url`
+- **THEN** it SHALL be a notice, not an owned-key failure
+- **AND** the same SHALL hold for a field name alone, such as `base_url` or `wire_api`
+- **AND** the declaration SHALL name each owned provider entry concretely, never with a wildcard.
+
 #### Scenario: An adapter writes a key its declaration omits
 
 - **WHEN** an adapter's projection writes a configuration key that its declaration does not name
@@ -66,3 +73,16 @@ and redacted as the report of a failed session is, with AIGW's own message namin
 - **WHEN** a client prints the same warning on every session
 - **THEN** the notice SHALL be reported on every check that runs one
 - **AND** SHALL NOT change the verdict.
+- **AND** the same warning printed more than once in one check SHALL be reported once.
+
+#### Scenario: A session fails after it warned
+
+- **WHEN** a client prints a notice and then its session fails
+- **THEN** the check SHALL keep the notice beside the failure
+- **AND** `--verbose` SHALL show the client's lines among the failing client's report.
+
+#### Scenario: A client prints more warnings than a check keeps
+
+- **WHEN** a client prints more distinct notices than the check keeps, one per turn
+- **THEN** the check SHALL keep at most the number of lines a report may show, four
+- **AND** SHALL NOT merge two different warnings into one.

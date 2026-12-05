@@ -56,11 +56,11 @@ Alternatives rejected:
 Each adapter declares the dotted keys it writes, and the declaration is computed from the same tables and structures
 that the projection writes — not from a second list maintained beside them:
 
-| Client      | Declaration                                                                                                                                                                                                                              | Source of truth                                                                              |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Claude Code | `model`, `apiKeyHelper`, `modelOverrides`, every key of `ownedSettings` (`env.ANTHROPIC_DEFAULT_HAIKU_MODEL`), and `env.<NAME>` for each of `managedEnvironmentKeys`                                                                     | `managedEnvironmentKeys`, `projectSettings`, `ownedSettings`                                 |
-| Codex       | `model`, `model_provider`, `model_catalog_json`, `agents.*` and `features.multi_agent_v2.*` scheduler keys with the retired `agents.max_concurrent_threads_per_session`, and `model_providers.*.<field>` for the provider table's fields | `projectCodex`, `codexSchedulerKeys`, `codexRetiredSchedulerKeys`, `codexProviderProjection` |
-| Hermes      | `model.<field>` for each of `modelKeys`, and `providers.*.<field>` with the concrete `providers.aigw-<provider>-<protocol>` entry for each of `providerFields` (`name`, `base_url`, `transport`, `key_cmd`, `models`, `discover_models`) | `modelKeys`, `providerFields`, `hermesProviderID`                                            |
+| Client      | Declaration                                                                                                                                                                                                                               | Source of truth                                                                                                   |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Claude Code | `model`, `apiKeyHelper`, `modelOverrides`, every key of `ownedSettings` (`env.ANTHROPIC_DEFAULT_HAIKU_MODEL`), and both `env.<NAME>` and `<NAME>` for each of `managedEnvironmentKeys`                                                    | `managedEnvironmentKeys`, the constants `projectSettings` writes, `ownedSettings`                                 |
+| Codex       | `model`, `model_provider`, `model_catalog_json`, `agents.*` and `features.multi_agent_v2.*` scheduler keys with the retired `agents.max_concurrent_threads_per_session`, and `model_providers.aigw.<field>` for AIGW's own provider table | `projectCodex`, `codexSchedulerKeys`, `codexRetiredSchedulerKeys`, `codexProviderProjection`, `modelProviderAIGW` |
+| Hermes      | `model.<field>` for each of `modelKeys`, and the whole `providers.aigw-<provider>-<protocol>` entry that `project` rebuilds                                                                                                               | `modelKeys`, `hermesProviderID`                                                                                   |
 
 A key belongs to the declaration when the adapter writes it under AIGW's ownership; the projection guard that already
 refuses an outside edit of a written value is the same ownership. A projection that writes a key the declaration
@@ -68,10 +68,18 @@ omits fails the adapter's own test, so the declaration cannot drift behind a new
 
 The declaration is compared against a diagnostic in the client's own dotted form: `[features].multi_agent` from Codex,
 `model`, `apiKeyHelper` or `env.X` for Claude Code's JSON settings, `model.provider` or `providers.X` for Hermes's
-YAML. A name is a span in backticks, with a bracketed table written as its dotted path, matched on whole segments; a
-declared `*` stands for any one segment, and a declared key that names a value AIGW writes whole (Hermes's
-`providers.X.models`) also names the paths beneath it. A key that the client quotes in another form (a sentence, a
-value, a provider request field) is not a configuration key, and stays a notice.
+YAML. A name is a span in backticks, with a bracketed table written as its dotted path, matched on whole segments. A
+declared key that names a value AIGW writes whole — Hermes's `providers.aigw-<provider>-<protocol>` entry, which
+`project` rebuilds — also names the paths beneath it; nothing else does.
+
+Every entry names one concrete key, and no entry is a wildcard. Codex declares `model_providers.aigw.<field>` and
+Hermes `providers.aigw-<provider>-<protocol>`, never `model_providers.*` or `providers.*`: another provider table is
+configuration AIGW neither writes nor repairs, and a check that claimed it would fail on a fault the operator must fix
+and AIGW cannot. The matcher has no rule that reads a shorter name as a declared longer key: `base_url` alone, or
+`[model_providers.native].base_url`, is a notice. A client that prints one key in two forms has both declared —
+Claude Code's `env.ANTHROPIC_BASE_URL` setting and its `ANTHROPIC_BASE_URL` variable are two entries — so that no
+form rests on a guess. A key the client quotes in another form (a `wire_api` request field, a sentence, a value) is
+not a configuration key, and stays a notice.
 
 ### D3. A notice is bounded, redacted, and shown on request
 
@@ -82,7 +90,15 @@ carries the same lines in `clients[].notices`, and `schema_version` moves to 8 a
 requires for an added field.
 
 A notice is reported at every depth that ran the session, not only at the client depth: `aigw check` at its default
-depth names the deeper check that a session would run, and a notice from a session that did run must be visible.
+depth names the deeper check that a session would run, and a notice from a session that did run must be visible. It is
+also kept when the session then fails: a failed session's reader needs to know which of the client's lines are not
+AIGW's to repair, so the adapters return their notices beside the error and the check records them before it reads the
+verdict.
+
+A check keeps at most four notices per client, the same bound as a report's lines, and drops a repeat of one it
+already holds only when the client's text is identical. Two different warnings are never merged: a notice silently
+merged away is a fault no reader sees, and a client printing more than four distinct warnings is one whose own
+`--verbose` run shows them whole.
 
 A session whose Token an external credential helper supplies gives the check no credential, and `ClientReport` then
 yields no line by design: AIGW cannot take out a credential it does not hold. The row says so in place of the

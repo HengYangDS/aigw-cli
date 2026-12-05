@@ -96,7 +96,9 @@ func (claudeAdapter) Verify(ctx context.Context, deps adapter.Dependencies, cfg 
 		verification.Scope += "; the haiku alias is not run, because the settings name another model for it"
 		return verification, nil
 	}
-	return verification, verifyAuxiliaryModel(ctx, runner, program.Path, settingsPath, runtime, explicitRoute)
+	auxiliaryNotices, err := verifyAuxiliaryModel(ctx, runner, program.Path, settingsPath, runtime, explicitRoute)
+	verification.Notices = clientverification.Collect(verification.Notices, auxiliaryNotices...)
+	return verification, err
 }
 
 // settingsNameAuxiliaryModel reports whether the settings at path, which the
@@ -124,17 +126,17 @@ const auxiliaryAlias = "haiku"
 // verifyAuxiliaryModel runs Claude Code once more, on its auxiliary alias, in
 // a bound of its own, and passes only when the session that Claude Code
 // reports requested the auxiliary model.
-func verifyAuxiliaryModel(ctx context.Context, runner process.VerificationRunner, executable, settingsPath string, runtime domain.Runtime, explicitRoute string) error {
+func verifyAuxiliaryModel(ctx context.Context, runner process.VerificationRunner, executable, settingsPath string, runtime domain.Runtime, explicitRoute string) ([]*clientverification.Notice, error) {
 	auxiliaryCtx, cancel := context.WithTimeout(ctx, clientverification.ProtocolTimeout)
 	defer cancel()
 	result, err := verifyRuntime(auxiliaryCtx, runner, executable, settingsPath, runtime, explicitRoute, auxiliaryAlias)
 	if err != nil {
-		return fmt.Errorf("Claude Code on its %s alias: %w", auxiliaryAlias, err)
+		return result.notices, fmt.Errorf("Claude Code on its %s alias: %w", auxiliaryAlias, err)
 	}
 	if result.model != runtime.Auxiliary.ID {
-		return fmt.Errorf("Claude Code's %s alias requested %q rather than the auxiliary model %q; run `aigw sync`", auxiliaryAlias, result.model, runtime.Auxiliary.ID)
+		return result.notices, fmt.Errorf("Claude Code's %s alias requested %q rather than the auxiliary model %q; run `aigw sync`", auxiliaryAlias, result.model, runtime.Auxiliary.ID)
 	}
-	return nil
+	return result.notices, nil
 }
 
 func isolateProjection(cfg domain.Config, runtime domain.Runtime, source string) (settingsPath, workspace string, result error) {

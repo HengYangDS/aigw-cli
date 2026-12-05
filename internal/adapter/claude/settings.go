@@ -346,19 +346,28 @@ func decodeEnvironment(document settingsDocument) (map[string]json.RawMessage, e
 	return environment, nil
 }
 
+// The root settings keys that projectSettings writes, named once so that the
+// declaration reads the names the projection writes with.
+const (
+	settingsKeyModel        = "model"
+	settingsKeyAPIKeyHelper = "apiKeyHelper"
+	settingsKeyEnvironment  = "env"
+	settingsVariableBaseURL = "ANTHROPIC_BASE_URL"
+)
+
 func projectSettings(document settingsDocument, runtime domain.Runtime, executable string) {
 	environment, _ := decodeEnvironment(document)
 	for _, key := range managedEnvironmentKeys {
 		delete(environment, key)
 	}
-	environment["ANTHROPIC_BASE_URL"] = adapter.RawJSON(runtime.Endpoint)
-	document["env"], _ = json.Marshal(environment)
+	environment[settingsVariableBaseURL] = adapter.RawJSON(runtime.Endpoint)
+	document[settingsKeyEnvironment], _ = json.Marshal(environment)
 	if runtime.UpstreamModel == "" {
-		delete(document, "model")
+		delete(document, settingsKeyModel)
 	} else {
-		document["model"] = adapter.RawJSON(runtime.UpstreamModel)
+		document[settingsKeyModel] = adapter.RawJSON(runtime.UpstreamModel)
 	}
-	document["apiKeyHelper"] = adapter.RawJSON(credentialHelper(executable, runtime.CredentialProjectionFingerprint(ID)))
+	document[settingsKeyAPIKeyHelper] = adapter.RawJSON(credentialHelper(executable, runtime.CredentialProjectionFingerprint(ID)))
 }
 
 func validateExecutable(executable string) (string, error) {

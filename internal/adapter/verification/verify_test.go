@@ -62,7 +62,10 @@ func TestFailureReadsItsMarkersBehindACredentialHeader(t *testing.T) {
 // notice that keeps the client's lines behind the report's door.
 func TestDiagnosticFailsOnlyForConfigurationAIGWWrites(t *testing.T) {
 	const private = "token=must-not-leak /Users/operator/private"
-	declared := Declaration{Label: "Client", Model: "grok-4.7", Keys: OwnedKeys{"features.multi_agent", "model", "env.ANTHROPIC_BASE_URL", "model_providers.aigw.base_url"}}
+	declared := Declaration{Label: "Client", Model: "grok-4.7", Keys: OwnedKeys{
+		"features.multi_agent", "model", "env.ANTHROPIC_BASE_URL", "ANTHROPIC_BASE_URL",
+		"model_providers.aigw.base_url", "model_providers.aigw.wire_api",
+	}}
 	for name, test := range map[string]struct {
 		diagnostic, message, remedy string
 		owned                       bool
@@ -76,25 +79,38 @@ func TestDiagnosticFailsOnlyForConfigurationAIGWWrites(t *testing.T) {
 		"owned settings key": {"warning: `model` was ignored " + private,
 			"Client reports the configuration model as deprecated or invalid; verification is incomplete",
 			"Correct model in Client's configuration, or replace it as Client advises.", true},
-		"owned environment variable without its env prefix": {"warning: `ANTHROPIC_BASE_URL` is set twice",
+		// A client names a settings variable by the variable alone, so the
+		// declaration carries that form beside the settings path.
+		"owned environment variable under its variable name": {"warning: `ANTHROPIC_BASE_URL` is set twice",
+			"Client reports the configuration ANTHROPIC_BASE_URL as deprecated or invalid; verification is incomplete",
+			"Correct ANTHROPIC_BASE_URL in Client's configuration, or replace it as Client advises.", true},
+		"owned environment variable under its settings path": {"warning: `[env].ANTHROPIC_BASE_URL` is set twice",
 			"Client reports the configuration env.ANTHROPIC_BASE_URL as deprecated or invalid; verification is incomplete",
 			"Correct env.ANTHROPIC_BASE_URL in Client's configuration, or replace it as Client advises.", true},
 		"owned provider field": {"warning: `[model_providers.aigw].base_url` is deprecated",
 			"Client reports the configuration model_providers.aigw.base_url as deprecated or invalid; verification is incomplete",
 			"Correct model_providers.aigw.base_url in Client's configuration, or replace it as Client advises.", true},
+		"owned provider request field": {"warning: `[model_providers.aigw].wire_api` is deprecated " + private,
+			"Client reports the configuration model_providers.aigw.wire_api as deprecated or invalid; verification is incomplete",
+			"Correct model_providers.aigw.wire_api in Client's configuration, or replace it as Client advises.", true},
 		"metadata warning on the selected model": {"Model metadata for grok-4.7 not found. Defaulting to fallback metadata; " + private,
 			"Client emitted a model-metadata warning about the selected model; native metadata is incomplete and verification is unqualified",
 			"Select a model that Client supports, or update Client.", true},
 		// Nothing here names a key AIGW writes or the model it selected: each is a notice.
-		"general":             {"warning: capability failed " + private, "", "", false},
-		"unowned key":         {"`[features].multi_agent_v2` is deprecated " + private, "", "", false},
-		"key as prefix":       {"warning: `model_provider` is deprecated " + private, "", "", false},
-		"prose":               {"warning: the model stopped responding " + private, "", "", false},
-		"value":               {"API key `sk-live-0123456789abcdef` is deprecated " + private, "", "", false},
-		"sentence":            {"`rm -rf $HOME; echo` is deprecated " + private, "", "", false},
-		"outside ticks":       {"warning: model is deprecated " + private, "", "", false},
-		"metadata of another": {"Model metadata for grok-4.70 not found. Defaulting to fallback metadata; " + private, "", "", false},
-		"ordinary note":       {"session_id: 1", "", "", false},
+		"general":       {"warning: capability failed " + private, "", "", false},
+		"unowned key":   {"`[features].multi_agent_v2` is deprecated " + private, "", "", false},
+		"key as prefix": {"warning: `model_provider` is deprecated " + private, "", "", false},
+		// A provider request field, or another provider's table, is not a key
+		// AIGW writes: the check must not answer for a fault it cannot repair.
+		"provider request field alone": {"warning: `wire_api` is set to chat " + private, "", "", false},
+		"provider field name alone":    {"warning: `base_url` is deprecated " + private, "", "", false},
+		"another provider's table":     {"warning: `[model_providers.native].base_url` is deprecated " + private, "", "", false},
+		"prose":                        {"warning: the model stopped responding " + private, "", "", false},
+		"value":                        {"API key `sk-live-0123456789abcdef` is deprecated " + private, "", "", false},
+		"sentence":                     {"`rm -rf $HOME; echo` is deprecated " + private, "", "", false},
+		"outside ticks":                {"warning: model is deprecated " + private, "", "", false},
+		"metadata of another":          {"Model metadata for grok-4.70 not found. Defaulting to fallback metadata; " + private, "", "", false},
+		"ordinary note":                {"session_id: 1", "", "", false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			notice, failure := Diagnostic(declared, []byte(test.diagnostic))
@@ -121,6 +137,36 @@ func TestDiagnosticFailsOnlyForConfigurationAIGWWrites(t *testing.T) {
 	}
 }
 
+// One warning that a client prints on every turn is one notice, even when the
+// client stamps each print differently, and a check keeps at most NoticeLimit
+// of them, so that a verbose client cannot grow the document without bound.
+func TestCollectKeepsOneNoticePerWarningAndStopsAtItsLimit(t *testing.T) {
+	line := "warning: `vendor_hint` is deprecated"
+	notices := Collect(nil,
+		&Notice{label: "Codex", output: &line},
+		&Notice{label: "Codex", output: new(line)},
+		&Notice{label: "Codex", output: new("warning: `vendor_hint` is unrelated to the endpoint")},
+	)
+	if len(notices) != 2 {
+		t.Fatalf("one warning printed twice beside another = %d notices, want 2", len(notices))
+	}
+	if kept := notices[0].ClientReport(credential); !slices.Equal(kept, []string{line}) {
+		t.Fatalf("the notice keeps its own line: %q", kept)
+	}
+	// A client's own label distinguishes its notices from another client's.
+	if mixed := Collect(notices, &Notice{label: "Claude", output: new(line)}); len(mixed) != 3 {
+		t.Fatalf("two clients' identical lines = %d notices, want 3", len(mixed))
+	}
+
+	var many []*Notice
+	for index := range NoticeLimit + 2 {
+		many = append(many, &Notice{label: "Codex", output: new(fmt.Sprintf("warning %d differs", index))})
+	}
+	if kept := Collect(nil, many...); len(kept) != NoticeLimit {
+		t.Fatalf("a client with %d warnings kept %d notices, want %d", len(many), len(kept), NoticeLimit)
+	}
+}
+
 // The declaration matches whole segments, so a client warning about
 // `model_provider` does not name the owned `model`, and one that writes a
 // bracketed table path names the dotted path.
@@ -131,7 +177,7 @@ func TestOwnedKeysMatchWholeSegments(t *testing.T) {
 		"`[features].multi_agent` is odd": "features.multi_agent",
 		"`model_provider` is deprecated":  "",
 		"`models` was listed":             "",
-		"`x.model` is deprecated":         "x.model",
+		"`x.model` is deprecated":         "",
 		"model was set without backticks": "",
 		"`[features]` alone":              "",
 	} {
@@ -146,9 +192,6 @@ func TestOwnedKeysMatchWholeSegments(t *testing.T) {
 // redaction rule describes.
 const credential = "opaque.credential/0001+x"
 
-// ownedDiagnostic is Diagnostic for a declaration that owns the key the test's
-// line names, so that a report test reads a failure's report rather than a
-// notice's.
 // clientReport is the report that a client's own text yields, for a reader who
 // holds the session's credential. These tests read the report's bounds and
 // redaction, which a diagnostic's verdict does not decide.

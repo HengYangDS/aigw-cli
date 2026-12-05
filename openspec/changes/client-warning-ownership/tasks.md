@@ -34,3 +34,19 @@
       coverage floor of `.config/checks/coverage/policy.toml` is met for every changed package.
 - [ ] 4.2 Have the change reviewed by a reviewer that has not seen it, and answer every finding in code or in this
       Change's design. Done when each finding names its disposition.
+
+## 5. The review's findings
+
+- [x] 5.1 A wildcard declaration claimed configuration AIGW never wrote: `providers.*` and `model_providers.*` met a
+      bare field name or another provider's table through a suffix rule. Done when the suffix rule is gone, each
+      declaration names its own entries concretely, and the table of `verify_test.go` holds a request field alone and
+      another provider's table as notices.
+- [x] 5.2 A session that failed dropped the notices it had already read; Claude's auxiliary probe dropped its own.
+      Done when each adapter returns its notices beside its error, the check records them before reading the verdict,
+      and the auxiliary probe's notices join the session's.
+- [x] 5.3 Hermes's declaration test could not fail: a provider entry's path stood in for every field beneath it. Done
+      when the test matches each written path against a declaration that names it, and fails on a removed key.
+- [x] 5.4 The declaration was a second hand-written list for Claude and Hermes, as D2 denied. Done when each name the
+      projection writes is a constant that the declaration reads.
+- [ ] 5.5 No document test carried `clients[].notices`, and the field had moved the document's key order. Done when
+      the acceptance document decodes the field, a `--json --verbose` run asserts it, and the field stands last.

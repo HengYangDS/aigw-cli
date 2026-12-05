@@ -108,10 +108,13 @@ func VerifyInvocation(ctx context.Context, runner process.VerificationRunner, cf
 		}
 		var turnNotices []*clientverification.Notice
 		session, turnNotices, err = turn{plan: plan, outputPath: outputPath, session: session, marker: marker, route: explicitRoute, declared: declaration(clientRuntime)}.run(ctx, runner)
-		if err != nil {
-			return ExecutableIdentity{}, nil, err
-		}
+		// A turn that fails still reports what it already read from Codex: a
+		// notice says that a line is not AIGW's to repair, which the reader
+		// needs whether the answer passed or not.
 		notices = clientverification.Collect(notices, turnNotices...)
+		if err != nil {
+			return ExecutableIdentity{}, notices, err
+		}
 	}
 	return identity, notices, nil
 }
@@ -149,21 +152,21 @@ func (turn turn) run(ctx context.Context, runner process.VerificationRunner) (st
 				diagnostic = fmt.Appendf(diagnostic, "\n%s\n%s", event.Message, event.Error.Message)
 			}
 		}
-		return "", nil, clientverification.Failure("Codex", ID, turn.route, diagnostic, err, nil)
+		return "", collected, clientverification.Failure("Codex", ID, turn.route, diagnostic, err, nil)
 	}
 	if process.DiagnosticFailure(diagnostic) {
 		notice, failure := clientverification.Diagnostic(declared, diagnostic)
 		if failure != nil {
-			return "", nil, failure
+			return "", collected, failure
 		}
 		collected = clientverification.Collect(collected, notice)
 	}
 	finalMessage, err := clientverification.ReadBoundedFile(outputPath, finalResponseLimit)
 	if err != nil {
-		return "", nil, fmt.Errorf("read Codex final response: %w", err)
+		return "", collected, fmt.Errorf("read Codex final response: %w", err)
 	}
 	if strings.TrimSpace(string(finalMessage)) != marker {
-		return "", nil, clientverification.Reported("Codex final response did not return the private verification challenge", finalMessage)
+		return "", collected, clientverification.Reported("Codex final response did not return the private verification challenge", finalMessage)
 	}
 	evidence, turnNotices, err := turnEvidence(output, sessionID, marker, declared)
 	return evidence, clientverification.Collect(collected, turnNotices...), err
