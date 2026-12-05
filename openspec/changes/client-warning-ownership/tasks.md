@@ -30,7 +30,7 @@
 
 ## 4. Verification
 
-- [ ] 4.1 Run the repository's local gates on the change. Done when `mise run check` passes on the lane head and the
+- [x] 4.1 Run the repository's local gates on the change. Done when `mise run check` passes on the lane head and the
       coverage floor of `.config/checks/coverage/policy.toml` is met for every changed package.
 - [ ] 4.2 Have the change reviewed by a reviewer that has not seen it, and answer every finding in code or in this
       Change's design. Done when each finding names its disposition.
