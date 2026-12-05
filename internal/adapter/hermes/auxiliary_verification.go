@@ -165,18 +165,18 @@ var (
 // than the one AIGW wrote, an exception, a missing marker and a native warning
 // decides (design D4). Each judgement keeps what the probe printed, its report
 // line first, as the failure's report (D2 of check-client-report).
-func proveAuxiliarySlot(ctx context.Context, runner process.VerificationRunner, plan process.Plan, probe auxiliaryProbe) error {
+func proveAuxiliarySlot(ctx context.Context, runner process.VerificationRunner, plan process.Plan, probe auxiliaryProbe, declared clientverification.Declaration) (notice *clientverification.Notice, failure error) {
 	slot, wrote := auxiliarySlotKey(probe.task), probe.route.Provider+"/"+probe.route.Model
 	probeCtx, cancel := context.WithTimeout(ctx, hermesAuxiliaryProbeWait)
 	defer cancel()
 	output, diagnostic, err := runner.RunCaptureStreams(probeCtx, plan)
 	switch {
 	case err != nil && ctx.Err() != nil:
-		return fmt.Errorf("hermes %s probe interrupted", slot)
+		return nil, fmt.Errorf("hermes %s probe interrupted", slot)
 	case err != nil && errors.Is(probeCtx.Err(), context.DeadlineExceeded):
-		return fmt.Errorf("hermes %s did not answer within verification's bound of %s", slot, hermesAuxiliaryProbeWait)
+		return nil, fmt.Errorf("hermes %s did not answer within verification's bound of %s", slot, hermesAuxiliaryProbeWait)
 	case err != nil:
-		return fmt.Errorf("hermes %s probe failed; diagnostics suppressed", slot)
+		return nil, fmt.Errorf("hermes %s probe failed; diagnostics suppressed", slot)
 	}
 	report, line := reportedLine(output)
 	failed := func(format string, args ...any) error {
@@ -184,26 +184,35 @@ func proveAuxiliarySlot(ctx context.Context, runner process.VerificationRunner, 
 	}
 	switch {
 	case line == nil:
-		return failed("hermes %s probe printed no report", slot)
+		return nil, failed("hermes %s probe printed no report", slot)
 	case report.FellBack:
-		return failed("hermes %s did not answer on %s%s; Hermes fell back to another route", slot, wrote, after(report.Reason))
+		return nil, failed("hermes %s did not answer on %s%s; Hermes fell back to another route", slot, wrote, after(report.Reason))
 	case report.Provider == "" && report.Model == "":
 		// Hermes raised before it recorded a route: the exception's class is
 		// the cause and there is no route to compare (design D4).
 		if report.Error != "" {
-			return failed("hermes %s request failed on %s%s", slot, wrote, after(report.Error))
+			return nil, failed("hermes %s request failed on %s%s", slot, wrote, after(report.Error))
 		}
-		return failed("hermes %s request recorded no route", slot)
+		return nil, failed("hermes %s request recorded no route", slot)
 	case report.Provider != probe.route.Provider || report.Model != probe.route.Model:
-		return failed("hermes routes %s to %s, not to %s that AIGW wrote", slot, reportedRoute(report), wrote)
+		return nil, failed("hermes routes %s to %s, not to %s that AIGW wrote", slot, reportedRoute(report), wrote)
 	case report.Error != "":
-		return failed("hermes %s request failed on %s%s", slot, wrote, after(report.Error))
+		return nil, failed("hermes %s request failed on %s%s", slot, wrote, after(report.Error))
 	case !report.Answered:
-		return failed("hermes %s answer on %s did not return the expected AIGW_AUX_OK verification marker", slot, wrote)
+		return nil, failed("hermes %s answer on %s did not return the expected AIGW_AUX_OK verification marker", slot, wrote)
 	case process.DiagnosticFailure(diagnostic):
-		return failed("hermes emitted a native-client warning or error while serving %s; verification is incomplete", slot)
+		// The same rule as the session's own probe: a warning that names
+		// configuration AIGW writes is AIGW's to repair, and any other is a
+		// notice that leaves the slot's answer deciding. An owned one keeps the
+		// probe's own report line behind AIGW's message, as the other failures
+		// here do.
+		notice, owned := clientverification.Diagnostic(declared, diagnostic)
+		if owned != nil {
+			return nil, clientverification.Reported(owned.Error(), line, output, diagnostic)
+		}
+		return notice, nil
 	}
-	return nil
+	return nil, nil
 }
 
 // reportedLine is the last line of output that parses as the probe's report,

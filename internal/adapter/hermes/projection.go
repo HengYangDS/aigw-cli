@@ -119,6 +119,10 @@ type Plan struct {
 	slotsOnly bool
 	commands  map[string]string
 	auxiliary adapter.AuxiliaryStatus
+	// providedIDs are the provider entries that the plan writes, which the
+	// declaration of written configuration reads: `project` writes every one
+	// of them, not only the selected provider's.
+	providedIDs []string
 }
 
 // ChangesState reports whether applying the plan changes owned configuration.
@@ -140,6 +144,10 @@ func (plan *Plan) Effects() []string {
 // the user set, and compression when AIGW withholds it, with the auxiliary
 // model's window and the compression threshold, both in tokens.
 func (plan *Plan) Auxiliary() adapter.AuxiliaryStatus { return plan.auxiliary }
+
+// ProvidedIDs returns the provider entries that the plan writes, in the order
+// that it writes them, or none for a plan that writes no configuration.
+func (plan *Plan) ProvidedIDs() []string { return plan.providedIDs }
 
 // ObservedCredentialCommand returns one sidecar-validated managed command.
 func (plan *Plan) ObservedCredentialCommand(providerID string) (string, bool) {
@@ -305,6 +313,7 @@ func (plan *Plan) prepareDesired(root *yaml.Node, desired Desired, state ownersh
 		}
 	}
 	project(root, desired)
+	plan.providedIDs = desired.providerIDs()
 	state.ProviderIDs = desired.providerIDs()
 	after, err := managedBytes(root, state.ProviderIDs)
 	if err != nil {

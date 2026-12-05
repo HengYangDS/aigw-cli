@@ -98,13 +98,13 @@ func VerifyInvocation(ctx context.Context, runner process.VerificationRunner, cf
 	} {
 		if index == 1 {
 			if err := os.Remove(challenge); err != nil {
-				return ExecutableIdentity{}, nil, fmt.Errorf("remove Codex verification challenge before recall: %w", err)
+				return ExecutableIdentity{}, notices, fmt.Errorf("remove Codex verification challenge before recall: %w", err)
 			}
 		}
 		outputPath := filepath.Join(workspace, "response.txt")
 		plan, err := VerificationPlan(program, isolated, outputPath, clientRuntime, prompt, session)
 		if err != nil {
-			return ExecutableIdentity{}, nil, err
+			return ExecutableIdentity{}, notices, err
 		}
 		var turnNotices []*clientverification.Notice
 		session, turnNotices, err = turn{plan: plan, outputPath: outputPath, session: session, marker: marker, route: explicitRoute, declared: declaration(clientRuntime)}.run(ctx, runner)
@@ -236,35 +236,35 @@ func turnEvidence(output []byte, expectedSession, marker string, declared client
 		if err := decoder.Decode(&event); errors.Is(err, io.EOF) {
 			break
 		} else if err != nil {
-			return "", nil, fmt.Errorf("Codex native event evidence is malformed")
+			return "", notices, fmt.Errorf("Codex native event evidence is malformed")
 		}
 		if completed || session == "" && event.Type != "thread.started" {
-			return "", nil, fmt.Errorf("Codex native evidence is outside its owned session or completed turn")
+			return "", notices, fmt.Errorf("Codex native evidence is outside its owned session or completed turn")
 		}
 		switch event.Type {
 		case "thread.started":
 			if session != "" || event.ThreadID == "" || expectedSession != "" && event.ThreadID != expectedSession {
-				return "", nil, fmt.Errorf("Codex native session identity is missing or changed")
+				return "", notices, fmt.Errorf("Codex native session identity is missing or changed")
 			}
 			session = event.ThreadID
 		case "item.started", "item.updated", "item.completed":
 			tool, message, notice, err := event.challengeEvidence(marker, expectedSession, declared)
 			if err != nil {
-				return "", nil, err
+				return "", notices, err
 			}
 			notices = clientverification.Collect(notices, notice)
 			if message && toolPending {
-				return "", nil, fmt.Errorf("Codex native reply preceded its challenge tool read")
+				return "", notices, fmt.Errorf("Codex native reply preceded its challenge tool read")
 			}
 			toolPending, finalMessage = toolPending && !tool, finalMessage || message
 		case "turn.completed":
 			completed = true
 		case "error", "turn.failed":
-			return "", nil, fmt.Errorf("Codex native turn failed; diagnostics suppressed")
+			return "", notices, fmt.Errorf("Codex native turn failed; diagnostics suppressed")
 		}
 	}
 	if !completed || !finalMessage || toolPending {
-		return "", nil, fmt.Errorf("Codex native tool/continuation evidence is incomplete")
+		return "", notices, fmt.Errorf("Codex native tool/continuation evidence is incomplete")
 	}
 	return session, notices, nil
 }

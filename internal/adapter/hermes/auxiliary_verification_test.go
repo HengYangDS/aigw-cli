@@ -175,7 +175,9 @@ func TestHermesAuxiliarySlotFailuresNameTheSlotAndHideTheRest(t *testing.T) {
 		{name: "exception-before-route", report: answered("", "", "AuxiliaryClientUnavailable", false), want: "auxiliary.approval request failed on " + route.Provider + "/fast-model (AuxiliaryClientUnavailable)"},
 		{name: "no-route", report: answered("", "", "", true), want: "auxiliary.approval request recorded no route"},
 		{name: "missing-marker", report: answered(route.Provider, route.Model, "", false), want: "auxiliary.approval answer on " + route.Provider + "/fast-model did not return the expected AIGW_AUX_OK"},
-		{name: "warning", report: answered(route.Provider, route.Model, "", true), diagnostic: "⚠ must-not-leak", want: "warning or error while serving auxiliary.approval"},
+		// A warning about a key AIGW writes is AIGW's to repair; any other is a
+		// notice the slot's answer carries past, which the test below reads.
+		{name: "owned-warning", report: answered(route.Provider, route.Model, "", true), diagnostic: "⚠ `model.default` is deprecated", want: "reports the configuration model.default as deprecated or invalid"},
 		{name: "missing-marker-beside-a-warning", report: answered(route.Provider, route.Model, "", false), diagnostic: "WARNING agent.auxiliary_client: retried must-not-leak", want: "did not return the expected AIGW_AUX_OK"},
 		{name: "no-report", report: "Traceback must-not-leak", want: "auxiliary.approval probe printed no report"},
 		{name: "process-failure", cause: os.ErrPermission, diagnostic: "must-not-leak", want: "auxiliary.approval probe failed; diagnostics suppressed"},
@@ -210,6 +212,32 @@ func TestHermesAuxiliarySlotFailuresNameTheSlotAndHideTheRest(t *testing.T) {
 			}
 			requireHermesVerificationCleanup(t, runner.plans[0].Directory, root, before)
 		})
+	}
+}
+
+// A warning while a slot is served that names no configuration AIGW writes
+// leaves the slot's answer deciding, as it does in the session's own probe: the
+// check keeps the notice and the verification passes.
+func TestHermesAuxiliarySlotWarningThatNamesNoOwnedKeyIsANotice(t *testing.T) {
+	route := auxiliaryRoute()
+	data, _ := json.Marshal(auxiliaryReport{Provider: route.Provider, Model: route.Model, Answered: true})
+	cfg, selected, deps := auxiliaryVerificationFixture(t, "{}\n")
+	// Both slots answer, and both print the same warning: the check keeps one
+	// notice for it.
+	runner := launcherRunner(fixtureCheckout(cfg), "Hermes Agent v1\n", "AIGW_OK\n",
+		string(data)+"\n", string(data)+"\n", string(data)+"\n", string(data)+"\n")
+	runner.observe = func(process.Plan) {
+		if runner.calls+1 >= 4 {
+			runner.stderr = []byte("⚠ capability degraded for the auxiliary slot")
+		}
+	}
+	deps.Runner = runner
+	verification, err := (hermesAdapter{}).Verify(t.Context(), deps, cfg, selected, "")
+	if err != nil {
+		t.Fatalf("a slot warning that names no owned key failed verification: %v", err)
+	}
+	if len(verification.Notices) != 1 || !strings.Contains(verification.Notices[0].Message(), "names no configuration AIGW writes") {
+		t.Fatalf("notices = %v", verification.Notices)
 	}
 }
 
