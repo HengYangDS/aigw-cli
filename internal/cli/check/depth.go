@@ -84,12 +84,22 @@ type failure struct {
 // who asks for them: bounded, redacted against the session's Token, and with
 // the home directory written as ~, as a failed session's report is.
 func (r *result) noticeSummary(verbose bool) string {
-	if verbose || len(r.notices) == 0 {
+	if len(r.notices) == 0 {
 		return ""
 	}
 	noun := "notice"
 	if len(r.notices) > 1 {
 		noun = "notices"
+	}
+	// A session whose Token an external helper supplies gives AIGW no
+	// credential to redact with, so it has no line to show even under
+	// --verbose. The client itself is then the only way to the line, and
+	// saying so is the only thing this row can say.
+	if len(r.noticeLines()) == 0 {
+		return fmt.Sprintf("%d %s; run %s itself with the same model to read what it reports", len(r.notices), noun, r.spec.Label)
+	}
+	if verbose {
+		return ""
 	}
 	return fmt.Sprintf("%d %s; run the same check with --verbose to read what %s reported", len(r.notices), noun, r.spec.Label)
 }
