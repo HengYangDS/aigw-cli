@@ -8,4 +8,4 @@ dmxapi`, `aigw provider balance dmxapi --json`; `grep -n 'ucloud' internal/cli/p
 ## 2. The local gates
 
 - [x] 2.1 `go test ./internal/cli/provider/... ./internal/cli/acceptance/...` passes.
-- [ ] 2.2 `mise run check` passes on the lane head.
+- [x] 2.2 `mise run check` passes on the lane head.
