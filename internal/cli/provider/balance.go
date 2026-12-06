@@ -42,7 +42,7 @@ func newBalanceCommand(runtime invocation.Context) *cobra.Command {
 		Long: "Report the balance and Token quota of every provider, or of those named, through each provider's balance probe.\n" +
 			"A provider without a balance probe says so and does not fail; a probe that fails hides no other provider. " +
 			"A provider that reports no Token quota reports its balance alone.",
-		Example:           "aigw provider balance\naigw provider balance dmxapi\naigw provider balance dmxapi ucloud --json",
+		Example:           "aigw provider balance\naigw provider balance dmxapi\naigw provider balance dmxapi --json",
 		ValidArgsFunction: invocation.CompleteProviders(runtime),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runBalance(cmd, runtime, args, jsonMode)
