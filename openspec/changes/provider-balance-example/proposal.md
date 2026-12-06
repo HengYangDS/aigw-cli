@@ -1,18 +1,18 @@
 ## Why
 
-`aigw provider balance`'s help example names `ucloud`, a provider with no balance probe: run as written, the command
-reports `no_probe` for one of its two providers, so the example teaches a reader to expect an answer that provider
-cannot give. Only `dmxapi` and `aihubmix` have probes, and `aihubmix` needs a system access token the owner has not
-supplied yet.
+`aigw provider balance`'s help example names `ucloud`, a provider without a balance probe: run as written, the command
+reports `no_probe` for one of its two providers. That report is intended and is not a failure, but it shows a reader
+the one answer that carries no balance, in the example of the command that exists to report balances. A provider has
+a probe when its configuration declares a `balance` entry; the shipped team file (`manifests/team.toml`) declares one
+for `dmxapi` and `aihubmix` only.
 
 ## What Changes
 
-- The `Example` of `aigw provider balance` names one provider that has a working probe: `aigw provider balance
-dmxapi --json` replaces `aigw provider balance dmxapi ucloud --json`.
+- The `Example` of `aigw provider balance` names the two providers that have probes:
+  `aigw provider balance dmxapi aihubmix --json` replaces `aigw provider balance dmxapi ucloud --json`.
 
-Out of scope: any behavior of `provider balance`, its probes, its output or its tests; every other command's example
-(the other examples name a provider id at all, which is the house style, and their commands do not depend on a probe
-being present).
+Out of scope: any behavior of `provider balance`, its probes, its output or its tests; the examples of every other
+command, which name a provider id as the house style does and do not depend on a probe being present.
 
 ## Capabilities
 
