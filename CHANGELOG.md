@@ -11,6 +11,22 @@ signing, and GA status remain separate evidence.
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-06
+
+### Changed
+
+- **Breaking:** a client's native warning or error no longer fails `aigw check <client> --depth client` by itself. It
+  fails only when the diagnostic names a configuration key that AIGW writes for that client; every other diagnostic is
+  a notice, shown with `--verbose` and in the JSON document at every depth, and the verdict then rests on the answer.
+  Each adapter declares the keys it writes, from the same structures that write them, so a projection that writes an
+  undeclared key fails a test. `aigw check`'s JSON document gains `clients[].notices` and moves to
+  `schema_version` 8.
+
+### Fixed
+
+- `aigw provider balance`'s help example names the two providers the shipped team file gives a balance probe,
+  `dmxapi` and `aihubmix`, instead of `dmxapi ucloud`, a provider the command can only report as having none.
+
 ## [0.16.0] - 2026-12-05
 
 ### Added
