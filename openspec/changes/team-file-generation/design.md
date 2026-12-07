@@ -87,7 +87,7 @@ at the 2026-12-07 observation, and a build that reported each listed family the 
 thousands of findings and fail every `--strict` run forever, which teaches people to bypass the gate. The observation is therefore where catalog movement
 surfaces: `observe` reports each model added and each one removed since the record it replaces, one line per ID, and a
 person decides whether a new family is admitted in the declaration. The build emits only named families and reports
-disagreements about _declared_ material — a declared hold with no listed model, or a declared protocol the catalog did
+disagreements about declared material — a declared hold with no listed model, or a declared protocol the catalog did
 not list — and `--strict` turns those into a non-zero exit. Turning the build always strict was rejected for the same
 reason.
 
