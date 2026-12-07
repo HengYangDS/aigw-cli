@@ -359,26 +359,6 @@ func variantText(id, token string) (string, bool) {
 	return strings.Trim(before+after, separators), true
 }
 
-// listedProtocols returns the protocols that listed any model carrying token,
-// in name order.
-func listedProtocols(listed map[string][]string, token string) []string {
-	seen := map[string]bool{}
-	var names []string
-	for id, protocols := range listed {
-		if _, ok := variantText(id, token); !ok {
-			continue
-		}
-		for _, name := range protocols {
-			if !seen[name] {
-				seen[name] = true
-				names = append(names, name)
-			}
-		}
-	}
-	sort.Strings(names)
-	return names
-}
-
 // addRecommendations resolves each declared choice to the model the derivation
 // emitted, and refuses one whose line holds no such model.
 func addRecommendations(cfg *domain.Config, curation Curation, holds map[string]map[string]CurationHold) error {

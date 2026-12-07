@@ -65,27 +65,34 @@ func runBuild(args []string, stdout io.Writer) error {
 		_, _ = fmt.Fprintf(stdout, "%s: %s\n", finding.Kind, finding.Message)
 	}
 	target := filepath.Join(*root, teamPath)
-	if *check {
-		shipped, err := os.ReadFile(target)
-		if err != nil {
-			return err
-		}
-		if !bytes.Equal(shipped, result.Data) {
-			return fmt.Errorf("%s differs from the projection: %s", teamPath, firstDifference(shipped, result.Data))
-		}
-		_, err = fmt.Fprintf(stdout, "%s matches the projection\n", teamPath)
-		if err != nil {
-			return err
-		}
-	} else if err := os.WriteFile(target, result.Data, 0o644); err != nil {
+	if err := verifyOrWrite(target, result.Data, *check, stdout); err != nil {
 		return err
-	} else {
-		_, _ = fmt.Fprintf(stdout, "wrote %s\n", teamPath)
 	}
 	if *strict && len(result.Findings) > 0 {
 		return fmt.Errorf("%d disagreement(s) between the declaration and the record", len(result.Findings))
 	}
 	return nil
+}
+
+// verifyOrWrite compares the shipped file with the projection, or writes the
+// projection when check is false.
+func verifyOrWrite(target string, data []byte, check bool, stdout io.Writer) error {
+	if !check {
+		if err := os.WriteFile(target, data, 0o644); err != nil {
+			return err
+		}
+		_, _ = fmt.Fprintf(stdout, "wrote %s\n", teamPath)
+		return nil
+	}
+	shipped, err := os.ReadFile(target)
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(shipped, data) {
+		return fmt.Errorf("%s differs from the projection: %s", teamPath, firstDifference(shipped, data))
+	}
+	_, err = fmt.Fprintf(stdout, "%s matches the projection\n", teamPath)
+	return err
 }
 
 // firstDifference names the first line on which two documents differ.

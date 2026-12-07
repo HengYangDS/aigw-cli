@@ -78,8 +78,9 @@ func TestModelDefinitionDigest(t *testing.T) {
 	}
 
 	// Same definition → same digest.
-	if base.Digest() != base.Digest() {
-		t.Fatal("two calls on the same definition returned different digests")
+	first, second := base.Digest(), base.Digest()
+	if first != second {
+		t.Fatalf("two calls on the same definition returned different digests: %q vs %q", first, second)
 	}
 
 	// Protocol order must not matter.

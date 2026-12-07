@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -261,11 +262,8 @@ func record(document searchDocument, curation Curation) (Observation, error) {
 func listedBy(models []searchModel, protocol, provider string) []string {
 	var listed []string
 	for _, model := range models {
-		for _, source := range model.ListedBy {
-			if source == protocol {
-				listed = append(listed, strings.TrimPrefix(model.ID, provider+"/"))
-				break
-			}
+		if slices.Contains(model.ListedBy, protocol) {
+			listed = append(listed, strings.TrimPrefix(model.ID, provider+"/"))
 		}
 	}
 	sort.Strings(listed)
