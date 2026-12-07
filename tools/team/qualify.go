@@ -258,8 +258,8 @@ func appendEntry(path string, entry QualifyEntry) error {
 // mistyped or unadmitted model points at the models that are there.
 func carriedBy(result Result, ref string) string {
 	provider := ref
-	if index := strings.Index(ref, "/"); index >= 0 {
-		provider = ref[:index]
+	if head, _, found := strings.Cut(ref, "/"); found {
+		provider = head
 	}
 	var ids []string
 	for _, model := range result.Models {
