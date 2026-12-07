@@ -322,10 +322,6 @@ protocols = ['responses']
 channels = { 'ant' = 'ANT', 'ssvip' = 'SSVIP' }
 
 [[families.holds]]
-provider = 'ucloud'
-protocols = ['responses']
-
-[[families.holds]]
 provider = 'aihubmix'
 protocols = ['responses']
 
@@ -351,10 +347,6 @@ auxiliary = 'gemini-4-hydrogen'
 provider = 'dmxapi'
 protocols = ['responses']
 channels = { 'ant' = 'ANT', 'ssvip' = 'SSVIP' }
-
-[[families.holds]]
-provider = 'ucloud'
-protocols = ['responses']
 
 [[families.holds]]
 provider = 'aihubmix'
