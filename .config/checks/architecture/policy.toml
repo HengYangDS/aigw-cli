@@ -43,6 +43,7 @@ package_children."tools" = [
   "forge",
   "gitfixture",
   "release",
+  "team",
 ]
 package_children."internal/adapter/codex" = ["modelcatalog"]
 package_children."internal/adapter/hermes" = ["hermestest", "testdata"]
