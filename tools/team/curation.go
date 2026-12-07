@@ -57,14 +57,16 @@ type CurationFamily struct {
 }
 
 // CurationHold is one provider's share of a line: the protocols it serves the
-// line on, the token that a listed model ID must carry to belong to it, and the
-// channel names that the file shows. Match defaults to the family's ID, and a
-// channel that Match does not name is shown in upper case.
+// line on, the capabilities qualified on each of them, the token that a listed
+// model ID must carry to belong to it, and the channel names that the file
+// shows. Match defaults to the family's ID, and a channel that Match does not
+// name is shown in upper case.
 type CurationHold struct {
-	Provider  string            `toml:"provider"`
-	Protocols []string          `toml:"protocols"`
-	Match     string            `toml:"match,omitempty"`
-	Channels  map[string]string `toml:"channels,omitempty"`
+	Provider     string              `toml:"provider"`
+	Protocols    []string            `toml:"protocols"`
+	Capabilities map[string][]string `toml:"capabilities,omitempty"`
+	Match        string              `toml:"match,omitempty"`
+	Channels     map[string]string   `toml:"channels,omitempty"`
 }
 
 // CurationRecommendation is one client's declared choices, in preference order.

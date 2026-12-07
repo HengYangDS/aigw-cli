@@ -211,6 +211,9 @@ func addModels(cfg *domain.Config, curation Curation, holds map[string]map[strin
 			if err != nil {
 				return nil, nil, fmt.Errorf("family %q: %w", family.ID, err)
 			}
+			if err := validateCapabilities(hold, declaredProtocols); err != nil {
+				return nil, nil, fmt.Errorf("family %q at %s: %w", family.ID, declared.ID, err)
+			}
 			for _, held := range ids {
 				listedNames := listsModel[held.id]
 				kept := map[domain.EndpointProtocol][]domain.Capability{}
@@ -222,7 +225,11 @@ func addModels(cfg *domain.Config, curation Curation, holds map[string]map[strin
 						})
 						continue
 					}
-					kept[candidate] = nil
+					capabilities, err := capabilitiesFor(hold, candidate)
+					if err != nil {
+						return nil, nil, fmt.Errorf("family %q at %s: %w", family.ID, declared.ID, err)
+					}
+					kept[candidate] = capabilities
 				}
 				if len(kept) == 0 {
 					continue
@@ -436,6 +443,41 @@ func protocol(name string) (domain.EndpointProtocol, error) {
 		return domain.ProtocolChat, nil
 	}
 	return "", fmt.Errorf("%q is not a protocol", name)
+}
+
+// validateCapabilities refuses a capability key that names no declared
+// protocol, so a misspelt key cannot silently drop a capability.
+func validateCapabilities(hold CurationHold, declared []domain.EndpointProtocol) error {
+	for name := range hold.Capabilities {
+		named, err := protocol(name)
+		if err != nil {
+			return err
+		}
+		if !slices.Contains(declared, named) {
+			return fmt.Errorf("capabilities name %q, which the hold does not declare", name)
+		}
+	}
+	return nil
+}
+
+// capabilitiesFor returns the capabilities the hold declares on one protocol,
+// in declaration order.
+func capabilitiesFor(hold CurationHold, onProtocol domain.EndpointProtocol) ([]domain.Capability, error) {
+	names := hold.Capabilities[onProtocol.Name()]
+	capabilities := make([]domain.Capability, 0, len(names))
+	for _, name := range names {
+		capability := domain.Capability(name)
+		if !capability.Known() {
+			return nil, fmt.Errorf("%q is not a capability", name)
+		}
+		if !onProtocol.Admits(capability) {
+			return nil, fmt.Errorf("capability %q is not admitted on %s", name, onProtocol.Name())
+		}
+		if !slices.Contains(capabilities, capability) {
+			capabilities = append(capabilities, capability)
+		}
+	}
+	return capabilities, nil
 }
 
 // protocols returns the protocols that names denote, without repeats.

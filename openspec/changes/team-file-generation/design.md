@@ -58,8 +58,8 @@ intent. It must live in a declared, reviewed file.
 ### D1. The declaration holds judgment only; model IDs come from the observation
 
 `manifests/curation.toml` names, per curated line, the provider → family mapping; per other vendor, its single family;
-the channel-variant rule; the recommendation order per client; and each window override with its source. It holds no
-model IDs. Inferring families from ID prefixes was rejected: prefix inference is plausible for `gpt-6.2-sol-cdx` and
+the protocols a hold serves and the capabilities qualified on each of them; the channel-variant rule; the
+recommendation order per client; and each window override with its source. It holds no model IDs. Inferring families from ID prefixes was rejected: prefix inference is plausible for `gpt-6.2-sol-cdx` and
 silently wrong for the next provider, and a wrong family is a wrong label in every client. Keeping the whole file in
 the declaration was rejected too: it duplicates the file and keeps the hand edit.
 

@@ -32,8 +32,9 @@ them edits a model by hand.
    catalog was not read completely it writes nothing, names that provider and
    exits non-zero, so a partial read never becomes the committed record.
 2. **Edit the declaration.** `manifests/curation.toml` names each provider, each
-   family, the protocols that hold a family at a provider, the channel variants
-   the file shows, and each client's recommendation order. It holds no model ID:
+   family, the protocols that hold a family at a provider and the capabilities
+   qualified on them, the channel variants the file shows, and each client's
+   recommendation order. It holds no model ID:
    the observation is the only record of what a provider lists. Admit a new
    family here; the build refuses to adopt one on its own.
 3. **Build.** `go run ./tools/team build --strict` derives `manifests/team.toml`

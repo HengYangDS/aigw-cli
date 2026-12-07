@@ -54,6 +54,14 @@ model matrix or proxy endpoint.
 - **THEN** that model SHALL name the same family as its base model and keep the
   provider's exact model ID.
 
+#### Scenario: A declared capability reaches the file
+
+- **WHEN** the declaration qualifies a capability on a protocol of a hold
+- **THEN** every model the build emits for that hold SHALL declare that capability
+  on that protocol
+- **AND** the build SHALL refuse a capability AIGW does not know, or one the
+  protocol does not admit, naming it rather than dropping it.
+
 #### Scenario: A model needs no duplicate label
 
 - **WHEN** a model omits `label`
