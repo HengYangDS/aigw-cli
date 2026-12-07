@@ -429,36 +429,12 @@ provider = 'suheai'
 protocols = ['responses']
 
 [[families]]
-id = 'laguna-s-2.1'
-label = 'Poolside Laguna S 2.1'
-
-[[families.holds]]
-provider = 'aihubmix'
-protocols = ['chat']
-
-[[families]]
-id = 'ling-3.1-flash'
-label = 'Ling 3.1 Flash'
-
-[[families.holds]]
-provider = 'aihubmix'
-protocols = ['chat']
-
-[[families]]
 id = 'ling-3.2-flash'
 label = 'Ling 3.2 Flash'
 
 [[families.holds]]
 provider = 'dmxapi'
 protocols = ['responses']
-
-[[families]]
-id = 'longcat-2.0'
-label = 'LongCat 2.0'
-
-[[families.holds]]
-provider = 'aihubmix'
-protocols = ['chat']
 
 [[families]]
 id = 'longcat-2.5'
