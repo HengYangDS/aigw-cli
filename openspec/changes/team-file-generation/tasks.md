@@ -16,7 +16,7 @@
 
 - [x] 3.1 Implement `qualify <provider/model>`: run `aigw check --model <ref> --depth client --json`, and append one entry to the local qualification record with the model reference, its definition digest, the clients and protocols exercised, the outcome and the time. Done when a fixture test appends one entry, and a model the shipped file does not carry is refused with the models it does carry.
 - [x] 3.2 Implement `verify`: compare the derived bytes with the shipped file and require a passing entry whose digest matches for every emitted model; `--strict` exits non-zero on a missing or stale entry. Done when tests cover a pass, an unqualified model and a model whose window changed after its qualification.
-- [ ] 3.3 Qualify every model in the shipped file on this host and confirm `verify --strict` exits 0. Done when `verify` reports every emitted model qualified and no entry stale.
+- [x] 3.3 Qualify every model in the shipped file on this host and confirm `verify --strict` exits 0. Done when `verify` reports every emitted model qualified and no entry stale.
 
 ## 4. Documentation
 

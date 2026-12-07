@@ -301,16 +301,6 @@ family = 'gemini-4-argon'
 protocols = { chat = [] }
 
 [[providers.models]]
-id = 'gemini-4-carbon'
-family = 'gemini-4-carbon'
-protocols = { responses = [] }
-
-[[providers.models]]
-id = 'gemini-4-neon'
-family = 'gemini-4-neon'
-protocols = { responses = [] }
-
-[[providers.models]]
 id = 'glm-5.4'
 family = 'glm-5.4'
 protocols = { chat = [] }
