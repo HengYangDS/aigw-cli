@@ -19,7 +19,7 @@ protocols = ['responses']
 
 [[clients]]
 id = 'hermes'
-protocols = ['responses']
+protocols = ['responses', 'anthropic', 'chat']
 
 [[providers]]
 id = 'dmxapi'

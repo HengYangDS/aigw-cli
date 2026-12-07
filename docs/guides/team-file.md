@@ -12,9 +12,54 @@ A team distributes one reviewed, token-free [team file](../../manifests/team.tom
 `aigw setup --from`; the [team rollout guide](team-rollout.md) covers distribution and each member's setup. This
 reference defines what the file holds and what may enter it.
 
-The team file is a curated catalog, not a collection of personal notes. It has
-`version = 9`, the format of `aigw.toml` without `[clients]`, and nests each
-provider's models under the provider.
+The team file is generated, never hand-edited. It has `version = 9`, the format
+of `aigw.toml` without `[clients]`, and nests each provider's models under the
+provider. Two committed inputs hold everything it is derived from:
+`manifests/curation.toml` holds the team's judgment, and
+`manifests/team-observation.toml` records what each provider's catalog listed.
+
+## Refreshing the file
+
+Run these four commands in order. Each reads the two committed inputs; none of
+them edits a model by hand.
+
+1. **Observe.** `go run ./tools/team observe` runs `aigw model search --json` for
+   every declared provider and writes `manifests/team-observation.toml`. It runs
+   this tree's `go run ./cmd/aigw` by default; pass `--aigw <executable>` to read
+   the catalogs with an installed product whose signature can reach the Tokens. It
+   reports each model the new record lists and the old one did not, and each one
+   it no longer lists; those are what a person reviews. When any provider's
+   catalog was not read completely it writes nothing, names that provider and
+   exits non-zero, so a partial read never becomes the committed record.
+2. **Edit the declaration.** `manifests/curation.toml` names each provider, each
+   family, the protocols that hold a family at a provider, the channel variants
+   the file shows, and each client's recommendation order. It holds no model ID:
+   the observation is the only record of what a provider lists. Admit a new
+   family here; the build refuses to adopt one on its own.
+3. **Build.** `go run ./tools/team build --strict` derives `manifests/team.toml`
+   from the two inputs and reads no network. It prints every disagreement and
+   exits non-zero while one stands: a family the observation lists and the
+   declaration does not name, a declared hold whose catalog lists no model, or a
+   declared protocol the catalog did not list. Without `--strict` it writes the
+   file and prints the same findings.
+4. **Qualify.** `go run ./tools/team qualify <provider/model>` runs
+   `aigw check <client> --model <provider/model> --depth client --json` with the
+   first declared client that speaks the model's protocol, and appends one entry
+   to `build/runtime/work/team-qualify.toml`: the model reference, the digest of
+   its projected definition (provider, ID, family, protocols and window), the
+   clients and protocols it exercised, the outcome and the time. That record is
+   local and untracked.
+5. **Verify.** `go run ./tools/team verify --strict` derives the file again and
+   requires a passing entry whose digest matches for every emitted model. It
+   names each model that is unqualified, stale (its projected definition changed
+   since qualification) or whose probe recorded a failure, and exits non-zero
+   under `--strict`.
+
+The quality gate runs the derivation too: `mise run check` runs
+`TestShippedTeamFileMatchesCuration`, which fails whenever `manifests/team.toml`
+differs from the projection — a hand edit, or an input changed without the
+build. Every model in the shipped file therefore traces to the declaration, the
+observation and a recorded qualification.
 
 ## Fields
 
@@ -74,10 +119,11 @@ model label when it equals the derived one. Tests check the display behavior
 and byte-identical native export without another formatter or model-name
 registry.
 
-Array order is display order: the file lists DMXAPI, UCloud, AIHubMix, then Suhe.AI, and
-within each provider the Claude series order is Fable, Opus, Sonnet, Haiku and
-the GPT order is Astra, Sol, Terra, Luna. Only identities that passed
-qualification appear, the newest of each line. Missing successors are not
+Array order is the declaration's order: the curated file lists DMXAPI, UCloud,
+AIHubMix, then Suhe.AI, and within each provider the Claude series order is
+Fable, Opus, Sonnet, Haiku and the GPT order is Astra, Sol, Terra, Luna. Reorder
+`manifests/curation.toml` rather than the generated file. Only identities that
+passed qualification appear, the newest of each line. Missing successors are not
 invented. A capability,
 such as `tool_search`, sits in the model's `protocols`. Changing a protocol's
 endpoint with `aigw provider edit --endpoint` clears the capability, because

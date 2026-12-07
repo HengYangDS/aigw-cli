@@ -80,12 +80,16 @@ admit, which is exactly what makes an unadmitted family detectable offline.
 the existing `store.ExportTeamFile`. Determinism comes from: the declaration's declared order, the observation's sorted
 IDs, the config's `Normalize()`, and the writer's existing display order. The library adds no formatter of its own.
 
-### D4. A family the catalog lists and the declaration does not name is reported, never admitted
+### D4. Catalog movement is reported by observation; the build never adopts an unnamed family
 
-`build` succeeds with the families it can resolve and reports each other family as `unadmitted`, with the provider and
-the IDs. `--strict` turns any `unadmitted` finding into a non-zero exit, and the refresh step runs `--strict`. Turning
-`build` always strict was rejected: an upstream provider listing a new model would then fail every unrelated proof,
-which is the mechanism that teaches people to bypass the gate.
+A provider's catalog is far larger than the team's curated set: the four declared providers listed 1,140, 894, 1,983 and 369 IDs
+at the 2026-12-07 observation, and a build that reported each listed family the declaration does not name would emit
+thousands of findings and fail every `--strict` run forever, which teaches people to bypass the gate. The observation is therefore where catalog movement
+surfaces: `observe` reports each model added and each one removed since the record it replaces, one line per ID, and a
+person decides whether a new family is admitted in the declaration. The build emits only named families and reports
+disagreements about *declared* material — a declared hold with no listed model, or a declared protocol the catalog did
+not list — and `--strict` turns those into a non-zero exit. Turning the build always strict was rejected for the same
+reason.
 
 ### D5. Qualification is a separate gate over the generated file, not a precondition of generating it
 
@@ -124,8 +128,8 @@ file, they do not generate one.
   exposure `go.sum` has, and it is bounded the same way.
 - **A provider catalog is unavailable at refresh** → `observe` refuses and leaves the committed record untouched, so
   `build` never silently shrinks the file. There is deliberately no `--allow-incomplete`.
-- **The declaration drifts from the catalogs** → the `unadmitted` report surfaces it at refresh, and `verify --strict`
-  blocks the release. What gets reviewed is the declaration (a dozen lines), not the file.
+- **The declaration drifts from the catalogs** → the observation's added/removed report surfaces it at refresh, and
+  `verify --strict` blocks the release. What gets reviewed is the declaration (a dozen lines), not the file.
 - **Model definitions follow the observation's semantics** → a `protocols` set the declaration names but no protocol
   lists is a finding, not an emitted model with an empty protocol map.
 - **The qualification record is per host** → a second machine reports every model unqualified until it qualifies them;
