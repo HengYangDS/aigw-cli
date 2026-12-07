@@ -1,8 +1,8 @@
 # Changelog
 
-All notable, user-relevant changes are recorded here. This chronicle follows
-[Keep a Changelog](https://keepachangelog.com/) and [Semantic
-Versioning](https://semver.org/). The first versioned section may be the single
+All notable, user-relevant changes are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/), and versions follow
+[Semantic Versioning](https://semver.org/). The first versioned section may be the single
 pending release named by `VERSION`. Older headings require published tags;
 local-only tags are not release history, and their changes belong in the next
 release. Version headings stay local, and this file names no publication peer. A
