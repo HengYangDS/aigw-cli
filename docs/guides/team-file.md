@@ -47,8 +47,11 @@ them edits a model by hand.
    first declared client that speaks the model's protocol, and appends one entry
    to `build/runtime/work/team-qualify.toml`: the model reference, the digest of
    its projected definition (provider, ID, family, protocols and window), the
-   clients and protocols it exercised, the outcome and the time. That record is
-   local and untracked.
+   clients and protocols it exercised, the outcome and the time. The check
+   resolves the model from this host's installed configuration, not from
+   `manifests/team.toml`, so a model whose declared protocols differ from the
+   installed ones is probed on the installed ones. That record is local and
+   untracked.
 5. **Verify.** `go run ./tools/team verify --strict` derives the file again and
    requires a passing entry whose digest matches for every emitted model. It
    names each model that is unqualified, stale (its projected definition changed
