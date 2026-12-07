@@ -56,6 +56,7 @@ channels = { 'cc' = 'CC' }
 [[families.holds]]
 provider = 'ucloud'
 protocols = ['anthropic']
+capabilities = { anthropic = ['tool_search'] }
 
 [[families.holds]]
 provider = 'aihubmix'
@@ -80,6 +81,7 @@ channels = { 'cc' = 'CC', 'ssvip' = 'SSVIP' }
 [[families.holds]]
 provider = 'ucloud'
 protocols = ['anthropic']
+capabilities = { anthropic = ['tool_search'] }
 
 [[families.holds]]
 provider = 'aihubmix'
@@ -104,6 +106,7 @@ channels = { 'cc' = 'CC', 'ssvip' = 'SSVIP' }
 [[families.holds]]
 provider = 'ucloud'
 protocols = ['anthropic']
+capabilities = { anthropic = ['tool_search'] }
 
 [[families.holds]]
 provider = 'aihubmix'
@@ -127,6 +130,7 @@ channels = { 'cc' = 'CC' }
 [[families.holds]]
 provider = 'ucloud'
 protocols = ['anthropic']
+capabilities = { anthropic = ['tool_search'] }
 
 [[families.holds]]
 provider = 'aihubmix'
