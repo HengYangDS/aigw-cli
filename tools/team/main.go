@@ -29,6 +29,10 @@ func run(args []string, stdout io.Writer) error {
 		return runObserve(args[1:], stdout)
 	case "build":
 		return runBuild(args[1:], stdout)
+	case "qualify":
+		return runQualify(args[1:], stdout)
+	case "verify":
+		return runVerify(args[1:], stdout)
 	}
 	return fmt.Errorf("unknown team command %q; use observe, build, qualify or verify", args[0])
 }

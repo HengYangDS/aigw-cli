@@ -50,22 +50,25 @@ and SHALL derive each label as the product derives it. A listed ID of no declare
 - **WHEN** an observation lists a model of a family that the declaration names for no provider
 - **THEN** the file SHALL omit that model.
 
-### Requirement: An unadmitted family is reported, never adopted
+### Requirement: Catalog movement is reported, and an unnamed family is never adopted
 
-The build SHALL report every family that the observation lists and the declaration does not name, with its provider
-and listed IDs, and SHALL exit non-zero under `--strict`. It SHALL NOT add such a family to the file, and SHALL NOT
-choose which model succeeds a line.
+Observation SHALL report every model that the new record lists and the record it replaces did not, and every one it no
+longer lists, per provider. The build SHALL emit only families the declaration names and SHALL NOT add, rename or
+replace a model on its own. A declared line that the observation cannot satisfy — a hold whose catalog lists no model of
+it, or a declared protocol the catalog did not list — SHALL be a finding; under `--strict` the build SHALL exit non-zero
+and name each one.
 
-#### Scenario: A provider lists a new family
+#### Scenario: A provider lists a model of an unnamed family
 
-- **WHEN** an observation lists models of a family that the declaration does not name
-- **THEN** the build SHALL report it as unadmitted and leave the file without it
-- **AND** under `--strict` it SHALL exit non-zero and name the provider and the family.
+- **WHEN** observation lists a model whose family the declaration names for no provider
+- **THEN** the observation SHALL report it as newly listed
+- **AND** the build SHALL omit it without adopting it.
 
-#### Scenario: The refresh runs strict
+#### Scenario: A declared line has no listed model
 
-- **WHEN** the refresh step runs the build with `--strict` after observing
-- **THEN** it SHALL fail while any unadmitted family stands.
+- **WHEN** a declared hold's catalog lists no model carrying its token
+- **THEN** the build SHALL report the hold as missing and name the provider and the family
+- **AND** under `--strict` it SHALL exit non-zero.
 
 ### Requirement: An incomplete catalog read stops the observation
 

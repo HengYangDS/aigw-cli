@@ -31,9 +31,11 @@ type Finding struct {
 	Message string
 }
 
-// Result is one derivation: the shipped file's bytes and every disagreement.
+// Result is one derivation: the shipped file's bytes, the definition of every
+// model it emits in emission order, and every disagreement.
 type Result struct {
 	Data     []byte
+	Models   []ModelDefinition
 	Findings []Finding
 }
 
@@ -52,7 +54,7 @@ func Derive(curation Curation, observation Observation) (Result, error) {
 	if err := addFamilies(&cfg, curation); err != nil {
 		return Result{}, err
 	}
-	findings, err := addModels(&cfg, curation, holds, listed)
+	findings, models, err := addModels(&cfg, curation, holds, listed)
 	if err != nil {
 		return Result{}, err
 	}
@@ -63,7 +65,7 @@ func Derive(curation Curation, observation Observation) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{Data: data, Findings: findings}, nil
+	return Result{Data: data, Models: models, Findings: findings}, nil
 }
 
 // admission is the client set that the shipped file declares.
@@ -184,21 +186,22 @@ type heldModel struct {
 // addModels emits every listed model of every declared line, provider by
 // provider in declaration order and line by line within it, so the file keeps
 // one stable order.
-func addModels(cfg *domain.Config, curation Curation, holds map[string]map[string]CurationHold, listed map[string]map[string][]string) ([]Finding, error) {
+func addModels(cfg *domain.Config, curation Curation, holds map[string]map[string]CurationHold, listed map[string]map[string][]string) ([]Finding, []ModelDefinition, error) {
 	var findings []Finding
+	var models []ModelDefinition
 	byProvider := map[string]CurationProvider{}
 	for _, declared := range curation.Providers {
 		byProvider[declared.ID] = declared
 	}
 	for _, declared := range curation.Providers {
-		models := listed[declared.ID]
+		listsModel := listed[declared.ID]
 		for _, family := range curation.Families {
 			hold, on := holds[declared.ID][family.ID]
 			if !on {
 				continue
 			}
 			token := match(family, hold)
-			ids := modelsOf(models, token, hold)
+			ids := modelsOf(listsModel, token, hold)
 			if len(ids) == 0 {
 				findings = append(findings, Finding{
 					Kind:    FindingMissing,
@@ -208,10 +211,10 @@ func addModels(cfg *domain.Config, curation Curation, holds map[string]map[strin
 			}
 			declaredProtocols, err := protocols(hold.Protocols)
 			if err != nil {
-				return nil, fmt.Errorf("family %q: %w", family.ID, err)
+				return nil, nil, fmt.Errorf("family %q: %w", family.ID, err)
 			}
 			for _, held := range ids {
-				listedNames := models[held.id]
+				listedNames := listsModel[held.id]
 				kept := map[domain.EndpointProtocol][]domain.Capability{}
 				for _, candidate := range declaredProtocols {
 					if !slices.Contains(listedNames, candidate.Name()) {
@@ -234,12 +237,30 @@ func addModels(cfg *domain.Config, curation Curation, holds map[string]map[strin
 					Protocols: kept,
 				}
 				if err := cfg.AppendModel(model); err != nil {
-					return nil, err
+					return nil, nil, err
 				}
+				models = append(models, definitionOf(model))
 			}
 		}
 	}
-	return findings, nil
+	return findings, models, nil
+}
+
+// definitionOf returns the projected definition of one emitted model: the
+// fields that a qualification records and a digest identifies.
+func definitionOf(model domain.Model) ModelDefinition {
+	names := make([]string, 0, len(model.Protocols))
+	for protocol := range model.Protocols {
+		names = append(names, protocol.Name())
+	}
+	sort.Strings(names)
+	return ModelDefinition{
+		Provider:  model.Provider,
+		ID:        model.ID,
+		Family:    model.Family,
+		Protocols: names,
+		Window:    model.Window(),
+	}
 }
 
 // displayLabel is the label that the file shows for one model: the provider,

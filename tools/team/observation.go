@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -127,12 +128,8 @@ func Observe(root string, aigw []string, stdout io.Writer) error {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	data, err := toml.Marshal(observation)
-	if err != nil {
-		return err
-	}
 	target := filepath.Join(root, observationPath)
-	if err := os.WriteFile(target, append([]byte(observationHeader), data...), 0o644); err != nil {
+	if err := os.WriteFile(target, append([]byte(observationHeader), encodeObservation(observation)...), 0o644); err != nil {
 		return err
 	}
 	reportChanges(previous, observation, stdout)
@@ -273,4 +270,35 @@ func listedBy(models []searchModel, protocol, provider string) []string {
 	}
 	sort.Strings(listed)
 	return listed
+}
+
+// encodeObservation writes the record in the layout the repository's TOML
+// formatter (taplo, array_auto_collapse = false) keeps: one block per provider
+// and source, separated by one blank line, and each source's model IDs one per
+// line. Writing that layout directly keeps the committed record canonical
+// without a formatter at run time.
+func encodeObservation(observation Observation) []byte {
+	var out strings.Builder
+	fmt.Fprintf(&out, "observed = %s\n", tomlString(observation.Observed))
+	for _, provider := range observation.Providers {
+		fmt.Fprintf(&out, "\n[[providers]]\nid = %s\n", tomlString(provider.ID))
+		for _, source := range provider.Sources {
+			fmt.Fprintf(&out, "\n[[providers.sources]]\nprotocol = %s\nendpoint = %s\nmodels = [\n",
+				tomlString(source.Protocol), tomlString(source.Endpoint))
+			for _, model := range source.Models {
+				fmt.Fprintf(&out, "  %s,\n", tomlString(model))
+			}
+			out.WriteString("]\n")
+		}
+	}
+	return []byte(out.String())
+}
+
+// tomlString quotes a value as a TOML literal string, falling back to a basic
+// string for a value a literal string cannot hold.
+func tomlString(value string) string {
+	if !strings.ContainsAny(value, "'\n\r\t") {
+		return "'" + value + "'"
+	}
+	return strconv.Quote(value)
 }
