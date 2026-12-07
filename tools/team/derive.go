@@ -15,8 +15,6 @@ import (
 type FindingKind string
 
 const (
-	// FindingUnadmitted marks a listed model that no declared line holds.
-	FindingUnadmitted FindingKind = "unadmitted"
 	// FindingMissing marks a declared line that the observation lists no model
 	// for.
 	FindingMissing FindingKind = "missing"

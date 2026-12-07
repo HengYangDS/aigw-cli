@@ -462,21 +462,6 @@ family = 'kimi-k3.1-pro'
 protocols = { chat = [] }
 
 [[providers.models]]
-id = 'laguna-s-2.1'
-family = 'laguna-s-2.1'
-protocols = { chat = [] }
-
-[[providers.models]]
-id = 'ling-3.1-flash'
-family = 'ling-3.1-flash'
-protocols = { chat = [] }
-
-[[providers.models]]
-id = 'longcat-2.0'
-family = 'longcat-2.0'
-protocols = { chat = [] }
-
-[[providers.models]]
 id = 'minimax-m4'
 family = 'minimax-m4'
 protocols = { responses = [] }
@@ -723,20 +708,8 @@ id = 'kimi-k3.1-pro'
 label = 'Kimi K3.1 Pro'
 
 [[families]]
-id = 'laguna-s-2.1'
-label = 'Poolside Laguna S 2.1'
-
-[[families]]
-id = 'ling-3.1-flash'
-label = 'Ling 3.1 Flash'
-
-[[families]]
 id = 'ling-3.2-flash'
 label = 'Ling 3.2 Flash'
-
-[[families]]
-id = 'longcat-2.0'
-label = 'LongCat 2.0'
 
 [[families]]
 id = 'longcat-2.5'

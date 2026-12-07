@@ -38,10 +38,10 @@ them edits a model by hand.
    family here; the build refuses to adopt one on its own.
 3. **Build.** `go run ./tools/team build --strict` derives `manifests/team.toml`
    from the two inputs and reads no network. It prints every disagreement and
-   exits non-zero while one stands: a family the observation lists and the
-   declaration does not name, a declared hold whose catalog lists no model, or a
-   declared protocol the catalog did not list. Without `--strict` it writes the
-   file and prints the same findings.
+   exits non-zero while one stands: a declared hold whose catalog lists no model,
+   or a declared protocol the catalog did not list. A listed model of no declared
+   family is omitted, never reported as a disagreement. Without `--strict` it
+   writes the file and prints the same findings.
 4. **Qualify.** `go run ./tools/team qualify <provider/model>` runs
    `aigw check <client> --model <provider/model> --depth client --json` with the
    first declared client that speaks the model's protocol, and appends one entry
