@@ -20,11 +20,18 @@ func loadTeamManifest(t *testing.T) ([]byte, domain.Config) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) != 1 || filepath.Base(files[0]) != "team.toml" {
-		t.Fatalf("product manifests = %v, want only the reviewed team manifest", files)
+	// The directory holds the product team file and the two inputs the build
+	// derives it from; any other TOML there is an unowned parallel manifest.
+	var names []string
+	for _, file := range files {
+		names = append(names, filepath.Base(file))
+	}
+	slices.Sort(names)
+	if want := []string{"curation.toml", "team-observation.toml", "team.toml"}; !slices.Equal(names, want) {
+		t.Fatalf("product manifests = %v, want %v", names, want)
 	}
 
-	data, err := os.ReadFile(files[0])
+	data, err := os.ReadFile(filepath.Join(manifestDirectory, "team.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,8 +172,8 @@ func TestTeamManifestUsesRequestedFamilies(t *testing.T) {
 		"cohere-command-a", "daisyrose-27b",
 		"deepseek-v4.1-flash", "deepseek-v4.1-flash-1017", "doubao-seed-2-1-pro-260915", "ernie-5.1", "gemini-4-argon",
 		"gemini-4-carbon", "gemini-4-hydrogen", "gemini-4-neon", "glm-5.2", "glm-5.4", "gpt-6-luna", "gpt-6.1-terra",
-		"gpt-6.2-astra", "gpt-6.2-sol", "grok-4.7", "hy4", "kimi-k3.1-pro", "laguna-s-2.1", "ling-3.1-flash", "ling-3.2-flash",
-		"longcat-2.0", "longcat-2.5", "mimo-v2.6-pro", "minimax-m2.5", "minimax-m4", "mistral-large-3", "muse-spark-1.3",
+		"gpt-6.2-astra", "gpt-6.2-sol", "grok-4.7", "hy4", "kimi-k3.1-pro", "ling-3.2-flash",
+		"longcat-2.5", "mimo-v2.6-pro", "minimax-m2.5", "minimax-m4", "mistral-large-3", "muse-spark-1.3",
 		"nemotron-3-ultra-550b-a55b", "qwen4-max", "solar-pro4", "step-5",
 	}
 	if got := slices.Sorted(maps.Keys(manifest.Families)); !slices.Equal(got, want) {
@@ -255,8 +262,6 @@ func TestTeamManifestKeepsQualifiedAdditionalVendorModels(t *testing.T) {
 	}{
 		"aihubmix/cohere-command-a":                {"cohere-command-a", "cohere-command-a", domain.ProtocolChat},
 		"aihubmix/ernie-5.1":                       {"ernie-5.1", "ernie-5.1", domain.ProtocolResponses},
-		"aihubmix/laguna-s-2.1":                    {"laguna-s-2.1", "laguna-s-2.1", domain.ProtocolChat},
-		"aihubmix/ling-3.1-flash":                  {"ling-3.1-flash", "ling-3.1-flash", domain.ProtocolChat},
 		"aihubmix/mistral-large-3":                 {"mistral-large-3", "mistral-large-3", domain.ProtocolChat},
 		"aihubmix/nemotron-3-ultra-550b-a55b-free": {"nemotron-3-ultra-550b-a55b", "nemotron-3-ultra-550b-a55b-free", domain.ProtocolChat},
 	}
