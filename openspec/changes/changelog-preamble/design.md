@@ -27,9 +27,9 @@ changelog report-only, so rewording one is the repository's own act. See `propos
 
 ### 1. Put the declared sentence in place of the paraphrase
 
-"All notable, user-relevant changes are recorded here." stays. "This chronicle follows [Keep a
-Changelog](…) and [Semantic Versioning](…)." becomes the declared sentence. The three sentences that
-follow — the pending-release rule, the tags rule and the publication-proof rule — stay as they are.
+"All notable, user-relevant changes are recorded here." stays. "This chronicle follows ... and ..."
+becomes the declared sentence. The three sentences that follow — the pending-release rule, the tags
+rule and the publication-proof rule — stay as they are.
 
 Alternative considered: keep the paraphrase and add the declared sentence after it. Rejected: two
 sentences stating the same convention, one of them versionless and in another voice, read as a
