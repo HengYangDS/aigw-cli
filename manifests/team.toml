@@ -145,26 +145,20 @@ family = 'gemini-4-carbon'
 protocols = { responses = [] }
 
 [[providers.models]]
-id = 'gemini-4-carbon-ssvip'
-family = 'gemini-4-carbon'
-label = 'DMXAPI · Gemini 4 Carbon · SSVIP'
-protocols = { responses = [] }
-
-[[providers.models]]
 id = 'gemini-4-carbon-ant'
 family = 'gemini-4-carbon'
 label = 'DMXAPI · Gemini 4 Carbon · ANT'
 protocols = { responses = [] }
 
 [[providers.models]]
-id = 'gemini-4-hydrogen'
-family = 'gemini-4-hydrogen'
+id = 'gemini-4-carbon-ssvip'
+family = 'gemini-4-carbon'
+label = 'DMXAPI · Gemini 4 Carbon · SSVIP'
 protocols = { responses = [] }
 
 [[providers.models]]
-id = 'gemini-4-hydrogen-ssvip'
+id = 'gemini-4-hydrogen'
 family = 'gemini-4-hydrogen'
-label = 'DMXAPI · Gemini 4 Hydrogen · SSVIP'
 protocols = { responses = [] }
 
 [[providers.models]]
@@ -174,20 +168,26 @@ label = 'DMXAPI · Gemini 4 Hydrogen · ANT'
 protocols = { responses = [] }
 
 [[providers.models]]
-id = 'gemini-4-neon'
-family = 'gemini-4-neon'
+id = 'gemini-4-hydrogen-ssvip'
+family = 'gemini-4-hydrogen'
+label = 'DMXAPI · Gemini 4 Hydrogen · SSVIP'
 protocols = { responses = [] }
 
 [[providers.models]]
-id = 'gemini-4-neon-ssvip'
+id = 'gemini-4-neon'
 family = 'gemini-4-neon'
-label = 'DMXAPI · Gemini 4 Neon · SSVIP'
 protocols = { responses = [] }
 
 [[providers.models]]
 id = 'gemini-4-neon-ant'
 family = 'gemini-4-neon'
 label = 'DMXAPI · Gemini 4 Neon · ANT'
+protocols = { responses = [] }
+
+[[providers.models]]
+id = 'gemini-4-neon-ssvip'
+family = 'gemini-4-neon'
+label = 'DMXAPI · Gemini 4 Neon · SSVIP'
 protocols = { responses = [] }
 
 [[providers.models]]
@@ -199,7 +199,6 @@ protocols = { responses = [] }
 id = 'grok-4.7'
 family = 'grok-4.7'
 protocols = { responses = [] }
-context_window = 500000
 
 [[providers.models]]
 id = 'hy4'
@@ -212,13 +211,13 @@ family = 'kimi-k3.1-pro'
 protocols = { responses = [] }
 
 [[providers.models]]
-id = 'LongCat-2.5'
-family = 'longcat-2.5'
+id = 'Ling-3.2-flash'
+family = 'ling-3.2-flash'
 protocols = { responses = [] }
 
 [[providers.models]]
-id = 'Ling-3.2-flash'
-family = 'ling-3.2-flash'
+id = 'LongCat-2.5'
+family = 'longcat-2.5'
 protocols = { responses = [] }
 
 [[providers.models]]
@@ -244,22 +243,22 @@ endpoints = { anthropic = 'https://api.modelverse.cn', responses = 'https://api.
 [[providers.models]]
 id = 'claude-fable-5-2'
 family = 'claude-fable-5-2'
-protocols = { anthropic = ['tool_search'] }
+protocols = { anthropic = [] }
 
 [[providers.models]]
 id = 'claude-opus-5-5'
 family = 'claude-opus-5-5'
-protocols = { anthropic = ['tool_search'] }
+protocols = { anthropic = [] }
 
 [[providers.models]]
 id = 'claude-sonnet-5-5'
 family = 'claude-sonnet-5-5'
-protocols = { anthropic = ['tool_search'] }
+protocols = { anthropic = [] }
 
 [[providers.models]]
 id = 'claude-haiku-5-5'
 family = 'claude-haiku-5-5'
-protocols = { anthropic = ['tool_search'] }
+protocols = { anthropic = [] }
 
 [[providers.models]]
 id = 'gpt-6.2-astra'
@@ -297,10 +296,29 @@ family = 'doubao-seed-2-1-pro-260915'
 protocols = { responses = [] }
 
 [[providers.models]]
+id = 'gemini-4-argon'
+family = 'gemini-4-argon'
+protocols = { chat = [] }
+
+[[providers.models]]
+id = 'gemini-4-carbon'
+family = 'gemini-4-carbon'
+protocols = { responses = [] }
+
+[[providers.models]]
+id = 'gemini-4-neon'
+family = 'gemini-4-neon'
+protocols = { responses = [] }
+
+[[providers.models]]
+id = 'glm-5.4'
+family = 'glm-5.4'
+protocols = { chat = [] }
+
+[[providers.models]]
 id = 'grok-4.7'
 family = 'grok-4.7'
 protocols = { responses = [] }
-context_window = 500000
 
 [[providers.models]]
 id = 'hy4'
@@ -323,34 +341,14 @@ family = 'minimax-m4'
 protocols = { responses = [] }
 
 [[providers.models]]
-id = 'qwen4-max'
-family = 'qwen4-max'
-protocols = { responses = [] }
-
-[[providers.models]]
 id = 'muse-spark-1.3'
 family = 'muse-spark-1.3'
 protocols = { chat = [] }
 
 [[providers.models]]
-id = 'gemini-4-argon'
-family = 'gemini-4-argon'
-protocols = { chat = [] }
-
-[[providers.models]]
-id = 'gemini-4-carbon'
-family = 'gemini-4-carbon'
+id = 'qwen4-max'
+family = 'qwen4-max'
 protocols = { responses = [] }
-
-[[providers.models]]
-id = 'gemini-4-neon'
-family = 'gemini-4-neon'
-protocols = { responses = [] }
-
-[[providers.models]]
-id = 'glm-5.4'
-family = 'glm-5.4'
-protocols = { chat = [] }
 
 [[providers]]
 id = 'aihubmix'
@@ -399,10 +397,19 @@ family = 'gpt-6-luna'
 protocols = { responses = [] }
 
 [[providers.models]]
+id = 'ergo-1.0'
+family = 'amazon.ergo-1.0'
+protocols = { responses = [] }
+
+[[providers.models]]
+id = 'cohere-command-a'
+family = 'cohere-command-a'
+protocols = { chat = [] }
+
+[[providers.models]]
 id = 'daisyrose-27b'
 family = 'daisyrose-27b'
 protocols = { responses = [] }
-context_window = 262144
 
 [[providers.models]]
 id = 'deepseek-v4.1-flash-1017'
@@ -410,15 +417,9 @@ family = 'deepseek-v4.1-flash-1017'
 protocols = { responses = [] }
 
 [[providers.models]]
-id = 'ergo-1.0'
-family = 'amazon.ergo-1.0'
-protocols = { responses = [] }
-
-[[providers.models]]
 id = 'ernie-5.1'
 family = 'ernie-5.1'
 protocols = { responses = [] }
-context_window = 128000
 
 [[providers.models]]
 id = 'gemini-4-argon'
@@ -449,33 +450,6 @@ protocols = { responses = [] }
 id = 'grok-4.7'
 family = 'grok-4.7'
 protocols = { responses = [] }
-context_window = 500000
-
-[[providers.models]]
-id = 'minimax-m4'
-family = 'minimax-m4'
-protocols = { responses = [] }
-
-[[providers.models]]
-id = 'muse-spark-1.3'
-family = 'muse-spark-1.3'
-protocols = { chat = [] }
-
-[[providers.models]]
-id = 'qwen4-max'
-family = 'qwen4-max'
-protocols = { responses = [] }
-
-[[providers.models]]
-id = 'step-5'
-family = 'step-5'
-protocols = { responses = [] }
-
-[[providers.models]]
-id = 'cohere-command-a'
-family = 'cohere-command-a'
-protocols = { chat = [] }
-context_window = 256000
 
 [[providers.models]]
 id = 'hy4'
@@ -503,10 +477,19 @@ family = 'longcat-2.0'
 protocols = { chat = [] }
 
 [[providers.models]]
+id = 'minimax-m4'
+family = 'minimax-m4'
+protocols = { responses = [] }
+
+[[providers.models]]
+id = 'muse-spark-1.3'
+family = 'muse-spark-1.3'
+protocols = { chat = [] }
+
+[[providers.models]]
 id = 'mistral-large-3'
 family = 'mistral-large-3'
 protocols = { chat = [] }
-context_window = 256000
 
 [[providers.models]]
 id = 'nemotron-3-ultra-550b-a55b-free'
@@ -515,10 +498,19 @@ label = 'AIHubMix · NVIDIA Nemotron 3 Ultra · FREE'
 protocols = { chat = [] }
 
 [[providers.models]]
+id = 'qwen4-max'
+family = 'qwen4-max'
+protocols = { responses = [] }
+
+[[providers.models]]
 id = 'solar-pro4'
 family = 'solar-pro4'
 protocols = { chat = [] }
-context_window = 512000
+
+[[providers.models]]
+id = 'step-5'
+family = 'step-5'
+protocols = { responses = [] }
 
 [[providers]]
 id = 'suheai'
@@ -532,19 +524,14 @@ label = 'Suhe.AI · Claude Fable 5.2 · CC'
 protocols = { anthropic = [] }
 
 [[providers.models]]
-id = 'claude-opus-5-5'
-family = 'claude-opus-5-5'
-protocols = { anthropic = [] }
-
-[[providers.models]]
 id = 'claude-code-opus-5-5'
 family = 'claude-opus-5-5'
 label = 'Suhe.AI · Claude Opus 5.5 · CC'
 protocols = { anthropic = [] }
 
 [[providers.models]]
-id = 'claude-sonnet-5-5'
-family = 'claude-sonnet-5-5'
+id = 'claude-opus-5-5'
+family = 'claude-opus-5-5'
 protocols = { anthropic = [] }
 
 [[providers.models]]
@@ -554,14 +541,19 @@ label = 'Suhe.AI · Claude Sonnet 5.5 · CC'
 protocols = { anthropic = [] }
 
 [[providers.models]]
-id = 'claude-haiku-5-5'
-family = 'claude-haiku-5-5'
+id = 'claude-sonnet-5-5'
+family = 'claude-sonnet-5-5'
 protocols = { anthropic = [] }
 
 [[providers.models]]
 id = 'claude-code-haiku-5-5'
 family = 'claude-haiku-5-5'
 label = 'Suhe.AI · Claude Haiku 5.5 · CC'
+protocols = { anthropic = [] }
+
+[[providers.models]]
+id = 'claude-haiku-5-5'
+family = 'claude-haiku-5-5'
 protocols = { anthropic = [] }
 
 [[providers.models]]
@@ -624,14 +616,13 @@ family = 'deepseek-v4.1-flash'
 protocols = { chat = [] }
 
 [[providers.models]]
-id = 'Minimax-M2.5'
-family = 'minimax-m2.5'
-protocols = { chat = [] }
-context_window = 204800
-
-[[providers.models]]
 id = 'GLM-5.2'
 family = 'glm-5.2'
+protocols = { chat = [] }
+
+[[providers.models]]
+id = 'Minimax-M2.5'
+family = 'minimax-m2.5'
 protocols = { chat = [] }
 
 [[families]]
