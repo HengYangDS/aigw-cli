@@ -59,12 +59,13 @@ successor SHALL replace its predecessor on that provider only; explicit client s
 
 ### Requirement: The shipped team file is reviewed and directly usable
 
-The repository SHALL publish one token-free, reviewed `manifests/team.toml` in
-schema 9 that `aigw setup --from` applies without credentials or installed
-clients. It SHALL declare providers, models, families and recommendations, with
-stable lower-case family IDs and each model ID exactly as its provider serves
-it. A model SHALL enter it only with authenticated inference and client and
-protocol evidence, and it SHALL hold no inferred model matrix or proxy endpoint.
+The repository SHALL publish one token-free `manifests/team.toml` in schema 9,
+derived from its reviewed curation declaration and catalog observation, that
+`aigw setup --from` applies without credentials or installed clients. It SHALL
+declare providers, models, families and recommendations, with stable lower-case
+family IDs and each provider's exact model ID. Every model SHALL carry a
+recorded qualification of its definition, and the file SHALL hold no inferred
+model matrix or proxy endpoint.
 
 #### Scenario: The shipped team file stays reviewed
 
@@ -107,6 +108,14 @@ protocol evidence, and it SHALL hold no inferred model matrix or proxy endpoint.
 - **WHEN** DMXAPI serves a CC, SSVIP, CDX or ANT channel variant of one vendor model
 - **THEN** that model SHALL name the same family as its base model and keep the
   provider's exact model ID.
+
+#### Scenario: A declared capability reaches the file
+
+- **WHEN** the declaration qualifies a capability on a protocol of a hold
+- **THEN** every model the build emits for that hold SHALL declare that capability
+  on that protocol
+- **AND** the build SHALL refuse a capability AIGW does not know, or one the
+  protocol does not admit, naming it rather than dropping it.
 
 #### Scenario: A model needs no duplicate label
 
