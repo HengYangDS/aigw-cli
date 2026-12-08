@@ -11,6 +11,17 @@ signing, and GA status remain separate evidence.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-08
+
+### Changed
+
+- **Breaking (repository only):** `manifests/team.toml` is now generated, never hand-edited. `tools/team` derives it
+  byte for byte from two committed inputs, `manifests/curation.toml` and `manifests/team-observation.toml`, and the
+  repository's quality gate fails while the shipped file differs from the projection. An entry is emitted only with a
+  current, passing client-turn qualification of the definition the provider's catalog lists; the shipped file's model
+  set changes accordingly, and entries with no such qualification are gone. The command tree, the team file's schema
+  and `aigw setup --from` are unchanged.
+
 ## [0.17.0] - 2026-12-06
 
 ### Changed
