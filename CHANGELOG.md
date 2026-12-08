@@ -11,6 +11,16 @@ signing, and GA status remain separate evidence.
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-08
+
+### Changed
+
+- Repository supply moved to the latest stable releases the 24-hour release age admits: uv 0.13.13, gh 2.106.1 and
+  GoReleaser 2.20.5 in the Mise configuration, `js-yaml` 5.5.1, six Go modules including `sshsig` v0.6.0 and
+  `bubbletea` v2.2.0, Codex 0.174.0 and Claude Code 2.1.337 for native acceptance, and the Renovate image 45.19.1.
+  The root package manifest declares `"license": "MIT"`, the expression the tracked LICENSE already grants. No
+  product behavior changes.
+
 ## [0.18.0] - 2026-12-08
 
 ### Changed
