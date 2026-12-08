@@ -399,8 +399,8 @@ macosRunnerMise: #"""
 // Official native clients for real-client acceptance, pinned once. Each GitHub
 // native job installs the clients its host declares.
 nativeClients: {
-	codex:  "0.173.0"
-	claude: "2.1.336"
+	codex:  "0.174.0"
+	claude: "2.1.337"
 	// The Hermes release commit with its tag, and the SHA-256 of that
 	// release's scripts/install.sh.
 	hermes: {
