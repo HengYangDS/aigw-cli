@@ -248,6 +248,8 @@ match = 'ergo-1.0'
 [[families]]
 id = 'cohere-command-a'
 label = 'Cohere Command A'
+window = 256_000
+window_source = 'Cohere documentation, models overview, read 2026-11-22'
 
 [[families.holds]]
 provider = 'aihubmix'
@@ -256,6 +258,8 @@ protocols = ['chat']
 [[families]]
 id = 'daisyrose-27b'
 label = 'RadixArk DaisyRose 27B'
+window = 262_144
+window_source = 'RadixArk DaisyRose-27B model card, Hugging Face, read 2026-12-04'
 
 [[families.holds]]
 provider = 'aihubmix'
@@ -292,6 +296,8 @@ protocols = ['responses']
 [[families]]
 id = 'ernie-5.1'
 label = 'ERNIE 5.1'
+window = 128_000
+window_source = 'Baidu Qianfan model listing, read 2026-11-22'
 
 [[families.holds]]
 provider = 'aihubmix'
@@ -375,6 +381,8 @@ protocols = ['responses']
 [[families]]
 id = 'grok-4.7'
 label = 'Grok 4.7'
+window = 500_000
+window_source = 'xAI documentation, models and pricing, read 2026-11-22'
 
 [[families.holds]]
 provider = 'dmxapi'
@@ -479,6 +487,8 @@ protocols = ['chat']
 [[families]]
 id = 'mistral-large-3'
 label = 'Mistral Large 3'
+window = 256_000
+window_source = 'Mistral AI documentation, models overview, read 2026-11-22'
 
 [[families.holds]]
 provider = 'aihubmix'
@@ -516,6 +526,8 @@ protocols = ['chat']
 [[families]]
 id = 'solar-pro4'
 label = 'Solar Pro 4'
+window = 512_000
+window_source = 'Upstage documentation, Solar Pro 4 model page, read 2026-11-22'
 
 [[families.holds]]
 provider = 'aihubmix'
@@ -552,6 +564,8 @@ protocols = ['chat']
 [[families]]
 id = 'minimax-m2.5'
 label = 'MiniMax M2.5'
+window = 204_800
+window_source = 'Hermes v0.23.3 model table, read 2026-11-22'
 
 [[families.holds]]
 provider = 'suheai'

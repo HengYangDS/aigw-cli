@@ -199,6 +199,7 @@ protocols = { responses = [] }
 id = 'grok-4.7'
 family = 'grok-4.7'
 protocols = { responses = [] }
+context_window = 500000
 
 [[providers.models]]
 id = 'hy4'
@@ -309,6 +310,7 @@ protocols = { chat = [] }
 id = 'grok-4.7'
 family = 'grok-4.7'
 protocols = { responses = [] }
+context_window = 500000
 
 [[providers.models]]
 id = 'hy4'
@@ -395,11 +397,13 @@ protocols = { responses = [] }
 id = 'cohere-command-a'
 family = 'cohere-command-a'
 protocols = { chat = [] }
+context_window = 256000
 
 [[providers.models]]
 id = 'daisyrose-27b'
 family = 'daisyrose-27b'
 protocols = { responses = [] }
+context_window = 262144
 
 [[providers.models]]
 id = 'deepseek-v4.1-flash-1017'
@@ -410,6 +414,7 @@ protocols = { responses = [] }
 id = 'ernie-5.1'
 family = 'ernie-5.1'
 protocols = { responses = [] }
+context_window = 128000
 
 [[providers.models]]
 id = 'gemini-4-argon'
@@ -440,6 +445,7 @@ protocols = { responses = [] }
 id = 'grok-4.7'
 family = 'grok-4.7'
 protocols = { responses = [] }
+context_window = 500000
 
 [[providers.models]]
 id = 'hy4'
@@ -465,6 +471,7 @@ protocols = { chat = [] }
 id = 'mistral-large-3'
 family = 'mistral-large-3'
 protocols = { chat = [] }
+context_window = 256000
 
 [[providers.models]]
 id = 'nemotron-3-ultra-550b-a55b-free'
@@ -481,6 +488,7 @@ protocols = { responses = [] }
 id = 'solar-pro4'
 family = 'solar-pro4'
 protocols = { chat = [] }
+context_window = 512000
 
 [[providers.models]]
 id = 'step-5'
@@ -599,6 +607,7 @@ protocols = { chat = [] }
 id = 'Minimax-M2.5'
 family = 'minimax-m2.5'
 protocols = { chat = [] }
+context_window = 204800
 
 [[families]]
 id = 'claude-fable-5-2'

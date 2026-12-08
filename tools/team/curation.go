@@ -7,6 +7,8 @@ import (
 	"os"
 
 	"github.com/pelletier/go-toml/v2"
+
+	"aigw-cli/internal/domain"
 )
 
 // curationVersion is the declaration schema that this tool reads. A
@@ -50,10 +52,12 @@ type CurationBalance struct {
 // line is held and on which protocols. Naming a provider is what holds the line
 // there.
 type CurationFamily struct {
-	ID        string         `toml:"id"`
-	Label     string         `toml:"label"`
-	Auxiliary string         `toml:"auxiliary"`
-	Holds     []CurationHold `toml:"holds"`
+	ID           string         `toml:"id"`
+	Label        string         `toml:"label"`
+	Auxiliary    string         `toml:"auxiliary"`
+	Window       int            `toml:"window,omitempty"`
+	WindowSource string         `toml:"window_source,omitempty"`
+	Holds        []CurationHold `toml:"holds"`
 }
 
 // CurationHold is one provider's share of a line: the protocols it serves the
@@ -130,6 +134,9 @@ func (c Curation) validate() error {
 			return fmt.Errorf("family %q is declared twice", family.ID)
 		}
 		families[family.ID] = true
+		if err := validateWindow(family); err != nil {
+			return err
+		}
 		held := map[string]bool{}
 		for _, hold := range family.Holds {
 			if !seen[hold.Provider] {
@@ -153,6 +160,30 @@ func (c Curation) validate() error {
 				return fmt.Errorf("the %q recommendation names provider %q, which the declaration does not define", client, choice.Provider)
 			}
 		}
+	}
+	return nil
+}
+
+// validateWindow checks one family's declared context window. A window is
+// declared only when it differs from the domain default, and only together
+// with the source that states it: a declared window narrows the default, so a
+// value at or above the default says nothing and a window without a source
+// cannot be checked. A source without a window names nothing it explains.
+func validateWindow(family CurationFamily) error {
+	if family.Window == 0 {
+		if family.WindowSource != "" {
+			return fmt.Errorf("family %q names window source %q without declaring a window", family.ID, family.WindowSource)
+		}
+		return nil
+	}
+	if family.WindowSource == "" {
+		return fmt.Errorf("family %q declares window %d without naming its source", family.ID, family.Window)
+	}
+	if family.Window >= domain.DefaultContextWindow {
+		return fmt.Errorf("family %q declares window %d, which is not below the default %d: a declared window narrows the default", family.ID, family.Window, domain.DefaultContextWindow)
+	}
+	if err := domain.ValidateContextWindow(family.Window); err != nil {
+		return fmt.Errorf("family %q: %w", family.ID, err)
 	}
 	return nil
 }
