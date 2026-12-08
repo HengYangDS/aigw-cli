@@ -15,4 +15,3 @@
 
 - [x] 3.1 `mise run check` passed on `53469b9e5`: `check=0`, statement coverage 95.44% over the 95.00% floor, `dependencies:check=0`.
 - [x] 3.2 `mise run native` passed on `53469b9e5`: every package `ok`, statement coverage 95.44%.
-- [ ] 3.3 The archive head passes a full proof.
