@@ -19,8 +19,10 @@ signing, and GA status remain separate evidence.
   byte for byte from two committed inputs, `manifests/curation.toml` and `manifests/team-observation.toml`, and the
   repository's quality gate fails while the shipped file differs from the projection. An entry is emitted only with a
   current, passing client-turn qualification of the definition the provider's catalog lists; the shipped file's model
-  set changes accordingly, and entries with no such qualification are gone. The command tree, the team file's schema
-  and `aigw setup --from` are unchanged.
+  set changes accordingly, and entries with no such qualification are gone. A line whose provider documents a context
+  window below the default declares that window, with its source, in `manifests/curation.toml`, and the generated file
+  carries it, so the nine declarations of 0.17.0 stay. The command tree, the team file's schema and
+  `aigw setup --from` are unchanged.
 
 ## [0.17.0] - 2026-12-06
 

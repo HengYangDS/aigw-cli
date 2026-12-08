@@ -235,11 +235,12 @@ func addModels(cfg *domain.Config, curation Curation, holds map[string]map[strin
 					continue
 				}
 				model := domain.Model{
-					Provider:  declared.ID,
-					ID:        held.id,
-					Family:    family.ID,
-					Label:     displayLabel(byProvider[declared.ID], family, hold, held.variant),
-					Protocols: kept,
+					Provider:      declared.ID,
+					ID:            held.id,
+					Family:        family.ID,
+					Label:         displayLabel(byProvider[declared.ID], family, hold, held.variant),
+					Protocols:     kept,
+					ContextWindow: domain.DeclaredContextWindow(family.Window),
 				}
 				if err := cfg.AppendModel(model); err != nil {
 					return nil, nil, err
