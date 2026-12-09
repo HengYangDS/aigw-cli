@@ -214,17 +214,17 @@ func TestForgeProjectionsIncludeTheCompleteNativeMatrix(t *testing.T) {
 	}
 }
 
-// macosRunnerMise is the runner-owned Mise that the CUE authority pins for
-// GitLab's macOS ARM64 host.
+// macosRunnerMise is the host's shared Mise that every macOS job verifies
+// against the CUE authority.
 type macosRunnerMise struct {
 	Version    string `yaml:"version"`
 	Executable string `yaml:"executable"`
-	Directory  string `yaml:"directory"`
+	Digest     string `yaml:"digest"`
 }
 
 func pinnedMacOSRunnerMise(t *testing.T, root string) macosRunnerMise {
 	t.Helper()
-	output, err := projectionCommand(root, "{version: miseVersion, executable: miseMacosArm64ExecutableSHA256, directory: miseMacosArm64Directory}").Output()
+	output, err := projectionCommand(root, "{version: miseVersion, executable: miseMacosArm64Executable, digest: miseMacosArm64ExecutableSHA256}").Output()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,23 +232,18 @@ func pinnedMacOSRunnerMise(t *testing.T, root string) macosRunnerMise {
 	if err := yaml.Unmarshal(output, &identity); err != nil {
 		t.Fatal(err)
 	}
-	if identity.Version == "" || len(identity.Executable) != 64 {
+	if identity.Version == "" || len(identity.Digest) != 64 {
 		t.Fatal("CUE must declare an exact macOS Mise version and executable digest")
 	}
-	// Homebrew's Mise belongs to every project on the host, so AIGW's pinned
-	// release must live in a directory of its own.
-	if !strings.HasPrefix(identity.Directory, "/opt/mise-aigw-cli/") {
-		t.Fatalf("CUE must name an AIGW-only runner Mise directory, not %q", identity.Directory)
-	}
-	// The directory names its release, so the host can hold the next release
-	// beside the one that running jobs verify.
-	if !slices.Contains(strings.Split(identity.Directory, "/"), identity.Version) {
-		t.Fatalf("CUE must name the runner Mise directory after its release %q, not %q", identity.Version, identity.Directory)
+	// The host's shared Homebrew Mise belongs to every project there; a job
+	// verifies that executable instead of running a copy of its own.
+	if identity.Executable != "/opt/homebrew/bin/mise" {
+		t.Fatalf("CUE must name the host's shared Mise, not %q", identity.Executable)
 	}
 	return identity
 }
 
-func TestGitLabMacOSVerifiesRunnerOwnedMiseBeforeRepositoryTools(t *testing.T) {
+func TestGitLabMacOSVerifiesHostMiseBeforeRepositoryTools(t *testing.T) {
 	root := filepath.Clean(filepath.Join("..", "..", ".."))
 	projections, err := renderProjections(root)
 	if err != nil {
@@ -294,14 +289,15 @@ func TestGitLabMacOSVerifiesRunnerOwnedMiseBeforeRepositoryTools(t *testing.T) {
 		// step covers them all.
 		steps[job.Script[0]] = true
 		for _, required := range []string{
-			"mise='" + identity.Directory + "/mise'",
+			"mise='" + identity.Executable + "'",
 			`shasum -a 256 "$mise"`,
-			"'" + identity.Executable + "'",
+			"'" + identity.Digest + "'",
 			"'" + identity.Version + " '*)",
-			`export PATH="` + identity.Directory + `:$PATH"`,
+			"aigw-mise-bin",
+			`export PATH="$mise_bin:$PATH"`,
 			"unset -f mise",
-			`"$(command -v mise)" != "$mise"`,
-			"Runner-owned Mise verified: ",
+			`"$(command -v mise)" != "$mise_bin/mise"`,
+			"Host Mise verified: ",
 		} {
 			if !strings.Contains(job.Script[0], required) {
 				t.Errorf("%s: macOS Mise preflight omits %q", name, required)

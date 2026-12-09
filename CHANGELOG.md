@@ -11,6 +11,13 @@ signing, and GA status remain separate evidence.
 
 ## [Unreleased]
 
+### Changed
+
+- CI runs Mise 2026.12.5 in every job on both Forges, and GitHub's jobs install
+  it with mise-action 5.6.0. GitLab's macOS jobs verify the host's shared
+  Homebrew Mise instead of a copy AIGW kept per release; that copy and its
+  directories are removed. The released program does not change.
+
 ## [0.18.1] - 2026-12-08
 
 ### Changed

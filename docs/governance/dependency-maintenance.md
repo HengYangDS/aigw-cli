@@ -47,14 +47,14 @@ The host-container recipe has macOS evidence.
 Use a runnable upstream CI image (`mise-debian`) with a complete immutable
 multi-platform reference; do not compensate for scratch images with entrypoint
 hacks. Derive its projections from CUE's one version/digest literal. On GitLab's
-macOS runner, runner ownership provides AIGW's own Mise executable in a directory
-named by its release; each job verifies its digest and version and makes the
-word `mise` run it. Every GitLab job points Mise's global and system
+macOS runner, AIGW runs the host's shared Homebrew Mise; each job verifies that
+executable's digest and version and makes the word `mise` run it through a
+job-owned symlink, so no other Homebrew tool joins PATH. Every GitLab job points Mise's global and system
 configuration at the checkout's `.config/mise/external`; only with
 `AIGW_TOOL_SOURCE=peer` do Mise's data and cache move to a job-owned directory,
-whose exact cleanup must succeed under both review and protected identities. The
-host holds a new release beside the current one before the declaration moves
-to it, and removes the earlier release once no job runs its declaration.
+whose exact cleanup must succeed under both review and protected identities. A
+runner-held executable that no job runs is removed; AIGW keeps no Mise of its
+own on the macOS host.
 
 Tool acquisition defaults to locked official upstreams. On GitLab only,
 `AIGW_TOOL_SOURCE=peer` selects that registry's checksum-verified copies; it is

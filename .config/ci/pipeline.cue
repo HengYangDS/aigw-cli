@@ -367,33 +367,36 @@ _graphOrder: {
 	}
 }
 
-miseImage:   "docker.io/jdxcode/mise:2026.12.2-debian@sha256:815eaa02f9c410d44e212b5b7c12073283c14ffa176de3f91e13d5d4fa55e375"
+miseImage:   "docker.io/jdxcode/mise:2026.12.5-debian@sha256:4f57f4d41135e71b3e42c2301ef58b0639319d17c1b93cdd9d2252791453df93"
 miseVersion: strings.TrimSuffix(strings.Split(strings.Split(miseImage, ":")[1], "@")[0], "-debian")
-// AIGW's runner-owned Mise on GitLab's macOS ARM64 host; the other projects
-// keep the host's shared Homebrew Mise. The directory names its release, so the
-// host can hold the next release beside the one that running jobs verify.
-miseMacosArm64ExecutableSHA256: "9acf9d2f2ffcaef48f49be45367e0651a40e87ace707694e2e0f3ac1ad3199e1"
-miseMacosArm64Directory:        "/opt/mise-aigw-cli/\(miseVersion)/bin"
+// GitLab's macOS ARM64 host runs the shared Homebrew Mise, which every project
+// there uses; each AIGW job verifies this digest and the declared version
+// before any locked tool runs. AIGW keeps no copy of its own.
+miseMacosArm64Executable:       "/opt/homebrew/bin/mise"
+miseMacosArm64ExecutableSHA256: "639553db2f7c815f47c136be18c7a23f826a82a430e454d150ccae140f7945c0"
 // GitLab's macOS jobs verify that Mise before any locked tool runs and make
 // the word `mise` run it for the rest of the job: first on PATH, and without
 // the shell function that a login profile's `mise activate` defines, which
 // would call the host's shared Mise by its absolute path.
 macosRunnerMise: #"""
 	set -eu
-	mise='\#(miseMacosArm64Directory)/mise'
-	if [ ! -x "$mise" ]; then printf '%s\n' 'Runner-owned Mise is missing.' >&2; exit 1; fi
+	mise='\#(miseMacosArm64Executable)'
+	if [ ! -x "$mise" ]; then printf '%s\n' 'Host Mise is missing.' >&2; exit 1; fi
 	digest="$(shasum -a 256 "$mise")"
-	if [ "${digest%% *}" != '\#(miseMacosArm64ExecutableSHA256)' ]; then printf '%s\n' 'Runner-owned Mise digest differs from the admitted release.' >&2; exit 1; fi
-	mise_version="$("$mise" --version)" || { printf '%s\n' 'Runner-owned Mise does not run.' >&2; exit 1; }
+	if [ "${digest%% *}" != '\#(miseMacosArm64ExecutableSHA256)' ]; then printf '%s\n' 'Host Mise digest differs from the admitted release.' >&2; exit 1; fi
+	mise_version="$("$mise" --version)" || { printf '%s\n' 'Host Mise does not run.' >&2; exit 1; }
 	case "$mise_version" in
 	  '\#(miseVersion) '*) ;;
-	  *) printf '%s\n' 'Runner-owned Mise version differs from the admitted release.' >&2; exit 1 ;;
+	  *) printf '%s\n' 'Host Mise version differs from the admitted release.' >&2; exit 1 ;;
 	esac
-	export PATH="\#(miseMacosArm64Directory):$PATH"
+	mise_bin="${TMPDIR:-/tmp}/aigw-mise-bin"
+	mkdir -p "$mise_bin"
+	ln -sfn "$mise" "$mise_bin/mise"
+	export PATH="$mise_bin:$PATH"
 	unset -f mise 2>/dev/null || :
 	hash -r 2>/dev/null || :
-	if [ "$(command -v mise)" != "$mise" ]; then printf '%s\n' 'The word mise does not run the runner-owned Mise.' >&2; exit 1; fi
-	printf '%s\n' "Runner-owned Mise verified: $mise_version"
+	if [ "$(command -v mise)" != "$mise_bin/mise" ]; then printf '%s\n' 'The word mise does not run the verified Mise.' >&2; exit 1; fi
+	printf '%s\n' "Host Mise verified: $mise_version"
 	"""#
 
 // Official native clients for real-client acceptance, pinned once. Each GitHub
@@ -436,7 +439,7 @@ nativeArtifactScope: {
 
 actions: {
 	checkout: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"        // v7.0.1
-	mise:     "jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92"         // v5.5.0
+	mise:     "jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca"         // v5.6.0
 	upload:   "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9" // v7.0.2
 }
 

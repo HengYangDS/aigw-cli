@@ -32,15 +32,15 @@ func TestGitLabMacOSMisePreflightBindsTheVerifiedExecutable(t *testing.T) {
 	}
 	identity := pinnedMacOSRunnerMise(t, root)
 	step := pipeline.NativeDarwin.Script[0]
-	if strings.Count(step, identity.Directory) != 2 || strings.Count(step, identity.Executable) != 1 {
-		t.Fatalf("the preflight must name its directory twice and its digest once:\n%s", step)
+	if strings.Count(step, identity.Executable) != 1 || strings.Count(step, identity.Digest) != 1 || strings.Count(step, "aigw-mise-bin") != 1 {
+		t.Fatalf("the preflight must name its executable once, its digest once and its job-owned directory once:\n%s", step)
 	}
 	admitted := identity.Version + " macos-arm64 (2026-11-11)"
 	// A login profile that activates Mise defines this function; it calls the
 	// host's shared executable whatever PATH says.
 	const profile = "mise() { printf '%s\\n' 'shared Mise'; }\n"
 	const use = "\nmise --version\n"
-	bound := "Runner-owned Mise verified: " + admitted + "\n" + admitted + "\n"
+	bound := "Host Mise verified: " + admitted + "\n" + admitted + "\n"
 	for _, test := range []struct {
 		name, prefix, prints string
 		present, tampered    bool
@@ -51,11 +51,11 @@ func TestGitLabMacOSMisePreflightBindsTheVerifiedExecutable(t *testing.T) {
 		{name: "verified over a profile function", prefix: profile, prints: admitted, present: true, want: bound},
 		// A function that the step cannot remove still owns the word, so the
 		// step must stop instead of reporting a verified Mise.
-		{name: "a function that cannot be removed", prefix: profile + "readonly -f mise\n", prints: admitted, present: true, want: "The word mise does not run the runner-owned Mise.\n"},
-		{name: "missing", want: "Runner-owned Mise is missing.\n"},
-		{name: "another digest", prints: admitted, present: true, tampered: true, want: "Runner-owned Mise digest differs from the admitted release.\n"},
-		{name: "another version", prints: identity.Version + "0 macos-arm64 (2026-11-11)", present: true, want: "Runner-owned Mise version differs from the admitted release.\n"},
-		{name: "does not run", present: true, exits: 3, want: "Runner-owned Mise does not run.\n"},
+		{name: "a function that cannot be removed", prefix: profile + "readonly -f mise\n", prints: admitted, present: true, want: "The word mise does not run the verified Mise.\n"},
+		{name: "missing", want: "Host Mise is missing.\n"},
+		{name: "another digest", prints: admitted, present: true, tampered: true, want: "Host Mise digest differs from the admitted release.\n"},
+		{name: "another version", prints: identity.Version + "0 macos-arm64 (2026-11-11)", present: true, want: "Host Mise version differs from the admitted release.\n"},
+		{name: "does not run", present: true, exits: 3, want: "Host Mise does not run.\n"},
 	} {
 		for _, shell := range []string{"/bin/bash", "/bin/sh"} {
 			t.Run(test.name+" in "+shell, func(t *testing.T) {
@@ -73,11 +73,11 @@ func TestGitLabMacOSMisePreflightBindsTheVerifiedExecutable(t *testing.T) {
 						digest = fmt.Sprintf("%x", sha256.Sum256(content))
 					}
 				}
-				script := strings.ReplaceAll(strings.ReplaceAll(step, identity.Directory, directory), identity.Executable, digest)
+				script := strings.ReplaceAll(strings.ReplaceAll(step, identity.Executable, filepath.Join(directory, "mise")), identity.Digest, digest)
 				ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 				defer cancel()
 				command := exec.CommandContext(ctx, shell, "-c", test.prefix+script+use)
-				command.Env = []string{"PATH=/usr/bin:/bin"}
+				command.Env = []string{"PATH=/usr/bin:/bin", "TMPDIR=" + t.TempDir()}
 				output, err := command.CombinedOutput()
 				verified := strings.HasPrefix(test.name, "verified")
 				if (err == nil) != verified || string(output) != test.want {

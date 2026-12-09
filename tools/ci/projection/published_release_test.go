@@ -153,7 +153,7 @@ func TestGitLabPublishedAssetsUsePeerLocalDownloadAndVerification(t *testing.T) 
 		t.Fatal(err)
 	}
 	if len(pipeline.Version.Script) != 5 || len(pipeline.Version.AfterScript) != 1 ||
-		!strings.Contains(pipeline.Version.Script[0], "Runner-owned Mise digest differs") ||
+		!strings.Contains(pipeline.Version.Script[0], "Host Mise digest differs") ||
 		!strings.Contains(pipeline.Version.Script[1], "MISE_NETRC_FILE") ||
 		!slices.Equal(pipeline.Version.Script[2:4], []string{"env GODEBUG=http2client=0 mise install --locked", "mise exec --locked -- go run ./tools/release validate-version-tag"}) ||
 		pipeline.Version.Script[4] != pipeline.Version.AfterScript[0] {
