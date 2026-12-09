@@ -38,26 +38,26 @@ fallbacks.
 
 #### Scenario: A runner-owned tool advances with its declaration
 
-- **WHEN** a refreshed declaration moves a tool whose executable a CI runner
-  owns, such as GitLab's macOS ARM64 Mise
-- **THEN** the CUE authority SHALL pin that release's version and executable
-  digests from the verified upstream release
-- **AND** the runner SHALL hold the verified executable before any job consumes
-  the new declaration, without changing the executable that a running job uses.
+- **WHEN** a refreshed declaration moves a tool that a CI runner supplies, such
+  as the Mise executable on a shared runner host
+- **THEN** the CUE authority SHALL pin that release's version and the digest of
+  the executable that each runner will run
+- **AND** every job SHALL verify that executable before it consumes the new
+  declaration.
 
 #### Scenario: A refresh has no window for a runner-owned tool
 
-- **WHEN** the candidate calculation reports a newer release of a tool whose
-  executable a CI runner owns, and the runner cannot hold that release before
-  the refresh's proposal is published
+- **WHEN** the candidate calculation reports a newer release of a tool that a CI
+  runner supplies, and that runner cannot carry the release before the refresh's
+  proposal is published
 - **THEN** the refresh SHALL keep the pinned release
-- **AND** it SHALL name the Change that moves the declaration together with
-  the runner's installation, with an owner and a date.
+- **AND** it SHALL name the Change that moves the declaration together with the
+  runner's supply, with an owner and a date.
 
 #### Scenario: An admitted tool release fails its own consistency check
 
 - **WHEN** a native job reports that the admitted release of a tool is internally
-  inconsistent, such as a Mise executable finding its own release's shim stale
+  inconsistent, such as a tool finding its own release incomplete
 - **THEN** the declaration SHALL advance to the stable release that fixes it, or
   return to the previous release, on every Forge projection and runner
 - **AND** the tool's warning SHALL be absent from the next native jobs.
@@ -353,9 +353,9 @@ supply chain SHALL NOT be described as current while a pin is unread.
 
 Local verification and every Forge job SHALL run the Mise release that the
 repository declares. A Mise release whose diagnostics the repository's tests
-assert SHALL become the CUE pin and the repository floor together, and a
-runner-owned Mise SHALL be installed and verified before a job consumes that
-declaration.
+assert SHALL become the CUE pin and the repository floor together, and every
+Mise executable that a job runs SHALL be verified by digest and version before
+that job consumes the declaration.
 
 #### Scenario: A Mise release changes an asserted diagnostic
 
@@ -367,23 +367,22 @@ declaration.
 
 #### Scenario: A runner owns its Mise
 
-- **WHEN** the declared Mise advances while a runner owns its Mise executable,
-  such as GitLab's macOS ARM64 runner
-- **THEN** the runner SHALL hold the verified release in a directory that names
-  that release, beside the release of the earlier declaration, before any of
-  its jobs consumes the new declaration
-- **AND** the runner SHALL remove the earlier release once no job consumes the
-  earlier declaration, and not before.
+- **WHEN** the declared Mise advances while a runner holds a Mise executable
+  of its own
+- **THEN** that executable SHALL be verified by digest and version before any
+  job of the new declaration runs
+- **AND** an executable that no job consumes SHALL be removed rather than kept
+  beside the current release.
 
 #### Scenario: Projects share a macOS runner host
 
 - **WHEN** the runners of several projects share a macOS ARM64 host whose shared
   Mise no single project's declaration governs
 - **THEN** each of AIGW's GitLab jobs there SHALL verify the digest and version
-  of a Mise executable in a directory that only AIGW's declaration updates,
-  before any locked tool runs, and SHALL print the release it verified
-- **AND** the word `mise` SHALL run that executable for the rest of the job,
-  whatever the runner account's shell profile defines
+  of that shared executable before any locked tool runs, and SHALL print the
+  release it verified
+- **AND** the word `mise` SHALL run that verified executable for the rest of the
+  job, whatever the runner account's shell profile defines
 - **AND** a missing executable, another digest or another version SHALL fail the
   job before the locked toolchain installs.
 
