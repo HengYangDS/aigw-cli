@@ -11,6 +11,8 @@ signing, and GA status remain separate evidence.
 
 ## [Unreleased]
 
+## [0.18.2] - 2026-12-09
+
 ### Changed
 
 - CI runs Mise 2026.12.5 in every job on both Forges, and GitHub's jobs install
