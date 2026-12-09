@@ -125,20 +125,23 @@ native-darwin:
   script:
     - |-
       set -eu
-      mise='/opt/mise-aigw-cli/2026.12.2/bin/mise'
-      if [ ! -x "$mise" ]; then printf '%s\n' 'Runner-owned Mise is missing.' >&2; exit 1; fi
+      mise='/opt/homebrew/bin/mise'
+      if [ ! -x "$mise" ]; then printf '%s\n' 'Host Mise is missing.' >&2; exit 1; fi
       digest="$(shasum -a 256 "$mise")"
-      if [ "${digest%% *}" != '9acf9d2f2ffcaef48f49be45367e0651a40e87ace707694e2e0f3ac1ad3199e1' ]; then printf '%s\n' 'Runner-owned Mise digest differs from the admitted release.' >&2; exit 1; fi
-      mise_version="$("$mise" --version)" || { printf '%s\n' 'Runner-owned Mise does not run.' >&2; exit 1; }
+      if [ "${digest%% *}" != '639553db2f7c815f47c136be18c7a23f826a82a430e454d150ccae140f7945c0' ]; then printf '%s\n' 'Host Mise digest differs from the admitted release.' >&2; exit 1; fi
+      mise_version="$("$mise" --version)" || { printf '%s\n' 'Host Mise does not run.' >&2; exit 1; }
       case "$mise_version" in
-        '2026.12.2 '*) ;;
-        *) printf '%s\n' 'Runner-owned Mise version differs from the admitted release.' >&2; exit 1 ;;
+        '2026.12.5 '*) ;;
+        *) printf '%s\n' 'Host Mise version differs from the admitted release.' >&2; exit 1 ;;
       esac
-      export PATH="/opt/mise-aigw-cli/2026.12.2/bin:$PATH"
+      mise_bin="${TMPDIR:-/tmp}/aigw-mise-bin"
+      mkdir -p "$mise_bin"
+      ln -sfn "$mise" "$mise_bin/mise"
+      export PATH="$mise_bin:$PATH"
       unset -f mise 2>/dev/null || :
       hash -r 2>/dev/null || :
-      if [ "$(command -v mise)" != "$mise" ]; then printf '%s\n' 'The word mise does not run the runner-owned Mise.' >&2; exit 1; fi
-      printf '%s\n' "Runner-owned Mise verified: $mise_version"
+      if [ "$(command -v mise)" != "$mise_bin/mise" ]; then printf '%s\n' 'The word mise does not run the verified Mise.' >&2; exit 1; fi
+      printf '%s\n' "Host Mise verified: $mise_version"
     - |-
       set -eu
       case "${AIGW_TOOL_SOURCE:-upstream}" in
@@ -231,20 +234,23 @@ native-darwin-review:
   script:
     - |-
       set -eu
-      mise='/opt/mise-aigw-cli/2026.12.2/bin/mise'
-      if [ ! -x "$mise" ]; then printf '%s\n' 'Runner-owned Mise is missing.' >&2; exit 1; fi
+      mise='/opt/homebrew/bin/mise'
+      if [ ! -x "$mise" ]; then printf '%s\n' 'Host Mise is missing.' >&2; exit 1; fi
       digest="$(shasum -a 256 "$mise")"
-      if [ "${digest%% *}" != '9acf9d2f2ffcaef48f49be45367e0651a40e87ace707694e2e0f3ac1ad3199e1' ]; then printf '%s\n' 'Runner-owned Mise digest differs from the admitted release.' >&2; exit 1; fi
-      mise_version="$("$mise" --version)" || { printf '%s\n' 'Runner-owned Mise does not run.' >&2; exit 1; }
+      if [ "${digest%% *}" != '639553db2f7c815f47c136be18c7a23f826a82a430e454d150ccae140f7945c0' ]; then printf '%s\n' 'Host Mise digest differs from the admitted release.' >&2; exit 1; fi
+      mise_version="$("$mise" --version)" || { printf '%s\n' 'Host Mise does not run.' >&2; exit 1; }
       case "$mise_version" in
-        '2026.12.2 '*) ;;
-        *) printf '%s\n' 'Runner-owned Mise version differs from the admitted release.' >&2; exit 1 ;;
+        '2026.12.5 '*) ;;
+        *) printf '%s\n' 'Host Mise version differs from the admitted release.' >&2; exit 1 ;;
       esac
-      export PATH="/opt/mise-aigw-cli/2026.12.2/bin:$PATH"
+      mise_bin="${TMPDIR:-/tmp}/aigw-mise-bin"
+      mkdir -p "$mise_bin"
+      ln -sfn "$mise" "$mise_bin/mise"
+      export PATH="$mise_bin:$PATH"
       unset -f mise 2>/dev/null || :
       hash -r 2>/dev/null || :
-      if [ "$(command -v mise)" != "$mise" ]; then printf '%s\n' 'The word mise does not run the runner-owned Mise.' >&2; exit 1; fi
-      printf '%s\n' "Runner-owned Mise verified: $mise_version"
+      if [ "$(command -v mise)" != "$mise_bin/mise" ]; then printf '%s\n' 'The word mise does not run the verified Mise.' >&2; exit 1; fi
+      printf '%s\n' "Host Mise verified: $mise_version"
     - |-
       set -eu
       case "${AIGW_TOOL_SOURCE:-upstream}" in
@@ -345,20 +351,23 @@ selection-matrix-darwin:
   script:
     - |-
       set -eu
-      mise='/opt/mise-aigw-cli/2026.12.2/bin/mise'
-      if [ ! -x "$mise" ]; then printf '%s\n' 'Runner-owned Mise is missing.' >&2; exit 1; fi
+      mise='/opt/homebrew/bin/mise'
+      if [ ! -x "$mise" ]; then printf '%s\n' 'Host Mise is missing.' >&2; exit 1; fi
       digest="$(shasum -a 256 "$mise")"
-      if [ "${digest%% *}" != '9acf9d2f2ffcaef48f49be45367e0651a40e87ace707694e2e0f3ac1ad3199e1' ]; then printf '%s\n' 'Runner-owned Mise digest differs from the admitted release.' >&2; exit 1; fi
-      mise_version="$("$mise" --version)" || { printf '%s\n' 'Runner-owned Mise does not run.' >&2; exit 1; }
+      if [ "${digest%% *}" != '639553db2f7c815f47c136be18c7a23f826a82a430e454d150ccae140f7945c0' ]; then printf '%s\n' 'Host Mise digest differs from the admitted release.' >&2; exit 1; fi
+      mise_version="$("$mise" --version)" || { printf '%s\n' 'Host Mise does not run.' >&2; exit 1; }
       case "$mise_version" in
-        '2026.12.2 '*) ;;
-        *) printf '%s\n' 'Runner-owned Mise version differs from the admitted release.' >&2; exit 1 ;;
+        '2026.12.5 '*) ;;
+        *) printf '%s\n' 'Host Mise version differs from the admitted release.' >&2; exit 1 ;;
       esac
-      export PATH="/opt/mise-aigw-cli/2026.12.2/bin:$PATH"
+      mise_bin="${TMPDIR:-/tmp}/aigw-mise-bin"
+      mkdir -p "$mise_bin"
+      ln -sfn "$mise" "$mise_bin/mise"
+      export PATH="$mise_bin:$PATH"
       unset -f mise 2>/dev/null || :
       hash -r 2>/dev/null || :
-      if [ "$(command -v mise)" != "$mise" ]; then printf '%s\n' 'The word mise does not run the runner-owned Mise.' >&2; exit 1; fi
-      printf '%s\n' "Runner-owned Mise verified: $mise_version"
+      if [ "$(command -v mise)" != "$mise_bin/mise" ]; then printf '%s\n' 'The word mise does not run the verified Mise.' >&2; exit 1; fi
+      printf '%s\n' "Host Mise verified: $mise_version"
     - |-
       set -eu
       case "${AIGW_TOOL_SOURCE:-upstream}" in
@@ -430,20 +439,23 @@ selection-matrix-darwin-review:
   script:
     - |-
       set -eu
-      mise='/opt/mise-aigw-cli/2026.12.2/bin/mise'
-      if [ ! -x "$mise" ]; then printf '%s\n' 'Runner-owned Mise is missing.' >&2; exit 1; fi
+      mise='/opt/homebrew/bin/mise'
+      if [ ! -x "$mise" ]; then printf '%s\n' 'Host Mise is missing.' >&2; exit 1; fi
       digest="$(shasum -a 256 "$mise")"
-      if [ "${digest%% *}" != '9acf9d2f2ffcaef48f49be45367e0651a40e87ace707694e2e0f3ac1ad3199e1' ]; then printf '%s\n' 'Runner-owned Mise digest differs from the admitted release.' >&2; exit 1; fi
-      mise_version="$("$mise" --version)" || { printf '%s\n' 'Runner-owned Mise does not run.' >&2; exit 1; }
+      if [ "${digest%% *}" != '639553db2f7c815f47c136be18c7a23f826a82a430e454d150ccae140f7945c0' ]; then printf '%s\n' 'Host Mise digest differs from the admitted release.' >&2; exit 1; fi
+      mise_version="$("$mise" --version)" || { printf '%s\n' 'Host Mise does not run.' >&2; exit 1; }
       case "$mise_version" in
-        '2026.12.2 '*) ;;
-        *) printf '%s\n' 'Runner-owned Mise version differs from the admitted release.' >&2; exit 1 ;;
+        '2026.12.5 '*) ;;
+        *) printf '%s\n' 'Host Mise version differs from the admitted release.' >&2; exit 1 ;;
       esac
-      export PATH="/opt/mise-aigw-cli/2026.12.2/bin:$PATH"
+      mise_bin="${TMPDIR:-/tmp}/aigw-mise-bin"
+      mkdir -p "$mise_bin"
+      ln -sfn "$mise" "$mise_bin/mise"
+      export PATH="$mise_bin:$PATH"
       unset -f mise 2>/dev/null || :
       hash -r 2>/dev/null || :
-      if [ "$(command -v mise)" != "$mise" ]; then printf '%s\n' 'The word mise does not run the runner-owned Mise.' >&2; exit 1; fi
-      printf '%s\n' "Runner-owned Mise verified: $mise_version"
+      if [ "$(command -v mise)" != "$mise_bin/mise" ]; then printf '%s\n' 'The word mise does not run the verified Mise.' >&2; exit 1; fi
+      printf '%s\n' "Host Mise verified: $mise_version"
     - |-
       set -eu
       case "${AIGW_TOOL_SOURCE:-upstream}" in
@@ -541,7 +553,7 @@ stages:
   - verify
   - release
 .linux-toolchain:
-  image: docker.io/jdxcode/mise:2026.12.2-debian@sha256:815eaa02f9c410d44e212b5b7c12073283c14ffa176de3f91e13d5d4fa55e375
+  image: docker.io/jdxcode/mise:2026.12.5-debian@sha256:4f57f4d41135e71b3e42c2301ef58b0639319d17c1b93cdd9d2252791453df93
   variables:
     AIGW_MISE_DATA_ROOT: $CI_PROJECT_DIR/build/runtime/tool-cache/.mise/$AIGW_TOOL_SOURCE
     MISE_DATA_DIR: $CI_PROJECT_DIR/build/runtime/tool-cache/.mise/$AIGW_TOOL_SOURCE
@@ -551,7 +563,7 @@ stages:
       files:
         - .config/mise/config.toml
         - .config/mise/mise.lock
-      prefix: mise-linux-815eaa02f9c410d44e212b5b7c12073283c14ffa176de3f91e13d5d4fa55e375-build-runtime-tool-cache-.mise-$AIGW_TOOL_SOURCE-installs-cache-$CI_RUNNER_ID-$CI_JOB_NAME
+      prefix: mise-linux-4f57f4d41135e71b3e42c2301ef58b0639319d17c1b93cdd9d2252791453df93-build-runtime-tool-cache-.mise-$AIGW_TOOL_SOURCE-installs-cache-$CI_RUNNER_ID-$CI_JOB_NAME
     paths:
       - build/runtime/tool-cache/.mise/$AIGW_TOOL_SOURCE/installs/
       - build/runtime/tool-cache/.mise/$AIGW_TOOL_SOURCE/cache/
@@ -653,20 +665,23 @@ accepted-ref-parity:
   script:
     - |-
       set -eu
-      mise='/opt/mise-aigw-cli/2026.12.2/bin/mise'
-      if [ ! -x "$mise" ]; then printf '%s\n' 'Runner-owned Mise is missing.' >&2; exit 1; fi
+      mise='/opt/homebrew/bin/mise'
+      if [ ! -x "$mise" ]; then printf '%s\n' 'Host Mise is missing.' >&2; exit 1; fi
       digest="$(shasum -a 256 "$mise")"
-      if [ "${digest%% *}" != '9acf9d2f2ffcaef48f49be45367e0651a40e87ace707694e2e0f3ac1ad3199e1' ]; then printf '%s\n' 'Runner-owned Mise digest differs from the admitted release.' >&2; exit 1; fi
-      mise_version="$("$mise" --version)" || { printf '%s\n' 'Runner-owned Mise does not run.' >&2; exit 1; }
+      if [ "${digest%% *}" != '639553db2f7c815f47c136be18c7a23f826a82a430e454d150ccae140f7945c0' ]; then printf '%s\n' 'Host Mise digest differs from the admitted release.' >&2; exit 1; fi
+      mise_version="$("$mise" --version)" || { printf '%s\n' 'Host Mise does not run.' >&2; exit 1; }
       case "$mise_version" in
-        '2026.12.2 '*) ;;
-        *) printf '%s\n' 'Runner-owned Mise version differs from the admitted release.' >&2; exit 1 ;;
+        '2026.12.5 '*) ;;
+        *) printf '%s\n' 'Host Mise version differs from the admitted release.' >&2; exit 1 ;;
       esac
-      export PATH="/opt/mise-aigw-cli/2026.12.2/bin:$PATH"
+      mise_bin="${TMPDIR:-/tmp}/aigw-mise-bin"
+      mkdir -p "$mise_bin"
+      ln -sfn "$mise" "$mise_bin/mise"
+      export PATH="$mise_bin:$PATH"
       unset -f mise 2>/dev/null || :
       hash -r 2>/dev/null || :
-      if [ "$(command -v mise)" != "$mise" ]; then printf '%s\n' 'The word mise does not run the runner-owned Mise.' >&2; exit 1; fi
-      printf '%s\n' "Runner-owned Mise verified: $mise_version"
+      if [ "$(command -v mise)" != "$mise_bin/mise" ]; then printf '%s\n' 'The word mise does not run the verified Mise.' >&2; exit 1; fi
+      printf '%s\n' "Host Mise verified: $mise_version"
     - |-
       set -eu
       case "${AIGW_TOOL_SOURCE:-upstream}" in
@@ -776,20 +791,23 @@ release-version:
   script:
     - |-
       set -eu
-      mise='/opt/mise-aigw-cli/2026.12.2/bin/mise'
-      if [ ! -x "$mise" ]; then printf '%s\n' 'Runner-owned Mise is missing.' >&2; exit 1; fi
+      mise='/opt/homebrew/bin/mise'
+      if [ ! -x "$mise" ]; then printf '%s\n' 'Host Mise is missing.' >&2; exit 1; fi
       digest="$(shasum -a 256 "$mise")"
-      if [ "${digest%% *}" != '9acf9d2f2ffcaef48f49be45367e0651a40e87ace707694e2e0f3ac1ad3199e1' ]; then printf '%s\n' 'Runner-owned Mise digest differs from the admitted release.' >&2; exit 1; fi
-      mise_version="$("$mise" --version)" || { printf '%s\n' 'Runner-owned Mise does not run.' >&2; exit 1; }
+      if [ "${digest%% *}" != '639553db2f7c815f47c136be18c7a23f826a82a430e454d150ccae140f7945c0' ]; then printf '%s\n' 'Host Mise digest differs from the admitted release.' >&2; exit 1; fi
+      mise_version="$("$mise" --version)" || { printf '%s\n' 'Host Mise does not run.' >&2; exit 1; }
       case "$mise_version" in
-        '2026.12.2 '*) ;;
-        *) printf '%s\n' 'Runner-owned Mise version differs from the admitted release.' >&2; exit 1 ;;
+        '2026.12.5 '*) ;;
+        *) printf '%s\n' 'Host Mise version differs from the admitted release.' >&2; exit 1 ;;
       esac
-      export PATH="/opt/mise-aigw-cli/2026.12.2/bin:$PATH"
+      mise_bin="${TMPDIR:-/tmp}/aigw-mise-bin"
+      mkdir -p "$mise_bin"
+      ln -sfn "$mise" "$mise_bin/mise"
+      export PATH="$mise_bin:$PATH"
       unset -f mise 2>/dev/null || :
       hash -r 2>/dev/null || :
-      if [ "$(command -v mise)" != "$mise" ]; then printf '%s\n' 'The word mise does not run the runner-owned Mise.' >&2; exit 1; fi
-      printf '%s\n' "Runner-owned Mise verified: $mise_version"
+      if [ "$(command -v mise)" != "$mise_bin/mise" ]; then printf '%s\n' 'The word mise does not run the verified Mise.' >&2; exit 1; fi
+      printf '%s\n' "Host Mise verified: $mise_version"
     - |-
       set -eu
       case "${AIGW_TOOL_SOURCE:-upstream}" in
