@@ -17,6 +17,9 @@ signing, and GA status remain separate evidence.
   it with mise-action 5.6.0. GitLab's macOS jobs verify the host's shared
   Homebrew Mise instead of a copy AIGW kept per release; that copy and its
   directories are removed. The released program does not change.
+- AIGW is built with Go 1.27.5, whose release note names security fixes to
+  `encoding/json`, `encoding/json/v2`, `mime`, `mime/multipart` and `net/http`.
+  It is taken inside the 24-hour release age because it is a security fix.
 
 ## [0.18.1] - 2026-12-08
 
