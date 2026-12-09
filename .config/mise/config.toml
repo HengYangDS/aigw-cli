@@ -39,7 +39,7 @@ npm = "npm:npm"
 [tools]
 # Language runtimes
 go = "1.27.5"
-node = "26.14.0"
+node = "26.15.0"
 npm = "12.2.3"
 # Native client acceptance only; not an AIGW runtime dependency.
 uv = "0.13.13"
@@ -49,7 +49,7 @@ cue = "0.18.0"
 
 # Release transport conformance
 gh = "2.106.1"
-glab = "1.135.0"
+glab = "1.136.0"
 
 # Build and supply-chain evidence
 "github:goreleaser/goreleaser" = "2.20.5"
