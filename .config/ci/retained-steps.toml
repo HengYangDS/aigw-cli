@@ -133,7 +133,7 @@ jobs = [
   "accepted-ref-parity",
   "release-version",
 ]
-sha256 = "d6105ab41cdbeb3c3b1c0384946808ce10f861d7f1595cd5a7f33e23d5f67738"
+sha256 = "034f69bf62a4dc885d5a6a76c4749480c0ba007ebd3b881e8927ec7e5c5ba90a"
 class = "operating-system-glue"
 owner = "CI pipeline model (.config/ci/pipeline.cue macosRunnerMise)"
 reason = "Before any locked tool runs, the job shell verifies the digest and version of the macOS host's shared Homebrew Mise, points a job-owned symlink at it so the word `mise` runs that executable, removes a profile's `mise` shell function and prints the verified release; Mise cannot verify the executable that runs it."
