@@ -5,4 +5,4 @@
 
 ## 2. Verification
 
-- [ ] 2.1 Run `mise run check` and `mise run dependencies:check` on the lane head. Done when both pass.
+- [x] 2.1 Run `mise run check` and `mise run dependencies:check` on the lane head. Done when both pass: check `sr1210a` of `c4f34703` passed with statement coverage 95.44% over the 95.00% floor, and `dependencies:check` passed (2026-12-10 07:11).
