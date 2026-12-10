@@ -205,26 +205,6 @@ func requireTrackedLinkTargets(root string, files []string) error {
 	return nil
 }
 
-func formatSource(root string, runner commandRunner, write bool) error {
-	files, err := currentRepositoryFiles(root, "authored files")
-	if err != nil {
-		return err
-	}
-	for index, file := range files {
-		files[index] = filepath.FromSlash(file)
-	}
-	input, err := json.Marshal(files)
-	if err != nil {
-		return err
-	}
-	checker := filepath.Join(root, "tools", "ci", "format.mjs")
-	arguments := []string{checker}
-	if write {
-		arguments = append(arguments, "--write")
-	}
-	return runner(command{Name: "node", Dir: root, Args: arguments, Input: string(input)})
-}
-
 func checkMarkdown(root string, runner commandRunner) error {
 	files, err := currentRepositoryFiles(root, "Markdown", "*.md", "*.markdown", ":(exclude)openspec/changes/archive/**")
 	if err != nil {
@@ -265,16 +245,10 @@ func checkTOML(root string, runner commandRunner) error {
 	for index, file := range files {
 		files[index] = filepath.FromSlash(file)
 	}
+	// ETHOS's format ownership formats TOML; Taplo here only lints it.
 	config := filepath.Join(root, ".config", "checks", "taplo", "taplo.toml")
-	for _, arguments := range [][]string{
-		{"lint", "--config", config, "--no-schema", "--"},
-		{"format", "--config", config, "--check", "--diff", "--"},
-	} {
-		if err := runner(command{Name: "taplo", Dir: root, Args: append(arguments, files...), Env: []string{"RUST_LOG=warn"}}); err != nil {
-			return err
-		}
-	}
-	return nil
+	arguments := append([]string{"lint", "--config", config, "--no-schema", "--"}, files...)
+	return runner(command{Name: "taplo", Dir: root, Args: arguments, Env: []string{"RUST_LOG=warn"}})
 }
 
 func checkSecrets(root string, runner commandRunner) (err error) {

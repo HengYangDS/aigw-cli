@@ -10,11 +10,7 @@ const repository = path.resolve(import.meta.dirname, "../../..");
 async function fixture(t) {
   const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), "aigw-text-checks-")));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
-  for (const relative of [
-    ".config/checks/prettier/prettierignore",
-    ".config/checks/prettier/prettier.toml",
-    ".config/checks/markdownlint-cli2/.markdownlint-cli2.yaml",
-  ]) {
+  for (const relative of [".config/checks/markdownlint-cli2/.markdownlint-cli2.yaml"]) {
     const destination = path.join(root, relative);
     await fs.mkdir(path.dirname(destination), { recursive: true });
     await fs.copyFile(path.join(repository, relative), destination);
@@ -39,50 +35,7 @@ function run(
   return { status: result.status, output: result.stdout + result.stderr };
 }
 
-test("formatting checks current carriers without editing or inherited defaults", async (t) => {
-  const root = await fixture(t);
-  const files = {
-    "document.md": "# Current\n\nRead the current instructions.\n",
-    "docs/archive/current.md": "# Current archive operation\n",
-    ".config/archive/metadata.json": '{\n  "version": 1\n}\n',
-    ".config/fixture.yaml": "name: fixture\n",
-    "tools/source.mjs":
-      'const providers = ["primary-provider-one", "secondary-provider-two", "manual-provider-three"];\n',
-    "openspec/changes/archive/old/spec.md": "#   Historic source\n",
-    ".config/mise/locks/npm/12.2.0/aube-lock.yaml": "generator:    exact\n",
-    "build/tracked.json": '{\n  "version": 1\n}\n',
-    "literal[1].json": '{\n  "version": 1\n}\n',
-    "unsupported.txt": "not a prettier file",
-  };
-  for (const [relative, content] of Object.entries(files)) {
-    const destination = path.join(root, relative);
-    await fs.mkdir(path.dirname(destination), { recursive: true });
-    await fs.writeFile(destination, content);
-  }
-  await fs.writeFile(path.join(root, ".prettierrc.json"), '{"tabWidth":7}\n');
-  for (const [relative, content, valid] of [
-    ["document.md", files["document.md"], true],
-    ["document.md", "#   Current\n", false],
-    ["docs/archive/current.md", "#   Current archive operation\n", false],
-    [".config/archive/metadata.json", '{"version":1}\n', false],
-    [".config/fixture.yaml", "name:    fixture\n", false],
-    ["tools/source.mjs", files["tools/source.mjs"], true],
-    ["build/tracked.json", '{"version":1}\n', false],
-    ["literal[1].json", '{"version":1}\n', false],
-  ]) {
-    await t.test(`${relative}: valid=${valid}`, async () => {
-      const destination = path.join(root, relative);
-      await fs.writeFile(destination, content);
-      const result = run(root, "format.mjs", Object.keys(files));
-      assert.equal(result.status === 0, valid, result.output);
-      if (!valid) assert.ok(result.output.includes(relative), result.output);
-      assert.equal(await fs.readFile(destination, "utf8"), content);
-      await fs.writeFile(destination, files[relative]);
-    });
-  }
-});
-
-test("native formatting preserves Markdown containers and canonical admission", async (t) => {
+test("Markdown lint admits the canonical containers Prettier writes", async (t) => {
   const root = await fixture(t);
   const cases = {
     "tasks.md": "# Tasks\n\n- [ ] First.\n\n- [ ] Second.\n",
@@ -104,99 +57,20 @@ test("native formatting preserves Markdown containers and canonical admission", 
     "emphasis.md": "# Document\n\nAn *emphasized* word and intra*word*emphasis.\n",
   };
   const { format } = await import("../../../node_modules/prettier/index.mjs");
-  const expected = {};
   for (const [name, content] of Object.entries(cases)) {
-    expected[name] = await format(content, {
+    const canonical = await format(content, {
       filepath: name,
       printWidth: 100,
       proseWrap: "preserve",
     });
-    await fs.writeFile(path.join(root, name), content);
-  }
-  for (const [name, content] of Object.entries(cases)) {
-    if (content === expected[name]) {
-      for (const module of ["format.mjs", "markdown/lint.mjs"]) {
-        const result = run(root, module, [name]);
-        assert.equal(result.status, 0, result.output);
-      }
-    }
+    await fs.writeFile(path.join(root, name), canonical);
   }
   const files = Object.keys(cases);
-  const refused = run(root, "format.mjs", files);
-  assert.notEqual(refused.status, 0, refused.output);
-  for (const [name, content] of Object.entries(cases))
-    assert.equal(await fs.readFile(path.join(root, name), "utf8"), content);
-  const fixed = run(root, "format.mjs", files, JSON.stringify(files), 15_000, ["--write"]);
-  assert.equal(fixed.status, 0, fixed.output);
-  for (const [name, content] of Object.entries(expected))
-    assert.equal(await fs.readFile(path.join(root, name), "utf8"), content);
-  const again = run(root, "format.mjs", files, JSON.stringify(files), 15_000, ["--write"]);
-  assert.equal(again.status, 0, again.output);
-  for (const module of ["format.mjs", "markdown/lint.mjs"]) {
-    const checked = run(root, module, files);
-    assert.equal(checked.status, 0, checked.output);
-  }
-  for (const [name, content] of Object.entries(expected))
-    assert.equal(await fs.readFile(path.join(root, name), "utf8"), content);
-});
-
-test("non-Markdown formatting does not require Markdown policy", async (t) => {
-  const root = await fixture(t);
-  const content = '{\n  "version": 1\n}\n';
-  const file = path.join(root, "metadata.json");
-  await fs.writeFile(file, content);
-  await fs.rm(path.join(root, ".config/checks/markdownlint-cli2/.markdownlint-cli2.yaml"));
-  const result = run(root, "format.mjs", [file]);
-  assert.equal(result.status, 0, result.output);
-  assert.equal(await fs.readFile(file, "utf8"), content);
-});
-
-test("formatting requires declared inputs, policy and dependencies", async (t) => {
-  for (const [name, files, diagnostic] of [
-    ["empty inventory", [], "no authored files supported by Prettier"],
-    ["unsupported source", ["source.txt"], "no authored files supported by Prettier"],
-    ["missing ignore", ["source.txt"], "ENOENT"],
-    ["missing config", ["source.txt"], "ENOENT"],
-    ["malformed config", ["source.txt"], "Error"],
-    ["missing dependency", ["source.txt"], "ERR_MODULE_NOT_FOUND"],
-  ]) {
-    await t.test(name, async (t) => {
-      const root = await fixture(t);
-      const content = "unsupported authored source\n";
-      await fs.writeFile(path.join(root, "source.txt"), content);
-      if (name === "missing ignore")
-        await fs.rm(path.join(root, ".config/checks/prettier/prettierignore"));
-      if (name === "missing config")
-        await fs.rm(path.join(root, ".config/checks/prettier/prettier.toml"));
-      if (name === "malformed config")
-        await fs.writeFile(
-          path.join(root, ".config/checks/prettier/prettier.toml"),
-          "printWidth = [\n",
-        );
-      let module = "format.mjs";
-      if (name === "missing dependency") {
-        module = path.join(root, "tools/ci/format.mjs");
-        await fs.mkdir(path.dirname(module), { recursive: true });
-        await fs.copyFile(path.join(repository, "tools/ci/format.mjs"), module);
-      }
-      const result = run(root, module, files);
-      assert.notEqual(result.status, 0, result.output);
-      assert.ok(result.output.includes(diagnostic), result.output);
-      assert.equal(await fs.readFile(path.join(root, "source.txt"), "utf8"), content);
-    });
-  }
-});
-
-test("format write prepares the complete input before mutation", async (t) => {
-  const root = await fixture(t);
-  const source = path.join(root, "source.json");
-  const invalid = path.join(root, "invalid.json");
-  await fs.writeFile(source, '{"value":1}\n');
-  await fs.writeFile(invalid, "{\n");
-  const result = run(root, "format.mjs", [source, invalid], undefined, 15_000, ["--write"]);
-  assert.notEqual(result.status, 0, result.output);
-  assert.equal(await fs.readFile(source, "utf8"), '{"value":1}\n');
-  assert.equal(await fs.readFile(invalid, "utf8"), "{\n");
+  const before = await Promise.all(files.map((name) => fs.readFile(path.join(root, name), "utf8")));
+  const checked = run(root, "markdown/lint.mjs", files);
+  assert.equal(checked.status, 0, checked.output);
+  const after = await Promise.all(files.map((name) => fs.readFile(path.join(root, name), "utf8")));
+  assert.deepEqual(after, before);
 });
 
 test("Markdown uses declared engine packages without the CLI or parent fallback", async (t) => {
@@ -358,12 +232,8 @@ test("native text checkers consume the complete pipe without changing source", a
   await fs.writeFile(file, content);
   const encoded = JSON.stringify([file]);
   const input = encoded.slice(0, 1) + " \n".repeat(1 << 19) + encoded.slice(1);
-  for (const module of ["format.mjs", "markdown/lint.mjs"]) {
-    await t.test(module, async () => {
-      const result = run(root, module, [file], input);
-      assert.equal(result.status, 0, result.output);
-      assert.ok(result.output.includes("checked 1"), result.output);
-      assert.equal(await fs.readFile(file, "utf8"), content);
-    });
-  }
+  const result = run(root, "markdown/lint.mjs", [file], input);
+  assert.equal(result.status, 0, result.output);
+  assert.ok(result.output.includes("checked 1"), result.output);
+  assert.equal(await fs.readFile(file, "utf8"), content);
 });

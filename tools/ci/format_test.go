@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
@@ -60,10 +59,9 @@ record = { z = 2, a = 1 }
 	}{
 		{"absolute root", root, ".config/mise/mise.lock", valid, true},
 		{"relative root", filepath.Base(root), ".config/mise/mise.lock", valid, true},
-		{"native lock spacing", root, ".config/mise/mise.lock", compact, false},
-		{"authored table spacing", root, "tools/domain/config.toml", compact, false},
+		// ETHOS's format ownership formats TOML, so the lint accepts any valid layout.
+		{"layout belongs to the format owner", root, "tools/domain/config.toml", compact, true},
 		{"source fixture syntax", root, "internal/domain/test.toml", "value = [\n", false},
-		{"tool policy format", root, "tools/domain/config.toml", "value=1\n", false},
 		{"lock syntax", root, ".config/mise/mise.lock", "value = [\n", false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -108,58 +106,67 @@ record = { z = 2, a = 1 }
 	}
 }
 
-func TestFormattingCoversCurrentCarriersAndPreservesOwnedExclusions(t *testing.T) {
+func TestFormatGateRunsETHOSFormatOwnership(t *testing.T) {
+	gate, err := repositoryQualityGraph.gate("format")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (command{Name: "ethos", Args: []string{"lane", "format", "--check", "--root", "."}}); gate.Command.Name != want.Name || !slices.Equal(gate.Command.Args, want.Args) {
+		t.Fatalf("format gate = %#v, want %#v", gate.Command, want)
+	}
+	requireMiseTool(t, "http:ethos")
 	repository := repositoryRoot(t)
 	root := newGitRepository(t)
-	for _, path := range []string{"package.json", ".gitignore", ".editorconfig", ".config/checks/prettier/prettierignore", ".config/checks/prettier/prettier.toml"} {
-		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, path)), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(root, path), readFile(t, filepath.Join(repository, path)), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	files := []string{"document.md", "docs/archive/current.md", ".config/archive/metadata.json", "openspec/changes/archive/old/spec.md", "build/tracked.json", "literal[1].json", "unsupported.txt", "build/generated.json"}
-	for _, path := range files {
+	// Prettier writes underscore emphasis; OpenSpec keeps the author's asterisks.
+	authored, official := "doc.md", "openspec/changes/demo/design.md"
+	source := "# Document\n\nAn *emphasized* word.\n"
+	for _, path := range []string{authored, official} {
 		destination := filepath.Join(root, filepath.FromSlash(path))
 		if err := os.MkdirAll(filepath.Dir(destination), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(destination, []byte("exact authored input\n"), 0o600); err != nil {
+		if err := os.WriteFile(destination, []byte(source), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if output, err := exec.Command("git", "-C", root, "add", "-f", "build/tracked.json").CombinedOutput(); err != nil {
-		t.Fatalf("git add: %v\n%s", err, output)
-	}
-	t.Setenv("GIT_INDEX_FILE", filepath.Join(repository, ".git", "foreign-index"))
-	for _, mode := range []string{"check-format", "format"} {
-		called := false
-		if err := run([]string{mode, root}, &bytes.Buffer{}, func(call command) error {
-			called = true
-			want := []string{filepath.Join(root, "tools", "ci", "format.mjs")}
-			if mode == "format" {
-				want = append(want, "--write")
+	commit := func() {
+		t.Helper()
+		for _, arguments := range [][]string{{"add", "-A"}, {"-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "--no-verify", "-m", "fixture"}} {
+			if output, err := exec.Command("git", append([]string{"-C", root}, arguments...)...).CombinedOutput(); err != nil {
+				t.Fatalf("git %v: %v\n%s", arguments, err, output)
 			}
-			if call.Dir != root || call.Name != "node" || !slices.Equal(call.Args, want) {
-				t.Fatalf("native formatting invocation: %#v", call)
-			}
-			var inventory []string
-			if err := json.Unmarshal([]byte(call.Input), &inventory); err != nil {
-				t.Fatal(err)
-			}
-			for _, path := range files {
-				if strings.Contains(call.Input, filepath.ToSlash(root)) {
-					t.Fatal("format inventory must resolve relative to the requested checkout")
-				}
-				if slices.Contains(inventory, filepath.FromSlash(path)) == (path == "build/generated.json") {
-					t.Fatalf("authored inventory membership for %s: %v", path, inventory)
-				}
-			}
-			return nil
-		}); err != nil || !called {
-			t.Fatalf("format inventory not executed: %v", err)
 		}
+	}
+	// The ETHOS executable is resolved once in the repository; each check then runs in the
+	// temporary repository, whose `.` is the root under test.
+	locate := exec.Command("mise", "-C", repository, "which", "--locked", gate.Command.Name)
+	locate.Env = miseProbeEnvironment(t, repository)
+	binary, err := locate.Output()
+	if err != nil {
+		t.Fatalf("resolve %s: %v", gate.Command.Name, err)
+	}
+	check := func() ([]byte, error) {
+		call := exec.Command(strings.TrimSpace(string(binary)), gate.Command.Args...)
+		call.Dir = root
+		call.Env = append(os.Environ(), "GIT_AUTHOR_NAME=fixture", "GIT_AUTHOR_EMAIL=fixture@example.invalid")
+		return call.CombinedOutput()
+	}
+	commit()
+	output, err := check()
+	if err == nil || !strings.Contains(string(output), authored) || strings.Contains(string(output), official) {
+		t.Fatalf("authored drift refused, official bytes kept: %v\n%s", err, output)
+	}
+	for _, path := range []string{authored, official} {
+		if got := string(readFile(t, filepath.Join(root, filepath.FromSlash(path)))); got != source {
+			t.Fatalf("check changed %s: %q", path, got)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(root, authored), []byte(strings.ReplaceAll(source, "*", "_")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	commit()
+	if output, err := check(); err != nil {
+		t.Fatalf("canonical checkout refused: %v\n%s", err, output)
 	}
 }
 

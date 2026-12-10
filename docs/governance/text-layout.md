@@ -72,26 +72,23 @@ tracked content. Stage new linked files before checking their source links.
 Source checks remain offline, so they do not establish external URL
 availability or rendered browser behavior.
 
-The repository quality graph exposes one format check through the existing
-CI owner. That owner streams the exact checkout-bound Git inventory to the
-locked, checkout-local Prettier API declared by
-[the npm package manifest](../../package.json), with preserved prose wrapping and
-native embedded-language formatting. `mise exec --locked -- go run ./tools/ci
-format .` writes that inventory; `check-format .` checks the same inputs without
-mutation. Neither resolves ambient formatter configuration. Use native
+The governing ETHOS release owns formatting. Its format ownership assigns each path
+one formatter: Prettier for Markdown, JSON and YAML, Taplo for TOML, OpenSpec for
+`openspec/config.yaml`, `openspec/specs/` and each active Change, and the package
+manager for its lock files. The quality graph's format gate, locally and in hosted CI,
+runs `ethos lane format --check`, which refuses drift without writing; `mise run fix`
+applies the same ownership with `ethos lane format --apply`. ETHOS reads
+[the Prettier options](../../.config/checks/prettier/prettier.toml), a 100-column print
+width and preserved prose wrapping, and [Taplo's](../../.config/checks/taplo/taplo.toml)
+as this repository's increments, without ambient configuration. Use native
 `prettier-ignore` for byte-exact examples. Other lint rules must admit canonical
-formatter output; they do not rewrite list or quote containers. Git ignores filter untracked
-output, not tracked source; [formatter scope](../../.config/checks/prettier/prettierignore) excludes
-only immutable OpenSpec history. A directory named `archive` elsewhere remains
-current source.
+formatter output; they do not rewrite list or quote containers.
 
-The adapter applies locked Prettier with only its declared options, a 100-column
-print width and preserved prose wrapping, without discovering local or parent
-configuration. EditorConfig owns editor defaults and its independent byte checks,
-not Prettier options. Missing local dependencies, a scope with no
-supported files or differing format fail without writing source or falling
-back to another installation. Prettier also chooses list and emphasis markers,
-so markdownlint does not check them.
+Official OpenSpec artifacts keep the bytes their authors write, so ETHOS's OpenSpec
+lint requires asterisk emphasis there, while Prettier writes underscore emphasis
+elsewhere. EditorConfig owns editor defaults and its independent byte checks, not
+formatter options. Because Prettier chooses list and emphasis markers outside OpenSpec,
+this repository's markdownlint does not check them.
 
 Markdown lint validates its one rule file against schemas shipped with the
 locked package before checking source. It does not discover nested or parent
