@@ -9,4 +9,5 @@
 
 - [x] 2.1 `mise run native` passes on the lane head: the Go analysis gate and the `native_resource_acceptance`
       suite with race detection. Completion: rc0 with no FAIL in the run's JUnit.
-- [ ] 2.2 `mise run check` passes on the lane head. Completion: rc0 with statement coverage above the policy floor.
+- [x] 2.2 `mise run check` passes on the lane head. Completion: rc0 on `f48ce38d8` at 2026-12-10T13:17:31Z,
+      statement coverage 95.44% (22967/24064), required > 95.00%.
