@@ -17,6 +17,10 @@ signing, and GA status remain separate evidence.
   names `http:ethos` 0.2.0-beta.14 with its three platform rows and published
   checksums, so `mise exec -- ethos` runs the release `ethos/runtime/CURRENT`
   already selects. No product behavior changes.
+- Formatting has one owner, ETHOS's format ownership. `mise run check` and hosted CI run
+  `ethos lane format --check`, and `mise run fix` applies it; official OpenSpec artifacts
+  keep their authors' bytes. `go run ./tools/ci format` and `check-format`, the Prettier
+  adapter and its scope file are removed. No product behavior changes.
 
 ## [0.18.2] - 2026-12-09
 

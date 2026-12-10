@@ -98,10 +98,10 @@ run = [
 ]
 
 [tasks.fix]
-description = "Fill the release age into Renovate's and npm's settings, then apply the Prettier formatting that check verifies to every authored input."
+description = "Fill the release age into Renovate's and npm's settings, then apply ETHOS's format ownership, which check verifies."
 run = [
   "go run ./tools/ci release-age .",
-  "go run ./tools/ci format .",
+  'ethos lane format --apply --authorize --expect-head "$(git rev-parse HEAD)"',
 ]
 
 [tasks.check]

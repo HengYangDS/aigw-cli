@@ -29,9 +29,9 @@ excludes ambient configuration before tool declarations load. CUE, GoReleaser,
 Renovate and [ETHOS adoption](../../.ethos/) have distinct consumers: do not add a
 second command, hook, lifecycle or dependency authority.
 
-Remove default-only configuration with its consumers. Locked Prettier with its
-declared 100-column width and preserved prose wrapping, and exact Git inventory,
-own formatting; EditorConfig owns editor/byte defaults.
+Remove default-only configuration with its consumers. ETHOS's format ownership owns
+formatting, with Prettier's declared 100-column width and preserved prose wrapping;
+EditorConfig owns editor/byte defaults.
 Taplo's intentional deviations preserve array/key order, multiline arrays,
 100-column layout and compact inline tables. Neither tools nor upgrades may
 silently reorder meaning. [Text policy](text-layout.md) and
@@ -282,8 +282,8 @@ Go vet/lint/types, race/coverage, SCC, schemas, Markdown/links, secrets and
 artifact/runtime checks each have one owner. Architecture classification is not check
 effectiveness; add every applicable concern without another registry or generic parser.
 
-[Text policy](text-layout.md) owns exact inventory, Prettier, markdownlint,
-Taplo and typos. Actionlint checks workflow structure with its ShellCheck integration
+[Text policy](text-layout.md) owns the format ownership's inventory, markdownlint,
+and typos. Actionlint checks workflow structure with its ShellCheck integration
 disabled; the workflow owner extracts each embedded Bash or sh fragment and runs
 locked ShellCheck on it with recorded exclusions and retained JSON evidence.
 GitLab relies on CUE projection and actual native execution. No separate YAML formatter,
