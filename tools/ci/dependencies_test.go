@@ -146,6 +146,42 @@ for (const tag of ["v0.23.1+canary.20261110T064422Z", "v0.24.0-rc.1", "0.23.1", 
 	}
 }
 
+func TestRenovateReadsToolchainReleaseTimesFromTheirPublishers(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	// node-version and golang-version date a release by its day. On 2026-12-10
+	// Renovate dated Node 26.15.0 2026-12-07T00:00Z, two days before its GitHub
+	// release, and Go 1.27.5 2026-12-08T00:00Z, before its 16:43Z release tag, so
+	// the release age ran from the wrong time. Each is looked up where its
+	// publisher records the release.
+	code := renovatePolicy + `
+const publishers = {
+  "node-version": { overrideDatasource: "github-releases", overridePackageName: "nodejs/node" },
+  "golang-version": { overrideDatasource: "github-tags", overridePackageName: "golang/go" },
+};
+for (const [datasource, want] of Object.entries(publishers)) {
+  const rules = (policy.packageRules ?? []).filter(
+    ({ matchDatasources = [] }) => matchDatasources.includes(datasource),
+  );
+  assert.equal(rules.length, 1, datasource + " must be looked up by exactly one rule");
+  for (const [field, value] of Object.entries(want)) {
+    assert.equal(rules[0][field], value, datasource + " " + field);
+  }
+}
+const go = policy.packageRules.find(({ matchDatasources = [] }) => matchDatasources.includes("golang-version"));
+const release = new RegExp(go.extractVersion ?? "");
+assert.equal("go1.27.5".match(release)?.groups?.version, "1.27.5", "a Go release tag must yield its version");
+for (const tag of ["go1.28rc1", "weekly.2011-01-20"]) {
+  assert.doesNotMatch(tag, release, tag);
+}
+`
+	call := exec.CommandContext(ctx, "node", "--input-type=module", "-e", code)
+	call.Dir = repositoryRoot(t)
+	if output, err := call.CombinedOutput(); err != nil {
+		t.Fatalf("Renovate toolchain release times: %v\n%s", err, output)
+	}
+}
+
 func TestNativeMathConsumersRejectInheritedTrust(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
