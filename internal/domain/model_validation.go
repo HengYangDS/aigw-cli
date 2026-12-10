@@ -160,8 +160,10 @@ func (c *Config) validateSelection(client string, selection ClientSelection) err
 	if !ok {
 		return fmt.Errorf("names the unknown model %s", selection.Model)
 	}
-	provider := c.Providers[model.Provider]
-	provider.ID = model.Provider
+	provider, ok := c.Provider(model.Provider)
+	if !ok {
+		return fmt.Errorf("names a model whose provider %q is not configured", model.Provider)
+	}
 	spec, _ := c.admission.Spec(client)
 	if _, _, err := spec.resolveModelEndpoint(provider, model, selection.Protocol); err != nil {
 		return fmt.Errorf("model %s: %w", selection.Model, err)

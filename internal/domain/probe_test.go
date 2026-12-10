@@ -104,3 +104,36 @@ func TestCatalogRequestKeyNamesOneRequest(t *testing.T) {
 		}
 	}
 }
+
+// Every protocol that knownProtocols orders selects its endpoint, is accepted by
+// the catalog request and authenticates; a protocol that no table entry names
+// has no endpoint and no request.
+func TestEveryKnownProtocolComesFromTheProtocolTable(t *testing.T) {
+	endpoints := Endpoints{Anthropic: "https://anthropic.test", Responses: "https://responses.test/v1", Chat: "https://chat.test/v1"}
+	for _, protocol := range knownProtocols {
+		endpoint := endpoints.For(protocol)
+		if endpoint == "" {
+			t.Fatalf("protocol %q selects no endpoint", protocol)
+		}
+		request, err := ModelCatalogRequest(context.Background(), endpoint, protocol, "token")
+		if err != nil {
+			t.Fatalf("protocol %q: %v", protocol, err)
+		}
+		if protocol == ProtocolAnthropic && request.Header.Get("X-Api-Key") != "token" {
+			t.Fatalf("protocol %q did not authenticate with its key", protocol)
+		}
+		if protocol != ProtocolAnthropic && request.Header.Get("Authorization") != "Bearer token" {
+			t.Fatalf("protocol %q did not authenticate with a bearer", protocol)
+		}
+	}
+	unknown := EndpointProtocol("unknown")
+	if got := endpoints.For(unknown); got != "" {
+		t.Fatalf("an unknown protocol selected %q", got)
+	}
+	if _, err := ModelCatalogRequest(context.Background(), "https://unknown.test", unknown, "token"); err == nil {
+		t.Fatal("an unknown protocol was accepted")
+	}
+	if key := CatalogRequestKey("https://unknown.test", unknown); key != "" {
+		t.Fatalf("an unknown protocol named the request %q", key)
+	}
+}

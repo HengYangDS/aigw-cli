@@ -459,3 +459,79 @@ func TestValidateRejectsEmptyLabelsAndUnnamedOrUnendpointedProviders(t *testing.
 		})
 	}
 }
+
+// fullRoute is a route with every field set, so that a field added to Runtime
+// reaches TestEveryRuntimeFieldHasADecisionInEqual with a value to change.
+func fullRoute() Runtime {
+	return Runtime{
+		Model: NewModelRef("dmxapi", "gpt-6.1-sol"), ModelLabel: "DMXAPI · GPT-6.1 Sol", ProviderID: "dmxapi",
+		ProviderLabel: "DMXAPI", Client: "codex", Endpoint: "https://dmxapi.test/v1",
+		UpstreamEndpoint: "https://dmxapi.test/v1", Protocol: ProtocolResponses, UpstreamModel: "gpt-6.1-sol",
+		FamilyID: "gpt-6.1-sol", CredentialCommand: "aigw credential codex fp", ContextWindow: 200_000,
+		FamilyVariants: map[string]string{"gpt-6.1-sol": "gpt-6.1-sol-cdx"},
+		Listed:         []ListedModel{{ID: "gpt-6.1-sol-cdx", Family: "gpt-6.1-sol", Name: "GPT-6.1 Sol", Window: 200_000}},
+		Auxiliary:      AuxiliaryModel{Family: "gpt-6-luna", Model: NewModelRef("dmxapi", "gpt-6-luna"), ID: "gpt-6-luna", Window: 200_000},
+		RetryPolicy:    &RetryPolicy{},
+	}
+}
+
+// Equal compares the fields that the route owns, named one by one; the listed
+// models are no part of it, and an absent variant map equals an empty one.
+func TestEqualComparesTheRouteFields(t *testing.T) {
+	route := fullRoute()
+	same := route
+	if !route.Equal(same) {
+		t.Fatal("a route does not equal itself")
+	}
+	listed := route
+	listed.Listed = []ListedModel{{ID: "another-model"}}
+	if !route.Equal(listed) {
+		t.Fatal("the listed models are no part of the route, but they changed the comparison")
+	}
+	variantless := route
+	variantless.FamilyVariants = nil
+	emptyVariants := variantless
+	emptyVariants.FamilyVariants = map[string]string{}
+	if !variantless.Equal(emptyVariants) {
+		t.Fatal("an absent variant map and an empty one are the same route")
+	}
+	for name, change := range map[string]func(*Runtime){
+		"endpoint":     func(changed *Runtime) { changed.Endpoint = "https://other.test/v1" },
+		"protocol":     func(changed *Runtime) { changed.Protocol = ProtocolChat },
+		"model":        func(changed *Runtime) { changed.Model = NewModelRef("dmxapi", "gpt-6.2-sol") },
+		"family":       func(changed *Runtime) { changed.FamilyID = "gpt-6.2-sol" },
+		"window":       func(changed *Runtime) { changed.ContextWindow = 0 },
+		"auxiliary":    func(changed *Runtime) { changed.Auxiliary = AuxiliaryModel{} },
+		"variants":     func(changed *Runtime) { changed.FamilyVariants = map[string]string{"gpt-6.1-sol": "gpt-6.1-sol-ssvip"} },
+		"retry policy": func(changed *Runtime) { changed.RetryPolicy = nil },
+	} {
+		changed := route
+		change(&changed)
+		if route.Equal(changed) {
+			t.Fatalf("a changed %s left the route equal", name)
+		}
+	}
+}
+
+// Every field of Runtime is either compared by Equal or named here as no part
+// of the route. A field added to the type reaches this test with the value that
+// fullRoute gives it; the test then fails until it is given a decision.
+func TestEveryRuntimeFieldHasADecisionInEqual(t *testing.T) {
+	route := fullRoute()
+	notRoute := map[string]bool{"Listed": true}
+	value := reflect.ValueOf(route)
+	for index := range value.NumField() {
+		field := value.Type().Field(index)
+		if !field.IsExported() {
+			continue
+		}
+		if value.Field(index).IsZero() {
+			t.Fatalf("fullRoute leaves %s zero, so Equal's decision about it is untested", field.Name)
+		}
+		zeroed := route
+		reflect.ValueOf(&zeroed).Elem().Field(index).Set(reflect.Zero(field.Type))
+		if route.Equal(zeroed) != notRoute[field.Name] {
+			t.Fatalf("Equal and this test disagree about whether %s is part of the route", field.Name)
+		}
+	}
+}

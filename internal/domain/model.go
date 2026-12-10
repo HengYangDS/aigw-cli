@@ -6,10 +6,8 @@
 package domain
 
 import (
-	"crypto/sha256"
 	"fmt"
 	"maps"
-	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -163,104 +161,6 @@ func (model Model) AdmittedProtocols() []EndpointProtocol {
 	return slices.Sorted(maps.Keys(model.Protocols))
 }
 
-// Runtime is the resolved, immutable input used to configure or invoke one
-// client's selected model.
-type Runtime struct {
-	RetryPolicy       *RetryPolicy     `json:"retry_policy,omitempty"`
-	Model             ModelRef         `json:"model"`
-	ModelLabel        string           `json:"model_label"`
-	ProviderID        string           `json:"provider"`
-	ProviderLabel     string           `json:"provider_label"`
-	Client            string           `json:"client"`
-	Endpoint          string           `json:"endpoint"`
-	UpstreamEndpoint  string           `json:"upstream_endpoint"`
-	Protocol          EndpointProtocol `json:"protocol"`
-	UpstreamModel     string           `json:"upstream_model,omitempty"`
-	FamilyID          string           `json:"family,omitempty"`
-	CredentialCommand string           `json:"-"`
-	// FamilyVariants maps the family of each of the selection's FamilyModels
-	// that serves its family under another ID to that model's ID: the
-	// selected model's own ID for its family, and the first in configuration
-	// order for any other. A client that knows a vendor's model IDs learns
-	// from it which of them the provider serves, and as what.
-	FamilyVariants map[string]string `json:"-"`
-	// ContextWindow is the selected model's Window, in tokens, for a client
-	// that AIGW tells it (ClientSpec.ContextWindow), and zero for any other.
-	ContextWindow int `json:"-"`
-	// Listed holds the selection's FamilyModels, the selected model first: the
-	// models that a client which lists the provider's other models lists. It is
-	// no part of the selected route, so Equal leaves it out.
-	Listed []ListedModel `json:"-"`
-	// Auxiliary is the model that does the client's auxiliary work for this
-	// selection, for a client that AIGW gives one (ClientSpec.AuxiliaryModel),
-	// and zero for any other.
-	Auxiliary AuxiliaryModel `json:"-"`
-}
-
-// ListedModel is one model that a client lists for the selection's provider
-// and protocol: its ID, its family, its name without the provider's, and its
-// Window for a client that AIGW tells it, zero for any other.
-type ListedModel struct {
-	ID     string
-	Family string
-	Name   string
-	Window int
-}
-
-// ModelName is the model's label without the provider's name and its
-// separator in front, compared without regard to case: the name that a
-// client that already shows the provider gives the model. A label that does
-// not begin with the provider's name is the name as it is.
-func (runtime Runtime) ModelName() string {
-	return withoutProvider(runtime.ModelLabel, Provider{ID: runtime.ProviderID, Label: runtime.ProviderLabel})
-}
-
-// withoutProvider is label without provider's name, its label or else its ID,
-// and the separator in front, compared without regard to case.
-func withoutProvider(label string, provider Provider) string {
-	name := provider.Label
-	if name == "" {
-		name = provider.ID
-	}
-	prefix := name + " · "
-	if len(label) > len(prefix) && strings.EqualFold(label[:len(prefix)], prefix) {
-		return label[len(prefix):]
-	}
-	return label
-}
-
-// CredentialProjectionFingerprint hashes the client, provider and upstream
-// endpoint. It detects a stale credential command in a client's files; it is
-// not a secret or caller authorization.
-func (runtime Runtime) CredentialProjectionFingerprint(client string) string {
-	endpoint := runtime.UpstreamEndpoint
-	if endpoint == "" {
-		endpoint = runtime.Endpoint
-	}
-	return upstreamIdentity(client, runtime.ProviderID, endpoint)
-}
-
-func upstreamIdentity(client, providerID, endpoint string) string {
-	return fmt.Sprintf("%x", sha256.Sum256([]byte(client+"\x00"+providerID+"\x00"+endpoint)))
-}
-
-// SameUpstream compares the provider, endpoint and protocol identity
-// independently of model choice, serialized defaults and a client's
-// forwarding destination.
-func (runtime Runtime) SameUpstream(other Runtime) bool {
-	return runtime.Client == other.Client && runtime.Protocol == other.Protocol &&
-		runtime.CredentialProjectionFingerprint(runtime.Client) == other.CredentialProjectionFingerprint(other.Client)
-}
-
-// Equal reports whether two runtimes resolve the same selected route: every
-// field but Listed. The models that a client lists beside the selection change
-// with the provider's other models, which leave the route as it is; an adapter
-// that lists them compares its own listing.
-func (runtime Runtime) Equal(other Runtime) bool {
-	runtime.Listed, other.Listed = nil, nil
-	return reflect.DeepEqual(runtime, other)
-}
-
 // BalanceProbe declares an optional provider-owned diagnostic API independently from inference traffic.
 type BalanceProbe struct {
 	Kind    string
@@ -338,6 +238,18 @@ func cloneProtocols(protocols map[EndpointProtocol][]Capability) map[EndpointPro
 	return cloned
 }
 
+// Provider returns the provider with id and whether the configuration has
+// it. The map key owns the identity, so the returned value names itself even
+// when the code that put it in the map did not set its ID.
+func (c *Config) Provider(id string) (Provider, bool) {
+	provider, found := c.Providers[id]
+	if !found {
+		return Provider{}, false
+	}
+	provider.ID = id
+	return provider, true
+}
+
 // ProtocolClientIDs returns the clients that speak a protocol of the model
 // that its provider serves. Protocol overlap permits selection; it does not
 // qualify native client behavior.
@@ -346,11 +258,10 @@ func (c *Config) ProtocolClientIDs(ref ModelRef) ([]string, error) {
 	if !ok {
 		return nil, fmt.Errorf("unknown model %s", ref)
 	}
-	provider, ok := c.Providers[model.Provider]
+	provider, ok := c.Provider(model.Provider)
 	if !ok {
 		return nil, &RuntimeModelUnknownProviderError{Model: ref, ProviderID: model.Provider}
 	}
-	provider.ID = model.Provider
 	specs := c.admission.Specs()
 	compatible := make([]string, 0, len(specs))
 	for _, spec := range specs {
@@ -545,11 +456,10 @@ func (c *Config) resolveSelection(client string, selection ClientSelection) (Run
 	if !ok {
 		return Runtime{}, fmt.Errorf("unknown model %s", ref)
 	}
-	provider, ok := c.Providers[model.Provider]
+	provider, ok := c.Provider(model.Provider)
 	if !ok {
 		return Runtime{}, &RuntimeModelUnknownProviderError{Model: ref, ProviderID: model.Provider}
 	}
-	provider.ID = model.Provider
 	spec, admitted := c.admission.Spec(client)
 	if !admitted {
 		return Runtime{}, fmt.Errorf("unknown client %q", client)
@@ -558,7 +468,7 @@ func (c *Config) resolveSelection(client string, selection ClientSelection) (Run
 	if err != nil {
 		return Runtime{}, err
 	}
-	destination, err := c.forwardingFor(client, provider.ID, endpoint, protocol)
+	destination, err := c.forwardingFor(client, model.Provider, endpoint, protocol)
 	if err != nil {
 		return Runtime{}, err
 	}
@@ -578,7 +488,7 @@ func (c *Config) resolveSelection(client string, selection ClientSelection) (Run
 		RetryPolicy:       c.retryPolicyFor(client, selection, upstream, protocol),
 		Model:             ref,
 		ModelLabel:        modelLabel(model, provider, c.Families[model.Family]),
-		ProviderID:        provider.ID,
+		ProviderID:        model.Provider,
 		ProviderLabel:     provider.Label,
 		Client:            client,
 		Endpoint:          endpoint,
@@ -634,15 +544,13 @@ func (c *Config) FamilyModels(selected ModelRef, protocol EndpointProtocol) []Mo
 }
 
 // familyVariants maps the family that each of selected's FamilyModels serves
-// under another ID to that model's ID. It is nil when none is a variant.
+// under another ID to that model's ID. It is empty when none is a variant, so
+// that a route without variants compares equal to itself.
 func (c *Config) familyVariants(selected ModelRef, protocol EndpointProtocol) map[string]string {
-	var mapped map[string]string
+	mapped := map[string]string{}
 	for _, ref := range c.FamilyModels(selected, protocol) {
 		model := c.Models[ref]
 		if family := model.VariantOf(); family != "" {
-			if mapped == nil {
-				mapped = map[string]string{}
-			}
 			mapped[family] = model.ID
 		}
 	}

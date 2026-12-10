@@ -15,17 +15,30 @@ type AuxiliaryModel struct {
 // Present reports whether the selection has an auxiliary model.
 func (auxiliary AuxiliaryModel) Present() bool { return !auxiliary.Model.IsZero() }
 
-// auxiliaryModel is the model of selected's auxiliary family among its
-// FamilyModels on protocol, which is the family's first model there in
-// configuration order. Without a declared auxiliary family, or without a
-// model of it there, Model stays zero.
+// auxiliaryModel is the model of selected's auxiliary family on its provider
+// and protocol: the one whose model ID equals the family ID, so that the
+// family's own model wins over a channel of it however the two are declared;
+// where the provider lists only channels, the first in configuration order.
+// Without a declared auxiliary family, or without a model of it there, Model
+// stays zero.
 func (c *Config) auxiliaryModel(selected ModelRef, protocol EndpointProtocol) AuxiliaryModel {
 	auxiliary := AuxiliaryModel{Family: c.Families[c.Models[selected].FamilyID()].Auxiliary}
 	if auxiliary.Family == "" {
 		return auxiliary
 	}
-	for _, ref := range c.FamilyModels(selected, protocol) {
-		if model := c.Models[ref]; model.FamilyID() == auxiliary.Family {
+	provider := c.Models[selected].Provider
+	if protocol == "" || c.Providers[provider].Endpoints.For(protocol) == "" {
+		return auxiliary
+	}
+	for _, ref := range c.ProviderModelRefs(provider) {
+		model := c.Models[ref]
+		if model.FamilyID() != auxiliary.Family || !modelAdmitsProtocol(model, protocol) {
+			continue
+		}
+		if auxiliary.Model.IsZero() {
+			auxiliary.Model, auxiliary.ID, auxiliary.Window = ref, model.ID, model.Window()
+		}
+		if model.ID == auxiliary.Family {
 			auxiliary.Model, auxiliary.ID, auxiliary.Window = ref, model.ID, model.Window()
 			break
 		}

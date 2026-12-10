@@ -90,6 +90,9 @@ func (c *Config) AppendProvider(id string, provider Provider) error {
 	if c.Providers == nil {
 		c.Providers = map[string]Provider{}
 	}
+	// The map key owns the identity; every Provider in the map carries it, so
+	// a value read out of the map names itself.
+	provider.ID = id
 	c.Providers[id] = provider
 	return nil
 }

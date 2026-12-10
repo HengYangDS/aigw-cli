@@ -96,12 +96,14 @@ observation and a recorded qualification.
 - **`[[families]]`:** `id`, `label` and an optional `auxiliary`, the `id` of
   another declared family whose model does a client's auxiliary work: Claude
   Code's background work through its `haiku` alias, and Hermes's approval,
-  titles and compression. The client takes the first model of that family on
-  its selected provider and protocol; where the provider lists none, the client
-  has no auxiliary model and keeps its selected model for that work. Declare it
-  on each family of a line that has a smaller qualified family, and not on the
-  smallest family itself. A member needs the release that introduced the field,
-  or a later one, to apply a file that declares it.
+  titles and compression. The client takes the model of that family on its
+  selected provider and protocol whose model ID equals the family ID; where the
+  provider lists only variants of that family, it takes the first in
+  configuration order, and where it lists none, the client has no auxiliary
+  model and keeps its selected model for that work. Declare it on each family
+  of a line that has a smaller qualified family, and not on the smallest family
+  itself. A member needs the release that introduced the field, or a later one,
+  to apply a file that declares it.
 - **`[recommendations.<client>]`:** sole team recommendation owner, with a
   `primary` model and optional reviewed `alternatives`; recommendations do not
   belong in display text.

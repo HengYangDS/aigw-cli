@@ -34,11 +34,7 @@ func ProbeRequest(ctx context.Context, admission Admission, client, endpoint, to
 // ModelCatalogRequest constructs the authenticated model-catalog request for
 // one exact wire protocol. It does not infer model or inference capabilities.
 func ModelCatalogRequest(ctx context.Context, endpoint string, protocol EndpointProtocol, token string) (*http.Request, error) {
-	switch protocol {
-	case ProtocolAnthropic,
-		ProtocolResponses,
-		ProtocolChat:
-	default:
+	if _, known := protocolWires[protocol]; !known {
 		return nil, fmt.Errorf("unsupported model catalog protocol %q", protocol)
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, modelsEndpoint(endpoint, protocol), nil)
@@ -51,25 +47,22 @@ func ModelCatalogRequest(ctx context.Context, endpoint string, protocol Endpoint
 }
 
 func authenticate(request *http.Request, protocol EndpointProtocol, token string) {
-	switch protocol {
-	case ProtocolAnthropic:
-		request.Header.Set("X-Api-Key", token)
-		request.Header.Set("Anthropic-Version", "2023-06-01")
-	case ProtocolResponses, ProtocolChat:
-		request.Header.Set("Authorization", "Bearer "+token)
+	if wire, known := protocolWires[protocol]; known {
+		wire.authenticate(request, token)
 	}
 }
 
 // CatalogRequestKey identifies the request that ModelCatalogRequest builds
 // for one endpoint and protocol, apart from its Token: its URL and the
 // authentication scheme that authenticate gives it. Two protocols with one
-// key read one catalog, such as Responses and Chat Completions on one URL.
+// key read one catalog, such as Responses and Chat Completions on one URL. A
+// protocol that no table entry names names no request.
 func CatalogRequestKey(endpoint string, protocol EndpointProtocol) string {
-	scheme := "bearer"
-	if protocol == ProtocolAnthropic {
-		scheme = "x-api-key"
+	wire, known := protocolWires[protocol]
+	if !known {
+		return ""
 	}
-	return scheme + " " + modelsEndpoint(endpoint, protocol)
+	return wire.scheme + " " + modelsEndpoint(endpoint, protocol)
 }
 
 func modelsEndpoint(endpoint string, protocol EndpointProtocol) string {

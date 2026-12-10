@@ -491,3 +491,14 @@ func TestSchemaNineSpacesInlineTablesOutsideStrings(t *testing.T) {
 		t.Fatalf("the label read back as %q, %v:\n%s", loaded.Providers["team"].Label, err, data)
 	}
 }
+
+// The provider map's key is the provider's identity: a value read out of the
+// map names itself, so no caller fills the field by hand.
+func TestAProviderInTheConfigurationCarriesItsKeyAsID(t *testing.T) {
+	cfg, _ := schemaNineConfig(t)
+	for id, provider := range cfg.Providers {
+		if provider.ID != id {
+			t.Fatalf("provider %q reads its ID as %q", id, provider.ID)
+		}
+	}
+}

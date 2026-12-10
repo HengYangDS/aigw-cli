@@ -10,16 +10,26 @@ import (
 // Anthropic, and Sonnet declares no auxiliary family.
 func auxiliaryConfig(t *testing.T, haikuProtocol EndpointProtocol) Config {
 	t.Helper()
+	return auxiliaryConfigWithHaiku(t, haikuProtocol, "claude-haiku-5-5", "claude-haiku-5-5-cc")
+}
+
+// auxiliaryConfigWithHaiku is auxiliaryConfig whose Haiku family is declared in
+// the given order, so a test can put a channel of the family before its own
+// model.
+func auxiliaryConfigWithHaiku(t *testing.T, haikuProtocol EndpointProtocol, haikuIDs ...string) Config {
+	t.Helper()
 	cfg := NewConfig(testAdmission())
 	if err := cfg.AppendProvider("dmxapi", Provider{Label: "DMXAPI", Endpoints: Endpoints{Anthropic: "https://dmxapi.test", Responses: "https://dmxapi.test/v1"}}); err != nil {
 		t.Fatal(err)
 	}
-	for _, model := range []Model{
+	models := []Model{
 		{Provider: "dmxapi", ID: "claude-opus-5-5-cc", Family: "claude-opus-5-5"},
 		{Provider: "dmxapi", ID: "claude-sonnet-5-5", Family: "claude-sonnet-5-5"},
-		{Provider: "dmxapi", ID: "claude-haiku-5-5", Family: "claude-haiku-5-5", Protocols: map[EndpointProtocol][]Capability{haikuProtocol: {}}},
-		{Provider: "dmxapi", ID: "claude-haiku-5-5-cc", Family: "claude-haiku-5-5", Protocols: map[EndpointProtocol][]Capability{haikuProtocol: {}}},
-	} {
+	}
+	for _, id := range haikuIDs {
+		models = append(models, Model{Provider: "dmxapi", ID: id, Family: "claude-haiku-5-5", Protocols: map[EndpointProtocol][]Capability{haikuProtocol: {}}})
+	}
+	for _, model := range models {
 		if model.Protocols == nil {
 			model.Protocols = map[EndpointProtocol][]Capability{ProtocolAnthropic: {}}
 		}
@@ -112,5 +122,26 @@ func TestOnlyAClientThatTakesAnAuxiliaryModelCarriesOne(t *testing.T) {
 	}
 	if runtime.Auxiliary != (AuxiliaryModel{}) {
 		t.Fatalf("Claude Desktop's runtime carries the auxiliary model %+v", runtime.Auxiliary)
+	}
+}
+
+// A provider that lists a channel of the auxiliary family before the family's
+// own model still gives the family's own model: the family's ID decides, not
+// the order a person reads.
+func TestTheAuxiliaryModelOfTheFamilyWinsOverItsFirstChannel(t *testing.T) {
+	got := auxiliaryOf(t, auxiliaryConfigWithHaiku(t, ProtocolAnthropic, "claude-haiku-5-5-cc", "claude-haiku-5-5"), "claude-opus-5-5-cc")
+	want := AuxiliaryModel{Family: "claude-haiku-5-5", Model: NewModelRef("dmxapi", "claude-haiku-5-5"), ID: "claude-haiku-5-5", Window: DefaultContextWindow}
+	if got != want {
+		t.Fatalf("auxiliary model = %+v, want %+v", got, want)
+	}
+}
+
+// Where the provider lists only channels of the auxiliary family, the first in
+// configuration order is its auxiliary model.
+func TestTheAuxiliaryModelFallsBackToTheFirstChannel(t *testing.T) {
+	got := auxiliaryOf(t, auxiliaryConfigWithHaiku(t, ProtocolAnthropic, "claude-haiku-5-5-cc", "claude-haiku-5-5-ssvip"), "claude-opus-5-5-cc")
+	want := AuxiliaryModel{Family: "claude-haiku-5-5", Model: NewModelRef("dmxapi", "claude-haiku-5-5-cc"), ID: "claude-haiku-5-5-cc", Window: DefaultContextWindow}
+	if got != want {
+		t.Fatalf("auxiliary model = %+v, want %+v", got, want)
 	}
 }
