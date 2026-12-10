@@ -61,6 +61,7 @@ var miseToolProbes = map[string]miseToolProbe{
 	"shellcheck":                                       {[]string{"shellcheck", "--version"}, `(?m)^version: (\S+)`},
 	"typos":                                            {[]string{"typos", "--version"}, `^typos-cli (\S+)`},
 	"github:indygreg/apple-platform-rs[version_prefix=apple-codesign/]": {[]string{"rcodesign", "--version"}, `^apple-codesign (\S+)`},
+	"http:ethos": {[]string{"ethos", "--version"}, `^ethos (\S+)`},
 }
 
 func miseToolEnabled(name string) bool {
