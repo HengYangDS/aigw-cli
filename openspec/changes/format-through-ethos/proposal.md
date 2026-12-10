@@ -17,7 +17,9 @@ responsibility.
 ## What Changes
 
 - The quality graph's `format` gate runs `ethos lane format --check`. The `toml` gate
-  keeps Taplo's lint and drops its format check, which ETHOS now owns.
+  keeps Taplo's lint for every TOML file and its layout check for
+  `.config/mise/mise.lock`, the one file ETHOS's ownership leaves to the package
+  manager.
 - `mise run fix` applies the same ownership with `ethos lane format --apply`, after the
   release-age fill it already runs.
 - Every CI job that runs the portable quality tools enables `http:ethos`, so local and

@@ -101,7 +101,7 @@ run = [
 description = "Fill the release age into Renovate's and npm's settings, then apply ETHOS's format ownership, which check verifies."
 run = [
   "go run ./tools/ci release-age .",
-  'ethos lane format --apply --authorize --expect-head "$(git rev-parse HEAD)"',
+  'ethos lane format --apply --authorize --expect-head "$(git rev-parse HEAD)" --root "{{config_root}}"',
 ]
 
 [tasks.check]

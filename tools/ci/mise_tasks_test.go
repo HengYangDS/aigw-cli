@@ -286,7 +286,11 @@ func TestMiseTasksDelegateToCanonicalOwners(t *testing.T) {
 			"mise exec --locked -- go mod tidy -diff",
 			"mise exec --locked -- npm ci --include=dev --ignore-scripts",
 		},
-		"check":   {"go run ./tools/ci source"},
+		"check": {"go run ./tools/ci source"},
+		"fix": {
+			"go run ./tools/ci release-age .",
+			`ethos lane format --apply --authorize --expect-head "$(git rev-parse HEAD)" --root "{{config_root}}"`,
+		},
 		"native":  {"go run ./tools/ci native"},
 		"release": {"go run ./tools/release build"},
 		"dependencies:resolve": {

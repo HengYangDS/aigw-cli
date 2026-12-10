@@ -59,8 +59,9 @@ record = { z = 2, a = 1 }
 	}{
 		{"absolute root", root, ".config/mise/mise.lock", valid, true},
 		{"relative root", filepath.Base(root), ".config/mise/mise.lock", valid, true},
-		// ETHOS's format ownership formats TOML, so the lint accepts any valid layout.
-		{"layout belongs to the format owner", root, "tools/domain/config.toml", compact, true},
+		// ETHOS's format ownership formats authored TOML; the Mise lock keeps Taplo's layout.
+		{"authored layout belongs to the format owner", root, "tools/domain/config.toml", compact, true},
+		{"lock layout stays with its native owner", root, ".config/mise/mise.lock", compact, false},
 		{"source fixture syntax", root, "internal/domain/test.toml", "value = [\n", false},
 		{"lock syntax", root, ".config/mise/mise.lock", "value = [\n", false},
 	} {
@@ -148,7 +149,7 @@ func TestFormatGateRunsETHOSFormatOwnership(t *testing.T) {
 	check := func() ([]byte, error) {
 		call := exec.Command(strings.TrimSpace(string(binary)), gate.Command.Args...)
 		call.Dir = root
-		call.Env = append(os.Environ(), "GIT_AUTHOR_NAME=fixture", "GIT_AUTHOR_EMAIL=fixture@example.invalid")
+		call.Env = miseProbeEnvironment(t, repository)
 		return call.CombinedOutput()
 	}
 	commit()

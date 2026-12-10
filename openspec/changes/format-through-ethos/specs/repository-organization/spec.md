@@ -28,6 +28,6 @@ ignores SHALL remain unchanged.
 
 - **WHEN** an active Change's Markdown uses asterisk emphasis that Prettier would
   rewrite
-- **THEN** the check SHALL accept it and the fix SHALL leave its bytes unchanged
+- **THEN** the check SHALL accept it and leave its bytes unchanged
 - **AND** the same text in authored Markdown outside OpenSpec SHALL be refused as
   drift.
