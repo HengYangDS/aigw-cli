@@ -84,8 +84,7 @@ func unknownModel(cfg domain.Config, ref domain.ModelRef) error {
 // ResolveProvider returns the configured provider with id. An unknown one is
 // refused with the closest provider IDs; its fix lists the providers.
 func ResolveProvider(cfg domain.Config, id string) (domain.Provider, error) {
-	if provider, found := cfg.Providers[id]; found {
-		provider.ID = id
+	if provider, found := cfg.Provider(id); found {
 		return provider, nil
 	}
 	return domain.Provider{}, refusal{

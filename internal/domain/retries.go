@@ -55,7 +55,11 @@ func (c *Config) retryPolicyFor(client string, selection ClientSelection, upstre
 	if !exists || bound.Provider != selected.Provider || binding.RetryPolicy == nil {
 		return nil
 	}
-	endpoint, boundProtocol, err := spec.resolveModelEndpoint(c.Providers[bound.Provider], bound, binding.Protocol)
+	boundProvider, known := c.Provider(bound.Provider)
+	if !known {
+		return nil
+	}
+	endpoint, boundProtocol, err := spec.resolveModelEndpoint(boundProvider, bound, binding.Protocol)
 	if err != nil || endpoint != upstream || boundProtocol != protocol {
 		return nil
 	}

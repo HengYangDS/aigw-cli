@@ -130,8 +130,7 @@ func connect(cmd *cobra.Command, runtime invocation.Context, args []string, opti
 	if err != nil {
 		return false, err
 	}
-	provider := after.Providers[id]
-	provider.ID = id
+	provider, _ := after.Provider(id)
 	if err := probe.Validate(cmd.Context(), runtime.HTTP, runtime.Clients.Admission(), provider, token); err != nil {
 		return false, invocation.TokenValidationProblem(cmd, args, runtime.Secrets, id, func(protocol domain.EndpointProtocol) string {
 			return correctEndpoint(cmd, args, options.endpoints, protocol)

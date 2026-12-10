@@ -79,8 +79,7 @@ func runEdit(cmd *cobra.Command, runtime invocation.Context, args []string, opti
 	ref := model.Ref()
 	var pinned []string
 	if cmd.Flags().Changed("protocol") {
-		provider := cfg.Providers[model.Provider]
-		provider.ID = model.Provider
+		provider, _ := cfg.Provider(model.Provider)
 		for _, protocol := range options.protocols {
 			if provider.Endpoints.For(protocol) == "" {
 				return missingEndpoint(cmd, ref, provider, protocol, servedNames(provider, options.protocols)...)
@@ -99,8 +98,7 @@ func runEdit(cmd *cobra.Command, runtime invocation.Context, args []string, opti
 		capabilities, _ := parseCapabilities(cmd, options.capabilities)
 		declared, unadmitted := declare(ref, model.AdmittedProtocols(), capabilities)
 		if unadmitted != nil {
-			provider := cfg.Providers[model.Provider]
-			provider.ID = model.Provider
+			provider, _ := cfg.Provider(model.Provider)
 			return capabilityRefusal(cmd, provider, unadmitted)
 		}
 		model.Protocols = declared

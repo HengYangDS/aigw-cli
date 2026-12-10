@@ -3,6 +3,7 @@ package domain
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 )
@@ -214,18 +215,50 @@ func (s ClientSpec) compatibleProtocols(account Provider, admitted []EndpointPro
 	return protocols
 }
 
+// protocolWire states what one wire protocol needs: the endpoint it selects
+// from Endpoints, the scheme its catalog request carries, and how that request
+// authenticates. This table is the one place that adds a protocol; a new
+// protocol also adds the Endpoints field its entry selects and its entry in
+// knownProtocols.
+type protocolWire struct {
+	endpoint     func(Endpoints) string
+	scheme       string
+	authenticate func(*http.Request, string)
+}
+
+var protocolWires = map[EndpointProtocol]protocolWire{
+	ProtocolAnthropic: {
+		endpoint: func(endpoints Endpoints) string { return endpoints.Anthropic },
+		scheme:   "x-api-key",
+		authenticate: func(request *http.Request, token string) {
+			request.Header.Set("X-Api-Key", token)
+			request.Header.Set("Anthropic-Version", "2023-06-01")
+		},
+	},
+	ProtocolResponses: {
+		endpoint:     func(endpoints Endpoints) string { return endpoints.Responses },
+		scheme:       "bearer",
+		authenticate: bearerToken,
+	},
+	ProtocolChat: {
+		endpoint:     func(endpoints Endpoints) string { return endpoints.Chat },
+		scheme:       "bearer",
+		authenticate: bearerToken,
+	},
+}
+
+// bearerToken gives a catalog request its Token as an Authorization bearer.
+func bearerToken(request *http.Request, token string) {
+	request.Header.Set("Authorization", "Bearer "+token)
+}
+
 // For returns the configured endpoint for one wire protocol.
 func (endpoints Endpoints) For(protocol EndpointProtocol) string {
-	switch protocol {
-	case ProtocolAnthropic:
-		return endpoints.Anthropic
-	case ProtocolResponses:
-		return endpoints.Responses
-	case ProtocolChat:
-		return endpoints.Chat
-	default:
+	wire, known := protocolWires[protocol]
+	if !known {
 		return ""
 	}
+	return wire.endpoint(endpoints)
 }
 
 // ClientSelection names one model and the protocol on which a client uses

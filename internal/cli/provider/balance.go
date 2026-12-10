@@ -118,8 +118,7 @@ func balanceProviders(cfg domain.Config, args []string) ([]string, error) {
 // the fix of a probe that cannot run or fails. A provider without a probe, or
 // whose probe this build lacks, is reported as such and has no fix.
 func probeBalance(ctx context.Context, runtime invocation.Context, cfg domain.Config, id string) (balanceItem, string) {
-	provider := cfg.Providers[id]
-	provider.ID = id
+	provider, _ := cfg.Provider(id)
 	item := balanceItem{ID: id, Label: provider.Label, State: balanceNoProbe}
 	switch {
 	case provider.BalanceProbe == nil:

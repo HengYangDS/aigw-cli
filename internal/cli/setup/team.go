@@ -411,8 +411,7 @@ func (t teamSetup) admitEnvironmentTokens(states map[string]string) error {
 // validate sends the one authenticated request that names no model, as
 // `aigw provider add` does, and returns the provider's verdict on the Token.
 func (t teamSetup) validate(ctx context.Context, id, token string) error {
-	provider := t.merged.Providers[id]
-	provider.ID = id
+	provider, _ := t.merged.Provider(id)
 	return probe.Validate(ctx, t.runtime.HTTP, t.runtime.Clients.Admission(), provider, token)
 }
 

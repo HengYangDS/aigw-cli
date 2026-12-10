@@ -68,8 +68,14 @@ func auxiliaryReport(admission domain.Admission, client string, runtime domain.R
 		left = append(left, fmt.Sprintf("%s stays as the file holds it, because the auxiliary model's window of %d tokens is below its threshold of %d tokens", withheld.Slot, withheld.Window, withheld.Threshold))
 	}
 	report := AuxiliaryReport{Model: auxiliary.Model.String(), Detail: strings.Join(left, "; ")}
-	if len(inspected.Written) == 0 && len(left) > 0 {
+	switch {
+	case len(inspected.Written) == 0 && len(left) > 0:
 		report.Model, report.Detail = "", "AIGW writes no slot of "+auxiliary.Model.String()+": "+report.Detail
+	case auxiliary.ID != auxiliary.Family:
+		// The provider lists only channels of the family, so name the one that
+		// serves it and why the family's own model does not.
+		note := fmt.Sprintf("provider %s lists no model %s on %s, so the family's first listed model %s serves it", runtime.ProviderID, auxiliary.Family, runtime.Protocol, auxiliary.ID)
+		report.Detail = strings.Join(slices.DeleteFunc([]string{report.Detail, note}, func(part string) bool { return part == "" }), "; ")
 	}
 	return report
 }
