@@ -56,13 +56,20 @@ test("Markdown lint admits the canonical containers Prettier writes", async (t) 
     "adjacent.md": "# Document\n\n- First list.\n\n* Second list.\n",
     "emphasis.md": "# Document\n\nAn *emphasized* word and intra*word*emphasis.\n",
   };
+  // The options come from the file ETHOS reads, so the two cannot disagree.
+  const declared = Object.fromEntries(
+    (await fs.readFile(path.join(repository, ".config/checks/prettier/prettier.toml"), "utf8"))
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => /^[a-z]+ = /.test(line))
+      .map((line) => {
+        const [name, value] = line.split(" = ");
+        return [name, value.startsWith('"') ? value.slice(1, -1) : Number(value)];
+      }),
+  );
   const { format } = await import("../../../node_modules/prettier/index.mjs");
   for (const [name, content] of Object.entries(cases)) {
-    const canonical = await format(content, {
-      filepath: name,
-      printWidth: 100,
-      proseWrap: "preserve",
-    });
+    const canonical = await format(content, { filepath: name, ...declared });
     await fs.writeFile(path.join(root, name), canonical);
   }
   const files = Object.keys(cases);

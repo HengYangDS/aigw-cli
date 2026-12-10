@@ -1,20 +1,22 @@
 ## 1. Implementation
 
 - [x] 1.1 The quality graph's `format` gate runs `ethos lane format --check`, and the
-      `toml` gate runs only `taplo lint`. Done when `tools/ci/quality.go` and
-      `tools/ci/checks.go` say so and their unit tests pass.
+      `toml` gate lints every TOML file and keeps Taplo's layout check on
+      `.config/mise/mise.lock`, which ETHOS's ownership leaves to the package manager.
+      Done when `tools/ci/quality.go` and `tools/ci/checks.go` say so and their unit
+      tests pass.
 - [x] 1.2 `tools/ci format`, `check-format`, `tools/ci/format.mjs` and
       `.config/checks/prettier/prettierignore` are removed with their tests. Done when
       no tracked file outside the OpenSpec archive names them.
 - [x] 1.3 `mise run fix` applies `ethos lane format --apply --authorize --expect-head`
-      with the head read in the same command. Done when `.config/mise/config.toml`
-      says so.
+      with the head read in the same command and the root taken from the configuration.
+      Done when `.config/mise/config.toml` and `tools/ci/mise_tasks_test.go` say so.
 - [x] 1.4 `http:ethos` joins `toolchainTools.portableQuality` and the CI files are
       projected again. Done when `go run ./tools/ci project --check` passes.
 - [x] 1.5 A Go test runs `ethos lane format --check` on a temporary repository: asterisk
       emphasis in authored Markdown is refused without mutation and accepted in an
-      active Change's design; the Node text test computes canonical output with the
-      Prettier API. Done when both pass.
+      active Change's design; the Node text test computes canonical output from the
+      Prettier options file ETHOS reads. Done when both pass.
 - [x] 1.6 `CONTRIBUTING.md`, `docs/governance/text-layout.md`,
       `docs/governance/change-and-release-policy.md` and `CHANGELOG.md` name ETHOS as
       the format owner. Done when they read so.

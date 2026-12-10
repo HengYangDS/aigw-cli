@@ -245,10 +245,18 @@ func checkTOML(root string, runner commandRunner) error {
 	for index, file := range files {
 		files[index] = filepath.FromSlash(file)
 	}
-	// ETHOS's format ownership formats TOML; Taplo here only lints it.
 	config := filepath.Join(root, ".config", "checks", "taplo", "taplo.toml")
 	arguments := append([]string{"lint", "--config", config, "--no-schema", "--"}, files...)
-	return runner(command{Name: "taplo", Dir: root, Args: arguments, Env: []string{"RUST_LOG=warn"}})
+	if err := runner(command{Name: "taplo", Dir: root, Args: arguments, Env: []string{"RUST_LOG=warn"}}); err != nil {
+		return err
+	}
+	// ETHOS's format ownership gives lock files to the package manager, and it does not
+	// format Mise's lock here, so Taplo keeps that file's layout.
+	lock, err := currentRepositoryFiles(root, "Mise lock", ".config/mise/mise.lock")
+	if err != nil {
+		return err
+	}
+	return runner(command{Name: "taplo", Dir: root, Args: append([]string{"format", "--config", config, "--check", "--diff", "--"}, lock...), Env: []string{"RUST_LOG=warn"}})
 }
 
 func checkSecrets(root string, runner commandRunner) (err error) {

@@ -62,11 +62,20 @@ head is read in the same command that applies, never typed.
 **`.config/checks/prettier/prettier.toml` stays.** ETHOS reads it as the repository's
 Prettier increment; only `prettierignore`, which only `format.mjs` read, is removed.
 
-**One focused regression.** A Go test runs the real `ethos lane format --check` on a
-temporary repository: authored Markdown with asterisk emphasis is refused without
-mutation, and the same text in an active Change's design is accepted. The Node text
-test keeps its assertion that this repository's Markdown lint accepts Prettier's
-canonical output, computed with the Prettier API instead of the removed adapter.
+**One focused regression, on the check.** A Go test runs the real
+`ethos lane format --check` on a temporary repository: authored Markdown with asterisk
+emphasis is refused without mutation, and the same text in an active Change's design is
+accepted. `--apply` needs ETHOS write admission and refuses outside a lane
+(`root_binding_mismatch`, `protected_lane_prewrite_blocked`, measured 2026-12-10), so
+the rewrite journey belongs to ETHOS's own ownership and this repository tests the
+check. The Node text test keeps its assertion that this repository's Markdown lint
+accepts canonical output, computing it from the same Prettier options file ETHOS reads.
+
+**The Mise lock keeps Taplo's layout check.** ETHOS's format ownership gives `.lock`
+files to the package manager and does not format `.config/mise/mise.lock`, measured on a
+temporary repository where a compacted lock was reported by no owner. The `toml` gate
+therefore keeps `taplo format --check` for that one file, which is the check the
+repository had, while authored TOML moves to the `format` gate.
 
 ## Risks / Trade-offs
 
