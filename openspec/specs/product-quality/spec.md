@@ -179,10 +179,10 @@ Change-artifact validator.
 
 Portable byte invariants SHALL be declared in `.editorconfig` and verified by a
 locked cross-platform EditorConfig implementation. Current product Markdown
-SHALL be formatted by Prettier, linted by markdownlint, and checked for explicit
-link validity by lychee. Repository-specific analyzers SHALL NOT duplicate
-those responsibilities or infer links that an author did not declare.
-Immutable OpenSpec archives SHALL remain outside current-document rewriting.
+SHALL be formatted by Prettier under ETHOS's format ownership, linted by markdownlint,
+and checked for explicit link validity by lychee. Repository-specific analyzers SHALL
+NOT duplicate those responsibilities or infer undeclared links. OpenSpec artifacts
+SHALL remain outside formatter rewriting.
 
 #### Scenario: a current text artifact violates its declared contract
 
