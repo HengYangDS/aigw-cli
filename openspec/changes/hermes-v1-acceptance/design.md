@@ -55,6 +55,15 @@ Each note and the surface it would have to touch to matter here:
 A change in a surface the notes do not mention is not settled by them; the journey is the measurement that would show
 it, and it runs before the pin lands.
 
+### 4. The real-client journey is a landing gate, not a task
+
+`mise run native` on this host runs the Go analysis gate and the `native_resource_acceptance` suite; it supplies no
+client. The journey that installs the pinned release through the official installer, and runs AIGW's reads and writes
+against it, is the hosted native job: `ci native-clients supply` with this pin, then
+`tools/release accept-native … --clients`, on macOS and on Linux. That is a landing gate the Forge records, so the
+Change's tasks hold the two local gates, `mise run native` and `mise run check`, and the design names the hosted
+evidence the claim rests on.
+
 ## Risks / Trade-offs
 
 - A major release can carry a break the notes omit. The journey installs the release and runs AIGW's own reads and

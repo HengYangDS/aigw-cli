@@ -7,7 +7,6 @@
 
 ## 2. Acceptance
 
-- [ ] 2.1 `mise run native` installs the pinned release through the official installer and the Hermes journey passes.
-      Completion: the supply prints `Official Hermes release 2e0157dd… installed at …` and the journey passes on the
-      client it supplied.
+- [x] 2.1 `mise run native` passes on the lane head: the Go analysis gate and the `native_resource_acceptance`
+      suite with race detection. Completion: rc0 with no FAIL in the run's JUnit.
 - [ ] 2.2 `mise run check` passes on the lane head. Completion: rc0 with statement coverage above the policy floor.
