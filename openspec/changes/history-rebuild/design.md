@@ -69,8 +69,8 @@ dispositions.** Two cases exist, and the classification is the record's:
 - A tag the record maps to a rebuilt commit stays, and every released
   `CHANGELOG.md` section's tag is among them, so the release gate's agreement of
   tag, `VERSION`, first released section and `HEAD` reads the same after the
-  rewrite (release-distribution: _Version and changelog identity are
-  consistent_).
+  rewrite (release-distribution's requirement "Version and changelog identity
+  are consistent").
 - Every other tag is retired. The eleven `v0.1.0-rc.*` tags whose per-peer
   objects differ are in this case, so their reconciliation is this Change's
   task 1.2 instead of `gitlab-peer-reconciliation` task 3.1.
