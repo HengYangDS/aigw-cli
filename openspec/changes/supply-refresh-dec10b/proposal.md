@@ -8,7 +8,7 @@ native-client acceptance in its own Change (design.md).
 
 ## What Changes
 
-- Codex 0.174.0 to 0.175.0 in `.config/ci/pipeline.cue`, with the GitHub and GitLab pipelines generated from it.
+- Codex 0.174.0 to 0.175.0 in `.config/ci/pipeline.cue`, with the GitHub native jobs regenerated from it. `.gitlab-ci.yml` is regenerated too and stays byte-identical: its native jobs name no client pin.
 - Held for the next round, with the reason in the design: the Mise image 2026.12.6, golangci-lint v2.16.0,
   `golang.org/x/crypto` v0.61.0, `golang.org/x/term` v0.49.0, `golang.org/x/tools` v0.54.0, `tar` 8.1.6,
   `js-yaml` 5.6.0, glab 1.138.0 and the Renovate image 45.25.3, each under the age at the sweep.
