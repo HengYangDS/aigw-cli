@@ -319,7 +319,8 @@ schema 1 reports SHALL name no scanner and contribute no scanner dependency.
 
 The candidate calculation SHALL read every version and commit pin of the
 repository's dependency authorities from the datasource of its publisher. The
-supply chain SHALL NOT be described as current while a pin is unread.
+supply chain SHALL NOT be described as current while a pin is unread. A
+release's age SHALL run from a time its publisher records for that release.
 
 #### Scenario: A pin moves to a different carrier
 
@@ -348,6 +349,17 @@ supply chain SHALL NOT be described as current while a pin is unread.
 - **THEN** the candidate calculation SHALL NOT report that tag as an update
 - **AND** the repository's dependency checks SHALL fail while the rule that
   reads the client's release tag admits such a tag.
+
+#### Scenario: A datasource dates a release by its day
+
+- **WHEN** the datasource that a manager selects records a release by a day
+  without a time, such as nodejs.org's index for Node or the Go release listing
+  for the `go.mod` directive
+- **THEN** the candidate calculation SHALL read that release's time from the
+  publisher's own record: for Node the GitHub release of `nodejs/node`, for Go
+  the release tag of `golang/go`
+- **AND** the repository's dependency checks SHALL fail while the policy looks
+  either release up in a datasource that dates it by its day.
 
 ### Requirement: Every native job runs the declared Mise release
 
