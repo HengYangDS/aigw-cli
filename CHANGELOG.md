@@ -13,6 +13,9 @@ signing, and GA status remain separate evidence.
 
 ### Changed
 
+- The pinned Hermes native client release moves from v0.23.6 to v1.0.0: the CUE authority names that tag's commit
+  `2e0157dd…` and the SHA-256 of its `scripts/install.sh` `834210f0…`, and the native journey installs the release
+  through the vendor's own installer and passes on it. No product behavior changes.
 - The repository declares the ETHOS release it is governed by: `.config/mise/config.toml`
   names `http:ethos` 0.2.0-beta.14 with its three platform rows and published
   checksums, so `mise exec -- ethos` runs the release `ethos/runtime/CURRENT`
