@@ -269,6 +269,15 @@ preimages.
 - **THEN** the completed transaction remains successful
 - **AND** no post-completion cancellation check undoes its committed result.
 
+#### Scenario: A sync leaves files that its own resolution already matches
+
+- **WHEN** synchronization resolves a client's selection to the values it
+  resolved before, including a family that lists no variants compared with the
+  same family holding an empty variant map
+- **THEN** the client's files SHALL remain byte-identical
+- **AND** the comparison SHALL rest on the fields the route owns, so a change to
+  the models a client lists beside its selection rewrites nothing.
+
 ### Requirement: Hermes and Claude Desktop have explicit adapters
 
 AIGW SHALL integrate Hermes and Claude Desktop through their supported native
