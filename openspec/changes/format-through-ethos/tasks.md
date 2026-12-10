@@ -21,6 +21,6 @@
 
 ## 2. Verification
 
-- [x] 2.1 `mise run check` passes on the lane head. Done when it exits 0. It ran under a host ticket at 16:41 and exited 0 at 16:48:31, statement coverage 95.44% above the 95.00% floor (build/evidence/format-through-ethos/check.log).
+- [x] 2.1 `mise run check` passes on the lane head. Done when it exits 0. It ran under a host ticket at 16:41 and exited 0 at 16:48:31, statement coverage 95.44% above the 95.00% floor (`build/evidence/format-through-ethos/check.log`).
 - [ ] 2.2 An independent review of the whole change has no open finding. Done when every
       finding is answered in code or in design.md.
