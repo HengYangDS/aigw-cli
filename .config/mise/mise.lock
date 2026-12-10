@@ -332,6 +332,23 @@ url = "https://dl.google.com/go/go1.27.5.linux-amd64.tar.gz"
 checksum = "sha256:fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0"
 url = "https://dl.google.com/go/go1.27.5.darwin-arm64.tar.gz"
 
+[[tools."http:ethos"]]
+version = "0.2.0-beta.14"
+backend = "http:ethos"
+specifiers = ["0.2.0-beta.14"]
+
+[tools."http:ethos"."platforms.linux-arm64"]
+checksum = "sha256:e8f7d48de447a61a5a8275944fcf1198241168101d36399e844e5c9d909d750a"
+url = "https://github.com/HengYangDS/ethos/releases/download/v0.2.0-beta.14/ethos-0.2.0-beta.14-linux-arm64.tar.gz"
+
+[tools."http:ethos"."platforms.linux-x64"]
+checksum = "sha256:1519aa556329560f935b3396d8e478aa6ee98f13733e1b0fbafcf46b4c778aac"
+url = "https://github.com/HengYangDS/ethos/releases/download/v0.2.0-beta.14/ethos-0.2.0-beta.14-linux-x64.tar.gz"
+
+[tools."http:ethos"."platforms.macos-arm64"]
+checksum = "sha256:50da652009625bafc9fc942bac1039783d76c9e4db90972ee301996bd1ff2aee"
+url = "https://github.com/HengYangDS/ethos/releases/download/v0.2.0-beta.14/ethos-0.2.0-beta.14-macos-arm64.tar.gz"
+
 [[tools.node]]
 version = "26.15.0"
 backend = "core:node"

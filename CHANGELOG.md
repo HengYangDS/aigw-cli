@@ -11,6 +11,13 @@ signing, and GA status remain separate evidence.
 
 ## [Unreleased]
 
+### Changed
+
+- The repository declares the ETHOS release it is governed by: `.config/mise/config.toml`
+  names `http:ethos` 0.2.0-beta.14 with its three platform rows and published
+  checksums, so `mise exec -- ethos` runs the release `ethos/runtime/CURRENT`
+  already selects. No product behavior changes.
+
 ## [0.18.2] - 2026-12-09
 
 ### Changed
