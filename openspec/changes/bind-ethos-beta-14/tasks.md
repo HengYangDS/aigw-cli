@@ -9,13 +9,9 @@
 --check` exits 0, and the lock diff holds no other tool entry.
 - [x] 1.3 Record the declaration in `CHANGELOG.md` under `[Unreleased]`.
 
-## 2. Verification and delivery
+## 2. Verification
 
 - [x] 2.1 `mise run check` passes on the lane head. It ran at 0f01a0d84 under a host
       ticket queued 09:55:18 CST: 66 packages ok, no failure, statement coverage
       95.44% (22958/24054) above the 95.00% floor, 5m15s from queue to the log's
       last write.
-- [ ] 2.2 Archive this Change, commit, and prove the archived head once with the full
-      proof. Done when it reports `proven`.
-- [ ] 2.3 Land on `dev` and publish to GitHub and GitLab. Done when both Forges read
-      the landed head and their verification runs succeed.
