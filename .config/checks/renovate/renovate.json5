@@ -64,6 +64,23 @@
   automergeStrategy: "fast-forward",
   platformAutomerge: false,
   packageRules: [
+    // The release age runs from the time a publisher records a release. These
+    // two datasources date a release by its day: Renovate dated Node 26.15.0
+    // 2026-12-07, two days before its GitHub release, and Go 1.27.5 at the
+    // start of the day it was tagged. Each is looked up in its publisher's
+    // record instead, under the versioning its manager selects.
+    {
+      matchDatasources: ["node-version"],
+      overrideDatasource: "github-releases",
+      overridePackageName: "nodejs/node",
+    },
+    {
+      // The Mise manager reads Go from the same tags; release tags only.
+      matchDatasources: ["golang-version"],
+      overrideDatasource: "github-tags",
+      overridePackageName: "golang/go",
+      extractVersion: "^go(?<version>\\d+\\.\\d+\\.\\d+)$",
+    },
     {
       matchManagers: ["gomod", "mise"],
       matchDepNames: ["go"],

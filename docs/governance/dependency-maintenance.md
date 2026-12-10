@@ -22,7 +22,10 @@ holds another age or another release rule of its own. Renovate's
 above zero; the gate fails while it is missing or other, and `mise run fix`
 leaves it alone. One edited line changes the age for every source. Only a security fix skips the age. With an age above zero,
 a registry that publishes no release time leaves its release held until the
-publisher's release record dates it.
+publisher's release record dates it. The age runs from a time the publisher
+records: Renovate's `node-version` and `golang-version` datasources date a
+release by its day, so the policy looks Node up in the GitHub releases of
+`nodejs/node` and the `go.mod` directive in the release tags of `golang/go`.
 `min_version` is a reader floor, not the executed
 Mise pin; the CUE image owns the latter. Dependabot cannot cover this mise graph
 and would introduce competing proposals.
