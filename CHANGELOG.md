@@ -13,6 +13,9 @@ signing, and GA status remain separate evidence.
 
 ### Changed
 
+- `AGENTS.md` opens with the paragraph ETHOS's repository paradigm declares for every governed agent entry, and its
+  "Governance entry" section keeps only what is AIGW's own: the installation `ethos/runtime/CURRENT` selects, the
+  quality policies in `.config/checks/`, and where local Skills and runtime assets live. No product behavior changes.
 - The pinned Hermes native client release moves from v0.23.6 to v1.0.0: the CUE authority names that tag's commit
   `2e0157dd…` and the SHA-256 of its `scripts/install.sh` `834210f0…`, and the native journey installs the release
   through the vendor's own installer and passes on it. No product behavior changes.

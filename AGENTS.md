@@ -1,5 +1,13 @@
 # Agent Entry Points
 
+Use the installed ETHOS product. Run `ethos status --json` in the target
+worktree and follow its current result; the version-matched guidance it reports
+under `governance_context.agent_guidance.path` is the operating contract.
+OpenSpec owns accepted Change intent and its task progress. Before changing
+tracked files, obtain a passing current `ethos lane prewrite` decision for the
+exact root and paths. This file grants no mutation authority, and no host state,
+projection or visible Work Lane does.
+
 This repository is **AIGW CLI**, a local control plane for providers,
 Tokens, models, each client's selection, and native client
 files.
@@ -8,18 +16,13 @@ conversation state.
 
 ## Governance entry
 
-In the target worktree, use the ETHOS executable from the immutable installation
-selected by `ethos/runtime/CURRENT` in the Git common-dir. Run
-`ethos status --json`, load the Skill at
-`governance_context.agent_guidance.path`, and follow the selected Change and
-rule or document owners. Before a tracked edit, obtain a passing current
-`ethos lane prewrite` for the exact worktree, paths, and editor root.
-
-Shared governance comes from that installed product. AIGW's executable quality
-policies live in `.config/checks/`; repository-specific constraints stay with
-their owning documents. Add a local Skill under `.agents/skills/` only for a
-distinct repeated AIGW procedure, with its references inside that Skill. Runtime
-assets belong to their consuming package, not an unowned root `resources/`.
+The installed ETHOS product is the immutable installation that
+`ethos/runtime/CURRENT` in the Git common-dir selects, and shared governance
+comes from it. AIGW's executable quality policies live in `.config/checks/`;
+repository-specific constraints stay with their owning documents. Add a local
+Skill under `.agents/skills/` only for a distinct repeated AIGW procedure, with
+its references inside that Skill. Runtime assets belong to their consuming
+package, not an unowned root `resources/`.
 
 ## Canonical Surfaces
 
