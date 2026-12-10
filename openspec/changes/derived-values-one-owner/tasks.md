@@ -45,7 +45,8 @@
 
 ## 6. Close the Change
 
-- [ ] 6.1 `mise run check` passes on the exact head, coverage above the policy floor.
+- [x] 6.1 `mise run check` passes on the exact head, coverage above the policy floor. Completion: rc0 on
+      `ed52a6d0f` at 2026-12-10T09:28:06Z, statement coverage 95.44% (22979/24076), required > 95.00%.
 - [x] 6.2 `docs/guides/team-file.md`, the `auxiliary-models` delta and the report text agree on the rule.
 - [x] 6.3 The Change's design records why the build declarations (release platform matrix, mise platforms, native
       client layouts, Go version) are a separate Change, so the next round starts from that decision.
