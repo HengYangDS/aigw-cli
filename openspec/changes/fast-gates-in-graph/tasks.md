@@ -17,5 +17,6 @@
 
 - [x] 2.1 Measure `go run ./tools/ci fast` on the lane with the host's light-work measure. Done when design.md records
       its wall time and both processor measures.
-- [ ] 2.2 Run `mise run check` on the lane head. Done when it passes with statement coverage above the floor of
-      `.config/checks/coverage/policy.toml`.
+- [x] 2.2 Run `mise run check` on the lane head. Done when it passes with statement coverage above the floor of
+      `.config/checks/coverage/policy.toml` (2026-12-12, `72653d8b8`, ticket `check-c1212b`: rc 0, 95.45% of 24,090
+      statements against a floor of 95.00%).
