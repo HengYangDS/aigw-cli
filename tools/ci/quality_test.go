@@ -178,21 +178,26 @@ func TestSpellingUsesCurrentCheckoutAndNativePolicy(t *testing.T) {
 
 // A Git or content hash names an object and is not prose: the declared policy lets a hexadecimal run of seven or more
 // characters that holds a digit through, in either case, and still refuses a misspelling made of the same letters or
-// written beside a hash.
+// written beside a hash. typos already passes a run of 32 characters or more by itself, so every run here is shorter.
 func TestSpellingIgnoresHexIdentifiers(t *testing.T) {
 	repository := repositoryRoot(t)
 	root := newGitRepository(t)
 	for _, relative := range []string{".config/checks/spelling/policy.toml", glossaryPath} {
 		writeRepositoryFile(t, root, relative, string(readFile(t, filepath.Join(repository, filepath.FromSlash(relative)))))
 	}
-	// typos already passes a 64-character hash on its own; a 16-character head is what this rule adds.
-	hashes := "Landed at 814a5ba49, proved as 814A5BA49 and ba5eba5eba5eba5e.\n"
+	// typos knows this misspelling of "embedded", and each of its letters is a hexadecimal digit.
+	hexLetters := string([]byte{'e', 'b', 'e', 'd', 'd', 'e', 'd'})
+	// The policy places the required digit by position, so one run puts its only digit at each position from 0 to 6:
+	// typos refuses every one of them without the rule, and each needs its own entry.
+	heads := []string{"814a5ba49", "814A5BA49"}
+	for position := range 7 {
+		heads = append(heads, strings.Repeat("f", position)+"5"+hexLetters)
+	}
+	hashes := "Landed at " + strings.Join(heads, ", ") + ".\n"
 	writeRepositoryFile(t, root, "README.md", hashes)
 	if err := checkSpelling(root, systemRunner); err != nil {
 		t.Fatalf("spelling rejected hexadecimal object names: %v", err)
 	}
-	// typos knows this misspelling of "embedded", and each of its letters is a hexadecimal digit.
-	hexLetters := string([]byte{'e', 'b', 'e', 'd', 'd', 'e', 'd'})
 	misspelling := string([]byte{'t', 'e', 'h'})
 	for _, text := range []string{"The " + hexLetters + " output.\n", hashes + "This sentence contains " + misspelling + " defect.\n"} {
 		writeRepositoryFile(t, root, "README.md", text)

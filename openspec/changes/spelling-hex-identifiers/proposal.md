@@ -1,16 +1,17 @@
 ## Why
 
-The spelling gate reads a short hexadecimal head as an English word. `./tools/ci check-spelling .` refused
-`814a5ba49`, reading two of its letters as a misspelling of `by`, on 2026-12-11, for the third time in a month (11-18, 11-30, today); each stop was
-on text a person wrote for evidence, never on a product string. The repository asks its evidence to name heads, and
-this gate refuses the form the evidence takes. The owner approved letting such strings through on 2026-12-11.
+The spelling gate reads a short hexadecimal head as an English word. On 2026-12-11 `./tools/ci check-spelling .`
+refused the commit head `814a5ba49` in a task's evidence, reading two of its letters as a misspelling of `by`, and the
+commit had to be rewritten without it. The repository asks its evidence to name heads, and this gate refuses the form
+the evidence takes. The owner approved letting such strings through on 2026-12-11.
 
 ## What Changes
 
 - `.config/checks/spelling/policy.toml` declares one rule: an identifier of seven or more hexadecimal characters
   that holds a digit is not a word, case-insensitively.
 - `tools/ci/quality_test.go` gains a test that runs the declared policy through the real binary on a temporary
-  repository: a hexadecimal head is accepted, a misspelling beside it is still refused.
+  repository: hexadecimal heads are accepted, with the digit at every position the rule covers, and a misspelling
+  beside them, or one made only of the letters a to f, is still refused.
 
 ## Capabilities
 
