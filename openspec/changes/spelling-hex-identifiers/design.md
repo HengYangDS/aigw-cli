@@ -13,7 +13,6 @@ Measured on 2026-12-11 with the repository's own policy and the binary `mise ins
 | Seven runs around the `embedded` misspelling, the only digit at each position from 0 to 6 | rc 2 for each                                      | rc 0 for each |
 | A misspelling of `quick`                                                                  | rc 2                                               | rc 2          |
 | Every string of 7, 8 or 9 letters from `a` to `f` (12,037,248 strings)                    | two refused: misspellings of `because`, `embedded` | the same two  |
-| A six-character run holding a digit                                                       | rc 2                                               | rc 2          |
 
 ## Goals / Non-Goals
 
@@ -28,7 +27,7 @@ misspelling written as a word that it refuses today.
    tool's own extension point for an identifier that is not prose. The alternative, accepting the two-letter word
    under `[default.extend-words]`, would accept it everywhere, including as a real typo, and would have to be repeated
    for every word a hash happens to contain.
-2. **Seven characters or more, with at least one digit, in either case.** Seven is Git's default abbreviation length;
+2. **Seven characters or more, with at least one digit, in either case.** Git's shortest default abbreviation is seven, and it grows from there;
    `core.abbrev` or `--short` can ask for fewer, and such a head is still checked as words. Runs of 32 or more already
    pass, so the open upper bound changes nothing there. `(?i)` matters because a head can be written in upper case.
    The digit is what separates a hash from a word: the enumeration above found that typos knows exactly two
@@ -43,7 +42,8 @@ misspelling written as a word that it refuses today.
 4. **The cost, stated plainly.** A head with no digit is checked as words, as today, and is refused only when a piece
    of it is a misspelling typos knows: 2 of the 279,936 seven-letter strings of `a` to `f`, and none of the eight- or
    nine-letter ones. A misspelling glued to a digit inside one run of seven or more is no longer refused.
-   Six-character runs are not covered.
+   A run of six characters or fewer is checked as words, so it is refused only when it holds a misspelling.
+   (It is not quoted here: the gate refuses the example itself.)
 5. **The test pins behaviour, not the rule's text.** `TestSpellingIgnoresHexIdentifiers` builds a temporary
    repository, copies the real policy and glossary, and runs `checkSpelling` with `systemRunner`. Lower- and
    upper-case heads pass, and so do seven runs that put their only digit at each position from 0 to 6 around the
