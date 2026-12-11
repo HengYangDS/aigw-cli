@@ -47,6 +47,9 @@ type qualityGate struct {
 	Command    command
 	Concerns   []qualityConcern
 	SourceOnly bool
+	// Fast marks a gate that a lane runs before each commit: it ends within
+	// seconds and reads no file that another gate writes. `ci fast` runs these.
+	Fast bool
 }
 
 type carrierQuality struct {
@@ -80,13 +83,13 @@ var repositoryQualityGraph = qualityGraph{
 		{ID: "cue-format", Command: command{Name: "cue", Args: []string{"fmt", "--check", "--files", ".config/ci"}}, Concerns: []qualityConcern{qualityFormat}},
 		{ID: "ci-projection", Command: command{Name: "go", Args: []string{"run", "./tools/ci", "project", "--check"}}, Concerns: []qualityConcern{qualitySchema, qualityWorkflow, qualityProjection}},
 		{ID: "npm-signatures", Command: command{Name: "npm", Args: []string{"audit", "signatures"}}, Concerns: []qualityConcern{qualitySecurity}},
-		{ID: "openspec", Command: command{Name: "go", Args: []string{"run", "./tools/ci", "openspec"}}, Concerns: []qualityConcern{qualityDocumentation, qualitySchema}},
+		{ID: "openspec", Command: command{Name: "go", Args: []string{"run", "./tools/ci", "openspec"}}, Concerns: []qualityConcern{qualityDocumentation, qualitySchema}, Fast: true},
 		{ID: "text-layout", Command: command{Name: "editorconfig-checker", Args: []string{"-disable-indentation", "-disable-indent-size"}}, Concerns: []qualityConcern{qualityFormat}},
 		{ID: "format", Command: command{Name: "ethos", Args: []string{"lane", "format", "--check", "--root", "."}}, Concerns: []qualityConcern{qualityFormat}},
-		{ID: "markdown", Command: command{Name: "go", Args: []string{"run", "./tools/ci", "check-markdown", "."}}, Concerns: []qualityConcern{qualityLint, qualityDocumentation}},
+		{ID: "markdown", Command: command{Name: "go", Args: []string{"run", "./tools/ci", "check-markdown", "."}}, Concerns: []qualityConcern{qualityLint, qualityDocumentation}, Fast: true},
 		{ID: "links", Command: command{Name: "go", Args: []string{"run", "./tools/ci", "links", "."}}, Concerns: []qualityConcern{qualityDocumentation}},
-		{ID: "spelling", Command: command{Name: "go", Args: []string{"run", "./tools/ci", "check-spelling", "."}}, Concerns: []qualityConcern{qualityLint, qualityDocumentation}},
-		{ID: "toml", Command: command{Name: "go", Args: []string{"run", "./tools/ci", "check-toml", "."}}, Concerns: []qualityConcern{qualityFormat, qualitySchema}},
+		{ID: "spelling", Command: command{Name: "go", Args: []string{"run", "./tools/ci", "check-spelling", "."}}, Concerns: []qualityConcern{qualityLint, qualityDocumentation}, Fast: true},
+		{ID: "toml", Command: command{Name: "go", Args: []string{"run", "./tools/ci", "check-toml", "."}}, Concerns: []qualityConcern{qualityFormat, qualitySchema}, Fast: true},
 		{ID: "go-module-tidy", Command: command{Name: "go", Args: []string{"mod", "tidy", "-diff"}}, Concerns: []qualityConcern{qualityLint, qualitySchema}},
 		{ID: "go-module-integrity", Command: command{Name: "go", Args: []string{"mod", "verify"}}, Concerns: []qualityConcern{qualitySecurity}},
 		{ID: "vulnerabilities", Command: command{Name: "go", Args: []string{"run", "./tools/release", "scan-dependencies", ".", "build/verification/dependencies"}}, Concerns: []qualityConcern{qualitySecurity}},
@@ -94,11 +97,11 @@ var repositoryQualityGraph = qualityGraph{
 		{ID: "toolchain", Command: command{Name: "go", Args: []string{"run", "./tools/release", "validate-toolchain", "go.mod"}}, Concerns: []qualityConcern{qualitySchema}},
 		{ID: "release-age", Command: command{Name: "go", Args: []string{"run", "./tools/ci", "check-release-age", "."}}, Concerns: []qualityConcern{qualitySchema, qualitySecurity}},
 		{ID: "release-sources", Command: command{Name: "go", Args: []string{"run", "./tools/release", "validate-release-sources"}}, Concerns: []qualityConcern{qualitySchema, qualityProjection}},
-		{ID: "changelog", Command: command{Name: "go", Args: []string{"run", "./tools/release", "validate-changelog"}}, Concerns: []qualityConcern{qualityDocumentation, qualitySchema}},
-		{ID: "architecture", Command: command{Name: "go", Args: []string{"run", "./tools/architecture", "--root", "."}}, Concerns: []qualityConcern{qualityArchitecture}},
+		{ID: "changelog", Command: command{Name: "go", Args: []string{"run", "./tools/release", "validate-changelog"}}, Concerns: []qualityConcern{qualityDocumentation, qualitySchema}, Fast: true},
+		{ID: "architecture", Command: command{Name: "go", Args: []string{"run", "./tools/architecture", "--root", "."}}, Concerns: []qualityConcern{qualityArchitecture}, Fast: true},
 		{ID: "node-source", Command: command{Name: "node", Args: []string{"--test", "tools/ci/test/text.test.mjs", "tools/ci/test/release-age.test.mjs"}}, Concerns: []qualityConcern{qualityTest, qualitySchema}},
 		{ID: "source-size", Command: command{Name: "go", Args: []string{"run", "./tools/ci", "check-source-size", "."}}, Concerns: []qualityConcern{qualityArchitecture}},
-		{ID: "go-analysis", Command: command{Name: "go", Args: []string{"run", "./tools/ci", "check-go", "."}}, Concerns: []qualityConcern{qualityFormat, qualityLint, qualityType, qualitySecurity}},
+		{ID: "go-analysis", Command: command{Name: "go", Args: []string{"run", "./tools/ci", "check-go", "."}}, Concerns: []qualityConcern{qualityFormat, qualityLint, qualityType, qualitySecurity}, Fast: true},
 		{ID: "client-acceptance", Command: command{Name: "go", Args: []string{"test", "-tags=client_acceptance", "./tools/release", "-run", "^(TestNativeClient(Inputs|StreamEnvelope|InferenceEnvelope|FilePreservation)|TestCodexToolLoopStopsAfterUnsuccessfulToolResult)$"}}, Concerns: []qualityConcern{qualityTest}},
 		{ID: "performance-acceptance", Command: command{Name: "go", Args: []string{"test", "-tags=performance_acceptance", "./tools/release", "-run", "^TestNative(PeakMemoryBudget|MemoryRetainsInterruptedObservations|PerformanceCases|Attribution(KeepsTheProjectedReaderBoundary|SummaryRetainsItsNonqualifyingScope))$"}}, Concerns: []qualityConcern{qualityTest}},
 		{ID: "dependency-acceptance", Command: command{Name: "go", Args: []string{"test", "-tags=dependency_acceptance", "./tools/ci", "-run", "^TestNativeDependencyEvidenceRetainsFindings$"}}, Concerns: []qualityConcern{qualityTest, qualitySecurity}},
@@ -137,6 +140,18 @@ func (graph qualityGraph) commands(skipped map[string]bool) []command {
 	commands := make([]command, 0, len(graph.Gates))
 	for _, gate := range graph.Gates {
 		if !gate.SourceOnly && !skipped[gate.ID] {
+			commands = append(commands, gate.Command)
+		}
+	}
+	return commands
+}
+
+// fastCommands returns the commands of the gates marked fast, in the graph's
+// order.
+func (graph qualityGraph) fastCommands() []command {
+	var commands []command
+	for _, gate := range graph.Gates {
+		if gate.Fast {
 			commands = append(commands, gate.Command)
 		}
 	}
