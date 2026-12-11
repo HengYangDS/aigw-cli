@@ -48,9 +48,7 @@ type qualityGate struct {
 	Concerns   []qualityConcern
 	SourceOnly bool
 	// Fast marks a gate that a lane runs before each commit; `ci fast` runs
-	// these. A marked gate reads no file that another gate writes, and the
-	// marked set as a whole stays light work for the host: about a minute
-	// within two cores when the mark was introduced.
+	// these.
 	Fast bool
 }
 
@@ -384,13 +382,13 @@ func requireGateConsumers(gates []qualityGate, consumers map[string]int) error {
 }
 
 // requireFastGates refuses a graph that marks no gate fast, which would leave a
-// lane's commits unchecked while `ci fast` passes, and a fast gate that only
-// the source check runs, which is the whole native test attempt.
+// lane's commits unchecked while `ci fast` passes, and a fast gate that quality
+// does not run, which is the whole native test attempt.
 func requireFastGates(gates []qualityGate) error {
 	fast := 0
 	for _, gate := range gates {
 		if gate.Fast && gate.SourceOnly {
-			return fmt.Errorf("quality gate %q is fast but only the source check runs it", gate.ID)
+			return fmt.Errorf("quality gate %q is fast but quality does not run it", gate.ID)
 		}
 		if gate.Fast {
 			fast++

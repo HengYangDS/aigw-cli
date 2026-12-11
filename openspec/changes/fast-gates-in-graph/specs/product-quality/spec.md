@@ -3,8 +3,9 @@
 ### Requirement: The quality graph declares the gates a lane runs before each commit
 
 The quality graph SHALL mark the gates that a lane runs before each commit. One repository command SHALL validate the
-graph and then run exactly the marked gates, in the graph's order, naming each gate before it runs. The graph's
-validation SHALL refuse a graph that marks no gate, or that marks a gate only the source check runs.
+graph and then run exactly the marked gates, in the graph's order, naming each gate before it runs and naming a gate
+that fails. The graph's validation SHALL refuse a graph that marks no gate, or that marks a gate the quality command
+does not run.
 
 #### Scenario: A lane runs the fast gates
 
@@ -12,14 +13,14 @@ validation SHALL refuse a graph that marks no gate, or that marks a gate only th
 - **THEN** every gate that the quality graph marks SHALL run, in the graph's order, and no other gate
 - **AND** the output SHALL name each gate before it runs
 
-#### Scenario: A gate loses its mark
+#### Scenario: A fast gate fails
 
-- **WHEN** a gate is removed from the quality graph or loses its mark
-- **THEN** the fast-gate command SHALL no longer run it
+- **WHEN** a marked gate fails
+- **THEN** the command SHALL fail naming that gate, and the gates after it SHALL NOT run
 
 #### Scenario: The graph marks no usable gate
 
-- **WHEN** the quality graph marks no gate, or marks a gate that only the source check runs
+- **WHEN** the quality graph marks no gate, or marks a gate the quality command does not run
 - **THEN** the graph SHALL be refused before any gate runs
 
 #### Scenario: The fast-gate command is given an argument

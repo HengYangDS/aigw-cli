@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"reflect"
 	"slices"
 	"strings"
@@ -80,6 +81,37 @@ func TestFastRunsTheMarkedGates(t *testing.T) {
 	// Each gate is named before it runs, so a failure says which gate it was.
 	if stdout.String() != named.String() {
 		t.Fatalf("output = %q, want %q", stdout.String(), named.String())
+	}
+}
+
+// A failing fast gate is named in the error, and the gates after it do not run.
+func TestFastNamesTheGateThatFailed(t *testing.T) {
+	t.Chdir(repositoryRoot(t))
+	calls := 0
+	err := run([]string{"fast"}, &bytes.Buffer{}, func(command) error {
+		calls++
+		if calls == 2 {
+			return errors.New("exit status 1")
+		}
+		return nil
+	})
+	second := repositoryQualityGraph.fastCommands()[1].Gate
+	if err == nil || !strings.HasPrefix(err.Error(), second+": ") || calls != 2 {
+		t.Fatalf("error = %v after %d commands, want one naming %q after 2", err, calls, second)
+	}
+}
+
+// The graph is validated before any fast gate runs: a root whose carrier
+// policy cannot be read runs nothing.
+func TestFastValidatesTheGraphFirst(t *testing.T) {
+	t.Chdir(t.TempDir())
+	calls := 0
+	err := run([]string{"fast"}, &bytes.Buffer{}, func(command) error {
+		calls++
+		return nil
+	})
+	if err == nil || calls != 0 {
+		t.Fatalf("error = %v after %d commands, want a refusal before any", err, calls)
 	}
 }
 

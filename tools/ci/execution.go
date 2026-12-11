@@ -25,7 +25,7 @@ type command struct {
 	Input    string
 	Timeout  time.Duration
 	// Gate names the quality gate that the command runs; runCommands shows it
-	// in place of Name, so a failure says which gate it was.
+	// in place of Name, in its heading and in its error.
 	Gate string
 }
 
@@ -85,10 +85,10 @@ func runCommands(commands []command, stdout io.Writer, runner commandRunner) err
 			label = call.Gate
 		}
 		if _, err := fmt.Fprintf(stdout, "==> %s\n", label); err != nil {
-			return fmt.Errorf("report gate %s before execution: %w", call.Name, err)
+			return fmt.Errorf("report gate %s before execution: %w", label, err)
 		}
 		if err := runner(call); err != nil {
-			return fmt.Errorf("%s: %w", call.Name, err)
+			return fmt.Errorf("%s: %w", label, err)
 		}
 	}
 	return nil
