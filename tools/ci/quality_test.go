@@ -176,6 +176,32 @@ func TestSpellingUsesCurrentCheckoutAndNativePolicy(t *testing.T) {
 	}
 }
 
+// A Git or content hash names an object and is not prose: the declared policy lets a hexadecimal run of seven or more
+// characters that holds a digit through, in either case, and still refuses a misspelling made of the same letters or
+// written beside a hash.
+func TestSpellingIgnoresHexIdentifiers(t *testing.T) {
+	repository := repositoryRoot(t)
+	root := newGitRepository(t)
+	for _, relative := range []string{".config/checks/spelling/policy.toml", glossaryPath} {
+		writeRepositoryFile(t, root, relative, string(readFile(t, filepath.Join(repository, filepath.FromSlash(relative)))))
+	}
+	// typos already passes a 64-character hash on its own; a 16-character head is what this rule adds.
+	hashes := "Landed at 814a5ba49, proved as 814A5BA49 and ba5eba5eba5eba5e.\n"
+	writeRepositoryFile(t, root, "README.md", hashes)
+	if err := checkSpelling(root, systemRunner); err != nil {
+		t.Fatalf("spelling rejected hexadecimal object names: %v", err)
+	}
+	// typos knows this misspelling of "embedded", and each of its letters is a hexadecimal digit.
+	hexLetters := string([]byte{'e', 'b', 'e', 'd', 'd', 'e', 'd'})
+	misspelling := string([]byte{'t', 'e', 'h'})
+	for _, text := range []string{"The " + hexLetters + " output.\n", hashes + "This sentence contains " + misspelling + " defect.\n"} {
+		writeRepositoryFile(t, root, "README.md", text)
+		if err := checkSpelling(root, systemRunner); err == nil {
+			t.Fatalf("spelling accepted %q", text)
+		}
+	}
+}
+
 func TestWorkflowLintUsesShellCheck(t *testing.T) {
 	workflow := filepath.Join(t.TempDir(), "workflow.yml")
 	content := "name: shellcheck-probe\non: push\njobs:\n  probe:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo $UNQUOTED\n"

@@ -4,6 +4,20 @@
 extend-exclude = ["openspec/changes/archive/**"]
 ignore-hidden = false
 
+[default]
+# A hexadecimal run of seven or more characters that holds a digit is a Git or content hash, not prose; seven is
+# git's shortest default head. The regex engine has no lookahead, so the entries place the required digit at each
+# of the first six positions or after them. A run of the letters a to f alone is still read as words.
+extend-ignore-identifiers-re = [
+  "^(?i)[0-9][0-9a-f]{6,}$",
+  "^(?i)[0-9a-f][0-9][0-9a-f]{5,}$",
+  "^(?i)[0-9a-f]{2}[0-9][0-9a-f]{4,}$",
+  "^(?i)[0-9a-f]{3}[0-9][0-9a-f]{3,}$",
+  "^(?i)[0-9a-f]{4}[0-9][0-9a-f]{2,}$",
+  "^(?i)[0-9a-f]{5}[0-9][0-9a-f]+$",
+  "^(?i)[0-9a-f]{6,}[0-9][0-9a-f]*$",
+]
+
 [default.extend-identifiers]
 # importas is the canonical golangci-lint analyzer name.
 importas = "importas"
