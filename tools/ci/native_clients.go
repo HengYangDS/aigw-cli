@@ -139,7 +139,7 @@ func runNativeClients(arguments []string, stdout io.Writer, runner commandRunner
 	if slices.Equal(arguments, []string{"retire"}) {
 		return retireClients(os.Getenv("AIGW_NATIVE_CLIENT_SUPPLY"), systemOutputRunner)
 	}
-	if len(arguments) == 0 || arguments[0] != "supply" {
+	if len(arguments) < 2 || arguments[0] != "supply" {
 		return errors.New(usage)
 	}
 	flags := flag.NewFlagSet("ci native-clients supply", flag.ContinueOnError)

@@ -4,13 +4,13 @@
   "license": "MIT",
   "devDependencies": {
     "@fission-ai/openspec": "2.3.0",
-    "js-yaml": "5.5.1",
+    "js-yaml": "5.6.0",
     "markdownlint": "0.42.2",
     "prettier": "3.10.2"
   },
   "overrides": {
     "@fission-ai/openspec": {
-      "tar": "8.1.5"
+      "tar": "8.1.6"
     },
     "katex": "0.19.1"
   }
