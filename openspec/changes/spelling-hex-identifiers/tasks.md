@@ -5,4 +5,4 @@
 
 ## 2. Verification
 
-- [ ] 2.1 Run `mise run check` on the lane head. Done when it passes with statement coverage above the floor of `.config/checks/coverage/policy.toml`.
+- [x] 2.1 Run `mise run check` on the lane head. Done when it passes with statement coverage above the floor of `.config/checks/coverage/policy.toml` (2026-12-11, `5324606ab`, ticket `check-c1211e`: rc 0, 95.44% of 24,064 statements against a floor of 95.00%).
