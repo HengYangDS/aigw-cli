@@ -1,10 +1,10 @@
 ## Context
 
 The quality graph in `tools/ci/quality.go` declares every gate: its id, its command, the concerns it covers, and whether
-only the source check runs it. `ci quality` runs the graph and `ci gate <id>` runs one gate. Both refuse an id that the
+the quality command runs it. `ci quality` runs the graph and `ci gate <id>` runs one gate. Both refuse an id that the
 graph does not declare.
 
-Before each commit, a lane runs a few gates that end in seconds. The operator's lane driver keeps their ids
+Before each commit, a lane runs a few quick gates. The operator's lane driver keeps their ids
 (`spelling markdown toml openspec changelog go-analysis architecture`) and runs each one through `ci gate`. When the
 Change `format-through-ethos` removed `check-format` on 2026-12-10, that list still named it, and the driver ran it on
 every commit until 2026-12-11. The proposal states why this Change is needed; this document records how.
