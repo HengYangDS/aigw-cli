@@ -118,6 +118,21 @@ func proofGateRuns(t *testing.T, attempt []string) (runs []string, alone bool) {
 	return nil, false
 }
 
+// A proof gate that ran `ci fast` would run every fast gate, so the division
+// below counts them for it.
+func TestProofGateRunsCountsTheFastGates(t *testing.T) {
+	var want []string
+	for _, gate := range repositoryQualityGraph.Gates {
+		if gate.Fast {
+			want = append(want, gate.ID)
+		}
+	}
+	runs, alone := proofGateRuns(t, []string{"go", "run", "./tools/ci", "fast"})
+	if !slices.Equal(runs, want) || alone {
+		t.Fatalf("runs = %q alone = %t, want %q beside the others", runs, alone, want)
+	}
+}
+
 // Every gate of the quality graph runs in exactly one proof gate. A gate that
 // runs beside the other test gates is a test gate that writes no shared file
 // and names its locks, so it neither holds every resource nor waits for all.
