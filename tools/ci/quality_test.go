@@ -51,6 +51,30 @@ func TestQualityGraphRejectsIncompleteOrParallelCoverage(t *testing.T) {
 	}
 }
 
+// The graph names the gates a lane runs before each commit: at least one, and
+// none that only the source check runs.
+func TestQualityGraphRefusesAnUnusableFastSet(t *testing.T) {
+	classes, err := loadTrackedCarrierClasses(filepath.Join(repositoryRoot(t), ".config", "checks", "architecture", "policy.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, change := range map[string]func(*qualityGate){
+		"no fast gate": func(gate *qualityGate) { gate.Fast = false },
+		"a fast gate that only the source check runs": func(gate *qualityGate) { gate.Fast = gate.Fast || gate.SourceOnly },
+	} {
+		t.Run(name, func(t *testing.T) {
+			graph := repositoryQualityGraph
+			graph.Gates = slices.Clone(graph.Gates)
+			for i := range graph.Gates {
+				change(&graph.Gates[i])
+			}
+			if err := validateQualityGraph(graph, classes); err == nil || !strings.Contains(err.Error(), "fast") {
+				t.Fatalf("quality graph error = %v, want a refusal of its fast gates", err)
+			}
+		})
+	}
+}
+
 func TestConfiguredQualityUsesTheArchitectureCarrierAuthority(t *testing.T) {
 	root := t.TempDir()
 	policy := filepath.Join(root, ".config", "checks", "architecture", "policy.toml")

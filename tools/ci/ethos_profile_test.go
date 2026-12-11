@@ -90,7 +90,15 @@ func proofGateRuns(t *testing.T, attempt []string) (runs []string, alone bool) {
 	t.Helper()
 	quality := []string{"go", "run", "./tools/ci", "quality"}
 	single := []string{"go", "run", "./tools/ci", "gate"}
+	fast := []string{"go", "run", "./tools/ci", "fast"}
 	switch {
+	case slices.Equal(attempt, fast):
+		for _, gate := range repositoryQualityGraph.Gates {
+			if gate.Fast {
+				runs = append(runs, gate.ID)
+			}
+		}
+		return runs, false
 	case len(attempt) >= len(quality) && slices.Equal(attempt[:len(quality)], quality):
 		except, err := parseQualityExceptions(attempt[len(quality):])
 		if err != nil {

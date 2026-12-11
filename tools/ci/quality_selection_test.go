@@ -54,16 +54,21 @@ func TestGateRunsOneDeclaredGate(t *testing.T) {
 func TestFastRunsTheMarkedGates(t *testing.T) {
 	t.Chdir(repositoryRoot(t))
 	var want []command
+	var named strings.Builder
 	for _, gate := range repositoryQualityGraph.Gates {
 		if gate.Fast {
-			want = append(want, gate.Command)
+			labelled := gate.Command
+			labelled.Gate = gate.ID
+			want = append(want, labelled)
+			named.WriteString("==> " + gate.ID + "\n")
 		}
 	}
 	if len(want) == 0 {
 		t.Fatal("the quality graph marks no gate fast")
 	}
 	var got []command
-	if err := run([]string{"fast"}, &bytes.Buffer{}, func(call command) error {
+	var stdout bytes.Buffer
+	if err := run([]string{"fast"}, &stdout, func(call command) error {
 		got = append(got, call)
 		return nil
 	}); err != nil {
@@ -71,6 +76,10 @@ func TestFastRunsTheMarkedGates(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("commands = %#v, want %#v", got, want)
+	}
+	// Each gate is named before it runs, so a failure says which gate it was.
+	if stdout.String() != named.String() {
+		t.Fatalf("output = %q, want %q", stdout.String(), named.String())
 	}
 }
 
