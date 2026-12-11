@@ -49,6 +49,31 @@ func TestGateRunsOneDeclaredGate(t *testing.T) {
 	}
 }
 
+// The fast gates are the ones the graph marks, in its order: a lane runs them
+// before each commit and keeps no list of its own.
+func TestFastRunsTheMarkedGates(t *testing.T) {
+	t.Chdir(repositoryRoot(t))
+	var want []command
+	for _, gate := range repositoryQualityGraph.Gates {
+		if gate.Fast {
+			want = append(want, gate.Command)
+		}
+	}
+	if len(want) == 0 {
+		t.Fatal("the quality graph marks no gate fast")
+	}
+	var got []command
+	if err := run([]string{"fast"}, &bytes.Buffer{}, func(call command) error {
+		got = append(got, call)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("commands = %#v, want %#v", got, want)
+	}
+}
+
 // A name that would select nothing is refused before any command runs, so a
 // misspelt proof gate cannot pass by running less.
 func TestQualityAndGateRefuseAnUnknownSelection(t *testing.T) {
@@ -68,6 +93,7 @@ func TestQualityAndGateRefuseAnUnknownSelection(t *testing.T) {
 		{[]string{"gate", "no-such-gate"}, `declares no gate "no-such-gate"`},
 		{[]string{"gate"}, "usage: ci gate"},
 		{[]string{"gate", selectionMatrixGate, "extra"}, "usage: ci gate"},
+		{[]string{"fast", "extra"}, "usage: ci fast"},
 	} {
 		t.Run(strings.Join(test.args, " "), func(t *testing.T) {
 			calls := 0

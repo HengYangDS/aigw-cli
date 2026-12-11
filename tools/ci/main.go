@@ -53,7 +53,7 @@ func run(args []string, stdout io.Writer, runner commandRunner) error {
 		return check(root, runner)
 	}
 	switch args[0] {
-	case "quality", "source", "gate":
+	case "quality", "source", "gate", "fast":
 		commands, err := qualityGraphCommands(args)
 		if err != nil {
 			return err
@@ -265,8 +265,8 @@ func configuredSourceCommands(root string) ([]command, error) {
 	return commands, nil
 }
 
-// qualityGraphCommands returns what `ci quality`, `ci source` and `ci gate`
-// run from the repository's quality graph, which it validates first.
+// qualityGraphCommands returns what `ci quality`, `ci source`, `ci gate` and
+// `ci fast` run from the repository's quality graph, which it validates first.
 func qualityGraphCommands(args []string) ([]command, error) {
 	switch args[0] {
 	case "quality":
@@ -280,6 +280,14 @@ func qualityGraphCommands(args []string) ([]command, error) {
 			return nil, errors.New("usage: ci source")
 		}
 		return configuredSourceCommands(".")
+	case "fast":
+		if len(args) != 1 {
+			return nil, errors.New("usage: ci fast")
+		}
+		if err := validateRepositoryQualityGraph("."); err != nil {
+			return nil, err
+		}
+		return repositoryQualityGraph.fastCommands(), nil
 	default:
 		if len(args) != 2 {
 			return nil, errors.New("usage: ci gate <gate>")
