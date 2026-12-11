@@ -47,8 +47,10 @@ type qualityGate struct {
 	Command    command
 	Concerns   []qualityConcern
 	SourceOnly bool
-	// Fast marks a gate that a lane runs before each commit: it ends within
-	// seconds and reads no file that another gate writes. `ci fast` runs these.
+	// Fast marks a gate that a lane runs before each commit; `ci fast` runs
+	// these. A marked gate reads no file that another gate writes, and the
+	// marked set as a whole stays light work for the host: about a minute
+	// within two cores when the mark was introduced.
 	Fast bool
 }
 
@@ -152,7 +154,9 @@ func (graph qualityGraph) fastCommands() []command {
 	var commands []command
 	for _, gate := range graph.Gates {
 		if gate.Fast {
-			commands = append(commands, gate.Command)
+			labelled := gate.Command
+			labelled.Gate = gate.ID
+			commands = append(commands, labelled)
 		}
 	}
 	return commands
@@ -237,6 +241,9 @@ func validateQualityGraph(graph qualityGraph, classes []string) error {
 		return err
 	}
 	if err := requireGateConsumers(graph.Gates, consumers); err != nil {
+		return err
+	}
+	if err := requireFastGates(graph.Gates); err != nil {
 		return err
 	}
 	for _, concern := range requiredRepositoryConcerns {
@@ -372,6 +379,25 @@ func requireGateConsumers(gates []qualityGate, consumers map[string]int) error {
 		if consumers[gate.ID] == 0 {
 			return fmt.Errorf("quality gate has no carrier consumer: %s", gate.ID)
 		}
+	}
+	return nil
+}
+
+// requireFastGates refuses a graph that marks no gate fast, which would leave a
+// lane's commits unchecked while `ci fast` passes, and a fast gate that only
+// the source check runs, which is the whole native test attempt.
+func requireFastGates(gates []qualityGate) error {
+	fast := 0
+	for _, gate := range gates {
+		if gate.Fast && gate.SourceOnly {
+			return fmt.Errorf("quality gate %q is fast but only the source check runs it", gate.ID)
+		}
+		if gate.Fast {
+			fast++
+		}
+	}
+	if fast == 0 {
+		return fmt.Errorf("the quality graph marks no gate fast")
 	}
 	return nil
 }

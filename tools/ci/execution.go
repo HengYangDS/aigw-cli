@@ -24,6 +24,9 @@ type command struct {
 	Dir      string
 	Input    string
 	Timeout  time.Duration
+	// Gate names the quality gate that the command runs; runCommands shows it
+	// in place of Name, so a failure says which gate it was.
+	Gate string
 }
 
 // environment is the complete environment that call's process receives.
@@ -77,7 +80,11 @@ func runOwned(call command, run func(context.Context, nativeprocess.Plan) error)
 
 func runCommands(commands []command, stdout io.Writer, runner commandRunner) error {
 	for _, call := range commands {
-		if _, err := fmt.Fprintf(stdout, "==> %s\n", call.Name); err != nil {
+		label := call.Name
+		if call.Gate != "" {
+			label = call.Gate
+		}
+		if _, err := fmt.Fprintf(stdout, "==> %s\n", label); err != nil {
 			return fmt.Errorf("report gate %s before execution: %w", call.Name, err)
 		}
 		if err := runner(call); err != nil {

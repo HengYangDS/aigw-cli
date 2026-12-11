@@ -33,7 +33,7 @@ func main() {
 
 func run(args []string, stdout io.Writer, runner commandRunner) error {
 	if len(args) == 0 {
-		return errors.New("usage: ci <project|source|quality|gate|openspec|links|check-go|check-source-size|check-spelling|check-toml|check-markdown|check-secrets|release-age|check-release-age|native|native-tests|native-clients|release-evidence|trust-input>")
+		return errors.New("usage: ci <project|source|quality|gate|fast|openspec|links|check-go|check-source-size|check-spelling|check-toml|check-markdown|check-secrets|release-age|check-release-age|native|native-tests|native-clients|release-evidence|trust-input>")
 	}
 	checks := map[string]func(string, commandRunner) error{
 		"links": checkLinks, "check-go": checkGo, "check-workflows": checkWorkflows,
