@@ -5,5 +5,5 @@
 
 ## 2. Verification
 
-- [ ] 2.1 Run `mise run check` on the lane head. Done when it passes and statement coverage stays at or above the policy's floor.
+- [x] 2.1 Run `mise run check` on the lane head. Done when it passes and statement coverage stays at or above the policy's floor (2026-12-11, `673b87cea`, ticket `check-c1211b`: rc 0, 95.44% of 24,064 statements against 95.00%).
 - [ ] 2.2 Run the full proof on the head that is published. Done when `ethos prove --full` reads `pass proven gaps []`.
