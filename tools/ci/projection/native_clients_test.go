@@ -111,3 +111,56 @@ func TestNativeClientSupplyMatchesEachHostsJourneys(t *testing.T) {
 		}
 	}
 }
+
+// TestNativeClientPinsLandOnlyInGitHubSupply names the one projection that
+// carries the native-client pins: the GitHub verification workflow, once in
+// each host's supply step. GitLab's native jobs read their clients from the
+// job environment and the release workflow supplies none, so neither names a
+// pin, and a supply refresh of a client changes them in no byte.
+func TestNativeClientPinsLandOnlyInGitHubSupply(t *testing.T) {
+	var clients struct {
+		Codex  string `yaml:"codex"`
+		Claude string `yaml:"claude"`
+		Hermes struct {
+			Commit string `yaml:"commit"`
+		} `yaml:"hermes"`
+	}
+	declaredValue(t, "nativeClients", &clients)
+	hosts, hermesHosts := []string{"darwin", "linux"}, 0
+	for _, platform := range hosts {
+		if slices.Contains(construction.NativeAcceptanceClients(platform), hermesclient.ID) {
+			hermesHosts++
+		}
+	}
+	// Each flag is counted with any value and with the declared one: the
+	// carrier names only the declared value, once per host that supplies it.
+	pins := []struct {
+		flag, value string
+		hosts       int
+	}{
+		{"--codex ", clients.Codex, len(hosts)},
+		{"--claude ", clients.Claude, len(hosts)},
+		{"--hermes-commit ", clients.Hermes.Commit, hermesHosts},
+	}
+	carriers := 0
+	for _, item := range canonicalProjections(t) {
+		carrier := item.Path == ".github/workflows/verify.yml"
+		if carrier {
+			carriers++
+		}
+		for _, pin := range pins {
+			want := 0
+			if carrier {
+				want = pin.hosts
+			}
+			named := strings.Count(item.Content, pin.flag)
+			declared := len(regexp.MustCompile(regexp.QuoteMeta(pin.flag+pin.value)+`(\s|$)`).FindAllStringIndex(item.Content, -1))
+			if named != want || declared != want {
+				t.Errorf("%s names %q %d times and %q %d times, want %d", item.Path, pin.flag, named, pin.flag+pin.value, declared, want)
+			}
+		}
+	}
+	if carriers != 1 {
+		t.Fatalf("projections hold %d GitHub verification workflows, want 1", carriers)
+	}
+}

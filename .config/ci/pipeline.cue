@@ -405,7 +405,7 @@ macosRunnerMise: #"""
 // native job installs the clients its host declares.
 nativeClients: {
 	codex:  "0.175.0"
-	claude: "2.1.337"
+	claude: "2.1.341"
 	// The Hermes release commit with its tag, and the SHA-256 of that
 	// release's scripts/install.sh.
 	hermes: {

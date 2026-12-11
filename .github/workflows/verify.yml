@@ -294,7 +294,7 @@ jobs:
           GH_TOKEN: ""
           GITHUB_TOKEN: ""
           GIT_TERMINAL_PROMPT: "0"
-        run: mise exec --locked -- go run ./tools/ci native-clients supply --root "$RUNNER_TEMP" --github-env "$GITHUB_ENV" --codex 0.175.0 --claude 2.1.337 --hermes-commit 2e0157dd930767521e3f9ed1a7f61a7b59a0576d --hermes-installer-sha256 834210f073bf44b46d7831cb909287a5582de9dcad322c76e8fd7a70339faa39
+        run: mise exec --locked -- go run ./tools/ci native-clients supply --root "$RUNNER_TEMP" --github-env "$GITHUB_ENV" --codex 0.175.0 --claude 2.1.341 --hermes-commit 2e0157dd930767521e3f9ed1a7f61a7b59a0576d --hermes-installer-sha256 834210f073bf44b46d7831cb909287a5582de9dcad322c76e8fd7a70339faa39
       - name: Prepare native source trust
         if: github.event_name == 'workflow_dispatch' && (inputs.baseline_tag != '' || inputs.candidate_tag != '' || inputs.native_clients || inputs.diagnostic_client != '' || inputs.macos_keychain || inputs.performance || inputs.performance_attribution)
         env:
@@ -435,7 +435,7 @@ jobs:
           GH_TOKEN: ""
           GITHUB_TOKEN: ""
           GIT_TERMINAL_PROMPT: "0"
-        run: mise exec --locked -- go run ./tools/ci native-clients supply --root "$RUNNER_TEMP" --github-env "$GITHUB_ENV" --codex 0.175.0 --claude 2.1.337 --hermes-commit 2e0157dd930767521e3f9ed1a7f61a7b59a0576d --hermes-installer-sha256 834210f073bf44b46d7831cb909287a5582de9dcad322c76e8fd7a70339faa39
+        run: mise exec --locked -- go run ./tools/ci native-clients supply --root "$RUNNER_TEMP" --github-env "$GITHUB_ENV" --codex 0.175.0 --claude 2.1.341 --hermes-commit 2e0157dd930767521e3f9ed1a7f61a7b59a0576d --hermes-installer-sha256 834210f073bf44b46d7831cb909287a5582de9dcad322c76e8fd7a70339faa39
       - name: Prepare native source trust
         if: github.event_name == 'workflow_dispatch' && (inputs.baseline_tag != '' || inputs.candidate_tag != '' || inputs.native_clients || inputs.diagnostic_client != '' || inputs.macos_keychain || inputs.performance || inputs.performance_attribution)
         env:
