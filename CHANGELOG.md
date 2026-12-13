@@ -21,11 +21,13 @@ signing, and GA status remain separate evidence.
   through the vendor's own installer and passes on it. No product behavior changes.
 - The repository declares the ETHOS release it is governed by: `.config/mise/config.toml`
   pins `github:HengYangDS/ethos` 0.2.0-beta.15 as ETHOS's own `repair-paradigm --pin`
-  writes it, and the lock records each platform's published checksum and GitHub
-  attestation, so `mise exec -- ethos` runs the release `ethos/runtime/CURRENT`
-  selects. Every locked install now verifies the provenance its lock entry records
-  again. ETHOS's own releases do not wait for the release age. No product behavior
-  changes.
+  writes it, and the lock records each platform's published checksum and that the
+  archive was verified against its GitHub attestation, so `mise exec -- ethos` runs
+  the release `ethos/runtime/CURRENT` selects. A locked install of a tool not yet
+  installed verifies its recorded provenance again, on GitHub jobs; GitLab jobs,
+  which hold no GitHub token, trust what the lock recorded. ETHOS's own releases do
+  not wait for the release age, and Renovate leaves the ETHOS pin to ETHOS. No
+  product behavior changes.
 - Formatting has one owner, ETHOS's format ownership. `mise run check` and hosted CI run
   `ethos lane format --check`, and `mise run fix` applies it; official OpenSpec artifacts
   keep their authors' bytes. `go run ./tools/ci format` and `check-format`, the Prettier

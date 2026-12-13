@@ -8,7 +8,8 @@ declaration still names 0.2.0-beta.14 through the `[tools."http:ethos"]` table, 
 
 beta.15 reads `http:ethos` only as the legacy form. Its runtime selection follows an
 accepted pin only in the `github:HengYangDS/ethos` form, with a lock entry that
-records the release's GitHub attestation, and its paradigm repair moves an
+records that the release's archives were verified against their GitHub
+attestation, and its paradigm repair moves an
 `http:ethos` table to that form.
 
 ## What Changes
@@ -18,10 +19,15 @@ records the release's GitHub attestation, and its paradigm repair moves an
   platform rows, declares `"github:HengYangDS/ethos" = "0.2.0-beta.15"` and sets
   `locked_verify_provenance = true`.
 - `mise lock github:HengYangDS/ethos` writes the release's platform entries with
-  their checksums and attestation provenance; the `http:ethos` entry leaves the lock.
+  their checksums and `provenance = "github-attestations"`; the stale `http:ethos`
+  entry leaves the lock.
+- GitLab jobs set `MISE_LOCKED_VERIFY_PROVENANCE=false`, since they hold no GitHub
+  token: they trust the provenance the lock recorded, as before.
+- A Renovate package rule leaves `github:HengYangDS/ethos` to ETHOS's own writer.
 - The CI graph in `.config/ci/pipeline.cue` names the tool by its new key, and
   `go run ./tools/ci project` writes the two generated pipelines from it.
-- `tools/ci`'s version probe and the format gate's test name the new key.
+- `tools/ci`'s version probe and the format gate's test name the new key, and
+  `requireMiseTool` fails on a name that is not a declared tool.
 - `docs/governance/dependency-maintenance.md` states that ETHOS's own releases do
   not wait for the declared release age.
 - The supply-chain requirement that names `http:ethos` is restated for the pin.
@@ -49,9 +55,11 @@ None.
 - `.config/mise/config.toml` and `.config/mise/mise.lock`: one tool changes form
   and release, and one setting is added.
 - `.config/ci/pipeline.cue`, `.github/workflows/verify.yml` and `.gitlab-ci.yml`:
-  the enabled-tool lists name the new key.
-- `tools/ci/toolchain_test.go` and `tools/ci/format_test.go`: the tool key.
+  the enabled-tool lists name the new key, and GitLab's variables gain one.
+- `.config/checks/renovate/renovate.json5`: one package rule.
+- `tools/ci/toolchain_test.go` and `tools/ci/format_test.go`: the tool key and
+  the helper's refusal.
 - `docs/governance/dependency-maintenance.md`, `openspec/specs/supply-chain/spec.md`
   and `CHANGELOG.md`.
-- No product code changes. Every locked install now re-verifies the provenance its
-  lock entry records, which can need network access (design D3).
+- No product code changes. A GitHub job that installs a tool re-verifies its
+  recorded provenance through the GitHub API (design D3).

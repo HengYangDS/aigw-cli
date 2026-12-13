@@ -20,8 +20,9 @@ The repository's release age is declared once, in whole hours, as
 holds another age or another release rule of its own. Renovate's
 `minimumReleaseAgeBuffer` stays at zero, because Renovate adds it to any age
 above zero; the gate fails while it is missing or other, and `mise run fix`
-leaves it alone. One edited line changes the age for every source. Only a security fix skips the age, and so does a release of
-ETHOS itself, which governs this repository (the owner's decision of 2026-11-28). With an age above zero,
+leaves it alone. One edited line changes the age for every source. Two kinds of release skip the age: a security fix, and a
+release of ETHOS itself, which governs this repository (the owner's decision of 2026-11-28). ETHOS's own writer moves
+its pin, so Renovate leaves that pin alone. With an age above zero,
 a registry that publishes no release time leaves its release held until the
 publisher's release record dates it. The age runs from a time the publisher
 records: Renovate's `node-version` and `golang-version` datasources date a

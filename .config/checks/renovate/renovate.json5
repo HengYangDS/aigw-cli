@@ -64,6 +64,13 @@
   automergeStrategy: "fast-forward",
   platformAutomerge: false,
   packageRules: [
+    // ETHOS writes its own pin: `ethos lane repair-paradigm --pin`, run from
+    // the new release, then `mise lock`. No proposal edits the pin.
+    {
+      matchManagers: ["mise"],
+      matchDepNames: ["github:HengYangDS/ethos"],
+      enabled: false,
+    },
     // The release age runs from the time a publisher records a release. These
     // two datasources date a release by its day: Renovate dated Node 26.15.0
     // 2026-12-07, two days before its GitHub release, and Go 1.27.5 at the
