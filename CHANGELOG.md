@@ -24,12 +24,11 @@ signing, and GA status remain separate evidence.
   writes it, and the lock records each platform's published checksum and that the
   archive was verified against its GitHub attestation, so `mise exec -- ethos` runs
   the release `ethos/runtime/CURRENT` selects. A locked install of a tool not yet
-  installed verifies its recorded provenance again through the GitHub API: on
-  GitHub jobs with the workflow's token, and on a developer's machine with the
-  token Mise finds or anonymously. GitLab jobs, which hold no GitHub token, trust
-  what the lock recorded. ETHOS's own releases do
-  not wait for the release age, and Renovate leaves the ETHOS pin to ETHOS. No
-  product behavior changes.
+  installed verifies its recorded provenance again, a GitHub attestation through the
+  GitHub API: on GitHub jobs with the workflow's token, and on a developer's machine
+  with the token Mise finds or anonymously. GitLab jobs, which hold no GitHub token,
+  trust what the lock recorded. ETHOS's own releases do not wait for the release age,
+  and Renovate leaves the ETHOS pin to ETHOS. No product behavior changes.
 - Formatting has one owner, ETHOS's format ownership. `mise run check` and hosted CI run
   `ethos lane format --check`, and `mise run fix` applies it; official OpenSpec artifacts
   keep their authors' bytes. `go run ./tools/ci format` and `check-format`, the Prettier

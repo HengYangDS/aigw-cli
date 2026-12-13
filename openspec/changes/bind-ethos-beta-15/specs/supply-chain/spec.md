@@ -23,7 +23,7 @@ path.
 #### Scenario: The declaration and the selected runtime disagree
 
 - **WHEN** the release `ethos/runtime/CURRENT` selects differs from the pin on the
-  accepted branch
+  accepted branch, and no lane's receipt holds that selection
 - **THEN** when the selection is newer, the repository's next Change SHALL move
   the pin to it through `ethos lane repair-paradigm --pin`, run from the selected
   runtime; when it is older, ETHOS's own transition selects the pinned release
