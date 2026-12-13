@@ -159,11 +159,14 @@ release is installed and its lock entry binds it, and otherwise names
 - **GitLab jobs do not re-verify provenance (D3).** They keep the trust they
   had before this Change; the lock's provenance was verified when it was
   written.
-- **GitLab's macOS jobs stop at their Mise check, as on `dev`.** The macOS
-  guest's shared Homebrew Mise moved to 2026.12.7 on 2026-12-13, and each job
-  admits 2026.12.5 by version and digest, so it fails before any locked tool
-  runs. A supply Change of its own moves that admission; until it lands, the
-  GitLab evidence for this Change is its Linux jobs.
+- **GitLab runs no proposal pipeline for this head.** The macOS guest's
+  shared Homebrew Mise moved to 2026.12.7 on 2026-12-13, and each macOS job
+  admits 2026.12.5 by version and digest, so it would fail before any locked
+  tool runs; the host's admission rules queue no guest pipeline that is known
+  to refuse its state. Change `mise-2026-12-7` moves that admission and lands
+  after this one, because a lane on `dev` fails its local check while `dev`
+  pins beta.14 and the Git common-dir selects beta.15. Its proposal pipeline,
+  on a `dev` that carries this Change, is GitLab's first run of it.
 - **The 36 page departures become blocking in a later ETHOS release (D2).**
   They are due before the next pin move.
 - **The pin is younger than the release age (D4).** The full proof and the local
