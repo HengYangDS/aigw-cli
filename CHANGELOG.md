@@ -13,9 +13,9 @@ signing, and GA status remain separate evidence.
 
 ### Changed
 
-- CI runs Mise 2026.12.7 in every job on both Forges, the release GitLab's macOS host now runs, and
-  GitHub's jobs install it with mise-action 5.6.0. Until this change, every GitLab macOS job stopped at its
-  Mise check. The released program does not change.
+- CI runs Mise 2026.12.7 in every job on both Forges, and GitHub's jobs install it with mise-action 5.6.0.
+  GitLab's macOS host moved to that release on 2026-12-14, after which every GitLab macOS job stopped at its
+  Mise check until this change. The released program does not change.
 - `AGENTS.md` opens with the paragraph ETHOS's repository paradigm declares for every governed agent entry, and its
   "Governance entry" section keeps only what is AIGW's own: the installation `ethos/runtime/CURRENT` selects, the
   quality policies in `.config/checks/`, and where local Skills and runtime assets live. No product behavior changes.

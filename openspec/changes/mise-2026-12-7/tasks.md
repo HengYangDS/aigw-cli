@@ -4,9 +4,11 @@
       host's Homebrew Mise digest as `miseMacosArm64ExecutableSHA256` in
       `.config/ci/pipeline.cue`, and write both pipelines with
       `go run ./tools/ci project`. Done when `go run ./tools/ci project --check`
-      reports no drift and no generated pipeline names 2026.12.5 or `639553db`.
-      The project check exits 0, `git grep` finds neither in `.github`,
-      `.gitlab-ci.yml` or `.config/ci`, and the projection tests pass.
+      reports no drift and no generated file names the old release, image digest
+      `4f57f4d4` or macOS digest `639553db`.
+      The project check exits 0 on `07441bec5`, `git grep` finds none of the
+      three in `.github`, `.gitlab-ci.yml` or `.config/ci`, and the projection
+      tests pass.
 - [x] 1.2 Record the macOS preflight's new text digest in
       `.config/ci/retained-steps.toml` (D3). Done when the entry equals the
       SHA-256 of the generated step text, by the computation that reproduces the
@@ -17,10 +19,18 @@
 
 ## 2. Verification
 
-- [x] 2.1 Run `go run ./tools/ci check-release-age .` and
-      `mise run dependencies:check`. Done when both exit 0.
-      Both exit 0 on the tree of the first commit.
-- [ ] 2.2 Run `mise run check` on the lane head under one host ticket. Done
-      when it exits 0 and this task names the head and the counts.
-- [ ] 2.3 Read one independent review of the whole Change by a reviewer that
+- [x] 2.1 Read Mise 2026.12.7's publication time against the 24-hour release
+      age, and run `go run ./tools/ci check-release-age .`, which checks the
+      repository's age settings, and `mise run dependencies:check`. Done when the
+      release is older than 24 hours and both exit 0.
+      Published 2026-12-12 19:45 CST; both exit 0 on `07441bec5`.
+- [ ] 2.2 Run `mise run check` on the lane head under one host ticket, once
+      the lane is on a `dev` that carries `bind-ethos-beta-15` (D5). Done when it
+      exits 0 and this task names the head and the counts.
+      On `07441bec5`, based on `601a8d94a`, 65 packages passed and only the
+      `http:ethos` version probe failed, as D5 explains.
+- [x] 2.3 Read one independent review of the whole Change by a reviewer that
       has not seen it, and answer each finding in code or in `design.md`.
+      One read of `07441bec5` found one medium finding, the host binary's origin,
+      and seven low ones; the next head answers them in D1, D2, D4, the Risks,
+      the Migration Plan, the proposal, this task list and the CHANGELOG entry.

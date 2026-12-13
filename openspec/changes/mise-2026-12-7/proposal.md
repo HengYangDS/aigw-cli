@@ -1,13 +1,13 @@
 ## Why
 
 The macOS ARM64 CI host's shared Homebrew Mise moved to 2026.12.7 on
-2026-12-13. Who upgraded it is not known; asked on 2026-12-14, neither the
+2026-12-14 (CST). Who upgraded it is not known; asked on 2026-12-14, neither the
 workstation's supply-chain owner nor dmgr's maintainer did it or plans to roll
 it back, and dmgr declares 2026.12.7 for itself. Every AIGW job on that host
 verifies the executable it runs by version and digest before any locked tool
 runs, and the declaration still names 2026.12.5, so each of those jobs fails at
-its first step, on `dev` and in every lane. Mise 2026.12.7 was published on 2026-12-12
-and is the latest stable release.
+its first step: on `dev`, `main`, every lane and a release tag. Mise
+2026.12.7 was published on 2026-12-12 and is the latest stable release.
 
 ## What Changes
 
@@ -20,7 +20,8 @@ and is the latest stable release.
   `.config/ci/retained-steps.toml`.
 - Record the move in `CHANGELOG.md` under `[Unreleased]`.
 
-No product behavior changes. Out of scope: the workstation's Mise and the
+No product behavior changes, and nothing breaks for a user. The Change reuses
+the verification that `mise-2026-12-5` built and adds no mechanism. Out of scope: the workstation's Mise and the
 host's Homebrew installation, which other owners keep; the repository's Mise
 floor `min_version`; every other dependency.
 
@@ -42,4 +43,5 @@ advances with its declaration".
 `.config/ci/pipeline.cue`, `.github/workflows/verify.yml`,
 `.github/workflows/release.yml`, `.gitlab-ci.yml`,
 `.config/ci/retained-steps.toml` and `CHANGELOG.md`. A pipeline created before
-this Change lands still verifies 2026.12.5 and fails on the macOS host.
+this Change lands still verifies 2026.12.5 and fails on the macOS host. It
+lands after `bind-ethos-beta-15` (design D5).
