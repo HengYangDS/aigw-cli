@@ -20,9 +20,12 @@ signing, and GA status remain separate evidence.
   `2e0157dd…` and the SHA-256 of its `scripts/install.sh` `834210f0…`, and the native journey installs the release
   through the vendor's own installer and passes on it. No product behavior changes.
 - The repository declares the ETHOS release it is governed by: `.config/mise/config.toml`
-  names `http:ethos` 0.2.0-beta.14 with its three platform rows and published
-  checksums, so `mise exec -- ethos` runs the release `ethos/runtime/CURRENT`
-  already selects. No product behavior changes.
+  pins `github:HengYangDS/ethos` 0.2.0-beta.15 as ETHOS's own `repair-paradigm --pin`
+  writes it, and the lock records each platform's published checksum and GitHub
+  attestation, so `mise exec -- ethos` runs the release `ethos/runtime/CURRENT`
+  selects. Every locked install now verifies the provenance its lock entry records
+  again. ETHOS's own releases do not wait for the release age. No product behavior
+  changes.
 - Formatting has one owner, ETHOS's format ownership. `mise run check` and hosted CI run
   `ethos lane format --check`, and `mise run fix` applies it; official OpenSpec artifacts
   keep their authors' bytes. `go run ./tools/ci format` and `check-format`, the Prettier
