@@ -369,13 +369,13 @@ _graphOrder: {
 	}
 }
 
-miseImage:   "docker.io/jdxcode/mise:2026.12.5-debian@sha256:4f57f4d41135e71b3e42c2301ef58b0639319d17c1b93cdd9d2252791453df93"
+miseImage:   "docker.io/jdxcode/mise:2026.12.7-debian@sha256:84fba5201a45a7ec3bde239717cc14b6b6e24239d33d6c98320f5d3d72ca18f5"
 miseVersion: strings.TrimSuffix(strings.Split(strings.Split(miseImage, ":")[1], "@")[0], "-debian")
 // GitLab's macOS ARM64 host runs the shared Homebrew Mise, which every project
 // there uses; each AIGW job verifies this digest and the declared version
 // before any locked tool runs. AIGW keeps no copy of its own.
 miseMacosArm64Executable:       "/opt/homebrew/bin/mise"
-miseMacosArm64ExecutableSHA256: "639553db2f7c815f47c136be18c7a23f826a82a430e454d150ccae140f7945c0"
+miseMacosArm64ExecutableSHA256: "98b08e9687d4988037cd752f6874898c5bb2f5469b82c55af079d78e6c243972"
 // GitLab's macOS jobs verify that Mise before any locked tool runs and make
 // the word `mise` run it for the rest of the job: first on PATH, and without
 // the shell function that a login profile's `mise activate` defines, which

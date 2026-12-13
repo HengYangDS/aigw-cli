@@ -128,10 +128,10 @@ native-darwin:
       mise='/opt/homebrew/bin/mise'
       if [ ! -x "$mise" ]; then printf '%s\n' 'Host Mise is missing.' >&2; exit 1; fi
       digest="$(shasum -a 256 "$mise")"
-      if [ "${digest%% *}" != '639553db2f7c815f47c136be18c7a23f826a82a430e454d150ccae140f7945c0' ]; then printf '%s\n' 'Host Mise digest differs from the admitted release.' >&2; exit 1; fi
+      if [ "${digest%% *}" != '98b08e9687d4988037cd752f6874898c5bb2f5469b82c55af079d78e6c243972' ]; then printf '%s\n' 'Host Mise digest differs from the admitted release.' >&2; exit 1; fi
       mise_version="$("$mise" --version)" || { printf '%s\n' 'Host Mise does not run.' >&2; exit 1; }
       case "$mise_version" in
-        '2026.12.5 '*) ;;
+        '2026.12.7 '*) ;;
         *) printf '%s\n' 'Host Mise version differs from the admitted release.' >&2; exit 1 ;;
       esac
       mise_bin="${TMPDIR:-/tmp}/aigw-mise-bin"
@@ -237,10 +237,10 @@ native-darwin-review:
       mise='/opt/homebrew/bin/mise'
       if [ ! -x "$mise" ]; then printf '%s\n' 'Host Mise is missing.' >&2; exit 1; fi
       digest="$(shasum -a 256 "$mise")"
-      if [ "${digest%% *}" != '639553db2f7c815f47c136be18c7a23f826a82a430e454d150ccae140f7945c0' ]; then printf '%s\n' 'Host Mise digest differs from the admitted release.' >&2; exit 1; fi
+      if [ "${digest%% *}" != '98b08e9687d4988037cd752f6874898c5bb2f5469b82c55af079d78e6c243972' ]; then printf '%s\n' 'Host Mise digest differs from the admitted release.' >&2; exit 1; fi
       mise_version="$("$mise" --version)" || { printf '%s\n' 'Host Mise does not run.' >&2; exit 1; }
       case "$mise_version" in
-        '2026.12.5 '*) ;;
+        '2026.12.7 '*) ;;
         *) printf '%s\n' 'Host Mise version differs from the admitted release.' >&2; exit 1 ;;
       esac
       mise_bin="${TMPDIR:-/tmp}/aigw-mise-bin"
@@ -354,10 +354,10 @@ selection-matrix-darwin:
       mise='/opt/homebrew/bin/mise'
       if [ ! -x "$mise" ]; then printf '%s\n' 'Host Mise is missing.' >&2; exit 1; fi
       digest="$(shasum -a 256 "$mise")"
-      if [ "${digest%% *}" != '639553db2f7c815f47c136be18c7a23f826a82a430e454d150ccae140f7945c0' ]; then printf '%s\n' 'Host Mise digest differs from the admitted release.' >&2; exit 1; fi
+      if [ "${digest%% *}" != '98b08e9687d4988037cd752f6874898c5bb2f5469b82c55af079d78e6c243972' ]; then printf '%s\n' 'Host Mise digest differs from the admitted release.' >&2; exit 1; fi
       mise_version="$("$mise" --version)" || { printf '%s\n' 'Host Mise does not run.' >&2; exit 1; }
       case "$mise_version" in
-        '2026.12.5 '*) ;;
+        '2026.12.7 '*) ;;
         *) printf '%s\n' 'Host Mise version differs from the admitted release.' >&2; exit 1 ;;
       esac
       mise_bin="${TMPDIR:-/tmp}/aigw-mise-bin"
@@ -442,10 +442,10 @@ selection-matrix-darwin-review:
       mise='/opt/homebrew/bin/mise'
       if [ ! -x "$mise" ]; then printf '%s\n' 'Host Mise is missing.' >&2; exit 1; fi
       digest="$(shasum -a 256 "$mise")"
-      if [ "${digest%% *}" != '639553db2f7c815f47c136be18c7a23f826a82a430e454d150ccae140f7945c0' ]; then printf '%s\n' 'Host Mise digest differs from the admitted release.' >&2; exit 1; fi
+      if [ "${digest%% *}" != '98b08e9687d4988037cd752f6874898c5bb2f5469b82c55af079d78e6c243972' ]; then printf '%s\n' 'Host Mise digest differs from the admitted release.' >&2; exit 1; fi
       mise_version="$("$mise" --version)" || { printf '%s\n' 'Host Mise does not run.' >&2; exit 1; }
       case "$mise_version" in
-        '2026.12.5 '*) ;;
+        '2026.12.7 '*) ;;
         *) printf '%s\n' 'Host Mise version differs from the admitted release.' >&2; exit 1 ;;
       esac
       mise_bin="${TMPDIR:-/tmp}/aigw-mise-bin"
@@ -553,7 +553,7 @@ stages:
   - verify
   - release
 .linux-toolchain:
-  image: docker.io/jdxcode/mise:2026.12.5-debian@sha256:4f57f4d41135e71b3e42c2301ef58b0639319d17c1b93cdd9d2252791453df93
+  image: docker.io/jdxcode/mise:2026.12.7-debian@sha256:84fba5201a45a7ec3bde239717cc14b6b6e24239d33d6c98320f5d3d72ca18f5
   variables:
     AIGW_MISE_DATA_ROOT: $CI_PROJECT_DIR/build/runtime/tool-cache/.mise/$AIGW_TOOL_SOURCE
     MISE_DATA_DIR: $CI_PROJECT_DIR/build/runtime/tool-cache/.mise/$AIGW_TOOL_SOURCE
@@ -563,7 +563,7 @@ stages:
       files:
         - .config/mise/config.toml
         - .config/mise/mise.lock
-      prefix: mise-linux-4f57f4d41135e71b3e42c2301ef58b0639319d17c1b93cdd9d2252791453df93-build-runtime-tool-cache-.mise-$AIGW_TOOL_SOURCE-installs-cache-$CI_RUNNER_ID-$CI_JOB_NAME
+      prefix: mise-linux-84fba5201a45a7ec3bde239717cc14b6b6e24239d33d6c98320f5d3d72ca18f5-build-runtime-tool-cache-.mise-$AIGW_TOOL_SOURCE-installs-cache-$CI_RUNNER_ID-$CI_JOB_NAME
     paths:
       - build/runtime/tool-cache/.mise/$AIGW_TOOL_SOURCE/installs/
       - build/runtime/tool-cache/.mise/$AIGW_TOOL_SOURCE/cache/
@@ -668,10 +668,10 @@ accepted-ref-parity:
       mise='/opt/homebrew/bin/mise'
       if [ ! -x "$mise" ]; then printf '%s\n' 'Host Mise is missing.' >&2; exit 1; fi
       digest="$(shasum -a 256 "$mise")"
-      if [ "${digest%% *}" != '639553db2f7c815f47c136be18c7a23f826a82a430e454d150ccae140f7945c0' ]; then printf '%s\n' 'Host Mise digest differs from the admitted release.' >&2; exit 1; fi
+      if [ "${digest%% *}" != '98b08e9687d4988037cd752f6874898c5bb2f5469b82c55af079d78e6c243972' ]; then printf '%s\n' 'Host Mise digest differs from the admitted release.' >&2; exit 1; fi
       mise_version="$("$mise" --version)" || { printf '%s\n' 'Host Mise does not run.' >&2; exit 1; }
       case "$mise_version" in
-        '2026.12.5 '*) ;;
+        '2026.12.7 '*) ;;
         *) printf '%s\n' 'Host Mise version differs from the admitted release.' >&2; exit 1 ;;
       esac
       mise_bin="${TMPDIR:-/tmp}/aigw-mise-bin"
@@ -794,10 +794,10 @@ release-version:
       mise='/opt/homebrew/bin/mise'
       if [ ! -x "$mise" ]; then printf '%s\n' 'Host Mise is missing.' >&2; exit 1; fi
       digest="$(shasum -a 256 "$mise")"
-      if [ "${digest%% *}" != '639553db2f7c815f47c136be18c7a23f826a82a430e454d150ccae140f7945c0' ]; then printf '%s\n' 'Host Mise digest differs from the admitted release.' >&2; exit 1; fi
+      if [ "${digest%% *}" != '98b08e9687d4988037cd752f6874898c5bb2f5469b82c55af079d78e6c243972' ]; then printf '%s\n' 'Host Mise digest differs from the admitted release.' >&2; exit 1; fi
       mise_version="$("$mise" --version)" || { printf '%s\n' 'Host Mise does not run.' >&2; exit 1; }
       case "$mise_version" in
-        '2026.12.5 '*) ;;
+        '2026.12.7 '*) ;;
         *) printf '%s\n' 'Host Mise version differs from the admitted release.' >&2; exit 1 ;;
       esac
       mise_bin="${TMPDIR:-/tmp}/aigw-mise-bin"
