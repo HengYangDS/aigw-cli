@@ -52,13 +52,13 @@ or Pixi tool, a Cyclopts command, a declared gate or profile, a
 `system/surfaces.toml` `[runtime] executables` entry, a tool-supply policy, or
 a CI runner declaration; this repository has none that names `aigw`. Whether
 `system/surfaces.toml` is the supported way for a Go product to own its binary
-is ETHOS's to say, and the question is with ETHOS's maintainers.
+is ETHOS's to say. This repository's maintainer sent the refusal and its
+evidence to ETHOS's maintainers; no issue records it yet.
 
-This Change therefore carries the pin alone, applied as the byte-for-byte diff
-of the writer's plan, which the patch admission admitted. It departs from the
-plan in one more step: the plan's follow-up is a full `mise lock`, and this
-Change locks only `github:HengYangDS/ethos` and removes the stale `http:ethos`
-entry, which a tool-scoped lock does not prune (D3 says why). The page repairs
+This Change therefore carries the pin alone. The configuration takes the
+byte-for-byte diff of the writer's plan, which the patch admission admitted,
+and the lock is the output of the plan's follow-up, `mise --cd <repo> lock`
+(D3). The page repairs
 are not hand-applied, because that would write past the product's own refusal.
 This Change edits one of the 36 pages, `docs/governance/dependency-maintenance.md`,
 under path admission only, and not its front matter.
@@ -72,10 +72,10 @@ pages will block status once it does. Until ETHOS's admission owns `aigw`, every
 pin move here needs the same split by hand. The repairs are due before this
 repository's next ETHOS pin move; that move's Change reads ETHOS's answer first.
 
-**D3 — Provenance at install: verified on GitHub, trusted from the lock on
-GitLab.** The writer adds `locked_verify_provenance = true`; ETHOS's bare entry
-carries the setting, and its pin check compares it. Mise then re-verifies, when
-it installs a tool that is not yet installed, the provenance its lock entry
+**D3 — Provenance at install: verified where a token exists, trusted from the
+lock on GitLab.** The writer adds `locked_verify_provenance = true`; ETHOS's bare
+entry carries the setting, and its pin check compares it. Mise then re-verifies,
+when it installs a tool that is not yet installed, the provenance its lock entry
 records, for every tool and not only ETHOS: 24 platform entries record
 `github-attestations` (eight tools) and three record SLSA provenance
 (osv-scanner). With `use_versions_host = false`, an attestation lookup goes to
@@ -83,18 +83,28 @@ records, for every tool and not only ETHOS: 24 platform entries record
 failed or rate-limited lookup fails the install.
 
 GitHub jobs install through `jdx/mise-action`, which passes the workflow's token
-as `MISE_GITHUB_TOKEN`, so their lookups are authenticated. GitLab jobs carry no
-GitHub token; a cold pipeline runs `mise install --locked` in eight job
-definitions, each with up to eight tools whose provenance the lock records,
-against an anonymous limit of
-60 requests an hour that this host's guests share. GitLab jobs therefore set `MISE_LOCKED_VERIFY_PROVENANCE`
+as `MISE_GITHUB_TOKEN`, so their lookups are authenticated. A developer's
+`mise install --locked`, and the `mise --cd <repo> install --locked` that ETHOS
+names when the pinned release is not installed, use the token Mise finds (an
+environment variable, its own token file or the gh CLI's) and are anonymous
+without one. GitLab jobs carry no GitHub token; ten job definitions run
+`mise install --locked`, each with up to eight tools whose GitHub attestation
+the lock records, against an anonymous limit of 60 requests an hour that this
+host's guests share. GitLab jobs therefore set `MISE_LOCKED_VERIFY_PROVENANCE`
 to `false` in `.config/ci/pipeline.cue`: they trust the provenance that
 `mise lock` verified when it wrote the entry, which is how every job installed
 before this Change. The same keeps `AIGW_TOOL_SOURCE=peer` as it was, since its
 URL replacements send `api.github.com` to a mirror that publishes no
-attestation answers. Under the setting a full `mise lock` would also add
-`checksum_source = "mise-versions"` to 24 entries of other tools; this Change
-locks only ETHOS and leaves them as they are.
+attestation answers.
+
+Under the setting, `mise lock` also marks the 24 platform entries of eight tools
+that record no provenance with `checksum_source = "mise-versions"`, which Mise's
+lock reference defines as a checksum taken from mise-versions without a
+download. Their checksums do not change, and Mise compares a marked checksum
+after every download and never uses it to reuse a kept one. The lock carries the
+marks because it is the full `mise lock`: `mise run dependencies:resolve` locks
+twice and fails on any change, and each of its runs would add marks the lock
+lacked.
 
 **D4 — ETHOS's own releases skip the release age, and only ETHOS moves its
 pin.** The owner decided on 2026-11-28 that ETHOS-governed repositories do not
@@ -110,19 +120,25 @@ rule names no release age, so the release-age gate admits it.
 "The declaration and the selected runtime disagree" said the repository's
 checks fail and name both releases, but no check in `tools/ci` reads
 `ethos/runtime/CURRENT` (`git grep` finds none), and a CI clone has none to
-read. The selection lives in the Git common-dir and moves by `ethos hook
-install`, as it did before this Change. The restated scenario asks what this
-repository can do: its next Change moves the pin to the selection through
-ETHOS's writer, or selects the pinned release again. beta.15 reports the state
-of a transition itself (`runtime_pin_behind_current`, `runtime_pin_unattested`,
-`runtime_pin_not_installed`), which this repository does not repeat.
+read. The selection lives in the Git common-dir, and beta.15 moves it itself.
+The restated scenario separates the two directions, as beta.15's
+`follow_accepted_pin` does. A selection newer than the pin is kept and reported
+as `runtime_pin_behind_current`; only the repository can move the pin, through
+ETHOS's writer run from the selected runtime, which moves a pin up only
+(`runtime_pin_ahead` otherwise). A selection older than the pin is ETHOS's own
+move: it selects the pinned release once that release is installed and its lock
+entry binds it, and otherwise names `mise install --locked`
+(`runtime_pin_not_installed`) or a repair (`runtime_pin_unattested`). This
+repository repeats none of these states.
 
 ## Verification
 
 - `mise exec -- ethos --version` in the lane reads `0.2.0-beta.15`, and the
   configuration's diff equals the writer's planned pin diff byte for byte.
-- Each lock checksum equals the GitHub asset digest that `gh release view`
-  reports, and the lock diff touches only ETHOS's entries.
+- Each ETHOS lock checksum equals the GitHub asset digest that
+  `gh release view` reports. The lock equals what `mise lock` writes from
+  `dev`'s lock under this configuration, and `mise lock --platform` leaves it
+  unchanged for each lockfile platform.
 - `go run ./tools/ci project --check` and `mise run dependencies:check` pass,
   and `mise run check` passes on the lane head.
 - The proposal's hosted runs pass on GitHub and GitLab.
@@ -131,9 +147,17 @@ of a transition itself (`runtime_pin_behind_current`, `runtime_pin_unattested`,
 
 - **GitHub jobs make more API calls (D3).** They are authenticated; the hosted
   run exercises the path before landing.
+- **A developer's first locked install without a token is anonymous (D3).** A
+  failed lookup fails that install; a token, or
+  `MISE_LOCKED_VERIFY_PROVENANCE=false` to trust the lock, avoids it.
 - **GitLab jobs do not re-verify provenance (D3).** They keep the trust they
   had before this Change; the lock's provenance was verified when it was
   written.
+- **GitLab's macOS jobs stop at their Mise check, as on `dev`.** The macOS
+  guest's shared Homebrew Mise moved to 2026.12.7 on 2026-12-13, and each job
+  admits 2026.12.5 by version and digest, so it fails before any locked tool
+  runs. A supply Change of its own moves that admission; until it lands, the
+  GitLab evidence for this Change is its Linux jobs.
 - **The 36 page departures become blocking in a later ETHOS release (D2).**
   They are due before the next pin move.
 - **The pin is younger than the release age (D4).** The full proof and the local
