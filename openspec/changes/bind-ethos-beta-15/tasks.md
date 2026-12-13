@@ -46,8 +46,10 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Run `mise run check` on the lane head under one host ticket. Done when
+- [x] 3.1 Run `mise run check` on the lane head under one host ticket. Done when
       it exits 0 and this task names the head and the counts.
+      `668959459`: 66 packages pass, none fail, statement coverage 95.45%, and
+      `dependencies:check` exits 0.
 - [x] 3.2 Read one independent review of the whole Change by a reviewer that has
       not seen it, and answer each finding in code or in `design.md`.
       One reviewer read `601a8d94a..fd7595a22` and reported seven medium and
@@ -63,5 +65,8 @@
       mark, and an imprecise "GitHub API". `e4f4e8206` answers them; a fourth
       read closed all but the SLSA case, a restatement in this task and the
       scenario's route, which the next head answers.
-- [ ] 3.3 Read the proposal's hosted runs on GitHub and GitLab. Done when both
+- [x] 3.3 Read the proposal's hosted runs on GitHub and GitLab. Done when both
       pass, or a failure is answered in `design.md` before the Change lands.
+      GitHub PR 354 on `668959459`: five checks pass and two are skipped by
+      their conditions. GitLab runs none for this head; Risks says why and
+      which pipeline runs it first.
