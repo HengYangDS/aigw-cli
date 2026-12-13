@@ -7,14 +7,17 @@
       `cfa337dd5`: the config diff equals the plan's `edits[0]` byte for byte,
       `prewrite --patch` admitted it (`prewrite-pin-patch.json`), and the page
       part stays unapplied.
-- [x] 1.2 Lock the pin with `mise lock github:HengYangDS/ethos`. Done when each
-      platform entry's checksum equals the GitHub asset digest, each records
-      `provenance = "github-attestations"`, the `http:ethos` entry is gone, no
-      other entry moved, and `mise exec -- ethos --version` reads
-      `0.2.0-beta.15`.
-      `cfa337dd5`: checksums `a3d4ab95…`, `265bceef…` and `e6a50000…` equal the
-      asset digests; the stale entry was removed by hand, because a tool-scoped
-      lock keeps it, and `mise lock --dry-run` then reports nothing to prune.
+- [x] 1.2 Lock with `mise lock`, the writer's follow-up (D2, D3). Done when each
+      ETHOS platform entry's checksum equals the GitHub asset digest and records
+      `provenance = "github-attestations"`, the `http:ethos` entry is gone, the
+      lock equals what `mise lock` writes from `dev`'s lock under this
+      configuration, `mise lock --platform` leaves it unchanged for each lockfile
+      platform, and `mise exec -- ethos --version` reads `0.2.0-beta.15`.
+      Checksums `a3d4ab95…`, `265bceef…` and `e6a50000…` equal the asset
+      digests (`cfa337dd5`). The head that answers the second review relocks in
+      full: the diff adds 24 `checksum_source` marks and nothing else, equals a
+      full lock from `831094b1d`'s lock, and each platform's relock leaves it
+      unchanged.
 
 ## 2. Readers of the key
 
@@ -49,6 +52,10 @@
       not seen it, and answer each finding in code or in `design.md`.
       One reviewer read `831094b1d..cfa337dd5` and reported seven medium and
       seven low findings. Each is answered in `design.md` D1-D5, the spec delta,
-      the policy page, the CHANGELOG entry or tasks 1.1 and 2.3.
+      the policy page, the CHANGELOG entry or tasks 1.1 and 2.3. A second read
+      of `8e33a6fe6` closed ten, narrowed four and found two more: the resolve
+      task's relock and the macOS guest's Mise. The next head answers them in
+      D2, D3, D5, Risks, the spec delta, the proposal, the CHANGELOG entry and
+      task 1.2.
 - [ ] 3.3 Read the proposal's hosted runs on GitHub and GitLab. Done when both
       pass, or a failure is answered in `design.md` before the Change lands.

@@ -18,9 +18,11 @@ attestation, and its paradigm repair moves an
   run from beta.15, plans: it drops the `[tools."http:ethos"]` table and its three
   platform rows, declares `"github:HengYangDS/ethos" = "0.2.0-beta.15"` and sets
   `locked_verify_provenance = true`.
-- `mise lock github:HengYangDS/ethos` writes the release's platform entries with
-  their checksums and `provenance = "github-attestations"`; the stale `http:ethos`
-  entry leaves the lock.
+- `mise lock`, the writer's follow-up, writes the release's platform entries
+  with their checksums and `provenance = "github-attestations"`; the stale
+  `http:ethos` entry leaves the lock, and the 24 entries of eight tools that
+  record no provenance gain `checksum_source = "mise-versions"` with unchanged
+  checksums (design D3).
 - GitLab jobs set `MISE_LOCKED_VERIFY_PROVENANCE=false`, since they hold no GitHub
   token: they trust the provenance the lock recorded, as before.
 - A Renovate package rule leaves `github:HengYangDS/ethos` to ETHOS's own writer.
@@ -61,5 +63,6 @@ None.
   the helper's refusal.
 - `docs/governance/dependency-maintenance.md`, `openspec/specs/supply-chain/spec.md`
   and `CHANGELOG.md`.
-- No product code changes. A GitHub job that installs a tool re-verifies its
-  recorded provenance through the GitHub API (design D3).
+- No product code changes. A job or developer install of a tool not yet
+  installed re-verifies its recorded provenance through the GitHub API, except
+  on GitLab (design D3).
