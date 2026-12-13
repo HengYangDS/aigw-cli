@@ -53,7 +53,8 @@ or Pixi tool, a Cyclopts command, a declared gate or profile, a
 a CI runner declaration; this repository has none that names `aigw`. Whether
 `system/surfaces.toml` is the supported way for a Go product to own its binary
 is ETHOS's to say. This repository's maintainer sent the refusal and its
-evidence to ETHOS's maintainers; no issue records it yet.
+evidence to ETHOS's maintainers; no issue records it yet, and the same
+maintainer reads their answer before the next pin move.
 
 This Change therefore carries the pin alone. The configuration takes the
 byte-for-byte diff of the writer's plan, which the patch admission admitted,
@@ -85,26 +86,28 @@ failed or rate-limited lookup fails the install.
 GitHub jobs install through `jdx/mise-action`, which passes the workflow's token
 as `MISE_GITHUB_TOKEN`, so their lookups are authenticated. A developer's
 `mise install --locked`, and the `mise --cd <repo> install --locked` that ETHOS
-names when the pinned release is not installed, use the token Mise finds (an
-environment variable, its own token file or the gh CLI's) and are anonymous
-without one. GitLab jobs carry no GitHub token; ten job definitions run
-`mise install --locked`, each with up to eight tools whose GitHub attestation
-the lock records, against an anonymous limit of 60 requests an hour that this
-host's guests share. GitLab jobs therefore set `MISE_LOCKED_VERIFY_PROVENANCE`
+names when the pinned release is not installed, use the GitHub token that Mise
+resolves from its documented sources and are anonymous without one. GitLab jobs
+carry no GitHub token; ten job definitions run `mise install --locked`, each
+enabling up to seven tools whose GitHub attestation the lock records, against
+an anonymous limit of 60 requests an hour that this host's guests share. GitLab
+jobs therefore set `MISE_LOCKED_VERIFY_PROVENANCE`
 to `false` in `.config/ci/pipeline.cue`: they trust the provenance that
 `mise lock` verified when it wrote the entry, which is how every job installed
 before this Change. The same keeps `AIGW_TOOL_SOURCE=peer` as it was, since its
 URL replacements send `api.github.com` to a mirror that publishes no
 attestation answers.
 
-Under the setting, `mise lock` also marks the 24 platform entries of eight tools
-that record no provenance with `checksum_source = "mise-versions"`, which Mise's
-lock reference defines as a checksum taken from mise-versions without a
-download. Their checksums do not change, and Mise compares a marked checksum
-after every download and never uses it to reuse a kept one. The lock carries the
-marks because it is the full `mise lock`: `mise run dependencies:resolve` locks
-twice and fails on any change, and each of its runs would add marks the lock
-lacked.
+Under the setting, a relock over an existing lock also marks 24 platform
+entries, of eight of the tools that record no provenance, with
+`checksum_source = "mise-versions"`. Mise's lock reference defines the mark as a
+checksum taken from mise-versions without a download, but Mise writes it here
+with `use_versions_host = false` and no request to that host; a lock written
+from empty carries none (jdx/mise discussion 16720). The checksums do not
+change. Mise compares a marked checksum after every download and does not reuse
+a kept download for it, so those tools download again when they install. The
+lock carries the marks because `mise run dependencies:resolve` relocks twice
+and fails on any change, and the writer's follow-up writes the same lock.
 
 **D4 — ETHOS's own releases skip the release age, and only ETHOS moves its
 pin.** The owner decided on 2026-11-28 that ETHOS-governed repositories do not
@@ -122,14 +125,17 @@ checks fail and name both releases, but no check in `tools/ci` reads
 `ethos/runtime/CURRENT` (`git grep` finds none), and a CI clone has none to
 read. The selection lives in the Git common-dir, and beta.15 moves it itself.
 The restated scenario separates the two directions, as beta.15's
-`follow_accepted_pin` does. A selection newer than the pin is kept and reported
-as `runtime_pin_behind_current`; only the repository can move the pin, through
-ETHOS's writer run from the selected runtime, which moves a pin up only
-(`runtime_pin_ahead` otherwise). A selection older than the pin is ETHOS's own
-move: it selects the pinned release once that release is installed and its lock
-entry binds it, and otherwise names `mise install --locked`
-(`runtime_pin_not_installed`) or a repair (`runtime_pin_unattested`). This
-repository repeats none of these states.
+`follow_accepted_pin` does, and both hold only while no lane's receipt holds
+the selection: a receipt that names the selected runtime keeps it in either
+direction (`runtime_selection_open`) until its lane's branch is gone or the pin
+moves. A selection newer than the pin is kept and reported as
+`runtime_pin_behind_current`, whose next action records such a receipt; only
+the repository can move the pin, through ETHOS's writer run from the selected
+runtime, which moves a pin up only (`runtime_pin_ahead` otherwise). A selection
+older than the pin is ETHOS's own move: it selects the pinned release once that
+release is installed and its lock entry binds it, and otherwise names
+`mise install --locked` (`runtime_pin_not_installed`) or a repair
+(`runtime_pin_unattested`). This repository repeats none of these states.
 
 ## Verification
 

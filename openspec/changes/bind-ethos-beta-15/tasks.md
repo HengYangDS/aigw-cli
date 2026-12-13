@@ -56,6 +56,9 @@
       of `5708464c7` closed ten, narrowed four and found two more: the resolve
       task's relock and the macOS guest's Mise. The next head answers them in
       D2, D3, D5, Risks, the spec delta, the proposal, the CHANGELOG entry and
-      task 1.2.
+      task 1.2. A third read of `b2724bec9` closed both new findings, the
+      developer install and the job count, narrowed the scenario to lanes
+      without a receipt, and found four wording errors; the next head answers
+      them in D2, D3, D5, the spec delta, the proposal and the CHANGELOG entry.
 - [ ] 3.3 Read the proposal's hosted runs on GitHub and GitLab. Done when both
       pass, or a failure is answered in `design.md` before the Change lands.

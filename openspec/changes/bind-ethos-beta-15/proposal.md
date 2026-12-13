@@ -20,9 +20,9 @@ attestation, and its paradigm repair moves an
   `locked_verify_provenance = true`.
 - `mise lock`, the writer's follow-up, writes the release's platform entries
   with their checksums and `provenance = "github-attestations"`; the stale
-  `http:ethos` entry leaves the lock, and the 24 entries of eight tools that
-  record no provenance gain `checksum_source = "mise-versions"` with unchanged
-  checksums (design D3).
+  `http:ethos` entry leaves the lock, and 24 platform entries, of eight of the
+  tools that record no provenance, gain `checksum_source = "mise-versions"` with
+  unchanged checksums (design D3).
 - GitLab jobs set `MISE_LOCKED_VERIFY_PROVENANCE=false`, since they hold no GitHub
   token: they trust the provenance the lock recorded, as before.
 - A Renovate package rule leaves `github:HengYangDS/ethos` to ETHOS's own writer.
@@ -64,5 +64,5 @@ None.
 - `docs/governance/dependency-maintenance.md`, `openspec/specs/supply-chain/spec.md`
   and `CHANGELOG.md`.
 - No product code changes. A job or developer install of a tool not yet
-  installed re-verifies its recorded provenance through the GitHub API, except
-  on GitLab (design D3).
+  installed re-verifies its recorded provenance, a GitHub attestation through
+  the GitHub API, except on GitLab (design D3).
