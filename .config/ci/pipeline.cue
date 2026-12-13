@@ -182,7 +182,7 @@ toolchainTools: {
 		"taplo",
 		"typos",
 		// ETHOS's format ownership runs the quality graph's format gate.
-		"http:ethos",
+		"github:HengYangDS/ethos",
 	]])
 	links:   ["github:lycheeverse/lychee"]
 	quality: list.Concat([portableQuality, links])
