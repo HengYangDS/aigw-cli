@@ -64,5 +64,6 @@ None.
 - `docs/governance/dependency-maintenance.md`, `openspec/specs/supply-chain/spec.md`
   and `CHANGELOG.md`.
 - No product code changes. A job or developer install of a tool not yet
-  installed re-verifies its recorded provenance, a GitHub attestation through
-  the GitHub API, except on GitLab (design D3).
+  installed re-verifies its recorded provenance, except on GitLab: a GitHub
+  attestation through the GitHub API, an SLSA file from the release's download
+  page (design D3).
