@@ -20,21 +20,23 @@ in the form beta.15 reads, as the product's own writer plans it; every tracked
 reader of the tool key follows it.
 
 **Non-Goals:** No change to the product, to the declared release age or to its
-gate. No Renovate rule for ETHOS. No edit to the draft Change `history-rebuild`.
-No page repair that ETHOS's own admission refuses (D2).
+gate. No edit to the draft Change `history-rebuild`. No page repair that
+ETHOS's own admission refuses (D2).
 
 ## Decisions
 
-**D1 — The pin form follows the release, which reverses the beta.14 choice.**
-`bind-ethos-beta-14` chose `http:ethos` because it reads the release tarballs
-over HTTPS with checksums in the configuration and needs no GitHub API token.
-beta.15 reads that table as legacy: `follow_accepted_pin` returns
+**D1 — The pin form follows the release, and gives up one property of
+`http:`.** `bind-ethos-beta-14` chose `http:ethos` because it reads the release
+tarballs over HTTPS with checksums in the configuration and needs no GitHub API
+token. beta.15 reads that table as legacy: `follow_accepted_pin` returns
 `runtime_pin_absent` for any form but `github:`, so the selection would never
 follow this repository's pin, and the paradigm repair reports the table as a
-gap and moves it. The `github:` form puts the checksums and the attestation in
-the lock rather than the configuration, so the reason given for `http:` no
-longer separates the two forms. openai-responses-proxy has used this form since
-0.2.0-beta.12 on both peers.
+gap and moves it. The `github:` form keeps the checksums in the lock. It does
+not keep "no token needed": with `use_versions_host = false`, a fresh install
+that re-verifies provenance calls the GitHub API (D3). This Change gives that
+property up on purpose; D3 says where a token exists and where the lock is
+trusted instead. openai-responses-proxy has used this form since 0.2.0-beta.12
+on both peers.
 
 **D2 — The pin has one writer; the page repairs wait for it.** `ethos lane
 repair-paradigm --pin --apply` refused to write in this lane with
@@ -43,49 +45,77 @@ parts: the pin in `.config/mise/config.toml`, and the front matter of 36 pages
 under `docs/` (32 lose the retired `canonical_for` relation, four research pages
 take `state: canonical` for the departing `active`). Each part was sent to
 `ethos lane prewrite --patch` alone: the pin part is admitted, and the page part
-is refused with the same gap. beta.15 owns an executable only through a Python,
-Node, Mise or Pixi declaration, so the product's own Go executable, which these
-pages name as `aigw check` and the like, is not owned at any baseline; the
-refusal is ETHOS's, not this repository's. This Change therefore carries the
-pin alone, applied as the byte-for-byte diff of the writer's plan that the patch
-admission admitted, and `mise lock github:HengYangDS/ethos` locks only that
-tool. The page repairs are not hand-applied, because that would write past the
-product's own refusal; the defect goes to ETHOS's maintainers, and the repairs
-follow the release that owns the Go executable. The departures do not block
-meanwhile: beta.15's `ethos status` in this lane reports the paradigm as `pass`,
-with no required or reported gap.
+is refused with the same gap, because the pages name commands such as
+`aigw check` and no declaration at the baseline owns the executable `aigw`.
+beta.15 owns an executable through a Python or Node manifest, a declared Mise
+or Pixi tool, a Cyclopts command, a declared gate or profile, a
+`system/surfaces.toml` `[runtime] executables` entry, a tool-supply policy, or
+a CI runner declaration; this repository has none that names `aigw`. Whether
+`system/surfaces.toml` is the supported way for a Go product to own its binary
+is ETHOS's to say, and the question is with ETHOS's maintainers.
 
-**D3 — Provenance is verified at every locked install.** The writer adds
-`locked_verify_provenance = true`, which ETHOS's pin reader takes as part of the
-bare pin. Mise then re-verifies, at each `mise install --locked`, the
-provenance that every lock entry records, not only ETHOS's; a tool already
-installed is not checked again. This can need network access and GitHub API
-calls. Under the setting a full `mise lock` would also add
+This Change therefore carries the pin alone, applied as the byte-for-byte diff
+of the writer's plan, which the patch admission admitted. It departs from the
+plan in one more step: the plan's follow-up is a full `mise lock`, and this
+Change locks only `github:HengYangDS/ethos` and removes the stale `http:ethos`
+entry, which a tool-scoped lock does not prune (D3 says why). The page repairs
+are not hand-applied, because that would write past the product's own refusal.
+This Change edits one of the 36 pages, `docs/governance/dependency-maintenance.md`,
+under path admission only, and not its front matter.
+
+The departures do not block under beta.15: the paradigm report for this lane is
+`pass` with no required gap and 36 reported ones (32
+`repository_paradigm_document_relation_departed`, 4
+`repository_paradigm_document_state_departed`). beta.15's paradigm declares that
+a reported obligation leaves the reported list in a later release, so these
+pages will block status once it does. Until ETHOS's admission owns `aigw`, every
+pin move here needs the same split by hand. The repairs are due before this
+repository's next ETHOS pin move; that move's Change reads ETHOS's answer first.
+
+**D3 — Provenance at install: verified on GitHub, trusted from the lock on
+GitLab.** The writer adds `locked_verify_provenance = true`; ETHOS's bare entry
+carries the setting, and its pin check compares it. Mise then re-verifies, when
+it installs a tool that is not yet installed, the provenance its lock entry
+records, for every tool and not only ETHOS: 24 platform entries record
+`github-attestations` (eight tools) and three record SLSA provenance
+(osv-scanner). With `use_versions_host = false`, an attestation lookup goes to
+`api.github.com`, and `provenance_api_failures_fatal` defaults to true, so a
+failed or rate-limited lookup fails the install.
+
+GitHub jobs install through `jdx/mise-action`, which passes the workflow's token
+as `MISE_GITHUB_TOKEN`, so their lookups are authenticated. GitLab jobs carry no
+GitHub token; a cold pipeline runs `mise install --locked` in eight job
+definitions, each with up to eight tools whose provenance the lock records,
+against an anonymous limit of
+60 requests an hour that this host's guests share. GitLab jobs therefore set `MISE_LOCKED_VERIFY_PROVENANCE`
+to `false` in `.config/ci/pipeline.cue`: they trust the provenance that
+`mise lock` verified when it wrote the entry, which is how every job installed
+before this Change. The same keeps `AIGW_TOOL_SOURCE=peer` as it was, since its
+URL replacements send `api.github.com` to a mirror that publishes no
+attestation answers. Under the setting a full `mise lock` would also add
 `checksum_source = "mise-versions"` to 24 entries of other tools; this Change
-locks only ETHOS and leaves them as they are. The hosted runs of the proposal on both peers are the evidence that the
-jobs still install (task 2.3); a failure there is answered in this design
-before the Change lands, not by turning the setting off.
+locks only ETHOS and leaves them as they are.
 
-**D4 — ETHOS's own releases skip the release age.** The owner decided on
-2026-11-28 that ETHOS-governed repositories do not hold ETHOS's own releases for
-the 24-hour age. This pin is younger than 24 hours, and the policy page said
-that only a security fix skips the age, so the page now names this exception
-too. Mise applies no age to an exact locked pin, so no setting changes; Renovate
-still applies the age to the proposals it opens, which only delays its own
-proposal. The tracked exemption belongs to ETHOS's release-age reader, which a
-later release ships.
+**D4 — ETHOS's own releases skip the release age, and only ETHOS moves its
+pin.** The owner decided on 2026-11-28 that ETHOS-governed repositories do not
+hold ETHOS's own releases for the 24-hour age. This pin is younger than 24
+hours, so the policy page names the exception beside the security fix. Mise
+applies no age to an exact locked pin. Renovate's Mise manager reads `github:`
+tools and not `http:` ones, so the new key would make Renovate a second writer
+of the pin; a package rule disables Renovate for `github:HengYangDS/ethos`, as
+openai-responses-proxy's does, and ETHOS's own writer stays the one writer. The
+rule names no release age, so the release-age gate admits it.
 
-**D5 — ETHOS owns the agreement of pin and selection.** The scenario "The
-declaration and the selected runtime disagree" said the repository's checks fail
-and name both releases, but no check in `tools/ci` reads
-`ethos/runtime/CURRENT` (`git grep` finds none): the claim was never enforced.
-beta.15 now owns that agreement. Its hook transition selects the accepted pin's
-installed release when it is newer than the selection, keeps the selection and
-names the state otherwise (`runtime_pin_behind_current`, `runtime_pin_unattested`,
-`runtime_pin_not_installed`), and refuses a lane's departure from the pin
-without a recorded reason. The scenario keeps its name and now names that
-owner; a second check here would repeat ETHOS's rule, and a CI clone has no
-`CURRENT` to read.
+**D5 — The repository keeps no check of pin against selection.** The scenario
+"The declaration and the selected runtime disagree" said the repository's
+checks fail and name both releases, but no check in `tools/ci` reads
+`ethos/runtime/CURRENT` (`git grep` finds none), and a CI clone has none to
+read. The selection lives in the Git common-dir and moves by `ethos hook
+install`, as it did before this Change. The restated scenario asks what this
+repository can do: its next Change moves the pin to the selection through
+ETHOS's writer, or selects the pinned release again. beta.15 reports the state
+of a transition itself (`runtime_pin_behind_current`, `runtime_pin_unattested`,
+`runtime_pin_not_installed`), which this repository does not repeat.
 
 ## Verification
 
@@ -93,14 +123,19 @@ owner; a second check here would repeat ETHOS's rule, and a CI clone has no
   configuration's diff equals the writer's planned pin diff byte for byte.
 - Each lock checksum equals the GitHub asset digest that `gh release view`
   reports, and the lock diff touches only ETHOS's entries.
-- `go run ./tools/ci project --check` passes, and `mise run check` passes on the
-  lane head.
+- `go run ./tools/ci project --check` and `mise run dependencies:check` pass,
+  and `mise run check` passes on the lane head.
 - The proposal's hosted runs pass on GitHub and GitLab.
 
 ## Risks / Trade-offs
 
-- **Every locked install makes more network calls (D3).** Mitigation: the
-  hosted runs exercise the install path on both peers before landing.
+- **GitHub jobs make more API calls (D3).** They are authenticated; the hosted
+  run exercises the path before landing.
+- **GitLab jobs do not re-verify provenance (D3).** They keep the trust they
+  had before this Change; the lock's provenance was verified when it was
+  written.
+- **The 36 page departures become blocking in a later ETHOS release (D2).**
+  They are due before the next pin move.
 - **The pin is younger than the release age (D4).** The full proof and the local
   check run on this head before it lands; beta.15's own release notes list its
   removals, of which this repository reads none.

@@ -84,6 +84,11 @@ func miseCommandEnabled(name string) bool {
 
 func requireMiseTool(t *testing.T, name string) {
 	t.Helper()
+	// The probe table names exactly the declared tools, so a name outside it
+	// is a misspelt or retired key that would otherwise skip or pass silently.
+	if _, declared := miseToolProbes[name]; !declared {
+		t.Fatalf("%s is not a declared Mise tool", name)
+	}
 	if !miseToolEnabled(name) {
 		t.Skipf("%s is outside the active platform toolchain", name)
 	}

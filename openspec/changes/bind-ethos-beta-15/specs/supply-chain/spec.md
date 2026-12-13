@@ -5,8 +5,9 @@
 A repository whose `.ethos/profile.toml` binds it to ETHOS governance SHALL declare
 that runtime as the exact `github:HengYangDS/ethos` pin in
 `.config/mise/config.toml`, at the release the Git common-dir selects, and lock it
-with the release's attestation. `mise exec -- ethos` in that repository SHALL run
-the declared release without an absolute installation path.
+with the provenance its archives were verified against. `mise exec -- ethos` in
+that repository SHALL run the declared release without an absolute installation
+path.
 
 #### Scenario: A governed repository declares its runtime
 
@@ -21,12 +22,13 @@ the declared release without an absolute installation path.
 
 #### Scenario: The declaration and the selected runtime disagree
 
-- **WHEN** the declared release differs from the runtime that
-  `ethos/runtime/CURRENT` selects
-- **THEN** ETHOS's hook transition SHALL select the pinned release where it is
-  installed and newer than the selection, and otherwise keep the selection and
-  name the state, without a second check in this repository
-- **AND** the Change that moves one SHALL move the other.
+- **WHEN** the release `ethos/runtime/CURRENT` selects differs from the pin on the
+  accepted branch
+- **THEN** the repository's next Change SHALL either move the pin to the selected
+  release through `ethos lane repair-paradigm --pin`, or select the pinned
+  release again
+- **AND** the repository SHALL keep no check of its own that compares the two,
+  because the selection lives in the Git common-dir, outside the tracked tree.
 
 #### Scenario: No config file declares the runtime
 
