@@ -25,10 +25,10 @@ path.
 - **WHEN** the release `ethos/runtime/CURRENT` selects differs from the pin on the
   accepted branch, and no lane's receipt holds that selection
 - **THEN** when the selection is newer, the repository's next Change SHALL move
-  the pin to it through `ethos lane repair-paradigm --pin`, run from the selected
-  runtime; when it is older, ETHOS's own transition selects the pinned release
-  once it is installed and its lock entry binds it, and the repository adds no
-  step
+  the pin to it with the diff that `ethos lane repair-paradigm --pin`, run from
+  the selected runtime, plans; when it is older, ETHOS's own transition selects
+  the pinned release once it is installed and its lock entry binds it, and the
+  repository adds no step
 - **AND** the repository SHALL keep no check of its own that compares the two,
   because the selection lives in the Git common-dir, outside the tracked tree.
 
