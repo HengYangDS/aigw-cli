@@ -4,11 +4,11 @@
 
 The owner's instruction of 2026-12-14 widens the supply policy for every
 ETHOS-governed repository: every third-party pin moves to its latest stable
-release at the declared release age. Seven aigw-cli inputs are behind and old
-enough to move without a further admission: three Mise tools, three Go modules
-and the repository's npm OpenSpec. Each candidate is the latest stable release
-of its source and older than the 24-hour age; the times and ages are in the
-design's context table.
+release at the declared release age. Eight aigw-cli inputs are behind and old
+enough to move without a further admission: three Mise tools, three Go modules,
+the repository's npm OpenSpec, and the `tar` override that OpenSpec's exact pin
+needs. Each candidate is the latest stable release of its source and older than
+the 24-hour age; the times and ages are in the design's context table.
 
 Four more pins are behind and past the age, but they are the classes
 `docs/governance/dependency-maintenance.md` keeps off the automatic path:
@@ -27,6 +27,10 @@ holds them; admitting them is a separate decision.
   `go.mod` and `go.sum`, through the Go resolver.
 - `@fission-ai/openspec` 2.3.0 to 2.4.1 in `package.json` and
   `package-lock.json`.
+- The `tar` override scoped to `@fission-ai/openspec` moves 8.1.6 to 8.1.8 in
+  `package.json`, the highest fixed stable release of that source, and
+  `package-lock.json` changes only for it. The accepted requirement "A
+  vulnerable exact transitive pin is overridden" is the one it serves.
 - Record the move in `CHANGELOG.md` under `[Unreleased]`.
 
 No product behavior changes. Nine further Go modules have newer versions and

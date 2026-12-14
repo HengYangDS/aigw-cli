@@ -10,7 +10,7 @@
   },
   "overrides": {
     "@fission-ai/openspec": {
-      "tar": "8.1.6"
+      "tar": "8.1.8"
     },
     "katex": "0.19.1"
   }
