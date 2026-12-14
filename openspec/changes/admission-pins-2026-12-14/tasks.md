@@ -19,7 +19,9 @@
 - [x] 2.1 Run `mise run check` on the lane head under one host ticket. Done when
       it exits 0 and this task names the head and the counts. Done on
       `4c8fc76d`: exit 0, 95.45% (22995/24090 statements), `dependencies:check`
-      0, queued 2026-12-14T13:37:03Z and released 13:43:55Z.
+      0, queued 2026-12-14T13:37:03Z and released 13:43:55Z. Re-run on the
+      final head `a904ea909` after the task records: exit 0, the same counts,
+      queued 14:13:58Z and released 14:20:10Z.
 - [x] 2.2 Run `mise run native` on the same head under one host ticket. Done
       when it exits 0 and this task names the head and the platform it measured.
       Done on `1c6b1dd1` under darwin: exit 0, 7273 tests with 0 failures and 0
