@@ -145,7 +145,7 @@ maps, tree-only/suffix parity and per-peer re-signing.
 
 Zero, one or two peers are valid. Local operation remains complete; neither peer
 queries, downloads from, repairs or authorizes the other. A failed peer remains
-incomplete while independent work continues. [Forge Operations](../operations/forge-operations.md)
+incomplete while independent work continues. [Forge Operations](../guides/forge-operations.md)
 owns commands and exact-effect observations.
 
 Publication metadata/upload requests use the explicit origin without redirects.
@@ -218,7 +218,7 @@ this verification before Forge access.
 `spctl --type execute` is not standalone-CLI
 admission; valid notarized code can fail that App-oriented assessment. Portable binaries
 cannot carry stapled tickets: fresh Gatekeeper discovery remains online. Follow the
-[Apple procedure](../operations/forge-operations.md#macos-signing-and-notarization).
+[Apple procedure](../guides/forge-operations.md#macos-signing-and-notarization).
 
 API-key mode uses `AIGW_MACOS_NOTARY_API_KEY_FILE`, `AIGW_MACOS_NOTARY_API_KEY_ID`
 and Team-only `AIGW_MACOS_NOTARY_API_ISSUER_ID`; profile mode uses
@@ -484,7 +484,7 @@ and any diagnostic they emit fails the acceptance command. Hyperfine's own
 statistical warnings stay in the retained raw output and do not fail it;
 complete successful samples, both order blocks and unchanged budgets decide.
 
-Use native [candidate performance](../operations/forge-operations.md#measure-native-candidate-performance)
+Use native [candidate performance](../guides/forge-operations.md#measure-native-candidate-performance)
 with one exact signed matrix and a retained predecessor of 0.7.0 or later. Prefer low-contention
 conditions and retain observed host load, identities and order. Review raw blocks
 for host-contention/order sensitivity; affected comparisons are inconclusive, not
@@ -507,7 +507,7 @@ Merge only the admitted object through current ETHOS/peer policy. Verify exact t
 OID, review state and source-ref deletion on each peer; null GitLab merge_commit_sha
 can be a successful fast-forward. Retire the exact owned lane through ETHOS after
 pending evidence and active consumers are preserved. Do not delete foreign/unknown
-work or obsolete bytes merely by age/name. [Forge closeout](../operations/forge-operations.md#observe-publication-and-integration)
+work or obsolete bytes merely by age/name. [Forge closeout](../guides/forge-operations.md#observe-publication-and-integration)
 owns the reproducible checks; [output ownership](../../CONTRIBUTING.md#output-ownership-and-cleanup)
 owns cleanup targets.
 

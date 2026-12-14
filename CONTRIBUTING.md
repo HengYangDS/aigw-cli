@@ -4,7 +4,7 @@
 
 AIGW controls providers, Tokens, models, client selections and guarded native
 client files, not conversations, API traffic or external services. Start from the
-[architecture boundary](docs/architecture/authority-and-projection-boundary.md), its [layers](docs/architecture/authority-and-projection-boundary.md#semantic-packages), the [glossary](docs/concepts/product-concepts.md#glossary) and the current [OpenSpec](openspec/) requirement, not files or old code.
+[architecture boundary](docs/architecture/authority-and-projection-boundary.md), its [layers](docs/architecture/authority-and-projection-boundary.md#semantic-packages), the [glossary](docs/reference/product-concepts.md#glossary) and the current [OpenSpec](openspec/) requirement, not files or old code.
 
 ## License
 
@@ -71,7 +71,7 @@ cannot retroactively exclude global or system configuration read at startup.
 2. Confirm a distinguishing regression's intended RED.
 3. Make the smallest complete repair; retire the replaced path.
 4. Run focused GREEN and affected consumers, then `mise run check` once stable.
-5. Verify the [introduced signed commit range](docs/operations/forge-operations.md#verify-local-objects); preserve native and delivery obligations.
+5. Verify the [introduced signed commit range](docs/guides/forge-operations.md#verify-local-objects); preserve native and delivery obligations.
 
 Formatter-only work uses native format/structure checks, not invented behavioral
 failures. Optional indexes aid navigation, not proof: check their exact-root
@@ -416,7 +416,7 @@ permits re-upgrade/uninstall. A current-schema fixture alone is not historical p
 
 ### Real-client acceptance
 
-[Real-client acceptance](docs/operations/real-client-acceptance.md) runs the
+[Real-client acceptance](docs/guides/real-client-acceptance.md) runs the
 declared Codex, Claude Code and Hermes executables against a candidate: the
 tagged client journey and disposable Linux clients.
 
@@ -487,8 +487,8 @@ trust or installation. Keep the artifact directory immutable and exclusively own
 Build/sign once, then publish those identical bytes to every selected peer.
 `build-ci` compares two reproducible construction passes; its historical name does
 not require a Runner. Final Developer ID/timestamped bytes are separately verified
-rather than claimed byte-identical. ETHOS publishes [tags](docs/operations/forge-operations.md#publish-a-tag);
-[Forge Operations](docs/operations/forge-operations.md) owns the native Apple submission/verification procedure.
+rather than claimed byte-identical. ETHOS publishes [tags](docs/guides/forge-operations.md#publish-a-tag);
+[Forge Operations](docs/guides/forge-operations.md) owns the native Apple submission/verification procedure.
 Never rebuild, rewrite history or re-sign separately at each peer.
 
 ### Hosted release verification
@@ -497,13 +497,13 @@ CI materializes public source/artifact trust from `AIGW_RELEASE_ALLOWED_SIGNERS`
 and `AIGW_RELEASE_ARTIFACT_ALLOWED_SIGNERS` into their corresponding `_FILE` inputs.
 GitLab API/project/tag/Job Token and GitHub `GITHUB_API_URL`, `GITHUB_REPOSITORY`, `GITHUB_TOKEN` and `GH_TOKEN`
 remain peer execution inputs, not product defaults or shared credential authority.
-Use [Forge Operations](docs/operations/forge-operations.md) for publication commands.
+Use [Forge Operations](docs/guides/forge-operations.md) for publication commands.
 
 After complete uploads, dispatch each selected peer's **Release** on the exact
 tag; verification must not race assets. Each `release-assets` job uses locked
 gh/glab and that peer's read-only/native authentication to run the same complete
 signature/source/provenance verifier. Missing trust, assets or authentication
-fail. Source CI, asset readback, [native released-byte execution](docs/operations/forge-operations.md#verify-published-bytes-on-a-native-host)
+fail. Source CI, asset readback, [native released-byte execution](docs/guides/forge-operations.md#verify-published-bytes-on-a-native-host)
 and installation remain separate acceptance boundaries.
 
 ### Source and publication identity
@@ -514,7 +514,7 @@ Use focused Conventional Commits and validate [chronology](CHANGELOG.md):
 headings require their exact signed tag/date. GitLab display name `AIGW CLI`
 does not authorize changing the stable clone path `aigw-cli`.
 
-ETHOS owns [branch publication](docs/operations/forge-operations.md#publish-a-branch):
+ETHOS owns [branch publication](docs/guides/forge-operations.md#publish-a-branch):
 exact-object admission and one compare-and-swap request for each peer ref.
 Source trust uses `AIGW_RELEASE_AUTHOR_EMAIL` / `AIGW_RELEASE_ALLOWED_SIGNERS_FILE`;
 Forge transport remains independently authorized. History maps, peer-specific
