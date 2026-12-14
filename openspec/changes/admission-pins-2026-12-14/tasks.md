@@ -1,0 +1,23 @@
+- [ ] 1.1 Pin `ghcr.io/renovatebot/renovate` 45.32.2 with its manifest digest
+      in `.config/mise/config.toml`, and put that image in the local store.
+      Done when the config names the version and digest, the store holds it,
+      and `mise run dependencies:check` exits 0.
+- [ ] 1.2 Move `nativeClients.codex` to 0.177.4 and `nativeClients.claude` to
+      2.1.346 in `.config/ci/pipeline.cue`, then regenerate the peer workflows
+      from that graph. Done when the graph names the versions, the generated
+      workflows carry them, and the dependency gate exits 0.
+- [ ] 1.3 Move `nativeClients.hermes` to v1.0.3: commit
+      `0d1146454c1f98757ec420f14ab480c29dc8367e` and the tag comment, with the
+      installer digest unchanged. Done when the graph names the commit and the
+      digest equals `scripts/install.sh` at that tag.
+- [ ] 1.4 Record the move in `CHANGELOG.md` under `[Unreleased]`. Done when the
+      entry names the four rows and the held newer Renovate release.
+- [ ] 2.1 Run `mise run check` on the lane head under one host ticket. Done when
+      it exits 0 and this task names the head and the counts.
+- [ ] 2.2 Run `mise run native` on the same head under one host ticket. Done
+      when it exits 0 and this task names the head and the platform it measured.
+- [ ] 2.3 Read one independent review of the whole Change over its committed
+      range. Done when a receipt covers the range and its findings are answered.
+- [ ] 2.4 Publish the Change and read the hosted native jobs on both peers. Done
+      when GitHub and GitLab report their native jobs green and the recorded
+      client identities are Codex 0.177.4 and Claude Code 2.1.346.
