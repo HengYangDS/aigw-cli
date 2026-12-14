@@ -45,7 +45,14 @@ signing, and GA status remain separate evidence.
   `docs/architecture/`, and the Forge and real-client procedures to `docs/guides/`. The operations
   index folds into the guides index, and `concepts/`, `experience/` and `operations/` are removed.
   Every tracked link and the glossary reader follow the pages.
-  No product behavior changes.
+- The locked supply moves to nine latest stable releases: `uv` 0.13.15, `gh` 2.107.0 and
+  `goreleaser` 2.20.6 in the Mise lock; `bubbletea` v2.3.0, `go-runewidth` v0.0.33,
+  `go-keyring` v0.2.9 and `bitset` v1.30.0 in the Go module graph; `@fission-ai/openspec`
+  2.4.1, which pins `skills` 1.9.1; and the `tar` override 8.1.8. `jdx/mise-action` stays at
+  v5.6.0 because v5.6.1 is inside the release age until 2026-12-15T01:29Z, and the Mise
+  image 2026.12.8, `glab` 1.139.0 and `prettier` 3.10.3 wait for theirs. The native client
+  pins and the Renovate image wait for deliberate admission. No user-facing behavior change
+  is intended.
 
 ## [0.18.2] - 2026-12-09
 
