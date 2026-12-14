@@ -65,8 +65,8 @@ is left unverified.
   that exits 0 on the same head.
 - `mise run native` exits 0 on the head task 2.2 names. Its product journey
   runs against client fixtures, not the clients installed on this host; the
-  pinned clients are measured by GitHub's `--clients` native jobs, which task
-  2.4 reads.
+  pinned clients are measured by GitHub's `--clients` native jobs, which the lane's
+  publication step reads.
 - GitHub's native jobs, dispatched with `native_clients=true` and a non-empty
   `baseline_tag`, install the two pinned clients and pass their journeys;
   GitLab's native job reports its own result, which these pins do not govern.
