@@ -13,8 +13,9 @@ its first step: on `dev`, `main`, every lane and a release tag. Mise
 
 - Pin the GitLab Linux image to `2026.12.7-debian` by index digest in
   `.config/ci/pipeline.cue`; the release GitHub's jobs install with
-  `jdx/mise-action` follows from the tag, and the action stays at v5.6.0, its
-  latest release.
+  `jdx/mise-action` follows from the tag, and the action stays at v5.6.0, the
+  release whose tag names commit `138657d3…`; v5.6.1 appeared on 2026-12-14 and
+  is left to the supply lane.
 - Pin the macOS host's shared Homebrew Mise by the digest of its 2026.12.7 build.
 - Regenerate both pipelines, and record the macOS preflight's new text digest in
   `.config/ci/retained-steps.toml`.
