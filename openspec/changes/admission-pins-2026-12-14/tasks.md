@@ -28,7 +28,7 @@
       statement coverage 95.45% (22995/24090), queued 2026-12-14T13:54:04Z and
       released 13:57:08Z. The product journey runs against client fixtures, so
       this run did not call the clients installed on this host; the pinned
-      clients are measured by GitHub's `--clients` native jobs, which task 2.4
+      clients are measured by GitHub's `--clients` native jobs, which the lane's publication step
       reads. The first run on the same head reported the same record; this
       rerun captured the child's exit status.
 - [x] 2.3 Read one independent review of the whole Change over its committed
@@ -37,8 +37,3 @@
       `68a9b0caa..0f9e6cc75` and passed it; its findings, including the
       GitLab-installation and Renovate-job claims, are answered in the
       documents. The receipt is `review-r1b.txt`.
-- [ ] 2.4 Publish the Change and read the hosted native jobs. Done when
-      GitHub's native jobs run with `native_clients=true` and a non-empty
-      `baseline_tag`, report green and record Codex 0.177.4 and Claude Code
-      2.1.346; GitLab's native job reports its own result, which the client
-      pins do not govern.
