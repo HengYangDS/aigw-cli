@@ -13,11 +13,11 @@ each group README owns its local navigation and each document owns one subject.
 
 Place a document by its responsibility, not the task that produced it:
 `research` records observations and comparisons; `decisions` records adopted
-choices and their rationale; `architecture` explains the current design.
-`reference` defines the product vocabulary and what configuration holds,
-`architecture` explains the design and the interaction it produces,
-`guides` teach journeys and procedures, and `governance` owns contributor policy. Active intent and progress belong to
-OpenSpec; generated verification output does not become current documentation.
+choices and their rationale; `reference` defines the product vocabulary and what
+configuration holds; `architecture` explains the design and the interaction it
+produces; `guides` teach journeys and procedures; and `governance` owns
+contributor policy. Active intent and progress belong to OpenSpec; generated
+verification output does not become current documentation.
 
 ## Operators
 

@@ -39,7 +39,8 @@ signing, and GA status remain separate evidence.
 - Documentation pages sit in the directory of the role their front matter declares: the product
   vocabulary and the team file move to `docs/reference/`, the terminal experience to
   `docs/architecture/`, and the Forge and real-client procedures to `docs/guides/`. The operations
-  index folds into the guides index. Every tracked link and the glossary reader follow the pages.
+  index folds into the guides index, and `concepts/`, `experience/` and `operations/` are removed.
+  Every tracked link and the glossary reader follow the pages.
   No product behavior changes.
 
 ## [0.18.2] - 2026-12-09
