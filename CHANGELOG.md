@@ -45,8 +45,9 @@ signing, and GA status remain separate evidence.
   `goreleaser` 2.20.6 in the Mise lock; `bubbletea` v2.3.0, `go-runewidth` v0.0.33 and
   `go-keyring` v0.2.9 in the Go module graph; and `@fission-ai/openspec` 2.4.1, which pins
   `skills` 1.9.1. `jdx/mise-action` stays at v5.6.0 because v5.6.1 is inside the release age
-  until 2026-12-15T01:29Z. No product behavior changes.
-  No product behavior changes.
+  until 2026-12-15T01:29Z, and `glab` 1.139.0 and `prettier` 3.10.3 wait for theirs. The
+  native client pins and the Renovate image wait for deliberate admission. No product
+  behavior changes.
 
 ## [0.18.2] - 2026-12-09
 
