@@ -11,7 +11,9 @@
       `package-lock.json` name 2.4.1 and `npm ci` succeeds.
 - [ ] 1.4 Record the move in `CHANGELOG.md` under `[Unreleased]`. Done when the
       entry names the seven rows and the held `mise-action` release.
-- [ ] 2.1 Run `mise run check` on the lane head under one host ticket. Done when
-      it exits 0 and this task names the head and the counts.
+- [x] 2.1 Run `mise run check` on the lane head under one host ticket. Done when
+      it exits 0 and this task names the head and the counts. Done on
+      `ca27d3a4`: exit 0, 95.45% (22995/24090 statements), `dependencies:check`
+      0, queued 2026-12-14T13:01:22Z and released 13:09:23Z.
 - [ ] 2.2 Read one independent review of the whole Change. Done when a receipt
       covers the range and its findings are answered.
