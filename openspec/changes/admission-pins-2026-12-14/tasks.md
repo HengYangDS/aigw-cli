@@ -1,17 +1,21 @@
-- [ ] 1.1 Pin `ghcr.io/renovatebot/renovate` 45.32.2 with its manifest digest
+- [x] 1.1 Pin `ghcr.io/renovatebot/renovate` 45.32.2 with its manifest digest
       in `.config/mise/config.toml`, and put that image in the local store.
       Done when the config names the version and digest, the store holds it,
-      and `mise run dependencies:check` exits 0.
-- [ ] 1.2 Move `nativeClients.codex` to 0.177.4 and `nativeClients.claude` to
+      and `mise run dependencies:check` exits 0. Done: digest
+      `sha256:4947fcc4…`, `docker pull` at 13:32Z, and both dependency gates
+      exit 0 against it.
+- [x] 1.2 Move `nativeClients.codex` to 0.177.4 and `nativeClients.claude` to
       2.1.346 in `.config/ci/pipeline.cue`, then regenerate the peer workflows
       from that graph. Done when the graph names the versions, the generated
-      workflows carry them, and the dependency gate exits 0.
-- [ ] 1.3 Move `nativeClients.hermes` to v1.0.3: commit
+      workflows carry them, and the dependency gate exits 0. Done:
+      `.github/workflows/verify.yml` is the only projection that changed.
+- [x] 1.3 Move `nativeClients.hermes` to v1.0.3: commit
       `0d1146454c1f98757ec420f14ab480c29dc8367e` and the tag comment, with the
       installer digest unchanged. Done when the graph names the commit and the
-      digest equals `scripts/install.sh` at that tag.
-- [ ] 1.4 Record the move in `CHANGELOG.md` under `[Unreleased]`. Done when the
-      entry names the four rows and the held newer Renovate release.
+      digest equals `scripts/install.sh` at that tag. Done: both tags hash to
+      `834210f0…aa39`.
+- [x] 1.4 Record the move in `CHANGELOG.md` under `[Unreleased]`. Done when the
+      entry names the four rows and the held newer Renovate release. Done.
 - [ ] 2.1 Run `mise run check` on the lane head under one host ticket. Done when
       it exits 0 and this task names the head and the counts.
 - [ ] 2.2 Run `mise run native` on the same head under one host ticket. Done
