@@ -18,10 +18,10 @@ obligation: a document's directory and filename identify that owner.
 - Move `product-concepts.md` and `team-file.md` to `docs/reference/`.
 - Move `terminal-experience.md` to `docs/architecture/`.
 - Move `forge-operations.md` and `real-client-acceptance.md` to `docs/guides/`.
-- Fold the operations index into the guides index, and remove `concepts/`,
-  `experience/` and `operations/`. No new local index is added: the accepted
-  scenario says file count alone does not require one, and the documentation
-  root routes both reference pages directly.
+- Fold the operations index into the guides index, remove `concepts/`,
+  `experience/` and `operations/`, and add the `reference/` index that the
+  repository's documentation gate requires for a directory with two or more
+  pages.
 - Update the documentation root's domain map, every tracked link to the moved
   pages, the glossary reader's path and the CHANGELOG in the same change.
 

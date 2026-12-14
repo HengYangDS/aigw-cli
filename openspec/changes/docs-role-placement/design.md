@@ -28,12 +28,18 @@ move. The alternative, renaming `concepts/` and `experience/` to keep their
 contents, was rejected because it would leave two directories whose names
 repeat roles other directories already own.
 
-**D2 — No new local index.** `reference/` holds two pages and gets no
-`README.md`: the accepted scenario "A directory contains multiple documents"
-says file count alone must not require one, and the root map routes both pages.
-The former `operations/` index owns no semantics of its own — its two rows are
-how-to pages, now in `guides/` — so they fold into `guides/README.md`, which
-keeps its subject, how a team distributes and operates AIGW.
+**D2 — Every directory with two or more pages keeps one local index.** The
+repository's documentation gate reports `docs_readme_missing` for a `docs/`
+directory with two or more tracked children and refuses an index that does not
+link each child (`docs_readme_not_index`), so `reference/` gets an index that
+routes its two pages. The accepted scenario "A directory contains multiple
+documents" forbids requiring an index for file count alone; it does not forbid
+one that carries navigation, and the gate is the repository's own rule. The
+first draft of this design read that scenario as allowing no index here; the
+readiness proof refused it with the gap above, which is how the gate was
+found. The former `operations/` index owns no semantics of its own — its two
+rows are how-to pages, now in `guides/` — so they fold into `guides/README.md`,
+which keeps its subject, how a team distributes and operates AIGW.
 
 **D3 — The glossary reader follows its page.** `tools/ci/glossary.go` names the
 page by one path constant; the constant moves with the page. Its tests read the

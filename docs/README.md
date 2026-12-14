@@ -74,10 +74,9 @@ They answer different questions; none substitutes for all the others.
   [team rollout](guides/team-rollout.md), plus independent
   [Forge publication](guides/forge-operations.md) and
   [real-client acceptance](guides/real-client-acceptance.md).
-- **Reference:** [Product concepts](reference/product-concepts.md) holds the
-  product glossary and defines providers, models, families, clients, Adapters,
-  endpoints and updates; the [team file reference](reference/team-file.md)
-  defines the team file's fields, layout and admission rules.
+- **Reference:** [Reference](reference/README.md) defines the product
+  vocabulary, the glossary, and the team file's fields, layout and admission
+  rules.
 - **Research:** [Research](research/README.md) separates comparisons and
   dated provider and platform evidence from adopted decisions.
 - **History and legal:** [Changelog](../CHANGELOG.md) records releases;
