@@ -1,0 +1,50 @@
+# Supply Refresh, 2026-12-14
+
+## Why
+
+The owner's instruction of 2026-12-14 widens the supply policy for every
+ETHOS-governed repository: every third-party pin moves to its latest stable
+release at the declared release age. Seven aigw-cli inputs are behind and old
+enough to move: three Mise tools, three Go modules and the repository's npm
+OpenSpec. Each candidate is the latest stable release of its source and older
+than the 24-hour age; the times and ages are in the design's context table.
+
+## What Changes
+
+- `uv` 0.13.13 to 0.13.15, `gh` 2.106.1 to 2.107.0 and
+  `github:goreleaser/goreleaser` 2.20.5 to 2.20.6 in
+  `.config/mise/config.toml`, relocked with `mise lock`.
+- `charm.land/bubbletea/v2` v2.2.0 to v2.3.0, `github.com/mattn/go-runewidth`
+  v0.0.31 to v0.0.33 and `github.com/zalando/go-keyring` v0.2.8 to v0.2.9 in
+  `go.mod` and `go.sum`, through the Go resolver.
+- `@fission-ai/openspec` 2.3.0 to 2.4.1 in `package.json` and
+  `package-lock.json`.
+- Record the move in `CHANGELOG.md` under `[Unreleased]`.
+
+No product behavior changes. Nine further Go modules have newer versions and
+are not moved here: the accepted scenario "A stable transitive update is
+available" leaves a transitive closure to its owning direct dependency and the
+native resolver, so they wait for an owning advance or a deliberate lane of
+their own.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+None. This Change sets `skip_specs`: the accepted requirement "Latest stable
+repository-owned supply chain" and its scenario "A declared stable dependency
+advances" already state the behavior, and this Change moves declared versions
+under it.
+
+## Impact
+
+Local development, GitHub and GitLab resolve the moved versions from the same
+declarations. The released program's behavior is unchanged; the Mise tools are
+CI and repository tools, the Go modules are used by the program and its tests,
+and OpenSpec is a repository tool. `jdx/mise-action` stays at v5.6.0: v5.6.1
+was published on 2026-12-14 and is inside the release age until
+2026-12-15T01:29Z, when a later lane may move it.
