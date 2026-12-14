@@ -182,7 +182,7 @@ toolchainTools: {
 		"taplo",
 		"typos",
 		// ETHOS's format ownership runs the quality graph's format gate.
-		"http:ethos",
+		"github:HengYangDS/ethos",
 	]])
 	links:   ["github:lycheeverse/lychee"]
 	quality: list.Concat([portableQuality, links])
@@ -778,6 +778,11 @@ gitlab: {
 		FF_GIT_URLS_WITHOUT_TOKENS: "true"
 		GOPROXY:                    "https://goproxy.cn|https://proxy.golang.org|direct"
 		AIGW_TOOL_SOURCE:           "upstream"
+		// GitLab jobs carry no GitHub token, and with use_versions_host off each
+		// attestation lookup would spend GitHub's anonymous rate limit, which
+		// this host's guests share. They trust the provenance that `mise lock`
+		// verified and recorded in the lock; GitHub jobs verify it again.
+		MISE_LOCKED_VERIFY_PROVENANCE: "false"
 	}
 	workflow: {
 		auto_cancel: on_new_commit: "conservative"
