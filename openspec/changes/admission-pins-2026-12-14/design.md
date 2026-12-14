@@ -25,7 +25,7 @@ repository's source gate and native acceptance pass on the moved tree; the
 real-client journey records the versions it measured on both platforms.
 
 **Non-Goals:** no product behavior change, no move of a release inside the
-age, and no repeat of the seven rows the 2026-12-14 supply refresh moved.
+age, and no repeat of the rows the 2026-12-14 supply refresh moved.
 
 ## Decisions
 
@@ -41,8 +41,10 @@ runs the image with `--pull=never`, so the local store must hold it before the
 check runs.
 
 **D3 — The client pins move together in CUE.** `nativeClients.codex` and
-`nativeClients.claude` live in `.config/ci/pipeline.cue`; the GitHub and GitLab
-workflows are generated from that one graph, so no generated file is edited.
+`nativeClients.claude` live in `.config/ci/pipeline.cue`, and the generated
+GitHub verify jobs carry them. GitLab's native job runs from its own inputs and
+does not install them, so these two pins act on GitHub. No generated file is
+edited.
 
 **D4 — Hermes moves its commit, not its installer.** The v1.0.3 tag
 dereferences to `0d1146454c1f98757ec420f14ab480c29dc8367e`, and
@@ -58,10 +60,13 @@ is left unverified.
 
 ## Verification
 
-- `mise run check` exits 0 on the final head, with its coverage and counts.
-- `mise run native` exits 0 on the same head.
-- The hosted GitHub run and the GitLab pipeline pass their native jobs, and the
-  recorded client identities are Codex 0.177.4 and Claude Code 2.1.346.
+- `mise run check` exits 0 on the head task 2.1 names, with its statement
+  coverage and the dependency gate.
+- `mise run native` exits 0 on the head task 2.2 names, and the clients it
+  measures are the pinned ones: `codex --version` reports 0.177.4 and
+  `claude --version` reports 2.1.346 on this host.
+- GitHub's native jobs install the two pinned clients and pass their journeys;
+  GitLab's native job reports its own result, which these pins do not govern.
 - `mise run dependencies:check` and `mise run dependencies:inspect` pass with
   the image present in the local store.
 
