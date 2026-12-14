@@ -26,26 +26,26 @@ url = "https://github.com/cue-lang/cue/releases/download/v0.18.0/cue_v0.18.0_dar
 url_api = "https://api.github.com/repos/cue-lang/cue/releases/assets/786930830"
 
 [[tools.gh]]
-version = "2.106.1"
+version = "2.107.0"
 backend = "aqua:cli/cli"
-specifiers = ["2.106.1"]
+specifiers = ["2.107.0"]
 
 [tools.gh."platforms.linux-arm64"]
-checksum = "sha256:b661012cb007e5bb27ddc95946c1a4280d266f93af0c99cae7623b7480b72024"
-url = "https://github.com/cli/cli/releases/download/v2.106.1/gh_2.106.1_linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/cli/cli/releases/assets/829690890"
+checksum = "sha256:2aa49071b5cc4665ae6f3af7d513f874fa9a648daf0aa4107f0630444ffbca1f"
+url = "https://github.com/cli/cli/releases/download/v2.107.0/gh_2.107.0_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/cli/cli/releases/assets/862566910"
 provenance = "github-attestations"
 
 [tools.gh."platforms.linux-x64"]
-checksum = "sha256:1bbab1a7006c882dcfb729ea48dd592958b0a681b38da26692018f941955266d"
-url = "https://github.com/cli/cli/releases/download/v2.106.1/gh_2.106.1_linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/cli/cli/releases/assets/829690864"
+checksum = "sha256:3ff57ee1d323cf8ccb836f8fa4e59b9490aec0ebf596478e90f2ddd796bbb270"
+url = "https://github.com/cli/cli/releases/download/v2.107.0/gh_2.107.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/cli/cli/releases/assets/862566893"
 provenance = "github-attestations"
 
 [tools.gh."platforms.macos-arm64"]
-checksum = "sha256:629e8b6ea3d0e915091e65ef6477515c839885eba7c188383dc8773702c746d1"
-url = "https://github.com/cli/cli/releases/download/v2.106.1/gh_2.106.1_macOS_arm64.zip"
-url_api = "https://api.github.com/repos/cli/cli/releases/assets/829690947"
+checksum = "sha256:91e143fc21df77ec3130b7e68711f71075dd6aae330296f25fc8819a2f574fbe"
+url = "https://github.com/cli/cli/releases/download/v2.107.0/gh_2.107.0_macOS_arm64.zip"
+url_api = "https://api.github.com/repos/cli/cli/releases/assets/862567001"
 provenance = "github-attestations"
 
 [[tools."github:HengYangDS/ethos"]]
@@ -216,26 +216,26 @@ url_api = "https://api.github.com/repos/google/osv-scanner/releases/assets/72616
 url = "https://github.com/google/osv-scanner/releases/download/v2.7.1/multiple.intoto.jsonl"
 
 [[tools."github:goreleaser/goreleaser"]]
-version = "2.20.5"
+version = "2.20.6"
 backend = "github:goreleaser/goreleaser"
-specifiers = ["2.20.5"]
+specifiers = ["2.20.6"]
 
 [tools."github:goreleaser/goreleaser"."platforms.linux-arm64"]
-checksum = "sha256:c2abfb9d843cf9883274678ad169633c3c27889c531d72c814241b1032026eb3"
-url = "https://github.com/goreleaser/goreleaser/releases/download/v2.20.5/goreleaser_Linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/goreleaser/goreleaser/releases/assets/839764708"
+checksum = "sha256:c2186d626995175f51927d895e2a596dd2cf9da3be076349a39a20e7e0562b1b"
+url = "https://github.com/goreleaser/goreleaser/releases/download/v2.20.6/goreleaser_Linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/goreleaser/goreleaser/releases/assets/860397597"
 provenance = "github-attestations"
 
 [tools."github:goreleaser/goreleaser"."platforms.linux-x64"]
-checksum = "sha256:ec0820f23721d75a7ab89286ef21d5bcc4693c499c8a4e2872de34bc7289fa7f"
-url = "https://github.com/goreleaser/goreleaser/releases/download/v2.20.5/goreleaser_Linux_x86_64.tar.gz"
-url_api = "https://api.github.com/repos/goreleaser/goreleaser/releases/assets/839764710"
+checksum = "sha256:73322553fcadde34cb79b8f889d97f08065d9eb33d54aa99a14500fd3c3def02"
+url = "https://github.com/goreleaser/goreleaser/releases/download/v2.20.6/goreleaser_Linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/goreleaser/goreleaser/releases/assets/860397604"
 provenance = "github-attestations"
 
 [tools."github:goreleaser/goreleaser"."platforms.macos-arm64"]
-checksum = "sha256:9e7f980b6d09e98d257570f2404232c4dfbec734d3812eabff6bf0d99277a3cf"
-url = "https://github.com/goreleaser/goreleaser/releases/download/v2.20.5/goreleaser_Darwin_arm64.tar.gz"
-url_api = "https://api.github.com/repos/goreleaser/goreleaser/releases/assets/839764889"
+checksum = "sha256:461c96edf8f158459abb0bdcbdbb1ee68e63fd1fc211081c6a30cd9005bb3fe7"
+url = "https://github.com/goreleaser/goreleaser/releases/download/v2.20.6/goreleaser_Darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/goreleaser/goreleaser/releases/assets/860397951"
 provenance = "github-attestations"
 
 [[tools."github:indygreg/apple-platform-rs"]]
@@ -463,24 +463,24 @@ url = "https://github.com/crate-ci/typos/releases/download/v1.53.0/typos-v1.53.0
 url_api = "https://api.github.com/repos/crate-ci/typos/releases/assets/815617361"
 
 [[tools.uv]]
-version = "0.13.13"
+version = "0.13.15"
 backend = "aqua:astral-sh/uv"
-specifiers = ["0.13.13"]
+specifiers = ["0.13.15"]
 
 [tools.uv."platforms.linux-arm64"]
-checksum = "sha256:0fde2c32458c8679c6abfd391a99a3c313527d777859ac2331aa9882bff0aa9e"
-url = "https://github.com/astral-sh/uv/releases/download/0.13.13/uv-aarch64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/832743801"
+checksum = "sha256:9c7ffc5ef480251577f6388ef1c09b5d717a61df5b23bdbd03ebf63ee9102767"
+url = "https://github.com/astral-sh/uv/releases/download/0.13.15/uv-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/869648134"
 provenance = "github-attestations"
 
 [tools.uv."platforms.linux-x64"]
-checksum = "sha256:f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9"
-url = "https://github.com/astral-sh/uv/releases/download/0.13.13/uv-x86_64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/832744071"
+checksum = "sha256:0bfe1e1319fcf977189b2cae1e39de6525f9412714a580b5c6d209d03e7dceab"
+url = "https://github.com/astral-sh/uv/releases/download/0.13.15/uv-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/869648597"
 provenance = "github-attestations"
 
 [tools.uv."platforms.macos-arm64"]
-checksum = "sha256:9e859ab62a9ad9a37ad8f33bb6982fd1529f1d6cd166355b77eb30fec703a5e5"
-url = "https://github.com/astral-sh/uv/releases/download/0.13.13/uv-aarch64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/832743768"
+checksum = "sha256:fd5de59c5e2bb987ee79ecfc4176973a0ad0befa8a8833e2dbf09a17678a6c21"
+url = "https://github.com/astral-sh/uv/releases/download/0.13.15/uv-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/869648064"
 provenance = "github-attestations"
