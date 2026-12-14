@@ -33,5 +33,7 @@
       the third review's answers: exit 0, 95.45% (22995/24090 statements),
       `dependencies:check` 0, queued 2026-12-14T15:05:03Z and released
       15:11:43Z.
-- [ ] 2.2 Read one independent review of the whole Change. Done when a receipt
-      covers the range and its findings are answered.
+- [x] 2.2 Read one independent review of the whole Change. Done when a receipt
+      covers the range and its findings are answered. Done: three independent
+      rounds reviewed `b0b7640b6..8fb2656e1`; the third passed and required two
+      text fixes, which `8fb2656e1` makes. The receipt is `review-r3b.txt`.
