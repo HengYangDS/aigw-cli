@@ -56,7 +56,7 @@ If the installed directory is not yet on `PATH`, invoke the printed absolute
 path.
 
 Package-manager and portable installations have different owners; see the
-[installation lifecycle](docs/concepts/product-concepts.md#installation-lifecycle)
+[installation lifecycle](docs/reference/product-concepts.md#installation-lifecycle)
 before updating or removing one.
 
 ## Upgrade from 0.6.1 or earlier
@@ -301,7 +301,7 @@ untouched, and release support remains limited to clients with completed native
 evidence. Future clients require a separately admitted Adapter rather than
 reuse of another client's state.
 
-See [Product concepts](docs/concepts/product-concepts.md) for the vocabulary
+See [Product concepts](docs/reference/product-concepts.md) for the vocabulary
 and [Adapter admission](docs/governance/adapter-admission.md) for extension
 requirements.
 
@@ -398,7 +398,7 @@ the release key embedded in AIGW before checking hashes, extracting, or executin
 downloaded programs. Missing or invalid signatures stop the update and preserve
 the current program and rollback file; downloads never supply their own trust.
 Maintainer publication belongs to
-[Forge operations](docs/operations/forge-operations.md).
+[Forge operations](docs/guides/forge-operations.md).
 
 ## Contribute
 
@@ -419,7 +419,7 @@ to its source, test, gate, and evidence boundary.
 - [Architecture and client-file boundary](docs/architecture/authority-and-projection-boundary.md)
 - [Security model](docs/architecture/security-model.md)
 - [Team rollout](docs/guides/team-rollout.md)
-- [Terminal experience](docs/experience/terminal-experience.md)
+- [Terminal experience](docs/architecture/terminal-experience.md)
 - [Change and release policy](docs/governance/change-and-release-policy.md)
 - [Decision Records](docs/decisions/README.md)
 - [Competitive research](docs/research/provider-tooling-assessment.md)

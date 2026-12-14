@@ -8,9 +8,10 @@ relations:
 
 # Guides
 
-How a team distributes AIGW's configuration and what that configuration holds.
+How a team rolls out AIGW, publishes it, and accepts a release.
 
 - [Team rollout](team-rollout.md) covers configuration distribution, member setup, release artifacts and updates.
-- [Team file](team-file.md) defines the team file's fields, layout and admission rules.
+- [Forge operations](forge-operations.md) explains independent GitLab and GitHub publication.
+- [Real-client acceptance](real-client-acceptance.md) runs the declared native clients against a candidate.
 
 Return to the [documentation root](../README.md).

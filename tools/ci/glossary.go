@@ -15,7 +15,7 @@ import (
 
 // glossaryPath is the product glossary. Its table gives each concept one
 // canonical term and the synonyms that the spelling gate refuses.
-const glossaryPath = "docs/concepts/product-concepts.md"
+const glossaryPath = "docs/reference/product-concepts.md"
 
 var glossaryHeader = []string{"Term", "Meaning", "Rejected synonyms"}
 

@@ -37,7 +37,7 @@ boundaries follow [Adapter admission](../governance/adapter-admission.md).
 
 ### Team file authoring contract
 
-The [team file reference](team-file.md) defines the file's fields, its labels and layout, how to check a
+The [team file reference](../reference/team-file.md) defines the file's fields, its labels and layout, how to check a
 provider's catalog, and what admits, deprecates and retires a model.
 
 ### Reviewed model defaults

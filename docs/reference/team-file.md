@@ -9,7 +9,7 @@ relations:
 # Team File
 
 A team distributes one reviewed, token-free [team file](../../manifests/team.toml) and applies it with
-`aigw setup --from`; the [team rollout guide](team-rollout.md) covers distribution and each member's setup. This
+`aigw setup --from`; the [team rollout guide](../guides/team-rollout.md) covers distribution and each member's setup. This
 reference defines what the file holds and what may enter it.
 
 The team file is generated, never hand-edited. It has `version = 9`, the format

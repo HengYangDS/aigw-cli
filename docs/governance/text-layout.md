@@ -9,7 +9,7 @@ relations:
 # Text Layout Policy
 
 Repository-wide authoring and formatting policy for contributors. Product
-interaction belongs to [Terminal experience](../experience/terminal-experience.md).
+interaction belongs to [Terminal experience](../architecture/terminal-experience.md).
 
 ## Scope
 

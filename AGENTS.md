@@ -127,7 +127,7 @@ mise run native
 ```
 
 Verify the exact introduced commit range through
-[Forge object verification](docs/operations/forge-operations.md#verify-local-objects).
+[Forge object verification](docs/guides/forge-operations.md#verify-local-objects).
 Whole-history and release-tag audits are separate scopes, not ordinary change
 admission.
 

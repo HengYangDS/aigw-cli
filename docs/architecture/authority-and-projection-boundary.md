@@ -65,7 +65,7 @@ Packages form one ordered stack of layers, which the
 and [`tools/architecture`](../../tools/architecture/) enforces. A production
 file imports its own descendants, the packages of lower layers and the seams
 that its subtree declares. No two production packages share a base name, and
-names follow the [glossary](../concepts/product-concepts.md#glossary). From the
+names follow the [glossary](../reference/product-concepts.md#glossary). From the
 top:
 
 1. **[CI](../../tools/ci/):** Repository gates and their projection into both Forges; CI drives the release tool
