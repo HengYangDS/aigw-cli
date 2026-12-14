@@ -5,7 +5,7 @@ that had passed the 24-hour age.
 
 | Input          | Locked  | Candidate | Published (UTC)      | Age    | Class                  | Acceptance                                  |
 | -------------- | ------- | --------- | -------------------- | ------ | ---------------------- | ------------------------------------------- |
-| Renovate image | 45.19.1 | 45.32.2   | 2026-12-13T09:48:44Z | 27.6 h | image                  | rendered pipeline, local dependency gates   |
+| Renovate image | 45.19.1 | 45.32.2   | 2026-12-13T09:48:44Z | 27.6 h | image                  | local dependency gates                      |
 | Codex          | 0.175.0 | 0.177.4   | 2026-12-12T22:05:14Z | 39.3 h | native client, pre-1.0 | installed client, journey on both platforms |
 | Claude Code    | 2.1.341 | 2.1.346   | 2026-12-11T18:45:41Z | 66.6 h | native client          | installed client, journey on both platforms |
 | Hermes         | v1.0.0  | v1.0.3    | 2026-12-12T20:35:40Z | 40.8 h | native client          | installed client, journey on both platforms |
@@ -67,7 +67,8 @@ is left unverified.
   runs against client fixtures, not the clients installed on this host; the
   pinned clients are measured by GitHub's `--clients` native jobs, which task
   2.4 reads.
-- GitHub's native jobs install the two pinned clients and pass their journeys;
+- GitHub's native jobs, dispatched with `native_clients=true` and a non-empty
+  `baseline_tag`, install the two pinned clients and pass their journeys;
   GitLab's native job reports its own result, which these pins do not govern.
 - `mise run dependencies:check` and `mise run dependencies:inspect` pass with
   the image present in the local store.
@@ -80,8 +81,8 @@ is left unverified.
 - Claude Code 2.1.346 may change its settings surface. AIGW projects only its
   documented user settings, so a change shows up in the client check.
 - The image moves 13 minor lines. Renovate publishes many minors a day and they
-  may change what the dependency proposals contain; the hosted Renovate job is
-  the proof, and it is not run by this lane's local gates.
+  may change what the dependency proposals contain; the two local dependency
+  gates are its proof, and no CI job in this repository runs it.
 - Hermes v1.0.3 may change its model catalogue; the model projection is re-read
   by the Hermes client check.
 
