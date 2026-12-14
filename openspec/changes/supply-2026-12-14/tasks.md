@@ -29,7 +29,9 @@
       `ca27d3a4`: exit 0, 95.45% (22995/24090 statements), `dependencies:check`
       0, queued 2026-12-14T13:01:22Z and released 13:09:23Z. Re-run on
       `ea507fbe7` after the second review's answers: exit 0, the same counts,
-      queued 14:05:51Z and released 14:11:38Z; and again on the final head
-      after the third review's answers, named below.
+      queued 14:05:51Z and released 14:11:38Z; and again on `ea2a0f10e` after
+      the third review's answers: exit 0, 95.45% (22995/24090 statements),
+      `dependencies:check` 0, queued 2026-12-14T15:05:03Z and released
+      15:11:43Z.
 - [ ] 2.2 Read one independent review of the whole Change. Done when a receipt
       covers the range and its findings are answered.

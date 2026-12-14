@@ -55,9 +55,11 @@ npm's remaining outdated rows are named and not moved here. `skills` 1.10.1
 (2026-12-04T03:29:53Z) and `re2js` 2.11.0 (2026-12-11T09:10:48Z) are each
 pinned exactly by their owning dependency (`@fission-ai/openspec` 2.4.1 pins
 `skills` 1.9.1, `markdownlint` 0.42.2 pins `re2js` 2.9.1), so the owner's next
-release decides them; an override would be a new deliberate decision. The
-remaining rows are major jumps (`ora`, `commander`, `cross-spawn` and others),
-which the policy keeps for deliberate admission.
+release decides them; an override would be a new deliberate decision. Every
+other row that carries a version is a major jump (`ora`, `commander`,
+`cross-spawn` and others), which the policy keeps for deliberate admission; the
+`@types/node` rows `npm outdated` lists are absent optional peers, not versions
+this repository declares.
 
 Times are read from each source's own release record: `gh release list` for
 `uv`, `gh` and goreleaser, the Go module proxy through
@@ -121,11 +123,12 @@ It moves for the same reason, in this Change.
 
 **D4 — Native resolvers move the locks.** `mise lock` writes the Mise lock,
 `go get` the module graph, and `npm install --package-lock-only` the npm lock.
-No lock entry is edited by hand. `mise lock`'s own output recorded "66 targets
-checked" and a line naming `gh@2.106.1`, `github:goreleaser/goreleaser@2.20.5`
-and `uv@0.13.13` as pruned; the lock diff replaces exactly three `version =`
-lines and, with each, its `specifiers` line and the three platforms' checksum,
-url and url_api entries. The `tar` override takes the highest stable release at
+No lock entry is edited by hand. `mise lock`'s output named `gh@2.106.1`,
+`github:goreleaser/goreleaser@2.20.5` and `uv@0.13.13` as pruned; that output
+is no longer retained, and a later `mise lock --dry-run` reports "0 of 66
+platform entries would change", which the lock diff agrees with: exactly three
+`version =` lines are replaced, each with its `specifiers` line and the three
+platforms' checksum, url and url_api entries. The `tar` override takes the highest stable release at
 the age, and no advisory is cited for it here; the dependency scan reports no
 known advisory against the final lock.
 
@@ -170,10 +173,10 @@ the client installation and the journey that measures it. The Change
 
 ## Migration
 
-Three commits move the ecosystems: the Mise lock, the Go module graph (including
-`bitset`) and the npm lock; the review answers follow in their own commits. The
-check ran on `ca27d3a4` and again on `ea507fbe7` and the final head, each named
-in task 2.1.
+The moves span four commits: `917078f13` moves the three ecosystems together,
+`30cae5338` settles `go.sum`, `ea507fbe7` moves the `tar` override and
+`ea2a0f10e` moves `bitset`; the review answers follow in their own commits. The
+check ran on `ca27d3a4`, `ea507fbe7` and `ea2a0f10e`, each named in task 2.1.
 
 ## Review answers
 
