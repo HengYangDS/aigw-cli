@@ -31,7 +31,7 @@ NPM_CONFIG_GLOBALCONFIG = "/dev/null"
 NPM_CONFIG_CACHE = "{{ config_root }}/build/runtime/tool-cache/npm{% if env.CI_JOB_ID | default(value='') != '' %}/{{ env.CI_JOB_ID }}{% endif %}"
 
 [vars]
-renovate_image = "ghcr.io/renovatebot/renovate:45.19.1@sha256:c035f16b5820f039e247062d441394e6d4fc3f9ee666a038ca9fddba2fe9af40"
+renovate_image = "ghcr.io/renovatebot/renovate:45.32.2@sha256:4947fcc4524d19633a8ba8f83429e9afa174b15b572b316b819900b645e41e69"
 
 [tool_alias]
 # Keep npm's native precedence over Node's bundled npm on every platform.

@@ -13,6 +13,10 @@ signing, and GA status remain separate evidence.
 
 ### Changed
 
+- The deliberately admitted supply rows move to the newest releases past the release age: the Renovate
+  image 45.32.2 with its manifest digest, Codex 0.177.4 and Claude Code 2.1.346 for real-client acceptance,
+  and Hermes v1.0.3, whose installer script is unchanged. Renovate 45.34.3 is inside the release age until
+  2026-12-15T13:19Z. The released program does not change.
 - CI runs Mise 2026.12.7 in every job on both Forges, and GitHub's jobs install it with mise-action 5.6.0.
   GitLab's macOS host moved to that release on 2026-12-13 UTC, after which every GitLab macOS job stopped at its
   Mise check until this change. The released program does not change.
