@@ -25,8 +25,10 @@
       `check-c2` on `3ac9af1ae`: exit 0, statement coverage 95.45%
       (22995/24090), `dependencies:check` 0; the run is
       `build/ethos/claude-210a1fe7/check-c2.log`.
-- [ ] 2.2 Read one independent review of the whole Change. Done when a receipt
+- [x] 2.2 Read one independent review of the whole Change. Done when a receipt
       covers the range and its findings are answered.
-      First pass on `3ac9af1ae` found no blocking and no medium problem in the
-      artifact, and five medium/low points in this record, each answered in
-      `design.md` or `CHANGELOG.md`; its confirmation on the new head is due.
+      First pass on `3ac9af1ae`: no blocking and no medium problem in the
+      artifact; nine findings, five medium and four low — the medium ones in
+      this record, two lows in document prose and two lows here — each answered
+      in `67a8ebe90`. Its second pass on `67a8ebe90` confirmed all nine and
+      replaced its verdict with one for `095bd4f03..67a8ebe90`.
