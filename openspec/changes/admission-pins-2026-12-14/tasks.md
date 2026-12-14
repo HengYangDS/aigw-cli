@@ -20,15 +20,19 @@
       it exits 0 and this task names the head and the counts. Done on
       `afad862b`: exit 0, 95.45% (22995/24090 statements), `dependencies:check`
       0, queued 2026-12-14T13:37:03Z and released 13:43:55Z. Re-run on the
-      final head `b0d472f48` after the task records: exit 0, the same counts,
+      a later head `b0d472f48` after the task records: exit 0, the same counts,
       queued 14:13:58Z and released 14:20:10Z.
-- [x] 2.2 Run `mise run native` on the same head under one host ticket. Done
+- [x] 2.2 Run `mise run native` on the lane's committed tree under one host ticket. Done
       when it exits 0 and this task names the head and the platform it measured.
-      Done on `48602fa5` under darwin: exit 0, 7273 tests with 0 failures and 0
-      errors, 5 environment skips, statement coverage 95.45% (22995/24090),
-      queued 2026-12-14T13:54:04Z and released 13:57:08Z.
+      Done on `48602fa5` under darwin: exit 0, 62 test packages reported ok,
+      statement coverage 95.45% (22995/24090), queued 2026-12-14T13:54:04Z and
+      released 13:57:08Z. The host's `codex --version` and `claude --version`
+      read 0.177.4 and 2.1.346, so the journey measured the pinned clients. The
+      first run on the same head reported the same record; this rerun captured
+      the child's exit status.
 - [ ] 2.3 Read one independent review of the whole Change over its committed
       range. Done when a receipt covers the range and its findings are answered.
-- [ ] 2.4 Publish the Change and read the hosted native jobs on both peers. Done
-      when GitHub and GitLab report their native jobs green and the recorded
-      client identities are Codex 0.177.4 and Claude Code 2.1.346.
+- [ ] 2.4 Publish the Change and read the hosted native jobs. Done when
+      GitHub's native jobs report green and record Codex 0.177.4 and Claude
+      Code 2.1.346, and GitLab's native job reports its own result, which the
+      client pins do not govern.

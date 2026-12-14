@@ -42,7 +42,8 @@ under it.
 
 ## Impact
 
-GitHub and GitLab jobs install the two clients at the versions the pins name
-and run the Renovate job on the new image. Real-client acceptance measures
-those versions on macOS and Linux; a client that fails its journey leaves that
-peer unverified rather than borrowing the other peer's result.
+GitHub's native jobs install the two clients at the versions the pins name, on
+macOS and Linux, and GitHub's job runs the Renovate image at 45.32.2. GitLab's
+native job runs from its own inputs and does not install these two clients, so
+the pins act on GitHub; a client that fails its journey leaves that job
+unverified rather than borrowing another peer's result.
