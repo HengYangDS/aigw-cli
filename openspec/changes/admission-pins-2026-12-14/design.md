@@ -88,5 +88,5 @@ is left unverified.
 
 ## Migration
 
-One commit moves the four pins and the CHANGELOG entry; the lane's check runs
-on that head, then the native acceptance and the hosted jobs.
+One commit moves the four pins and the CHANGELOG entry; the check runs on the
+committed heads the tasks name, then the native acceptance and the hosted jobs.

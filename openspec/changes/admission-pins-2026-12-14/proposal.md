@@ -24,7 +24,7 @@ image, and a client installation and journey for each native client.
   tags.
 - Record the move in `CHANGELOG.md` under `[Unreleased]`.
 
-The released program does not change. The image is a CI tool, and the three
+The released program does not change. The image is a dependency-maintenance tool, and the three
 client pins set the baseline that real-client acceptance measures.
 
 ## Capabilities
