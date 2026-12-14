@@ -115,7 +115,7 @@ func TestFormatGateRunsETHOSFormatOwnership(t *testing.T) {
 	if want := (command{Name: "ethos", Args: []string{"lane", "format", "--check", "--root", "."}}); gate.Command.Name != want.Name || !slices.Equal(gate.Command.Args, want.Args) {
 		t.Fatalf("format gate = %#v, want %#v", gate.Command, want)
 	}
-	requireMiseTool(t, "http:ethos")
+	requireMiseTool(t, "github:HengYangDS/ethos")
 	repository := repositoryRoot(t)
 	root := newGitRepository(t)
 	// Prettier writes underscore emphasis; OpenSpec keeps the author's asterisks.

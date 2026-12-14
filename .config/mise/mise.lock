@@ -9,16 +9,19 @@ specifiers = ["0.18.0"]
 
 [tools.cue."platforms.linux-arm64"]
 checksum = "sha256:20b99a70821f358413318d80c956d36214aa98f61307af19130d31c3490b8451"
+checksum_source = "mise-versions"
 url = "https://github.com/cue-lang/cue/releases/download/v0.18.0/cue_v0.18.0_linux_arm64.tar.gz"
 url_api = "https://api.github.com/repos/cue-lang/cue/releases/assets/786930834"
 
 [tools.cue."platforms.linux-x64"]
 checksum = "sha256:6f763cc20c42174344fbead70737714d63a50c3fa7ec71179e67974c4f9c5f81"
+checksum_source = "mise-versions"
 url = "https://github.com/cue-lang/cue/releases/download/v0.18.0/cue_v0.18.0_linux_amd64.tar.gz"
 url_api = "https://api.github.com/repos/cue-lang/cue/releases/assets/786930835"
 
 [tools.cue."platforms.macos-arm64"]
 checksum = "sha256:9f8959a8a8bee82db08facd890b138f285c0b850b8b18125086761c0fded58a5"
+checksum_source = "mise-versions"
 url = "https://github.com/cue-lang/cue/releases/download/v0.18.0/cue_v0.18.0_darwin_arm64.tar.gz"
 url_api = "https://api.github.com/repos/cue-lang/cue/releases/assets/786930830"
 
@@ -43,6 +46,29 @@ provenance = "github-attestations"
 checksum = "sha256:629e8b6ea3d0e915091e65ef6477515c839885eba7c188383dc8773702c746d1"
 url = "https://github.com/cli/cli/releases/download/v2.106.1/gh_2.106.1_macOS_arm64.zip"
 url_api = "https://api.github.com/repos/cli/cli/releases/assets/829690947"
+provenance = "github-attestations"
+
+[[tools."github:HengYangDS/ethos"]]
+version = "0.2.0-beta.15"
+backend = "github:HengYangDS/ethos"
+specifiers = ["0.2.0-beta.15"]
+
+[tools."github:HengYangDS/ethos"."platforms.linux-arm64"]
+checksum = "sha256:a3d4ab95ae2f0b2e490d4370bce0a373b1a53c0bd979e292c8785d12480897eb"
+url = "https://github.com/HengYangDS/ethos/releases/download/v0.2.0-beta.15/ethos-0.2.0-beta.15-linux-arm64.tar.gz"
+url_api = "https://api.github.com/repos/HengYangDS/ethos/releases/assets/872761630"
+provenance = "github-attestations"
+
+[tools."github:HengYangDS/ethos"."platforms.linux-x64"]
+checksum = "sha256:265bceefff428d1c96dd66a5a14ac406624b39d7c45d2c37a631e77f6bdd0dd8"
+url = "https://github.com/HengYangDS/ethos/releases/download/v0.2.0-beta.15/ethos-0.2.0-beta.15-linux-x64.tar.gz"
+url_api = "https://api.github.com/repos/HengYangDS/ethos/releases/assets/872761669"
+provenance = "github-attestations"
+
+[tools."github:HengYangDS/ethos"."platforms.macos-arm64"]
+checksum = "sha256:e6a500004ebed434f71bc3c35f8a9356fd4689430f1f77aac217dcd62b030b28"
+url = "https://github.com/HengYangDS/ethos/releases/download/v0.2.0-beta.15/ethos-0.2.0-beta.15-macos-arm64.tar.gz"
+url_api = "https://api.github.com/repos/HengYangDS/ethos/releases/assets/872761718"
 provenance = "github-attestations"
 
 [[tools."github:anchore/syft"]]
@@ -75,16 +101,19 @@ specifiers = ["4.1.0"]
 
 [tools."github:boyter/scc"."platforms.linux-arm64"]
 checksum = "sha256:6e0d2a1f8d3540ba7df185477dec40bb7340f1b214bfd303147de5cad2bd7b8b"
+checksum_source = "mise-versions"
 url = "https://github.com/boyter/scc/releases/download/v4.1.0/scc_Linux_arm64.tar.gz"
 url_api = "https://api.github.com/repos/boyter/scc/releases/assets/549478881"
 
 [tools."github:boyter/scc"."platforms.linux-x64"]
 checksum = "sha256:c7328436d3027f4357d3d7853f7dc3ac2bbcb4ca08f1adad91a27c593884079b"
+checksum_source = "mise-versions"
 url = "https://github.com/boyter/scc/releases/download/v4.1.0/scc_Linux_x86_64.tar.gz"
 url_api = "https://api.github.com/repos/boyter/scc/releases/assets/549478876"
 
 [tools."github:boyter/scc"."platforms.macos-arm64"]
 checksum = "sha256:7201c7aa4aace058d43308462cba72adb18f6094c08c0741727455976d0a0747"
+checksum_source = "mise-versions"
 url = "https://github.com/boyter/scc/releases/download/v4.1.0/scc_Darwin_arm64.tar.gz"
 url_api = "https://api.github.com/repos/boyter/scc/releases/assets/549478883"
 
@@ -118,16 +147,19 @@ specifiers = ["8.30.1"]
 
 [tools."github:gitleaks/gitleaks"."platforms.linux-arm64"]
 checksum = "sha256:e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080"
+checksum_source = "mise-versions"
 url = "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_arm64.tar.gz"
 url_api = "https://api.github.com/repos/gitleaks/gitleaks/releases/assets/378332057"
 
 [tools."github:gitleaks/gitleaks"."platforms.linux-x64"]
 checksum = "sha256:551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+checksum_source = "mise-versions"
 url = "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz"
 url_api = "https://api.github.com/repos/gitleaks/gitleaks/releases/assets/378332058"
 
 [tools."github:gitleaks/gitleaks"."platforms.macos-arm64"]
 checksum = "sha256:b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5"
+checksum_source = "mise-versions"
 url = "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_darwin_arm64.tar.gz"
 url_api = "https://api.github.com/repos/gitleaks/gitleaks/releases/assets/378332059"
 
@@ -216,16 +248,19 @@ version_prefix = "apple-codesign/"
 
 [tools."github:indygreg/apple-platform-rs"."platforms.linux-arm64"]
 checksum = "sha256:4af92c87ddf52f5f2d1258a3b4e56c7dcb8f1b2468df744976c5f139e031961f"
+checksum_source = "mise-versions"
 url = "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign/0.29.0/apple-codesign-0.29.0-aarch64-unknown-linux-musl.tar.gz"
 url_api = "https://api.github.com/repos/indygreg/apple-platform-rs/releases/assets/209933442"
 
 [tools."github:indygreg/apple-platform-rs"."platforms.linux-x64"]
 checksum = "sha256:dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002"
+checksum_source = "mise-versions"
 url = "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign/0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz"
 url_api = "https://api.github.com/repos/indygreg/apple-platform-rs/releases/assets/209933462"
 
 [tools."github:indygreg/apple-platform-rs"."platforms.macos-arm64"]
 checksum = "sha256:d1a532150adaf90048260d76359261aa716abafc45c53c5dc18845029184334a"
+checksum_source = "mise-versions"
 url = "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign/0.29.0/apple-codesign-0.29.0-aarch64-apple-darwin.tar.gz"
 url_api = "https://api.github.com/repos/indygreg/apple-platform-rs/releases/assets/209933446"
 
@@ -239,16 +274,19 @@ version_prefix = ""
 
 [tools."github:lycheeverse/lychee"."platforms.linux-arm64"]
 checksum = "sha256:91a7bd65685da41b90ccb9bc867a3d649a7818042dae04ff405e55a25bddee4c"
+checksum_source = "mise-versions"
 url = "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-aarch64-unknown-linux-gnu.tar.gz"
 url_api = "https://api.github.com/repos/lycheeverse/lychee/releases/assets/409959442"
 
 [tools."github:lycheeverse/lychee"."platforms.linux-x64"]
 checksum = "sha256:1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a"
+checksum_source = "mise-versions"
 url = "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-gnu.tar.gz"
 url_api = "https://api.github.com/repos/lycheeverse/lychee/releases/assets/409959156"
 
 [tools."github:lycheeverse/lychee"."platforms.macos-arm64"]
 checksum = "sha256:c9d3740ea2d891854d37116c9fba840f37b6e7c89d330e7db84ac333631c4977"
+checksum_source = "mise-versions"
 url = "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-aarch64-apple-darwin.tar.gz"
 url_api = "https://api.github.com/repos/lycheeverse/lychee/releases/assets/409957951"
 
@@ -282,16 +320,19 @@ specifiers = ["2.0.0"]
 
 [tools."github:sharkdp/hyperfine"."platforms.linux-arm64"]
 checksum = "sha256:f8244d1e17f8da23ee6b3ae2cdc04a6a185a450f6b74e09bff12e498038fcbc9"
+checksum_source = "mise-versions"
 url = "https://github.com/sharkdp/hyperfine/releases/download/v2.0.0/hyperfine-v2.0.0-aarch64-unknown-linux-gnu.tar.gz"
 url_api = "https://api.github.com/repos/sharkdp/hyperfine/releases/assets/619832203"
 
 [tools."github:sharkdp/hyperfine"."platforms.linux-x64"]
 checksum = "sha256:ae2beda2ac99c098427e4f755244552daf20e514422889cca6d44421e2d93c87"
+checksum_source = "mise-versions"
 url = "https://github.com/sharkdp/hyperfine/releases/download/v2.0.0/hyperfine-v2.0.0-x86_64-unknown-linux-gnu.tar.gz"
 url_api = "https://api.github.com/repos/sharkdp/hyperfine/releases/assets/619831673"
 
 [tools."github:sharkdp/hyperfine"."platforms.macos-arm64"]
 checksum = "sha256:590b839cfea386b384ce0b42d16daf2910277cf30950656194bb3a5f20dea81e"
+checksum_source = "mise-versions"
 url = "https://github.com/sharkdp/hyperfine/releases/download/v2.0.0/hyperfine-v2.0.0-aarch64-apple-darwin.tar.gz"
 url_api = "https://api.github.com/repos/sharkdp/hyperfine/releases/assets/619831330"
 
@@ -332,23 +373,6 @@ url = "https://dl.google.com/go/go1.27.5.linux-amd64.tar.gz"
 checksum = "sha256:fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0"
 url = "https://dl.google.com/go/go1.27.5.darwin-arm64.tar.gz"
 
-[[tools."http:ethos"]]
-version = "0.2.0-beta.14"
-backend = "http:ethos"
-specifiers = ["0.2.0-beta.14"]
-
-[tools."http:ethos"."platforms.linux-arm64"]
-checksum = "sha256:e8f7d48de447a61a5a8275944fcf1198241168101d36399e844e5c9d909d750a"
-url = "https://github.com/HengYangDS/ethos/releases/download/v0.2.0-beta.14/ethos-0.2.0-beta.14-linux-arm64.tar.gz"
-
-[tools."http:ethos"."platforms.linux-x64"]
-checksum = "sha256:1519aa556329560f935b3396d8e478aa6ee98f13733e1b0fbafcf46b4c778aac"
-url = "https://github.com/HengYangDS/ethos/releases/download/v0.2.0-beta.14/ethos-0.2.0-beta.14-linux-x64.tar.gz"
-
-[tools."http:ethos"."platforms.macos-arm64"]
-checksum = "sha256:50da652009625bafc9fc942bac1039783d76c9e4db90972ee301996bd1ff2aee"
-url = "https://github.com/HengYangDS/ethos/releases/download/v0.2.0-beta.14/ethos-0.2.0-beta.14-macos-arm64.tar.gz"
-
 [[tools.node]]
 version = "26.15.0"
 backend = "core:node"
@@ -379,16 +403,19 @@ specifiers = ["0.12.0"]
 
 [tools.shellcheck."platforms.linux-arm64"]
 checksum = "sha256:ce1d8583a588c1065afc6808ee2d80746d463228323281e625300b3c5df35491"
+checksum_source = "mise-versions"
 url = "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.aarch64.tar.xz"
 url_api = "https://api.github.com/repos/koalaman/shellcheck/releases/assets/825569078"
 
 [tools.shellcheck."platforms.linux-x64"]
 checksum = "sha256:28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754"
+checksum_source = "mise-versions"
 url = "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.linux.x86_64.tar.xz"
 url_api = "https://api.github.com/repos/koalaman/shellcheck/releases/assets/825569156"
 
 [tools.shellcheck."platforms.macos-arm64"]
 checksum = "sha256:4ea9ce683eb2a3350fb87940161b0c2c15e5d98dff3f410860401c9c9664c11a"
+checksum_source = "mise-versions"
 url = "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.darwin.aarch64.tar.xz"
 url_api = "https://api.github.com/repos/koalaman/shellcheck/releases/assets/825569010"
 
@@ -419,16 +446,19 @@ specifiers = ["1.53.0"]
 
 [tools.typos."platforms.linux-arm64"]
 checksum = "sha256:836dc050ba38f728ec8ed35ecb6d47d2959a8a6a9f22003c2dac0e08e605f7e6"
+checksum_source = "mise-versions"
 url = "https://github.com/crate-ci/typos/releases/download/v1.53.0/typos-v1.53.0-aarch64-unknown-linux-musl.tar.gz"
 url_api = "https://api.github.com/repos/crate-ci/typos/releases/assets/815613697"
 
 [tools.typos."platforms.linux-x64"]
 checksum = "sha256:e9f7ad767336661a22b4977e929bdb8fef3d3d1ddb630e0cace651058e762681"
+checksum_source = "mise-versions"
 url = "https://github.com/crate-ci/typos/releases/download/v1.53.0/typos-v1.53.0-x86_64-unknown-linux-musl.tar.gz"
 url_api = "https://api.github.com/repos/crate-ci/typos/releases/assets/815616265"
 
 [tools.typos."platforms.macos-arm64"]
 checksum = "sha256:a4877e9ec7062dcd4115a65184c31452dbdc59f06e42c81e13a2230710d92717"
+checksum_source = "mise-versions"
 url = "https://github.com/crate-ci/typos/releases/download/v1.53.0/typos-v1.53.0-aarch64-apple-darwin.tar.gz"
 url_api = "https://api.github.com/repos/crate-ci/typos/releases/assets/815617361"
 

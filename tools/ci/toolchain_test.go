@@ -61,7 +61,7 @@ var miseToolProbes = map[string]miseToolProbe{
 	"shellcheck":                                       {[]string{"shellcheck", "--version"}, `(?m)^version: (\S+)`},
 	"typos":                                            {[]string{"typos", "--version"}, `^typos-cli (\S+)`},
 	"github:indygreg/apple-platform-rs[version_prefix=apple-codesign/]": {[]string{"rcodesign", "--version"}, `^apple-codesign (\S+)`},
-	"http:ethos": {[]string{"ethos", "--version"}, `^ethos (\S+)`},
+	"github:HengYangDS/ethos": {[]string{"ethos", "--version"}, `^ethos (\S+)`},
 }
 
 func miseToolEnabled(name string) bool {
@@ -84,6 +84,11 @@ func miseCommandEnabled(name string) bool {
 
 func requireMiseTool(t *testing.T, name string) {
 	t.Helper()
+	// The probe table names exactly the declared tools, so a name outside it
+	// is a misspelt or retired key that would otherwise skip or pass silently.
+	if _, declared := miseToolProbes[name]; !declared {
+		t.Fatalf("%s is not a declared Mise tool", name)
+	}
 	if !miseToolEnabled(name) {
 		t.Skipf("%s is outside the active platform toolchain", name)
 	}
