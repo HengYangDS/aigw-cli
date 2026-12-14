@@ -6,8 +6,8 @@
 images and pre-1.0 versions off the automatic dependency path, and the
 2026-12-14 supply refresh named four such pins and held them. The owner chose
 on 2026-12-14 to move them in a lane of their own, because each needs an
-acceptance the automatic path cannot give: a rendered pipeline and a hosted run
-for the image, and a client installation and journey for each native client.
+acceptance the automatic path cannot give: the local dependency gates for the
+image, and a client installation and journey for each native client.
 
 ## What Changes
 
@@ -47,5 +47,6 @@ macOS and Linux. GitLab's native job runs from its own inputs and does not
 install these two clients, so the pins act on GitHub; a client that fails its
 journey leaves that job unverified rather than borrowing another peer's result.
 The Renovate image runs only in the local `mise run dependencies:check` and
-`mise run dependencies:inspect` gates; no CI job in this repository runs it,
-and the CUE graph only renders it into the pipeline declaration.
+`mise run dependencies:inspect` gates; it appears in the mise configuration
+alone, no pipeline declaration carries it, and no CI job in this repository
+runs it.

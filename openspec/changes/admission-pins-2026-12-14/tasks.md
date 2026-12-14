@@ -34,6 +34,7 @@
 - [ ] 2.3 Read one independent review of the whole Change over its committed
       range. Done when a receipt covers the range and its findings are answered.
 - [ ] 2.4 Publish the Change and read the hosted native jobs. Done when
-      GitHub's native jobs report green and record Codex 0.177.4 and Claude
-      Code 2.1.346, and GitLab's native job reports its own result, which the
-      client pins do not govern.
+      GitHub's native jobs run with `native_clients=true` and a non-empty
+      `baseline_tag`, report green and record Codex 0.177.4 and Claude Code
+      2.1.346; GitLab's native job reports its own result, which the client
+      pins do not govern.
