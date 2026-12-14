@@ -16,8 +16,10 @@
       `834210f0…aa39`.
 - [x] 1.4 Record the move in `CHANGELOG.md` under `[Unreleased]`. Done when the
       entry names the four rows and the held newer Renovate release. Done.
-- [ ] 2.1 Run `mise run check` on the lane head under one host ticket. Done when
-      it exits 0 and this task names the head and the counts.
+- [x] 2.1 Run `mise run check` on the lane head under one host ticket. Done when
+      it exits 0 and this task names the head and the counts. Done on
+      `afad862b`: exit 0, 95.45% (22995/24090 statements), `dependencies:check`
+      0, queued 2026-12-14T13:37:03Z and released 13:43:55Z.
 - [ ] 2.2 Run `mise run native` on the same head under one host ticket. Done
       when it exits 0 and this task names the head and the platform it measured.
 - [ ] 2.3 Read one independent review of the whole Change over its committed
