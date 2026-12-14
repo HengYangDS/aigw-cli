@@ -43,7 +43,9 @@ under it.
 ## Impact
 
 GitHub's native jobs install the two clients at the versions the pins name, on
-macOS and Linux, and GitHub's job runs the Renovate image at 45.32.2. GitLab's
-native job runs from its own inputs and does not install these two clients, so
-the pins act on GitHub; a client that fails its journey leaves that job
-unverified rather than borrowing another peer's result.
+macOS and Linux. GitLab's native job runs from its own inputs and does not
+install these two clients, so the pins act on GitHub; a client that fails its
+journey leaves that job unverified rather than borrowing another peer's result.
+The Renovate image runs only in the local `mise run dependencies:check` and
+`mise run dependencies:inspect` gates; no CI job in this repository runs it,
+and the CUE graph only renders it into the pipeline declaration.

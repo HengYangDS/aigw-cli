@@ -26,10 +26,11 @@
       when it exits 0 and this task names the head and the platform it measured.
       Done on `48602fa5` under darwin: exit 0, 62 test packages reported ok,
       statement coverage 95.45% (22995/24090), queued 2026-12-14T13:54:04Z and
-      released 13:57:08Z. The host's `codex --version` and `claude --version`
-      read 0.177.4 and 2.1.346, so the journey measured the pinned clients. The
-      first run on the same head reported the same record; this rerun captured
-      the child's exit status.
+      released 13:57:08Z. The product journey runs against client fixtures, so
+      this run did not call the clients installed on this host; the pinned
+      clients are measured by GitHub's `--clients` native jobs, which task 2.4
+      reads. The first run on the same head reported the same record; this
+      rerun captured the child's exit status.
 - [ ] 2.3 Read one independent review of the whole Change over its committed
       range. Done when a receipt covers the range and its findings are answered.
 - [ ] 2.4 Publish the Change and read the hosted native jobs. Done when

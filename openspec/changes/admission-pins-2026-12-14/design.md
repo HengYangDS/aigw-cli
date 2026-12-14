@@ -5,7 +5,7 @@ that had passed the 24-hour age.
 
 | Input          | Locked  | Candidate | Published (UTC)      | Age    | Class                  | Acceptance                                  |
 | -------------- | ------- | --------- | -------------------- | ------ | ---------------------- | ------------------------------------------- |
-| Renovate image | 45.19.1 | 45.32.2   | 2026-12-13T09:48:44Z | 27.6 h | image                  | rendered pipeline, hosted run               |
+| Renovate image | 45.19.1 | 45.32.2   | 2026-12-13T09:48:44Z | 27.6 h | image                  | rendered pipeline, local dependency gates   |
 | Codex          | 0.175.0 | 0.177.4   | 2026-12-12T22:05:14Z | 39.3 h | native client, pre-1.0 | installed client, journey on both platforms |
 | Claude Code    | 2.1.341 | 2.1.346   | 2026-12-11T18:45:41Z | 66.6 h | native client          | installed client, journey on both platforms |
 | Hermes         | v1.0.0  | v1.0.3    | 2026-12-12T20:35:40Z | 40.8 h | native client          | installed client, journey on both platforms |
@@ -61,10 +61,12 @@ is left unverified.
 ## Verification
 
 - `mise run check` exits 0 on the head task 2.1 names, with its statement
-  coverage and the dependency gate.
-- `mise run native` exits 0 on the head task 2.2 names, and the clients it
-  measures are the pinned ones: `codex --version` reports 0.177.4 and
-  `claude --version` reports 2.1.346 on this host.
+  coverage; the dependency gate is a separate `mise run dependencies:check`
+  that exits 0 on the same head.
+- `mise run native` exits 0 on the head task 2.2 names. Its product journey
+  runs against client fixtures, not the clients installed on this host; the
+  pinned clients are measured by GitHub's `--clients` native jobs, which task
+  2.4 reads.
 - GitHub's native jobs install the two pinned clients and pass their journeys;
   GitLab's native job reports its own result, which these pins do not govern.
 - `mise run dependencies:check` and `mise run dependencies:inspect` pass with
