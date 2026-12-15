@@ -30,11 +30,12 @@
 ## 6. Gates
 
 - [x] 6.1 The repository's checks pass on the Change's tree (`mise run check` under a host-admission ticket). Done
-  when it reports no gaps. d094acb52 passed (rc0, statement coverage 95.42%); a5976d4e3 and 8ec40c8d9 before it.
+  when it reports no gaps. 49203dffd passed (rc0, statement coverage 95.42%); d094acb52, 8ec40c8d9 and a5976d4e3
+  before it.
 - [x] 6.2 Two independent reviews of the whole Change answer their findings in code or in this design. Done: the
   first review's eight findings landed as fixes, tests and changes to this design and the `file-writes` spec; the
-  second review's five are answered by section 7, by the removal requirement and by the decisions on removal and
-  rollback.
+  second review's five are answered by section 7, and the four findings of its own read of that work by 7.5 and 7.6,
+  by the removal requirement and by the decisions on removal and rollback.
 
 ## 7. Removal and rollback through a link
 
