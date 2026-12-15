@@ -14,8 +14,8 @@ signing, and GA status remain separate evidence.
 ### Changed
 
 - The shipped team file follows the vendors' December releases read on 2026-12-15: GPT-6.3 Astra replaces GPT-6.2
-  Astra on DMXAPI, UCloud and AIHubMix, with GPT-6.2 Astra kept on Suhe.AI until its catalogue lists the successor,
-  and DeepSeek V4.1 Flash 1214 replaces the 1017 build on UCloud and AIHubMix. The catalogues were re-read on
+  Astra on DMXAPI, UCloud and AIHubMix, with GPT-6.2 Astra kept on Suhe.AI until its catalog lists the successor,
+  and DeepSeek V4.1 Flash 1214 replaces the 1017 build on UCloud and AIHubMix. The catalogs were re-read on
   2026-12-15T02:30:46Z. A model that a provider does not list yet, a preview, and the image, audio, video and free
   channels stay out. The released program does not change.
 - The deliberately admitted supply rows move to the newest releases past the release age: the Renovate
@@ -1259,7 +1259,7 @@ move to `schema_version` 2: `status`, `check`, `doctor`, `use`, `sync`,
 
 ### Changed
 
-- The team catalogue moves to newer vendor models whose every listed Route
+- The team catalog moves to newer vendor models whose every listed Route
   passed bounded inference and the native Hermes file-tool and recall journey.
   GPT-6.1 Terra joins the GPT series on AIHubMix and DMXAPI's CDX channel;
   DeepSeek V4.1 Flash 1017, Kimi K3.1 Pro, Qwen 3.8 Max 0902, MiniMax M3.1
@@ -1539,7 +1539,7 @@ move to `schema_version` 2: `status`, `check`, `doctor`, `use`, `sync`,
 
 ### Fixed
 
-- Keep a model chosen in Hermes from AIGW's catalogue: `aigw sync` now records
+- Keep a model chosen in Hermes from AIGW's catalog: `aigw sync` now records
   the matching Route as Hermes' selection instead of refusing with "managed
   Hermes settings changed outside AIGW". Other edits to AIGW-owned Hermes
   settings are still refused, and an ambiguous choice names each
@@ -1651,7 +1651,7 @@ move to `schema_version` 2: `status`, `check`, `doctor`, `use`, `sync`,
   new Codex bindings and the direct Route for Hermes, followed by UCloud
   GPT-6.1 Sol; keep AIHubMix manual-only.
   Existing explicit bindings remain untouched by a team-manifest update.
-- Make catalogue continuation use the actual `route add --protocol` contract;
+- Make catalog continuation use the actual `route add --protocol` contract;
   separate canonical `--model` from an optional exact provider
   `--upstream-model` without changing existing Model identities or selections.
 - Allow `aigw check --for <client>` to probe one enabled client without reading
@@ -1687,7 +1687,7 @@ move to `schema_version` 2: `status`, `check`, `doctor`, `use`, `sync`,
   preserving the explicit CC and SSVIP Routes.
 - Withdraw the AIHubMix Solar Pro 4 Route and its unreferenced Model after the
   exact Chat Completions channel returned `no_available_channel`, despite its
-  continued public catalogue listing.
+  continued public catalog listing.
 
 ### Fixed
 
@@ -1718,7 +1718,7 @@ move to `schema_version` 2: `status`, `check`, `doctor`, `use`, `sync`,
   guidance instead of internal implementation types or private paths.
 - Include a top-level error in failed `check --json` results while retaining
   each enabled client's precise state and next action.
-- Let `aigw catalog --all --json` return the complete JSON catalogue instead
+- Let `aigw catalog --all --json` return the complete JSON catalog instead
   of rejecting two compatible output flags.
 
 ## [0.3.5] - 2026-10-12
@@ -1784,7 +1784,7 @@ move to `schema_version` 2: `status`, `check`, `doctor`, `use`, `sync`,
 - Make `aigw check` send one capped inference request with the selected Route's
   exact upstream model by default. Use `--endpoint-only` for a model-free
   authentication check without an inference request.
-- Treat a reviewed catalogue with no enabled Client Binding as deferred
+- Treat a reviewed catalog with no enabled Client Binding as deferred
   activation. `check` reports `ok: false` without probing, while setup, sync,
   status, and doctor provide an Account-aware continuation.
 - Preserve a sidecar-proven Claude Code native model preference while reporting
@@ -1850,11 +1850,11 @@ move to `schema_version` 2: `status`, `check`, `doctor`, `use`, `sync`,
 
 - Recover Codex projections when the native client removes only decorative
   ownership comments; preserve fail-closed behavior for semantic provider,
-  model, scheduler, catalogue, and authentication drift, while explicit
+  model, scheduler, catalog, and authentication drift, while explicit
   `use` and isolated `verify` retain their bounded Route-selection authority.
 - Admit UCloud GPT-6 Sol and Luna as OpenAI Responses Routes; recommend Sol for
   Codex and Hermes, retain Astra and Luna as alternatives, and retire GPT-5.6
-  from the team catalogue.
+  from the team catalog.
 - Align the public CLI and configuration with the Account, Model, Route, Client
   Binding, and Adapter model; replace the superseded `profile` command, flags,
   and output fields with `route`, and move provider diagnostics to
@@ -1920,7 +1920,7 @@ move to `schema_version` 2: `status`, `check`, `doctor`, `use`, `sync`,
 - Persist Account Tokens in an owner-only local store on macOS or Linux when
   the native credential service is unavailable, while keeping Windows
   Credential Manager as the native default and environment Tokens read-only.
-- Support progressive team setup: import the credential-free catalogue first,
+- Support progressive team setup: import the credential-free catalog first,
   activate any available provider independently, and adopt Claude Code or Codex
   later through synchronization without re-importing the manifest.
 - Exercise the complete isolated setup, projection, diagnostics, installation,
@@ -2204,7 +2204,7 @@ move to `schema_version` 2: `status`, `check`, `doctor`, `use`, `sync`,
   status output, using Codex's public read-only login status and recommending
   the explicit authentication command instead of reporting unproved readiness.
 - Diagnose credentials only for Accounts selected by active client Routes, so
-  optional providers in the reviewed team catalogue can remain unconnected.
+  optional providers in the reviewed team catalog can remain unconnected.
 - Derive reproducible release timestamps from repository history instead of an
   ambient or duplicated build value.
 - Route hosted evidence by review, accepted-branch, and release lifecycle stage
