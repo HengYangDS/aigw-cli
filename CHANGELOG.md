@@ -11,6 +11,8 @@ signing, and GA status remain separate evidence.
 
 ## [Unreleased]
 
+## [0.18.3] - 2026-12-15
+
 ### Changed
 
 - The shipped team file follows the vendors' December releases read on 2026-12-15: GPT-6.3 Astra replaces GPT-6.2
@@ -65,6 +67,15 @@ signing, and GA status remain separate evidence.
   image 2026.12.8, `glab` 1.139.0 and `prettier` 3.10.3 wait for theirs. The native client
   pins and the Renovate image wait for deliberate admission. No user-facing behavior change
   is intended.
+
+### Fixed
+
+- A client's auxiliary model no longer depends on the order in which models are listed. Of the auxiliary
+  family's models on the selected provider and protocol, AIGW takes the one whose model ID equals the family ID,
+  and otherwise the first in configuration order. Before, it took the first listed, so reordering models for
+  reading, which DR-0012 declares display order, could change which model did a client's background work: a
+  provider listing `claude-haiku-5-5-cc` before `claude-haiku-5-5` now gives `claude-haiku-5-5`. Two resolutions
+  that agree now always compare equal, so an unchanged selection cannot cause a client's files to be rewritten.
 
 ## [0.18.2] - 2026-12-09
 
