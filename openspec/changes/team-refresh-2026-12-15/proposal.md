@@ -3,9 +3,9 @@
 ## Why
 
 `manifests/team-observation.toml` records each provider's authenticated
-catalogue at 2026-12-07T05:04:03Z, and `manifests/team.toml` was built from
+catalog at 2026-12-07T05:04:03Z, and `manifests/team.toml` was built from
 it on 2026-12-08. Eight days later the shipped file's lines rest on a
-catalogue nobody has re-read, and the requirement "The shipped team file keeps
+catalog nobody has re-read, and the requirement "The shipped team file keeps
 one general family per other vendor" asks each curated line to hold its newest
 generally available model that qualifies on that provider. The owner asked on
 2026-12-15 whether the list needs updating and chose to have it re-measured
@@ -13,12 +13,12 @@ today.
 
 ## What Changes
 
-- Re-observe the four declared providers' authenticated catalogues with
+- Re-observe the four declared providers' authenticated catalogs with
   `tools/team observe`, replacing `manifests/team-observation.toml`'s record
   and its `observed` time.
 - Judge every curated line against the vendor's own release notes: a line
   moves only where the vendor states a newer model is generally available, and
-  only on providers whose catalogue lists it.
+  only on providers whose catalog lists it.
 - Move `manifests/curation.toml`'s declared families where that judgement
   moves a line, then derive `manifests/team.toml` with `tools/team build`.
 - Record the outcome in `CHANGELOG.md` under `[Unreleased]`, naming what moved
