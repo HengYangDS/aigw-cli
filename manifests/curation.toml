@@ -143,8 +143,8 @@ match = 'haiku-5-5'
 channels = { 'claude' = '', 'claude-code' = 'CC' }
 
 [[families]]
-id = 'gpt-6.2-astra'
-label = 'GPT-6.2 Astra'
+id = 'gpt-6.3-astra'
+label = 'GPT-6.3 Astra'
 auxiliary = 'gpt-6-luna'
 
 [[families.holds]]
@@ -159,6 +159,11 @@ protocols = ['responses']
 [[families.holds]]
 provider = 'aihubmix'
 protocols = ['responses']
+
+[[families]]
+id = 'gpt-6.2-astra'
+label = 'GPT-6.2 Astra'
+auxiliary = 'gpt-6-luna'
 
 [[families.holds]]
 provider = 'suheai'
@@ -272,6 +277,10 @@ label = 'DeepSeek V4.1 Flash 1017'
 [[families.holds]]
 provider = 'dmxapi'
 protocols = ['responses']
+
+[[families]]
+id = 'deepseek-v4.1-flash-1214'
+label = 'DeepSeek V4.1 Flash 1214'
 
 [[families.holds]]
 provider = 'ucloud'
