@@ -18,6 +18,13 @@ signing, and GA status remain separate evidence.
   and DeepSeek V4.1 Flash 1214 replaces the 1017 build on UCloud and AIHubMix. The catalogs were re-read on
   2026-12-15T02:30:46Z. A model that a provider does not list yet, a preview, and the image, audio, video and free
   channels stay out. The released program does not change.
+- Two supply rows move to the releases whose declared 24-hour age ended on 2026-12-15: `glab` 1.138.0 to
+  1.139.0, which GitLab dates 2026-12-14T03:02:15Z while Mise's own answer still names 1.138.0, and `prettier`
+  3.10.2 to 3.10.3, dated 2026-12-14T03:00:08Z by npm. `jdx/mise-action` v5.6.1 stays at v5.6.0 and the Mise
+  image 2026.12.8 stays at 2026.12.7: both are past the age, and Actions and images keep deliberate admission.
+  Relocking `glab` also dropped 24 `checksum_source = "mise-versions"` lines written by the 2026-12-13
+  `bind-ethos-beta-15` Change for eight tools; the current Mise writer no longer emits that field, and the
+  lock-refresh acceptance proves the omission matches the generator. The released program does not change.
 - The deliberately admitted supply rows move to the newest releases past the release age: the Renovate
   image 45.32.2 with its manifest digest, Codex 0.177.4 and Claude Code 2.1.346 for real-client acceptance,
   and Hermes v1.0.3, whose installer script is unchanged. Renovate 45.34.3 is inside the release age until
