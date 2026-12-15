@@ -32,8 +32,9 @@ through a link and a write to the link's target compare and replace the same fil
   given.
 - Codex's and Hermes's removals. Both hold a resolved path from their own resolution and leave the configured link in
   place when they remove a file; this change does not reach those removal paths.
-- Resolving paths in a plan or a message. Only the file a write or a removal reaches is resolved; receipts, plans and
-  errors keep naming the path the person configured.
+- Resolving paths in a plan or a message. Only the file a write or a removal reaches is resolved; receipts and plans
+  keep naming the path the person configured. A refusal names that path; a failure after a write or a removal
+  resolved the link names the target it resolved to, which is the file that failed.
 
 ## Decisions
 
@@ -59,7 +60,10 @@ through a link and a write to the link's target compare and replace the same fil
   removes the file the link names, then the link when it is left leading nowhere; the restore's absence branch does
   the same, so a rollback to absence leaves neither content nor a link. Without it, a withdrawal left AIGW's records
   in the person's dotfiles file, and a rollback to absence deleted the content but left a link that refuses every
-  later write. `RemoveFileIfUnchanged` keeps the stricter removal of the path as given for the credential store.
+  later write. A link that already leads nowhere leaves nothing to take, so the removal clears the link and reports
+  absence rather than refusing: `Store.Commit` invalidates a checkpoint whose target was removed outside AIGW, and a
+  refusal there fails the whole commit. `RemoveFileIfUnchanged` keeps the stricter removal of the path as given for
+  the credential store.
 - **Rollback resolves in one place, `platform.RestoreFileAtomicIfPostimage`.** It writes or removes the file that
   `WriteTarget` names, drops a link it leaves dangling, and reports through `platform.Restore` at the path as given,
   for `Store.RestoreSnapshot`, the Claude receipt, `SaveVerifiedCheckpoint`'s compensation and the Desktop restore
@@ -74,3 +78,7 @@ through a link and a write to the link's target compare and replace the same fil
   resolved path; the adapter's own tests name the exact target they expect.
 - Resolving twice (write and restore) costs one extra `EvalSymlinks` per file per command, which is negligible against
   the rename and fsync already done.
+- Invalidation ends the link's life: once `Store.Commit` has removed a checkpoint and the link that named it, a
+  rollback inside the same command restores the checkpoint at the configured path as a regular file, because there is
+  no link left to restore through. The window is a concurrent edit inside `Commit`, and the alternative — keeping a
+  link to a file the person's own tooling removed — is the defect this change exists to fix.

@@ -33,7 +33,7 @@ given, and SHALL create nothing in its place. A Token file is excepted: the cred
   writes it
 - **THEN** the link SHALL stay a link and the file it names SHALL hold what AIGW writes
 - **AND** a rollback to content that existed before SHALL restore it through the same link without replacing the
-  link.
+  link, while the link exists.
 
 #### Scenario: The link leads nowhere
 
@@ -50,8 +50,9 @@ given, and SHALL create nothing in its place. A Token file is excepted: the cred
 ### Requirement: A removal follows the same link, and the link goes with the file it names
 
 A removal of a file AIGW owns, or a rollback to absence, SHALL follow a symbolic link at the path, SHALL remove the
-file it names, and SHALL then remove the link it leaves leading nowhere. A Token file is excepted: the credential
-store removes the path as given, as `secret-storage` states.
+file it names, and SHALL then remove the link it leaves leading nowhere. A link that already leads nowhere SHALL be
+removed rather than refused, because the file it names is gone. A Token file is excepted: the credential store
+removes the path as given, as `secret-storage` states.
 
 #### Scenario: A withdrawal removes a linked settings file
 
@@ -70,4 +71,10 @@ store removes the path as given, as `secret-storage` states.
 
 - **WHEN** the configuration a verified checkpoint belongs to changes and the checkpoint's path is a symbolic link
 - **THEN** the file the link names SHALL be gone, so no stale checkpoint is left
-- **AND** the link SHALL be gone.
+- **AND** the link SHALL be gone
+- **AND** a rollback after that SHALL write the checkpoint at the configured path, because the link is gone.
+
+#### Scenario: The link already leads nowhere
+
+- **WHEN** a removal or a rollback to absence finds the path a symbolic link whose file is already gone
+- **THEN** it SHALL remove the link and SHALL NOT refuse, because there is nothing left to compare or take.
