@@ -172,8 +172,12 @@ func RemoveFileIfUnchanged(path string, expected FileSnapshot) (FileSnapshot, er
 // through the file that a symbolic link at path names, and then removes the
 // link itself when it is left leading nowhere: the content an owner wrote there
 // goes with its file, and the path is clear for the next write. A link that
-// leads nowhere refuses the removal, as it refuses a write.
+// already leads nowhere leaves nothing to remove, so the removal clears it and
+// reports absence; a link that a folder in the way blocks refuses the removal.
 func RemoveFileFollowingIfUnchanged(path string, expected FileSnapshot) (FileSnapshot, error) {
+	if danglingAt(path) {
+		return FileSnapshot{}, fileError(path, false, removeDanglingLink(path))
+	}
 	target, err := WriteTarget(path)
 	if err != nil {
 		return FileSnapshot{}, fileError(path, false, err)
@@ -183,6 +187,17 @@ func RemoveFileFollowingIfUnchanged(path string, expected FileSnapshot) (FileSna
 		return snapshot, err
 	}
 	return snapshot, fileError(path, false, removeDanglingLink(path))
+}
+
+// danglingAt reports whether a symbolic link at path already leads nowhere: the
+// file it names is gone, so there is nothing to compare or take.
+func danglingAt(path string) bool {
+	info, err := os.Lstat(path)
+	if err != nil || info.Mode()&os.ModeSymlink == 0 {
+		return false
+	}
+	_, err = os.Stat(path)
+	return errors.Is(err, fs.ErrNotExist)
 }
 
 // removeDanglingLink removes path when it is a symbolic link that now leads
@@ -238,7 +253,9 @@ func restoreFileAtomicIfPostimage(path string, preimage, postimage FileSnapshot,
 		return fileError(path, true, fmt.Errorf("postimage changed for %s; refusing to overwrite newer state", path))
 	}
 	if !preimage.Exists && !current.Exists {
-		return nil
+		// The file is already gone; a link left leading nowhere still has to
+		// go, or it refuses the next write at the path.
+		return fileError(path, false, removeDanglingLink(path))
 	}
 	// The file that a link names is the file the attempt wrote, so the restore
 	// writes or removes that file, then drops a link it leaves leading nowhere.

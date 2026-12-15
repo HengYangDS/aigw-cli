@@ -84,6 +84,45 @@ func TestRestoreToAbsenceBehindALinkLeavesNoLink(t *testing.T) {
 	}
 }
 
+// A file removed outside AIGW leaves its link leading nowhere. A removal takes
+// the link and reports absence, so the commit that invalidates a checkpoint
+// still succeeds when the checkpoint's target was cleaned away.
+func TestRemoveFollowingClearsALinkThatAlreadyLeadsNowhere(t *testing.T) {
+	path, target := linkedFile(t, "{}\n")
+	before, err := CaptureFileSnapshot(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(target); err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := RemoveFileFollowingIfUnchanged(path, before)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Exists {
+		t.Fatalf("the removal reported a file that is gone: %+v", snapshot)
+	}
+	if _, err := os.Lstat(path); !os.IsNotExist(err) {
+		t.Fatalf("the link survived: %v", err)
+	}
+}
+
+// A rollback to absence clears a link whose target is already gone, so the path
+// is clear for the next write.
+func TestRestoreToAbsenceClearsALinkThatAlreadyLeadsNowhere(t *testing.T) {
+	path, target := linkedFile(t, "{}\n")
+	if err := os.Remove(target); err != nil {
+		t.Fatal(err)
+	}
+	if err := Restore(path, FileSnapshot{}, FileSnapshot{}).Err; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(path); !os.IsNotExist(err) {
+		t.Fatalf("the link survived: %v", err)
+	}
+}
+
 // A rollback that restores content writes through the link, which stays.
 func TestRestoreThroughALinkKeepsTheLink(t *testing.T) {
 	path, target := linkedFile(t, "before\n")

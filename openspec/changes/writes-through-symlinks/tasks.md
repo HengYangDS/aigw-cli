@@ -49,3 +49,9 @@
   `TestSettingsBrokenLinkRefusesAndCreatesNothing` pass.
 - [x] 7.4 The checkpoint's invalidation and rollback follow its link. Done:
   `TestVerifiedCheckpointFollowsALinkAndItsInvalidationDropsIt` passes.
+- [x] 7.5 A link that already leads nowhere is cleared by a removal and by a rollback to absence instead of
+  refusing, so `Store.Commit` still invalidates a checkpoint whose target was removed outside AIGW. Done:
+  `TestRemoveFollowingClearsALinkThatAlreadyLeadsNowhere` and `TestRestoreToAbsenceClearsALinkThatAlreadyLeadsNowhere`
+  pass.
+- [x] 7.6 The documents state the dangling case, which path a failure names, and that invalidating a checkpoint ends
+  its link's life. Done: the design's non-goals and risks, the `file-writes` spec, and `openspec validate --strict`.
