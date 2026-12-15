@@ -264,7 +264,10 @@ func (plan Plan) Apply() (Receipt, error) {
 		var post platform.FileSnapshot
 		var err error
 		if change.after.Exists {
-			post, err = platform.WriteFileAtomicIfUnchanged(change.path, change.before, change.after.Data, change.after.Mode)
+			var target string
+			if target, err = platform.WriteTarget(change.path); err == nil {
+				post, err = platform.WriteFileAtomicIfUnchanged(target, change.before, change.after.Data, change.after.Mode)
+			}
 		} else {
 			post, err = platform.RemoveFileIfUnchanged(change.path, change.before)
 		}
@@ -286,7 +289,11 @@ func (receipt Receipt) Rollback() error {
 func (receipt Receipt) Restore() platform.Restoration {
 	restored := make(platform.Restoration, 0, len(receipt.changes))
 	for _, change := range slices.Backward(receipt.changes) {
-		restored = append(restored, platform.Restore(change.path, change.pre, change.post))
+		target, err := platform.WriteTarget(change.path)
+		if err == nil {
+			err = platform.RestoreFileAtomicIfPostimage(target, change.pre, change.post)
+		}
+		restored = append(restored, platform.FileOutcome{Path: change.path, Err: err})
 	}
 	return restored
 }

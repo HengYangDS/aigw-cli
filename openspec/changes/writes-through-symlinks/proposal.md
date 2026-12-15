@@ -13,7 +13,7 @@ Desktop's configuration library, the configuration file and its backup do not.
 ## What Changes
 
 - Every write to a file AIGW owns follows a symbolic link and writes the file it names. Four sites gain this:
-  Claude Code's settings, Claude Desktop's configuration library, `aigw.toml`, and its `.bak`.
+  Claude Code's settings and ownership state, Claude Desktop's configuration library, `aigw.toml`, and its `.bak`.
 - A link that leads nowhere, or a part of the path that is a regular file, refuses the write with the existing
   path-condition error naming the path as given; nothing is created in its place.
 - The credential store keeps refusing links, unchanged: its Token files are checked by `Lstat` and must be regular,
@@ -31,9 +31,11 @@ Desktop's configuration library, the configuration file and its backup do not.
 
 ## Impact
 
+- `internal/platform/identity.go` gains `WriteTarget`, the one statement of the rule: the path itself, or, when a
+  symbolic link stands at it, the file that the link names in `CanonicalPath`'s form. Hermes's `fileOf`, which held
+  the same rule, delegates to it.
 - `internal/adapter/claude/settings_apply.go`, `internal/adapter/claudedesktop/configuration.go` and
-  `internal/store/store.go` resolve the target with `platform.CanonicalPath` (`internal/platform/identity.go:24`)
-  before their guarded write.
+  `internal/store/store.go` resolve the target with it before their guarded write and their restore.
 - The paths that receipts, rollback records and error messages name stay the paths as given, so a person sees the file
   they know.
 - Tests: a link at each site keeps being a link and its target holds the content; a broken link refuses the write and

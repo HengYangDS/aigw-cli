@@ -96,13 +96,21 @@ func (s Store) Commit(before Snapshot, cfg domain.Config) (Snapshot, error) {
 	}
 	after := before
 	if before.Config.Exists {
-		backup, err := writeConfigurationFileIfUnchanged(s.backupPath(), before.Backup, before.Config.Data, 0o600)
+		backupPath, err := platform.WriteTarget(s.backupPath())
+		if err != nil {
+			return Snapshot{}, fmt.Errorf("back up current config: %w", err)
+		}
+		backup, err := writeConfigurationFileIfUnchanged(backupPath, before.Backup, before.Config.Data, 0o600)
 		if err != nil {
 			return Snapshot{}, fmt.Errorf("back up current config: %w", err)
 		}
 		after.Backup = backup
 	}
-	config, err := writeConfigurationFileIfUnchanged(s.path, before.Config, data, 0o600)
+	configPath, err := platform.WriteTarget(s.path)
+	if err != nil {
+		return Snapshot{}, fmt.Errorf("write config: %w", err)
+	}
+	config, err := writeConfigurationFileIfUnchanged(configPath, before.Config, data, 0o600)
 	if err != nil {
 		return Snapshot{}, errors.Join(fmt.Errorf("write config: %w", err), s.RestoreSnapshot(before, after))
 	}
@@ -176,17 +184,24 @@ func configurationsEqual(left, right domain.Config) (bool, error) {
 // while each still matches its written postimage. Conflicts preserve newer
 // state without suppressing other restoration attempts or their errors.
 func (s Store) RestoreSnapshot(before, after Snapshot) error {
-	var failures []error
-	if err := platform.RestoreFileAtomicIfPostimage(s.path, before.Config, after.Config); err != nil {
-		failures = append(failures, fmt.Errorf("restore config snapshot: %w", err))
+	return errors.Join(
+		restoreSnapshotFile("config", s.path, before.Config, after.Config),
+		restoreSnapshotFile("config backup", s.backupPath(), before.Backup, after.Backup),
+		restoreSnapshotFile("verified checkpoint", s.verifiedPath(), before.Verified, after.Verified),
+	)
+}
+
+// restoreSnapshotFile restores one file's preimage through the file that a
+// symbolic link at its path names.
+func restoreSnapshotFile(label, path string, before, after platform.FileSnapshot) error {
+	target, err := platform.WriteTarget(path)
+	if err == nil {
+		err = platform.RestoreFileAtomicIfPostimage(target, before, after)
 	}
-	if err := platform.RestoreFileAtomicIfPostimage(s.backupPath(), before.Backup, after.Backup); err != nil {
-		failures = append(failures, fmt.Errorf("restore config backup snapshot: %w", err))
+	if err != nil {
+		return fmt.Errorf("restore %s snapshot: %w", label, err)
 	}
-	if err := platform.RestoreFileAtomicIfPostimage(s.verifiedPath(), before.Verified, after.Verified); err != nil {
-		failures = append(failures, fmt.Errorf("restore verified checkpoint snapshot: %w", err))
-	}
-	return errors.Join(failures...)
+	return nil
 }
 
 // ErrConfigurationBusy reports that another AIGW command held the

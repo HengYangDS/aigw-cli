@@ -2,6 +2,7 @@ package claude
 
 import (
 	"fmt"
+	"os"
 	"slices"
 
 	"aigw-cli/internal/adapter"
@@ -26,9 +27,28 @@ type restorationFile struct {
 func undoWritten(written []restorationFile) platform.Restoration {
 	restored := make(platform.Restoration, 0, len(written))
 	for _, file := range slices.Backward(written) {
-		restored = append(restored, platform.FileOutcome{Path: file.path, Err: restoreGuarded(file.path, file.before, file.after)})
+		restored = append(restored, platform.FileOutcome{Path: file.path, Err: restoreFollowing(file.path, file.before, file.after)})
 	}
 	return restored
+}
+
+// writeFollowing writes a settings file through the file that a symbolic link
+// at its path names, so that the link survives the write.
+func writeFollowing(path string, expected platform.FileSnapshot, data []byte, mode os.FileMode) (platform.FileSnapshot, error) {
+	target, err := platform.WriteTarget(path)
+	if err != nil {
+		return platform.FileSnapshot{}, err
+	}
+	return writeGuarded(target, expected, data, mode)
+}
+
+// restoreFollowing restores a settings file as writeFollowing wrote it.
+func restoreFollowing(path string, before, after platform.FileSnapshot) error {
+	target, err := platform.WriteTarget(path)
+	if err != nil {
+		return err
+	}
+	return restoreGuarded(target, before, after)
 }
 
 // Rollback restores the captured preimages only while this projection's
@@ -61,7 +81,7 @@ func (change settingsChange) apply() (SettingsReceipt, error) {
 	if change.removeSettings {
 		settingsAfter, err = removeGuarded(change.path, change.settingsBefore)
 	} else {
-		settingsAfter, err = writeGuarded(change.path, change.settingsBefore, change.settingsData, 0o600)
+		settingsAfter, err = writeFollowing(change.path, change.settingsBefore, change.settingsData, 0o600)
 	}
 	if err != nil {
 		return SettingsReceipt{}, fmt.Errorf("%s Claude settings: %w", settingsAction, err)
@@ -73,7 +93,7 @@ func (change settingsChange) apply() (SettingsReceipt, error) {
 	case adapter.SettingsRecordUnchanged:
 		// The record of owned keys stays as it is.
 	case adapter.SettingsRecordWritten:
-		keysAfter, err = writeGuarded(change.keysPath, change.keysBefore, change.keysData, 0o600)
+		keysAfter, err = writeFollowing(change.keysPath, change.keysBefore, change.keysData, 0o600)
 	case adapter.SettingsRecordRemoved:
 		keysAction = "remove"
 		keysAfter, err = removeGuarded(change.keysPath, change.keysBefore)
@@ -92,7 +112,7 @@ func (change settingsChange) apply() (SettingsReceipt, error) {
 	if change.plan.Action == SettingsActionRestore {
 		stateAfter, err = removeGuarded(change.statePath, change.stateBefore)
 	} else {
-		stateAfter, err = writeGuarded(change.statePath, change.stateBefore, change.stateData, 0o600)
+		stateAfter, err = writeFollowing(change.statePath, change.stateBefore, change.stateData, 0o600)
 	}
 	if err != nil {
 		return SettingsReceipt{}, platform.FailedWrite(fmt.Errorf("%s Claude settings state: %w", stateAction, err), undoWritten(written))

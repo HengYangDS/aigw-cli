@@ -41,9 +41,14 @@ compare and replace the same file.
   credential write — the one place the owner's rule forbids. A second family of "following" variants of the four
   public atomic writers was rejected: four public functions where three call sites need one resolution each, and the
   choice of policy would sit in a layer that cannot tell a credential from a settings file.
+- **The rule lives once, in `platform.WriteTarget`.** It follows a link only when a link stands at the path
+  itself, and then returns the file it names in `CanonicalPath`'s form; any other path is returned as given. A link in
+  a parent folder needs no resolution, because a rename into the folder reaches the folder's real file. Hermes's
+  `fileOf` already held this rule and now delegates to it, so one statement covers every client.
 - **One named local helper per package that needs two or more uses.** The Claude adapter writes three files and
-  restores them through one receipt, so it gains `writeFollowing` and `restoreFollowing`; the desktop adapter and the
-  store each resolve at their own loop or commit, and call `platform.CanonicalPath` directly.
+  restores them through one receipt, so it gains `writeFollowing` and `restoreFollowing` on top of the write
+  functions its tests substitute; the desktop adapter resolves in its own loop, and the store through
+  `restoreSnapshotFile` and its commit.
 - **The configuration and its backup are resolved separately.** `Store.Commit` resolves the configuration path for the
   configuration write and the backup path for the backup write. The `.bak` and `.verified.json` paths stay derived
   from the configuration path as given, so a backup sits beside the configuration the person sees rather than beside

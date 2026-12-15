@@ -1,28 +1,35 @@
 # Tasks
 
-## 1. Claude Code settings
+## 1. The rule
 
-- [ ] 1.1 `settingsChange.apply` resolves `change.path` with `platform.CanonicalPath` before its guarded write and
-  returns a refusal unchanged. Done when the settings tests pass with a link at that path.
+- [x] 1.1 `platform.WriteTarget` states when a write follows a link, and Hermes's `fileOf` delegates to it. Done:
+  `TestWriteTargetFollowsOnlyALinkAtThePath` passes, and the Hermes tests pass unchanged.
 
-## 2. Claude Desktop
+## 2. Claude Code settings
 
-- [ ] 2.1 `Plan.Apply` resolves `change.path` before `WriteFileAtomicIfUnchanged`, the same way. Done when the
-  desktop tests pass with a link at that path.
+- [x] 2.1 `settingsChange.apply` and `undoWritten` resolve each settings file with `platform.WriteTarget` before
+  their guarded write and restore, and keep the path as given in receipts. Done:
+  `TestSettingsWriteFollowsLinksAtEveryPath` passes.
 
-## 3. Configuration and its backup
+## 3. Claude Desktop
 
-- [ ] 3.1 `Store.Commit` resolves the configuration path before `writeConfigurationFileIfUnchanged`, which then
-  covers `aigw.toml` and its `.bak`. Done when the store tests pass with a link at the configuration path.
+- [x] 3.1 `Plan.Apply` and `Receipt.Restore` resolve `change.path` the same way. Done:
+  `TestProjectionWritesAndRestoresThroughLinks` passes.
 
-## 4. Spec
+## 4. Configuration and its backup
 
-- [ ] 4.1 The `file-writes` capability states the rule and its scenarios. Done when `openspec validate` passes for
-  the Change.
+- [x] 4.1 `Store.Commit` resolves the configuration and the backup separately, and `RestoreSnapshot` restores each
+  through its link, so `.bak` stays beside the path as given. Done: `TestSaveFollowsALinkAtTheConfigurationPath`
+  passes.
 
-## 5. Gates
+## 5. Spec
 
-- [ ] 5.1 The repository's checks pass on the Change's tree (`mise run check` under a host-admission ticket). Done
+- [x] 5.1 The `file-writes` capability states the rule and its scenarios. Done: `openspec validate --strict` passes
+  for the Change.
+
+## 6. Gates
+
+- [ ] 6.1 The repository's checks pass on the Change's tree (`mise run check` under a host-admission ticket). Done
   when it reports no gaps.
-- [ ] 5.2 An independent review of the whole Change answers its findings in code or in this design. Done when the
+- [ ] 6.2 An independent review of the whole Change answers its findings in code or in this design. Done when the
   review's findings are each answered.
