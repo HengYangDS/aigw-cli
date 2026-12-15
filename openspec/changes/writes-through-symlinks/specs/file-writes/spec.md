@@ -14,22 +14,24 @@ link. A path that leads nowhere, or a part of it through a regular file, SHALL r
 given, and SHALL create nothing in its place. A Token file is excepted: the credential store refuses a link, as
 `secret-storage` states.
 
-#### Scenario: Claude Code's settings are a symbolic link
+#### Scenario: A Claude Code settings file is a symbolic link
 
-- **WHEN** Claude Code's settings file is a symbolic link to a file elsewhere and a command writes the settings
+- **WHEN** Claude Code's settings file, its ownership state or its keys record is a symbolic link to a file elsewhere
+  and a command writes it
 - **THEN** the link SHALL stay a link and the file it names SHALL hold what AIGW writes
 - **AND** the next command SHALL find no change that it did not make.
 
-#### Scenario: Claude Desktop's configuration library is a symbolic link
+#### Scenario: Claude Desktop's configuration library file is a symbolic link
 
-- **WHEN** Claude Desktop's configuration library is a symbolic link to a folder or file elsewhere and a command
-  writes it
-- **THEN** the link SHALL stay a link and what it names SHALL hold what AIGW writes.
-
-#### Scenario: The configuration or its backup is a symbolic link
-
-- **WHEN** the configuration file or the backup beside it is a symbolic link and a command writes it
+- **WHEN** Claude Desktop's configuration library file is a symbolic link to a file elsewhere and a command writes it
 - **THEN** the link SHALL stay a link and the file it names SHALL hold what AIGW writes.
+
+#### Scenario: The configuration, its backup or the verified checkpoint is a symbolic link
+
+- **WHEN** the configuration file, the backup beside it or the verified checkpoint is a symbolic link and a command
+  writes it
+- **THEN** the link SHALL stay a link and the file it names SHALL hold what AIGW writes
+- **AND** a rollback SHALL restore through the same link without replacing it.
 
 #### Scenario: The link leads nowhere
 

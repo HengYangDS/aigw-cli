@@ -289,11 +289,7 @@ func (receipt Receipt) Rollback() error {
 func (receipt Receipt) Restore() platform.Restoration {
 	restored := make(platform.Restoration, 0, len(receipt.changes))
 	for _, change := range slices.Backward(receipt.changes) {
-		target, err := platform.WriteTarget(change.path)
-		if err == nil {
-			err = platform.RestoreFileAtomicIfPostimage(target, change.pre, change.post)
-		}
-		restored = append(restored, platform.FileOutcome{Path: change.path, Err: err})
+		restored = append(restored, platform.Restore(change.path, change.pre, change.post))
 	}
 	return restored
 }
