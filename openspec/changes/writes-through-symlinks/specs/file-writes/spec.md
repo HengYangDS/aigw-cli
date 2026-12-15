@@ -2,8 +2,9 @@
 
 ## Purpose
 
-State where a write to a file AIGW owns lands when its path is or crosses a symbolic link, so that a file a person
-keeps in a dotfiles repository keeps working as a link after AIGW writes it.
+State where a write to a file AIGW owns lands when its path is or crosses a symbolic link, and what a removal
+leaves behind, so that a file a person keeps in a dotfiles repository keeps working as a link after AIGW writes it
+and AIGW's withdrawal removes it instead of leaving a stale copy or a link that leads nowhere.
 
 ## ADDED Requirements
 
@@ -31,7 +32,8 @@ given, and SHALL create nothing in its place. A Token file is excepted: the cred
 - **WHEN** the configuration file, the backup beside it or the verified checkpoint is a symbolic link and a command
   writes it
 - **THEN** the link SHALL stay a link and the file it names SHALL hold what AIGW writes
-- **AND** a rollback SHALL restore through the same link without replacing it.
+- **AND** a rollback to content that existed before SHALL restore it through the same link without replacing the
+  link.
 
 #### Scenario: The link leads nowhere
 
@@ -44,3 +46,28 @@ given, and SHALL create nothing in its place. A Token file is excepted: the cred
 - **WHEN** a Token file's path is a symbolic link
 - **THEN** the credential store SHALL refuse it as `secret-storage` states, whatever this requirement says of other
   files.
+
+### Requirement: A removal follows the same link, and the link goes with the file it names
+
+A removal of a file AIGW owns, or a rollback to absence, SHALL follow a symbolic link at the path, SHALL remove the
+file it names, and SHALL then remove the link it leaves leading nowhere. A Token file is excepted: the credential
+store removes the path as given, as `secret-storage` states.
+
+#### Scenario: A withdrawal removes a linked settings file
+
+- **WHEN** a withdrawal or an uninstall removes Claude Code's settings file, its ownership state or its keys record,
+  and that path is a symbolic link
+- **THEN** the file the link names SHALL be gone
+- **AND** the link SHALL be gone.
+
+#### Scenario: A rollback to absence behind a link
+
+- **WHEN** a command rolls back a write whose file did not exist before, and the path is a symbolic link
+- **THEN** the file the link names SHALL be gone
+- **AND** the link SHALL be gone.
+
+#### Scenario: A verified checkpoint is invalidated
+
+- **WHEN** the configuration a verified checkpoint belongs to changes and the checkpoint's path is a symbolic link
+- **THEN** the file the link names SHALL be gone, so no stale checkpoint is left
+- **AND** the link SHALL be gone.

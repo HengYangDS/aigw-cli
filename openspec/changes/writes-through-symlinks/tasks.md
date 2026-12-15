@@ -24,12 +24,29 @@
 
 ## 5. Spec
 
-- [x] 5.1 The `file-writes` capability states the rule and its scenarios. Done: `openspec validate --strict` passes
-  for the Change.
+- [x] 5.1 The `file-writes` capability states the rule and its scenarios, for a write and for a removal. Done:
+  `openspec validate --strict` passes for the Change.
 
 ## 6. Gates
 
-- [x] 6.1 The repository's checks pass on the Change's tree (`mise run check` under a host-admission ticket). Done
-  when it reports no gaps. 8ec40c8d9 passed (rc0, statement coverage 95.44%); a5976d4e3 passed before it.
-- [x] 6.2 An independent review of the whole Change answers its findings in code or in this design. Done: its eight
-  findings each landed as a fix, a test or a change to this design and the `file-writes` spec.
+- [ ] 6.1 The repository's checks pass on the Change's tree (`mise run check` under a host-admission ticket). Done
+  when it reports no gaps. a5976d4e3 and 8ec40c8d9 passed (rc0, statement coverage 95.44%); the head that carries
+  section 7 awaits its own check.
+- [x] 6.2 Two independent reviews of the whole Change answer their findings in code or in this design. Done: the
+  first review's eight findings landed as fixes, tests and changes to this design and the `file-writes` spec; the
+  second review's five are answered by section 7, by the removal requirement and by the decisions on removal and
+  rollback.
+
+## 7. Removal and rollback through a link
+
+- [x] 7.1 `platform.RemoveFileFollowingIfUnchanged` removes the file a link names, then the link, and
+  `RemoveFileIfUnchanged` keeps the strict removal for the credential store. Done:
+  `TestRemoveFollowingRemovesTheFileAndItsLink` and `TestRemoveIfUnchangedRemovesALinkAsGiven` pass.
+- [x] 7.2 The restore's absence branch resolves through `WriteTarget`, removes the file and drops the link, so
+  Claude's receipt, the Desktop restore, `SaveVerifiedCheckpoint`'s compensation and `Store.RestoreSnapshot` share
+  one rollback. Done: `TestRestoreToAbsenceBehindALinkLeavesNoLink` and `TestRestoreThroughALinkKeepsTheLink` pass.
+- [x] 7.3 A withdrawal removes the linked settings, state and keys files and their links; a broken link refuses
+  with the client's file named. Done: `TestSettingsWithdrawalRemovesTheLinksAndTheirFiles` and
+  `TestSettingsBrokenLinkRefusesAndCreatesNothing` pass.
+- [x] 7.4 The checkpoint's invalidation and rollback follow its link. Done:
+  `TestVerifiedCheckpointFollowsALinkAndItsInvalidationDropsIt` passes.

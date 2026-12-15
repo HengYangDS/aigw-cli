@@ -265,7 +265,7 @@ func (s Store) RollbackConfiguration() ([]byte, error) {
 }
 
 var writeConfigurationFileIfUnchanged = platform.WriteFileAtomicExactModeIfUnchanged
-var removeConfigurationFileIfUnchanged = platform.RemoveFileIfUnchanged
+var removeConfigurationFileIfUnchanged = platform.RemoveFileFollowingIfUnchanged
 
 func encodeConfig(cfg domain.Config) ([]byte, error) {
 	cfg = cfg.Clone()

@@ -118,7 +118,7 @@ func (s Store) SaveVerifiedCheckpoint(ctx context.Context, cfg domain.Config, cl
 	if err == nil {
 		err = errors.New("configuration changed while the verified snapshot was written; run `aigw check --depth client` again")
 	}
-	rollbackErr := platform.RestoreFileAtomicIfPostimage(checkpointPath, checkpointBefore, checkpointAfter)
+	rollbackErr := platform.Restore(s.verifiedPath(), checkpointBefore, checkpointAfter).Err
 	return errors.Join(err, rollbackErr)
 }
 

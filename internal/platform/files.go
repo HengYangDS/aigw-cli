@@ -161,9 +161,48 @@ func FileSHA256(path string) (digest string, err error) {
 
 // RemoveFileIfUnchanged removes a prepared file only when it has not changed
 // since preparation. It is used for sidecars that were absent before a
-// projection and must be absent again after a compensated rollback.
+// projection and must be absent again after a compensated rollback. It removes
+// the path as given, so a symbolic link there is removed as the link it is; the
+// credential store's files take this stricter rule.
 func RemoveFileIfUnchanged(path string, expected FileSnapshot) (FileSnapshot, error) {
 	return removeFileIfUnchanged(path, expected, os.Remove)
+}
+
+// RemoveFileFollowingIfUnchanged removes what RemoveFileIfUnchanged removes,
+// through the file that a symbolic link at path names, and then removes the
+// link itself when it is left leading nowhere: the content an owner wrote there
+// goes with its file, and the path is clear for the next write. A link that
+// leads nowhere refuses the removal, as it refuses a write.
+func RemoveFileFollowingIfUnchanged(path string, expected FileSnapshot) (FileSnapshot, error) {
+	target, err := WriteTarget(path)
+	if err != nil {
+		return FileSnapshot{}, fileError(path, false, err)
+	}
+	snapshot, err := RemoveFileIfUnchanged(target, expected)
+	if err != nil {
+		return snapshot, err
+	}
+	return snapshot, fileError(path, false, removeDanglingLink(path))
+}
+
+// removeDanglingLink removes path when it is a symbolic link that now leads
+// nowhere. The file that the link named is gone, so the link would refuse the
+// next write at the path; a link that still resolves is left as it is.
+func removeDanglingLink(path string) error {
+	info, err := os.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) || (err == nil && info.Mode()&os.ModeSymlink == 0) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("remove %s: %w", path, err)
+	}
+	return nil
 }
 
 func removeFileIfUnchanged(path string, expected FileSnapshot, remove func(string) error) (FileSnapshot, error) {
@@ -198,16 +237,22 @@ func restoreFileAtomicIfPostimage(path string, preimage, postimage FileSnapshot,
 	if !current.Equal(postimage) {
 		return fileError(path, true, fmt.Errorf("postimage changed for %s; refusing to overwrite newer state", path))
 	}
-	if preimage.Exists {
-		return fileError(path, false, WriteFileAtomicExactMode(path, preimage.Data, preimage.Mode))
-	}
-	if !current.Exists {
+	if !preimage.Exists && !current.Exists {
 		return nil
 	}
-	if err := remove(path); err != nil {
-		return fileError(path, false, fmt.Errorf("remove %s: %w", path, err))
+	// The file that a link names is the file the attempt wrote, so the restore
+	// writes or removes that file, then drops a link it leaves leading nowhere.
+	target, err := WriteTarget(path)
+	if err != nil {
+		return fileError(path, false, err)
 	}
-	return nil
+	if preimage.Exists {
+		return fileError(path, false, WriteFileAtomicExactMode(target, preimage.Data, preimage.Mode))
+	}
+	if err := remove(target); err != nil {
+		return fileError(path, false, fmt.Errorf("remove %s: %w", target, err))
+	}
+	return fileError(path, false, removeDanglingLink(path))
 }
 
 // Equal compares existence, bytes, digest and permissions exactly. It does not

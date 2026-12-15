@@ -265,11 +265,13 @@ func (plan Plan) Apply() (Receipt, error) {
 		var err error
 		if change.after.Exists {
 			var target string
-			if target, err = platform.WriteTarget(change.path); err == nil {
+			if target, err = platform.WriteTarget(change.path); err != nil {
+				err = &adapter.TargetError{Path: change.path, Desired: true, Err: err}
+			} else {
 				post, err = platform.WriteFileAtomicIfUnchanged(target, change.before, change.after.Data, change.after.Mode)
 			}
 		} else {
-			post, err = platform.RemoveFileIfUnchanged(change.path, change.before)
+			post, err = platform.RemoveFileFollowingIfUnchanged(change.path, change.before)
 		}
 		if err != nil {
 			return Receipt{}, platform.FailedWrite(err, receipt.Restore())

@@ -365,7 +365,7 @@ func TestOwnedSettingsKeysRecordWriteFailureRestoresTheOthers(t *testing.T) {
 			}
 			return platform.WriteFileAtomicIfUnchanged(path, before, data, mode)
 		},
-		removeGuarded, restoreGuarded,
+		removeGuarded, restoreFollowing,
 	)
 	_, err := ReconcileSettings(path, false, overridesRuntime(), testExecutable(), "")
 	if err == nil || !strings.Contains(err.Error(), "write Claude settings keys") {
