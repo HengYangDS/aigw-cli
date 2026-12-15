@@ -33,7 +33,7 @@ given, and SHALL create nothing in its place. A Token file is excepted: the cred
   writes it
 - **THEN** the link SHALL stay a link and the file it names SHALL hold what AIGW writes
 - **AND** a rollback to content that existed before SHALL restore it through the same link without replacing the
-  link, while the link exists.
+  link, while the link still resolves.
 
 #### Scenario: The link leads nowhere
 
@@ -50,9 +50,10 @@ given, and SHALL create nothing in its place. A Token file is excepted: the cred
 ### Requirement: A removal follows the same link, and the link goes with the file it names
 
 A removal of a file AIGW owns, or a rollback to absence, SHALL follow a symbolic link at the path, SHALL remove the
-file it names, and SHALL then remove the link it leaves leading nowhere. A link that already leads nowhere SHALL be
-removed rather than refused, because the file it names is gone. A Token file is excepted: the credential store
-removes the path as given, as `secret-storage` states.
+file it names, and SHALL then remove the link left leading nowhere. A link that already leads nowhere SHALL be
+removed, not refused; its file is gone. A Token file is excepted: the store removes it as given. A removal a
+client's projection performs on a path it already resolved is outside this requirement: Codex's and Hermes's leave
+the configured link as they find it.
 
 #### Scenario: A withdrawal removes a linked settings file
 

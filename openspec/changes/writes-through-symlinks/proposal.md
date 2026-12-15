@@ -18,8 +18,9 @@ and its verified checkpoint do not.
 - Every removal of such a file removes the file that the link names and then the link itself when it is left leading
   nowhere. Without this, a withdrawal leaves AIGW's content in the folder the link points at, and a rollback to
   absence leaves a link that refuses every later write.
-- A link that leads nowhere, or a part of the path that is a regular file, refuses the write or the removal with the
-  existing path-condition error naming the path as given; nothing is created in its place.
+- A link that leads nowhere refuses the write with the existing path-condition error naming the path as given, and
+  creates nothing in its place; a removal clears such a link and reports the file as absent. A part of the path that
+  is a regular file refuses the write or the removal with the same error; nothing is created in its place.
 - The credential store keeps refusing links, unchanged: its Token files are checked by `Lstat` and must be regular,
   owner-only and singly linked (`internal/secret/file.go:16`), and its own removal takes the path as given.
 
