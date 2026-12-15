@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 
@@ -433,16 +432,10 @@ func (desired Desired) providerIDs() []string {
 
 // fileOf is the file that Hermes's configuration path names, which AIGW
 // writes and beside which it keeps its record: path itself, or, when path is
-// a symbolic link, the file that the link leads to, in the one canonical form
-// (platform.CanonicalPath). A write replaces its file by a rename, which would
-// replace the link itself and leave the file that it names as it was. A link
-// that leads nowhere is refused, classified at path; kept says whether the
-// configuration after the change keeps the file.
+// a symbolic link, the file that the link leads to (platform.WriteTarget). kept
+// says whether the configuration after the change keeps the file.
 func fileOf(path string, kept bool) (string, error) {
-	if info, err := os.Lstat(path); err != nil || info.Mode()&os.ModeSymlink == 0 {
-		return path, nil
-	}
-	file, err := platform.CanonicalPath(path)
+	file, err := platform.WriteTarget(path)
 	if err != nil {
 		return "", &adapter.TargetError{Path: path, Desired: kept, Err: err}
 	}

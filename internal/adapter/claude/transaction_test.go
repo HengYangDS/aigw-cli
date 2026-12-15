@@ -208,3 +208,43 @@ func isTargetFailure(err error, path string) bool {
 	failed, atTarget := errors.AsType[*adapter.TargetError](err)
 	return atTarget && failed.Path == path && errors.Is(err, os.ErrPermission)
 }
+
+// The settings file and their ownership state are written through a symbolic
+// link at each path, so the link stays a link and the file that it names holds
+// the projection.
+func TestSettingsWriteFollowsLinksAtEveryPath(t *testing.T) {
+	home := t.TempDir()
+	path := filepath.Join(home, "settings.json")
+	first := domain.Runtime{Model: domain.NewModelRef("gateway", "team"), ProviderID: "gateway", Endpoint: "https://first.test"}
+	second := domain.Runtime{Model: first.Model, ProviderID: first.ProviderID, Endpoint: "https://second.test"}
+	if _, err := ReconcileSettings(path, false, first, testExecutable(), first.UpstreamModel); err != nil {
+		t.Fatal(err)
+	}
+	// Each file that AIGW owns becomes a link to a copy in another folder.
+	linked := map[string]string{}
+	for _, written := range []string{path, path + adapter.StateSuffix} {
+		target := filepath.Join(home, "dotfiles", filepath.Base(written))
+		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(written, target); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, written); err != nil {
+			t.Fatal(err)
+		}
+		linked[written] = target
+	}
+
+	if _, err := ReconcileSettings(path, false, second, testExecutable(), second.UpstreamModel); err != nil {
+		t.Fatal(err)
+	}
+	for written := range linked {
+		if info, err := os.Lstat(written); err != nil || info.Mode()&os.ModeSymlink == 0 {
+			t.Fatalf("%s is no longer a link: %v, %v", written, info, err)
+		}
+	}
+	if data, err := os.ReadFile(linked[path]); err != nil || !strings.Contains(string(data), second.Endpoint) {
+		t.Fatalf("the link's target = %q, %v", data, err)
+	}
+}

@@ -216,3 +216,30 @@ func TestCanonicalPathEndsAtTheRoot(t *testing.T) {
 		t.Fatal("CanonicalPath did not end within 5 s for a path whose root does not resolve")
 	}
 }
+
+// WriteTarget follows a symbolic link at the path and leaves any other path as
+// it was given. A link that leads nowhere is refused at the path as given.
+func TestWriteTargetFollowsOnlyALinkAtThePath(t *testing.T) {
+	home := t.TempDir()
+	target := realFile(t, filepath.Join(home, "dotfiles", "settings.json"))
+	link := linkTo(t, target, filepath.Join(home, "settings.json"))
+	canonical, err := CanonicalPath(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resolved, err := WriteTarget(link); err != nil || resolved != canonical {
+		t.Fatalf("WriteTarget(%q) = %q, %v, want %q", link, resolved, err, canonical)
+	}
+
+	plain := filepath.Join(home, "plain.json")
+	if resolved, err := WriteTarget(plain); err != nil || resolved != plain {
+		t.Fatalf("WriteTarget(%q) = %q, %v", plain, resolved, err)
+	}
+
+	dangling := linkTo(t, filepath.Join(home, "nowhere.json"), filepath.Join(home, "dangling.json"))
+	resolved, err := WriteTarget(dangling)
+	var refusal *PathConditionError
+	if resolved != "" || !errors.As(err, &refusal) || refusal.Path != dangling || refusal.Reason() != "broken symbolic link" {
+		t.Fatalf("WriteTarget(%q) = %q, %v, want a broken-link refusal at the path as given", dangling, resolved, err)
+	}
+}

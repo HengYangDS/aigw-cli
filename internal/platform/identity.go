@@ -54,6 +54,19 @@ func CanonicalPath(path string) (string, error) {
 	}
 }
 
+// WriteTarget is the file that a write at path replaces: path itself, or, when
+// path is a symbolic link, the file that the link names, in the one canonical
+// form. A write replaces its file by a rename, which would replace the link
+// itself and leave the file that it names as it was. A link that leads nowhere
+// refuses it, classified at the path as given.
+func WriteTarget(path string) (string, error) {
+	info, err := os.Lstat(path)
+	if err != nil || info.Mode()&os.ModeSymlink == 0 {
+		return path, nil
+	}
+	return CanonicalPath(path)
+}
+
 // SameFile reports whether two configured paths name one file, by what the
 // operating system reports, never by a guess from the platform. Two paths are
 // one file when the deepest part of each that exists is one entry by the
