@@ -172,7 +172,7 @@ func TestTeamManifestUsesRequestedFamilies(t *testing.T) {
 		"cohere-command-a", "daisyrose-27b",
 		"deepseek-v4.1-flash", "deepseek-v4.1-flash-1017", "doubao-seed-2-1-pro-260915", "ernie-5.1", "gemini-4-argon",
 		"gemini-4-carbon", "gemini-4-hydrogen", "gemini-4-neon", "glm-5.2", "glm-5.4", "gpt-6-luna", "gpt-6.1-terra",
-		"gpt-6.2-astra", "gpt-6.2-sol", "grok-4.7", "hy4", "kimi-k3.1-pro", "ling-3.2-flash",
+		"gpt-6.3-astra", "gpt-6.2-sol", "grok-4.7", "hy4", "kimi-k3.1-pro", "ling-3.2-flash",
 		"longcat-2.5", "mimo-v2.6-pro", "minimax-m2.5", "minimax-m4", "mistral-large-3", "muse-spark-1.3",
 		"nemotron-3-ultra-550b-a55b", "qwen4-max", "solar-pro4", "step-5",
 	}
@@ -181,7 +181,7 @@ func TestTeamManifestUsesRequestedFamilies(t *testing.T) {
 	}
 	order := manifest.FamilyIDs()
 	if !slices.Equal(order[:8], []string{"claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5",
-		"gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna"}) {
+		"gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna"}) {
 		t.Errorf("team families in file order = %v", order)
 	}
 	if manifest.Families["claude-opus-5-5"].Label != "Claude Opus 5.5" {
@@ -197,6 +197,9 @@ func TestTeamManifestUsesRequestedFamilies(t *testing.T) {
 		}
 		// Doubao keeps one family, Volcengine's recommended 260915 build, which DMXAPI and UCloud serve.
 		models := []string{"deepseek-v4.1-flash-1017"}
+		if account != "dmxapi" {
+			models = append(models, "deepseek-v4.1-flash-1214")
+		}
 		if account != "aihubmix" {
 			models = append(models, "doubao-seed-2-1-pro-260915")
 		}
@@ -340,7 +343,7 @@ func TestTeamManifestModelsUseCanonicalIDsAndExactProviderWireIDs(t *testing.T) 
 		"dmxapi/claude-sonnet-5-5-cc":    {"claude-sonnet-5-5", "claude-sonnet-5-5-cc"},
 		"dmxapi/claude-sonnet-5-5-ssvip": {"claude-sonnet-5-5", "claude-sonnet-5-5-ssvip"},
 		"dmxapi/gpt-6.2-sol-cdx":         {"gpt-6.2-sol", "gpt-6.2-sol-cdx"},
-		"dmxapi/gpt-6.2-astra-cdx":       {"gpt-6.2-astra", "gpt-6.2-astra-cdx"},
+		"dmxapi/gpt-6.3-astra-cdx":       {"gpt-6.3-astra", "gpt-6.3-astra-cdx"},
 		"dmxapi/gpt-6.1-terra":           {"gpt-6.1-terra", "gpt-6.1-terra"},
 		"dmxapi/gpt-6.1-terra-cdx":       {"gpt-6.1-terra", "gpt-6.1-terra-cdx"},
 		"dmxapi/gpt-6.1-terra-ssvip":     {"gpt-6.1-terra", "gpt-6.1-terra-ssvip"},

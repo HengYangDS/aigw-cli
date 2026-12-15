@@ -89,7 +89,8 @@ func TestTeamManifestGPTProviderModelsFollowInferenceEvidence(t *testing.T) {
 		// DMXAPI's plain Terra passed the resumed tool turn on 2026-11-12; its CDX
 		// and SSVIP channels are separate wire identities.
 		"gpt-6.1-terra": {"aihubmix", "dmxapi", "ucloud"},
-		"gpt-6.2-astra": {"aihubmix", "dmxapi", "ucloud"},
+		// GPT-6.3 Astra replaces GPT-6.2 Astra on dmxapi, ucloud and aihubmix on 2026-12-15.
+		"gpt-6.3-astra": {"aihubmix", "dmxapi", "ucloud"},
 		// GPT-6 Luna passed all three Hermes turns on every provider on
 		// 2026-11-13.
 		"gpt-6-luna": {"aihubmix", "dmxapi", "ucloud"},

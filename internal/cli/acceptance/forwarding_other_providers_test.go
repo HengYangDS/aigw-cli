@@ -44,7 +44,7 @@ func TestAForwardedHermesReachesAnotherProviderOutsideTheGrammarDirectly(t *test
 		t.Errorf("the provider outside the grammar is listed at %q with %v; want its own endpoint and the added model", entry.BaseURL, entry.Models)
 	}
 
-	for model, want := range map[string]string{"azure/gpt-azure": "https://azure.test", "ucloud/gpt-6.2-astra": root + "/https/api.modelverse.cn/v1"} {
+	for model, want := range map[string]string{"azure/gpt-azure": "https://azure.test", "ucloud/gpt-6.3-astra": root + "/https/api.modelverse.cn/v1"} {
 		var probed []string
 		httpClient.handler = func(req *http.Request) (*http.Response, error) {
 			probed = append(probed, req.URL.String())

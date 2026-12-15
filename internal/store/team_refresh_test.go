@@ -69,7 +69,7 @@ func TestTeamManifestKeepsTheNovember23Refresh(t *testing.T) {
 		"aihubmix/gemini-4-neon":       {"gemini-4-neon", "gemini-4-neon", domain.ProtocolResponses},
 		"dmxapi/gemini-4-carbon":       {"gemini-4-carbon", "gemini-4-carbon", domain.ProtocolResponses},
 		"dmxapi/gemini-4-carbon-ssvip": {"gemini-4-carbon", "gemini-4-carbon-ssvip", domain.ProtocolResponses},
-		"dmxapi/gpt-6.2-astra-ssvip":   {"gpt-6.2-astra", "gpt-6.2-astra-ssvip", domain.ProtocolResponses},
+		"dmxapi/gpt-6.3-astra-ssvip":   {"gpt-6.3-astra", "gpt-6.3-astra-ssvip", domain.ProtocolResponses},
 		"dmxapi/gpt-6.2-sol-ssvip":     {"gpt-6.2-sol", "gpt-6.2-sol-ssvip", domain.ProtocolResponses},
 		"dmxapi/Ling-3.2-flash":        {"ling-3.2-flash", "Ling-3.2-flash", domain.ProtocolResponses},
 		"ucloud/qwen4-max":             {"qwen4-max", "qwen4-max", domain.ProtocolResponses},
