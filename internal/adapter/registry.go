@@ -380,10 +380,12 @@ func (registry Registry) Apply(ctx context.Context, deps Dependencies, before, a
 		}
 		failing = ClientLabel(adapter.Spec().Label)
 		receipt, err := applyClient(ctx, deps, adapter, before, after)
+		if receipt != nil {
+			receipts = append(receipts, receipt)
+		}
 		if err != nil {
 			return nil, false, err
 		}
-		receipts = append(receipts, receipt)
 	}
 	return receipts, changed, nil
 }

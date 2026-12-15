@@ -147,3 +147,62 @@ func TestRestoreThroughALinkKeepsTheLink(t *testing.T) {
 		t.Fatalf("the link's target = %q, %v", data, err)
 	}
 }
+
+// A removal through a link takes both, so the rollback of that removal puts
+// both back: the link as it was, and the file it named with its bytes.
+func TestRestoreAfterRemovalThroughALinkPutsBothBack(t *testing.T) {
+	path, target := linkedFile(t, "before\n")
+	preimage, err := CaptureFileSnapshot(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if preimage.LinkTarget != target || !preimage.Exists {
+		t.Fatalf("the preimage = %+v, want the link to %s and its file", preimage, target)
+	}
+	if resolved, err := CaptureFileSnapshot(target); err != nil || resolved.LinkTarget != "" {
+		t.Fatalf("a capture at the resolved path recorded a link: %+v, %v", resolved, err)
+	}
+	postimage, err := RemoveFileFollowingIfUnchanged(path, preimage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Restore(path, preimage, postimage).Err; err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Lstat(path)
+	if err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("the rollback left no link at %s: %v, %v", path, info, err)
+	}
+	if named, err := os.Readlink(path); err != nil || named != target {
+		t.Fatalf("the restored link names %q, %v; want %s", named, err, target)
+	}
+	if data, err := os.ReadFile(target); err != nil || string(data) != "before\n" {
+		t.Fatalf("the link's target = %q, %v", data, err)
+	}
+}
+
+// A preimage whose link led nowhere is restored as that link, and the rollback
+// creates no file at what it names.
+func TestRestoreOfALinkThatLedNowhereLeavesTheLinkWithoutAFile(t *testing.T) {
+	path, target := linkedFile(t, "{}\n")
+	if err := os.Remove(target); err != nil {
+		t.Fatal(err)
+	}
+	preimage, err := CaptureFileSnapshot(path)
+	if err != nil || preimage.Exists || preimage.LinkTarget != target {
+		t.Fatalf("the preimage = %+v, %v; want the link that leads nowhere", preimage, err)
+	}
+	postimage, err := RemoveFileFollowingIfUnchanged(path, preimage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Restore(path, preimage, postimage).Err; err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Lstat(path); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("the rollback left no link at %s: %v, %v", path, info, err)
+	}
+	if _, err := os.Lstat(target); !os.IsNotExist(err) {
+		t.Fatalf("the rollback created a file at %s: %v", target, err)
+	}
+}
