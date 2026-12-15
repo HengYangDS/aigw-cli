@@ -13,6 +13,11 @@ signing, and GA status remain separate evidence.
 
 ### Changed
 
+- The shipped team file follows the vendors' December releases read on 2026-12-15: GPT-6.3 Astra replaces GPT-6.2
+  Astra on DMXAPI, UCloud and AIHubMix, with GPT-6.2 Astra kept on Suhe.AI until its catalogue lists the successor,
+  and DeepSeek V4.1 Flash 1214 replaces the 1017 build on UCloud and AIHubMix. The catalogues were re-read on
+  2026-12-15T02:30:46Z. A model that a provider does not list yet, a preview, and the image, audio, video and free
+  channels stay out. The released program does not change.
 - The deliberately admitted supply rows move to the newest releases past the release age: the Renovate
   image 45.32.2 with its manifest digest, Codex 0.177.4 and Claude Code 2.1.346 for real-client acceptance,
   and Hermes v1.0.3, whose installer script is unchanged. Renovate 45.34.3 is inside the release age until

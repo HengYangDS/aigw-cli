@@ -63,20 +63,20 @@ label = 'DMXAPI · Claude Haiku 5.5 · CC'
 protocols = { anthropic = [] }
 
 [[providers.models]]
-id = 'gpt-6.2-astra'
-family = 'gpt-6.2-astra'
+id = 'gpt-6.3-astra'
+family = 'gpt-6.3-astra'
 protocols = { responses = [] }
 
 [[providers.models]]
-id = 'gpt-6.2-astra-cdx'
-family = 'gpt-6.2-astra'
-label = 'DMXAPI · GPT-6.2 Astra · CDX'
+id = 'gpt-6.3-astra-cdx'
+family = 'gpt-6.3-astra'
+label = 'DMXAPI · GPT-6.3 Astra · CDX'
 protocols = { responses = [] }
 
 [[providers.models]]
-id = 'gpt-6.2-astra-ssvip'
-family = 'gpt-6.2-astra'
-label = 'DMXAPI · GPT-6.2 Astra · SSVIP'
+id = 'gpt-6.3-astra-ssvip'
+family = 'gpt-6.3-astra'
+label = 'DMXAPI · GPT-6.3 Astra · SSVIP'
 protocols = { responses = [] }
 
 [[providers.models]]
@@ -262,8 +262,8 @@ family = 'claude-haiku-5-5'
 protocols = { anthropic = ['tool_search'] }
 
 [[providers.models]]
-id = 'gpt-6.2-astra'
-family = 'gpt-6.2-astra'
+id = 'gpt-6.3-astra'
+family = 'gpt-6.3-astra'
 protocols = { responses = [] }
 
 [[providers.models]]
@@ -287,8 +287,8 @@ family = 'amazon.ergo-1.0'
 protocols = { responses = [] }
 
 [[providers.models]]
-id = 'deepseek-v4.1-flash-1017'
-family = 'deepseek-v4.1-flash-1017'
+id = 'deepseek-v4.1-flash-1214'
+family = 'deepseek-v4.1-flash-1214'
 protocols = { responses = [] }
 
 [[providers.models]]
@@ -369,8 +369,8 @@ family = 'claude-haiku-5-5'
 protocols = { anthropic = [] }
 
 [[providers.models]]
-id = 'gpt-6.2-astra'
-family = 'gpt-6.2-astra'
+id = 'gpt-6.3-astra'
+family = 'gpt-6.3-astra'
 protocols = { responses = [] }
 
 [[providers.models]]
@@ -406,8 +406,8 @@ protocols = { responses = [] }
 context_window = 262144
 
 [[providers.models]]
-id = 'deepseek-v4.1-flash-1017'
-family = 'deepseek-v4.1-flash-1017'
+id = 'deepseek-v4.1-flash-1214'
+family = 'deepseek-v4.1-flash-1214'
 protocols = { responses = [] }
 
 [[providers.models]]
@@ -629,6 +629,11 @@ id = 'claude-haiku-5-5'
 label = 'Claude Haiku 5.5'
 
 [[families]]
+id = 'gpt-6.3-astra'
+label = 'GPT-6.3 Astra'
+auxiliary = 'gpt-6-luna'
+
+[[families]]
 id = 'gpt-6.2-astra'
 label = 'GPT-6.2 Astra'
 auxiliary = 'gpt-6-luna'
@@ -662,6 +667,10 @@ label = 'RadixArk DaisyRose 27B'
 [[families]]
 id = 'deepseek-v4.1-flash-1017'
 label = 'DeepSeek V4.1 Flash 1017'
+
+[[families]]
+id = 'deepseek-v4.1-flash-1214'
+label = 'DeepSeek V4.1 Flash 1214'
 
 [[families]]
 id = 'doubao-seed-2-1-pro-260915'
