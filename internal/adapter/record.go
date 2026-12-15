@@ -102,20 +102,20 @@ func applyClient(ctx context.Context, deps Dependencies, client Adapter, before,
 	var receipts ProjectionReceipts
 	if withdraw {
 		receipt, err := client.Apply(ctx, deps, before, after)
-		if err != nil {
-			return nil, err
-		}
 		if receipt != nil {
 			receipts = append(receipts, receipt)
+		}
+		if err != nil {
+			return receipts, err
 		}
 	}
 	if only {
 		receipt, err := records.ApplyRecord(ctx, deps, before)
-		if err != nil {
-			return nil, err
-		}
 		if receipt != nil {
 			receipts = append(receipts, receipt)
+		}
+		if err != nil {
+			return receipts, err
 		}
 	}
 	return receipts, nil

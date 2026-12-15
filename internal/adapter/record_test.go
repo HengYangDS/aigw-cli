@@ -90,6 +90,42 @@ func TestTheRegistryWritesOnlyTheRecordOfAMarkedClient(t *testing.T) {
 	}
 }
 
+// failingRecordAdapter records a selection that it cannot write, so the
+// withdrawal that came before it has to be compensated.
+type failingRecordAdapter struct{ failingProjectionAdapter }
+
+func (adapter failingRecordAdapter) RecordPending(Dependencies, domain.Config) bool { return true }
+
+func (adapter failingRecordAdapter) PlanRecord(Dependencies, domain.Config) ([]ProjectionPlan, error) {
+	return []ProjectionPlan{{Client: adapter.id, Target: "file", Action: ActionRecord, Effects: []string{"file.record"}, ChangesState: true}}, nil
+}
+
+func (adapter failingRecordAdapter) ApplyRecord(context.Context, Dependencies, domain.Config) (ProjectionReceipt, error) {
+	*adapter.events = append(*adapter.events, "record:"+adapter.id)
+	return nil, errors.New("the record cannot be written")
+}
+
+// A record write that fails returns the withdrawal's receipt with its failure,
+// so the withdrawal's files are rolled back although the record never landed.
+func TestARecordFailureCompensatesTheWithdrawalBeforeIt(t *testing.T) {
+	var events []string
+	withdrawn := failingProjectionAdapter{id: "withdrawn", events: &events}
+	recorder := failingRecordAdapter{failingProjectionAdapter{id: "recorder", events: &events}}
+	registry, err := NewRegistry(withdrawn, recorder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := domain.NewConfig(registry.Admission())
+	after := domain.NewConfig(registry.Admission())
+	deps := Dependencies{WithdrawOnly: []string{"withdrawn"}, RecordOnly: []string{"recorder"}}
+	if _, _, err := registry.Apply(t.Context(), deps, before, after); err == nil || !strings.Contains(err.Error(), "the record cannot be written") {
+		t.Fatalf("apply = %v, want the record's failure", err)
+	}
+	if last := events[len(events)-1]; last != "rollback:withdrawn" {
+		t.Fatalf("the failed record left the withdrawal in place: %v", events)
+	}
+}
+
 // A client that records no selection cannot be marked: the registry refuses
 // instead of projecting it after all.
 func TestAMarkedClientThatRecordsNoSelectionIsRefused(t *testing.T) {

@@ -13,14 +13,19 @@ import (
 )
 
 // FileSnapshot is the exact file state observed during transaction
-// preparation. It deliberately captures only data, existence, digest, and
-// POSIX mode: ownership, ACLs, and extended attributes need a separately
-// designed cross-platform contract.
+// preparation. It deliberately captures only data, existence, digest, POSIX
+// mode, and the symbolic link at the path, if one stood there: ownership,
+// ACLs, and extended attributes need a separately designed cross-platform
+// contract.
 type FileSnapshot struct {
 	Exists bool
 	Data   []byte
 	SHA256 string
 	Mode   os.FileMode
+	// LinkTarget is the link a symbolic link at the path named, as
+	// Readlink returned it; empty when the path was not a link. A removal
+	// takes the link with its file, so a rollback needs it to put both back.
+	LinkTarget string
 }
 
 // ErrCompensationIncomplete marks a failed write whose own compensation also
@@ -50,20 +55,31 @@ type temporaryFile interface {
 	Close() error
 }
 
-// CaptureFileSnapshot records a file's byte-exact current state. A missing
-// file is a valid snapshot because sidecars are optional.
+// CaptureFileSnapshot records a file's byte-exact current state, and the link
+// that the path was when it was one. A missing file is a valid snapshot
+// because sidecars are optional.
 func CaptureFileSnapshot(path string) (FileSnapshot, error) {
+	link := ""
+	if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSymlink != 0 {
+		target, err := os.Readlink(path)
+		if err != nil {
+			return FileSnapshot{}, fmt.Errorf("read %s: %w", path, err)
+		}
+		link = target
+	}
 	file, err := os.Open(path)
 	if absent, refusal := MissingAt(path, FileExpected, err); absent || refusal != nil {
 		if refusal != nil {
 			return FileSnapshot{}, fmt.Errorf("read %s: %w", path, refusal)
 		}
-		return FileSnapshot{}, nil
+		return FileSnapshot{LinkTarget: link}, nil
 	}
 	if err != nil {
 		return FileSnapshot{}, fmt.Errorf("read %s: %w", path, err)
 	}
-	return captureOpenedFile(path, file)
+	snapshot, err := captureOpenedFile(path, file)
+	snapshot.LinkTarget = link
+	return snapshot, err
 }
 
 func captureOpenedFile(path string, file snapshotFile) (FileSnapshot, error) {
@@ -252,6 +268,11 @@ func restoreFileAtomicIfPostimage(path string, preimage, postimage FileSnapshot,
 	if !current.Equal(postimage) {
 		return fileError(path, true, fmt.Errorf("postimage changed for %s; refusing to overwrite newer state", path))
 	}
+	// The removal took the link with the file it named, so the link has to
+	// stand again before the preimage's file can be written at what it names.
+	if preimage.LinkTarget != "" {
+		return restoreLink(path, preimage, current)
+	}
 	if !preimage.Exists && !current.Exists {
 		// The file is already gone; a link left leading nowhere still has to
 		// go, or it refuses the next write at the path.
@@ -270,6 +291,31 @@ func restoreFileAtomicIfPostimage(path string, preimage, postimage FileSnapshot,
 		return fileError(path, false, fmt.Errorf("remove %s: %w", target, err))
 	}
 	return fileError(path, false, removeDanglingLink(path))
+}
+
+// restoreLink puts back the symbolic link that a removal took, and then the
+// file it names, as the preimage recorded them. The file the link names is
+// absent until the rollback writes it, so it is resolved from the link's own
+// text rather than through the link, which refuses a target that does not
+// exist yet.
+func restoreLink(path string, preimage, current FileSnapshot) error {
+	if current.LinkTarget == "" {
+		if err := os.Symlink(preimage.LinkTarget, path); err != nil {
+			return fileError(path, false, fmt.Errorf("restore the link %s: %w", path, err))
+		}
+	}
+	if !preimage.Exists {
+		return nil
+	}
+	named := preimage.LinkTarget
+	if !filepath.IsAbs(named) {
+		named = filepath.Join(filepath.Dir(path), named)
+	}
+	target, err := CanonicalPath(named)
+	if err != nil {
+		return fileError(path, false, err)
+	}
+	return fileError(path, false, WriteFileAtomicExactMode(target, preimage.Data, preimage.Mode))
 }
 
 // Equal compares existence, bytes, digest and permissions exactly. It does not
