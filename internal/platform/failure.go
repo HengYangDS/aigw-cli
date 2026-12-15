@@ -59,13 +59,9 @@ func (restoration Restoration) Err() error {
 
 // Restore restores path to preimage while it still holds the attempt's
 // postimage, through the file that a symbolic link at path names
-// (WriteTarget), and reports the outcome at the path as given.
+// (RestoreFileAtomicIfPostimage), and reports the outcome at the path as given.
 func Restore(path string, preimage, postimage FileSnapshot) FileOutcome {
-	target, err := WriteTarget(path)
-	if err == nil {
-		err = RestoreFileAtomicIfPostimage(target, preimage, postimage)
-	}
-	return FileOutcome{Path: path, Err: err}
+	return FileOutcome{Path: path, Err: RestoreFileAtomicIfPostimage(path, preimage, postimage)}
 }
 
 // RestoreError is the failure of one undo of a failed attempt beyond the

@@ -20,7 +20,7 @@ func TestSettingsTransactionFailuresRollbackOrReportExactCause(t *testing.T) {
 	t.Run("settings snapshot", func(t *testing.T) {
 		withSettingsTransaction(t,
 			func(string) (platform.FileSnapshot, error) { return platform.FileSnapshot{}, os.ErrPermission },
-			writeGuarded, removeGuarded, restoreGuarded,
+			writeGuarded, removeGuarded, restoreFollowing,
 		)
 		if _, err := ReconcileSettings(path, false, runtime, testExecutable(), runtime.UpstreamModel); !isTargetFailure(err, path) {
 			t.Fatalf("error=%v", err)
@@ -37,7 +37,7 @@ func TestSettingsTransactionFailuresRollbackOrReportExactCause(t *testing.T) {
 				}
 				return platform.CaptureFileSnapshot(path)
 			},
-			writeGuarded, removeGuarded, restoreGuarded,
+			writeGuarded, removeGuarded, restoreFollowing,
 		)
 		if _, err := ReconcileSettings(path, false, runtime, testExecutable(), runtime.UpstreamModel); !isTargetFailure(err, path+adapter.StateSuffix) {
 			t.Fatalf("error=%v", err)
@@ -49,7 +49,7 @@ func TestSettingsTransactionFailuresRollbackOrReportExactCause(t *testing.T) {
 			func(string, platform.FileSnapshot, []byte, os.FileMode) (platform.FileSnapshot, error) {
 				return platform.FileSnapshot{}, os.ErrPermission
 			},
-			removeGuarded, restoreGuarded,
+			removeGuarded, restoreFollowing,
 		)
 		if _, err := ReconcileSettings(path, false, runtime, testExecutable(), runtime.UpstreamModel); err == nil || !strings.Contains(err.Error(), "write Claude settings") {
 			t.Fatalf("error=%v", err)
@@ -68,9 +68,9 @@ func TestSettingsTransactionFailuresRollbackOrReportExactCause(t *testing.T) {
 				return platform.WriteFileAtomicIfUnchanged(path, before, data, mode)
 			},
 			removeGuarded,
-			func(path string, before, after platform.FileSnapshot) error {
+			func(path string, before, after platform.FileSnapshot) platform.FileOutcome {
 				rolledBack = true
-				return platform.RestoreFileAtomicIfPostimage(path, before, after)
+				return platform.Restore(path, before, after)
 			},
 		)
 		if _, err := ReconcileSettings(path, false, runtime, testExecutable(), runtime.UpstreamModel); err == nil || !strings.Contains(err.Error(), "write Claude settings state") || !rolledBack {
@@ -89,8 +89,8 @@ func TestSettingsTransactionFailuresRollbackOrReportExactCause(t *testing.T) {
 				return platform.WriteFileAtomicIfUnchanged(path, before, data, mode)
 			},
 			removeGuarded,
-			func(string, platform.FileSnapshot, platform.FileSnapshot) error {
-				return errors.New("rollback failed")
+			func(path string, _ platform.FileSnapshot, _ platform.FileSnapshot) platform.FileOutcome {
+				return platform.FileOutcome{Path: path, Err: errors.New("rollback failed")}
 			},
 		)
 		if _, err := ReconcileSettings(path, false, runtime, testExecutable(), runtime.UpstreamModel); err == nil || !strings.Contains(err.Error(), "rollback failed") {
@@ -127,7 +127,7 @@ func TestSettingsDisableFailuresPreserveManagedProjection(t *testing.T) {
 			func(string, platform.FileSnapshot, []byte, os.FileMode) (platform.FileSnapshot, error) {
 				return platform.FileSnapshot{}, os.ErrPermission
 			},
-			removeGuarded, restoreGuarded,
+			removeGuarded, restoreFollowing,
 		)
 		if _, err := ReconcileSettings(path, true, domain.Runtime{}, "", ""); err == nil || !strings.Contains(err.Error(), "restore Claude settings") {
 			t.Fatalf("error=%v", err)
@@ -139,7 +139,7 @@ func TestSettingsDisableFailuresPreserveManagedProjection(t *testing.T) {
 			func(string, platform.FileSnapshot) (platform.FileSnapshot, error) {
 				return platform.FileSnapshot{}, os.ErrPermission
 			},
-			restoreGuarded,
+			restoreFollowing,
 		)
 		if _, err := ReconcileSettings(path, true, domain.Runtime{}, "", ""); err == nil || !strings.Contains(err.Error(), "remove Claude settings state") {
 			t.Fatalf("error=%v", err)
@@ -151,8 +151,8 @@ func TestSettingsDisableFailuresPreserveManagedProjection(t *testing.T) {
 			func(string, platform.FileSnapshot) (platform.FileSnapshot, error) {
 				return platform.FileSnapshot{}, os.ErrPermission
 			},
-			func(string, platform.FileSnapshot, platform.FileSnapshot) error {
-				return errors.New("rollback failed")
+			func(path string, _ platform.FileSnapshot, _ platform.FileSnapshot) platform.FileOutcome {
+				return platform.FileOutcome{Path: path, Err: errors.New("rollback failed")}
 			},
 		)
 		if _, err := ReconcileSettings(path, true, domain.Runtime{}, "", ""); err == nil || !strings.Contains(err.Error(), "rollback failed") {
@@ -178,7 +178,7 @@ func TestSettingsDisableAbsentFileReportsRemovalFailures(t *testing.T) {
 					}
 					return platform.RemoveFileIfUnchanged(path, before)
 				},
-				restoreGuarded,
+				restoreFollowing,
 			)
 			if _, err := ReconcileSettings(path, true, domain.Runtime{}, "", ""); err == nil {
 				t.Fatal("removal failure was accepted")
@@ -192,13 +192,13 @@ func withSettingsTransaction(
 	capture func(string) (platform.FileSnapshot, error),
 	write func(string, platform.FileSnapshot, []byte, os.FileMode) (platform.FileSnapshot, error),
 	remove func(string, platform.FileSnapshot) (platform.FileSnapshot, error),
-	restore func(string, platform.FileSnapshot, platform.FileSnapshot) error,
+	restore func(string, platform.FileSnapshot, platform.FileSnapshot) platform.FileOutcome,
 ) {
 	t.Helper()
-	oldCapture, oldWrite, oldRemove, oldRestore := captureSnapshot, writeGuarded, removeGuarded, restoreGuarded
-	captureSnapshot, writeGuarded, removeGuarded, restoreGuarded = capture, write, remove, restore
+	oldCapture, oldWrite, oldRemove, oldRestore := captureSnapshot, writeGuarded, removeGuarded, restoreFollowing
+	captureSnapshot, writeGuarded, removeGuarded, restoreFollowing = capture, write, remove, restore
 	t.Cleanup(func() {
-		captureSnapshot, writeGuarded, removeGuarded, restoreGuarded = oldCapture, oldWrite, oldRemove, oldRestore
+		captureSnapshot, writeGuarded, removeGuarded, restoreFollowing = oldCapture, oldWrite, oldRemove, oldRestore
 	})
 }
 
@@ -271,5 +271,63 @@ func requireSymbolicLink(t *testing.T, path string) {
 	t.Helper()
 	if info, err := os.Lstat(path); err != nil || info.Mode()&os.ModeSymlink == 0 {
 		t.Fatalf("%s is no longer a link: %v, %v", path, info, err)
+	}
+}
+
+// A withdrawal removes what AIGW wrote through each link and then the links,
+// so its records do not survive in the folder they were adopted into and the
+// paths are clear for a later write.
+func TestSettingsWithdrawalRemovesTheLinksAndTheirFiles(t *testing.T) {
+	home := t.TempDir()
+	path := filepath.Join(home, "settings.json")
+	runtime := overridesRuntime()
+	if _, err := ReconcileSettings(path, false, runtime, testExecutable(), ""); err != nil {
+		t.Fatal(err)
+	}
+	linked := map[string]string{}
+	for _, file := range []string{path, path + adapter.StateSuffix, adapter.OwnedSettingsPath(path)} {
+		target := filepath.Join(home, "dotfiles", filepath.Base(file))
+		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(file, target); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, file); err != nil {
+			t.Fatal(err)
+		}
+		linked[file] = target
+	}
+	if _, err := ReconcileSettings(path, true, domain.Runtime{}, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	for file, target := range linked {
+		for _, gone := range []string{file, target} {
+			if _, err := os.Lstat(gone); !os.IsNotExist(err) {
+				t.Fatalf("%s survived the withdrawal: %v", gone, err)
+			}
+		}
+	}
+}
+
+// A settings path that is a link leading nowhere refuses as that client file,
+// and nothing is created in its place.
+func TestSettingsBrokenLinkRefusesAndCreatesNothing(t *testing.T) {
+	home := t.TempDir()
+	path := filepath.Join(home, "settings.json")
+	target := filepath.Join(home, "dotfiles", "settings.json")
+	if err := os.Symlink(target, path); err != nil {
+		t.Fatal(err)
+	}
+	_, err := ReconcileSettings(path, false, overridesRuntime(), testExecutable(), "")
+	failed, atTarget := errors.AsType[*adapter.TargetError](err)
+	if !atTarget || failed.Path != path {
+		t.Fatalf("error=%v, want a refusal of %s", err, path)
+	}
+	if info, statErr := os.Lstat(path); statErr != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("the refusal changed the link: %v, %v", info, statErr)
+	}
+	if _, statErr := os.Stat(target); !os.IsNotExist(statErr) {
+		t.Fatalf("the refusal created %s: %v", target, statErr)
 	}
 }

@@ -18,10 +18,10 @@ import (
 )
 
 var (
-	captureSnapshot = platform.CaptureFileSnapshot
-	writeGuarded    = platform.WriteFileAtomicIfUnchanged
-	removeGuarded   = platform.RemoveFileIfUnchanged
-	restoreGuarded  = platform.RestoreFileAtomicIfPostimage
+	captureSnapshot  = platform.CaptureFileSnapshot
+	writeGuarded     = platform.WriteFileAtomicIfUnchanged
+	removeGuarded    = platform.RemoveFileFollowingIfUnchanged
+	restoreFollowing = platform.Restore
 )
 
 var managedEnvironmentKeys = []string{

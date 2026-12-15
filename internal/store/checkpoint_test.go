@@ -493,3 +493,48 @@ func TestVerifiedCheckpointAndPreimageCompareThroughTheView(t *testing.T) {
 		t.Fatalf("the verified snapshot does not hold the configuration that the check read: %v", err)
 	}
 }
+
+// The verified checkpoint follows a link when it is saved, and a change that
+// invalidates it removes the file and the link, so no stale proof is left where
+// a later sync could bring it back.
+func TestVerifiedCheckpointFollowsALinkAndItsInvalidationDropsIt(t *testing.T) {
+	store := NewStore(filepath.Join(t.TempDir(), "aigw.toml"), testAdmission())
+	cfg := convergenceConfig("current")
+	if err := store.Save(cfg); err != nil {
+		t.Fatal(err)
+	}
+	// The dotfiles file exists; AIGW writes into it rather than creating it.
+	target := filepath.Join(t.TempDir(), "aigw.toml.verified.json")
+	if err := os.WriteFile(target, []byte("{}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, store.verifiedPath()); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveVerifiedCheckpoint(t.Context(), cfg, sessions(ClientCodex), nil); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Lstat(store.verifiedPath()); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("the checkpoint path is no longer a link: %v, %v", info, err)
+	}
+	if data, err := os.ReadFile(target); err != nil || !strings.Contains(string(data), `"verified_at"`) {
+		t.Fatalf("the link's target = %q, %v", data, err)
+	}
+
+	before, err := store.CaptureSnapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed := cfg.Clone()
+	if err := changed.SetForwardingRoot(ClientCodex, "http://127.0.0.1:8792"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Commit(before, changed); err != nil {
+		t.Fatal(err)
+	}
+	for _, gone := range []string{store.verifiedPath(), target} {
+		if _, err := os.Lstat(gone); !os.IsNotExist(err) {
+			t.Fatalf("%s survived the invalidation: %v", gone, err)
+		}
+	}
+}

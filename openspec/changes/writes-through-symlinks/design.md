@@ -28,10 +28,12 @@ through a link and a write to the link's target compare and replace the same fil
 **Non-Goals:**
 
 - Token files. The credential store keeps refusing links (`internal/secret/file.go:16`), and its own transaction
-  (`internal/secret/file_transaction.go:158`) does not go through the platform writer.
-- Removing a link. A removal keeps the path as given; this change is about writes.
-- Resolving paths in a plan or a message. Only the write's target is resolved; receipts, plans and errors keep naming
-  the path the person configured.
+  (`internal/secret/file_transaction.go:158`) does not go through the platform writer; its removal takes the path as
+  given.
+- Codex's and Hermes's removals. Both hold a resolved path from their own resolution and leave the configured link in
+  place when they remove a file; this change does not reach those removal paths.
+- Resolving paths in a plan or a message. Only the file a write or a removal reaches is resolved; receipts, plans and
+  errors keep naming the path the person configured.
 
 ## Decisions
 
@@ -44,18 +46,24 @@ through a link and a write to the link's target compare and replace the same fil
   itself, and then returns the file it names in `CanonicalPath`'s form; any other path is returned as given. A link in
   a parent folder needs no resolution, because a rename into the folder reaches the folder's real file. Hermes's
   `fileOf` already held this rule and now delegates to it, so one statement covers every client.
-- **One named local helper per package that needs two or more uses.** The Claude adapter writes three files and
-  restores them through one receipt, so it gains `writeFollowing` and `restoreFollowing` on top of the write
-  functions its tests substitute; the desktop adapter resolves in its own apply loop, and the store resolves its
-  configuration, backup and checkpoint writes where each happens.
+- **One home per rule in a package.** The Claude adapter writes three files and restores them through one receipt, so
+  it gains `writeFollowing` on top of the write function its tests substitute, and restores through `platform.Restore`;
+  the desktop adapter resolves in its own apply loop, and the store resolves its configuration, backup and checkpoint
+  writes where each happens.
 - **The configuration, its backup and the verified checkpoint are resolved separately.** `Store.Commit` resolves the
   configuration path for the configuration write and the backup path for the backup write; `SaveVerifiedCheckpoint`
   resolves the checkpoint path. The `.bak` and `.verified.json` names stay derived from the configuration path as
   given, so a backup sits beside the configuration the person sees rather than beside a dotfiles target they may not
   know about.
-- **Rollback resolves in one place, `platform.Restore`.** It restores through `WriteTarget` and reports at the path as
-  given, for `Store.RestoreSnapshot`, the Claude receipt and the Desktop restore alike. Restoring a file that is still
-  a link therefore does not replace the link either.
+- **A removal follows the same link, and the link goes with the file it names.** `RemoveFileFollowingIfUnchanged`
+  removes the file the link names, then the link when it is left leading nowhere; the restore's absence branch does
+  the same, so a rollback to absence leaves neither content nor a link. Without it, a withdrawal left AIGW's records
+  in the person's dotfiles file, and a rollback to absence deleted the content but left a link that refuses every
+  later write. `RemoveFileIfUnchanged` keeps the stricter removal of the path as given for the credential store.
+- **Rollback resolves in one place, `platform.RestoreFileAtomicIfPostimage`.** It writes or removes the file that
+  `WriteTarget` names, drops a link it leaves dangling, and reports through `platform.Restore` at the path as given,
+  for `Store.RestoreSnapshot`, the Claude receipt, `SaveVerifiedCheckpoint`'s compensation and the Desktop restore
+  alike.
 
 ## Risks / Trade-offs
 

@@ -27,7 +27,7 @@ type restorationFile struct {
 func undoWritten(written []restorationFile) platform.Restoration {
 	restored := make(platform.Restoration, 0, len(written))
 	for _, file := range slices.Backward(written) {
-		restored = append(restored, platform.FileOutcome{Path: file.path, Err: restoreFollowing(file.path, file.before, file.after)})
+		restored = append(restored, restoreFollowing(file.path, file.before, file.after))
 	}
 	return restored
 }
@@ -37,18 +37,9 @@ func undoWritten(written []restorationFile) platform.Restoration {
 func writeFollowing(path string, expected platform.FileSnapshot, data []byte, mode os.FileMode) (platform.FileSnapshot, error) {
 	target, err := platform.WriteTarget(path)
 	if err != nil {
-		return platform.FileSnapshot{}, err
+		return platform.FileSnapshot{}, &adapter.TargetError{Path: path, Desired: true, Err: err}
 	}
 	return writeGuarded(target, expected, data, mode)
-}
-
-// restoreFollowing restores a settings file as writeFollowing wrote it.
-func restoreFollowing(path string, before, after platform.FileSnapshot) error {
-	target, err := platform.WriteTarget(path)
-	if err != nil {
-		return err
-	}
-	return restoreGuarded(target, before, after)
 }
 
 // Rollback restores the captured preimages only while this projection's
