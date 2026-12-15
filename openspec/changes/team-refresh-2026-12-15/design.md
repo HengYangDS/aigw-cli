@@ -5,11 +5,11 @@
 Three files make the shipped team file, and only the middle one is written by
 a person:
 
-| File                              | Writer                | What it holds                                                                                                 |
-| --------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `manifests/team-observation.toml` | `tools/team observe`  | What each provider's authenticated catalog listed, per protocol, at `observed` (2026-12-07T05:04:03Z)       |
-| `manifests/curation.toml`         | a person              | Which family each curated line holds on each provider, on which protocols, and the per-client recommendations |
-| `manifests/team.toml`             | `tools/team build`    | The derived, shipped file (version 9, 110 model entries)                                                      |
+| File                              | Writer               | What it holds                                                                                                 |
+| --------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `manifests/team-observation.toml` | `tools/team observe` | What each provider's authenticated catalog listed, per protocol, at `observed` (2026-12-07T05:04:03Z)         |
+| `manifests/curation.toml`         | a person             | Which family each curated line holds on each provider, on which protocols, and the per-client recommendations |
+| `manifests/team.toml`             | `tools/team build`   | The derived, shipped file (version 9, 110 model entries)                                                      |
 
 ## Observation
 
