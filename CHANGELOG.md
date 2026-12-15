@@ -13,6 +13,11 @@ signing, and GA status remain separate evidence.
 
 ### Changed
 
+- Two supply rows move to the releases whose declared 24-hour age ended on 2026-12-15: `glab` 1.138.0 to
+  1.139.0, which GitLab dates 2026-12-14T03:02:15Z while Mise's own answer still names 1.138.0, and `prettier`
+  3.10.2 to 3.10.3, dated 2026-12-14T03:00:08Z by npm. `jdx/mise-action` v5.6.1 stays at v5.6.0 and the Mise
+  image 2026.12.8 stays at 2026.12.7: both are past the age, and Actions and images keep deliberate admission.
+  The released program does not change.
 - The deliberately admitted supply rows move to the newest releases past the release age: the Renovate
   image 45.32.2 with its manifest digest, Codex 0.177.4 and Claude Code 2.1.346 for real-client acceptance,
   and Hermes v1.0.3, whose installer script is unchanged. Renovate 45.34.3 is inside the release age until

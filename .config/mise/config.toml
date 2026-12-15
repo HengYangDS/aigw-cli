@@ -50,7 +50,7 @@ cue = "0.18.0"
 
 # Release transport conformance
 gh = "2.107.0"
-glab = "1.138.0"
+glab = "1.139.0"
 
 # Build and supply-chain evidence
 "github:goreleaser/goreleaser" = "2.20.6"
