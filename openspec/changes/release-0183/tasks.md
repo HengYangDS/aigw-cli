@@ -5,4 +5,4 @@
 
 ## 2. Verification
 
-- [ ] 2.1 `mise run check` passes on the lane head under one host ticket.
+- [x] 2.1 `mise run check` passes on the lane head under one host ticket: `38f690d16`, `check=0`, statement coverage 95.45% over the 95.00% floor, `dependencies:check=0` (ticket `check-check-0183b`).
