@@ -216,6 +216,10 @@ func TestTeamManifestUsesRequestedFamilies(t *testing.T) {
 			}
 		}
 	}
+	// GPT-6.2 Astra is kept on suheai until it lists the successor.
+	if route, ok := teamModel(t, manifest, "suheai/gpt-6.2-astra"); !ok || route.Family != "gpt-6.2-astra" {
+		t.Errorf("suheai/gpt-6.2-astra should be retained: %+v", route)
+	}
 }
 
 func TestTeamManifestGrokUpgradeKeepsAllThreeProviders(t *testing.T) {
