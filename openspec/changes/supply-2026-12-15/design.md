@@ -49,6 +49,16 @@ have to look them up again. The owner's answer of 2026-12-15 chose to take
 today's rows; whether it also admits the Action is a question this Change puts
 to them rather than assumes.
 
+Relocking `glab` to 1.139.0 caused `mise lock` to drop 24
+`checksum_source = "mise-versions"` lines that Change
+`openspec/changes/archive/2026-12-13-bind-ethos-beta-15` wrote for eight
+tools (cue, scc, gitleaks, apple-codesign, lychee, hyperfine, shellcheck,
+typos). The current stable Mise writer no longer emits that field for those
+tools, so their absence in the new lock is consistent with the generator. The
+lock-refresh acceptance step — `mise install --locked` followed by
+`git diff --exit-code HEAD -- .config/mise/mise.lock` with no unexpected delta
+— proves the omission matches the generator and not a manual edit.
+
 ## Verification
 
 `mise install --locked` proves the relocked tool; `npm ci` proves the moved
