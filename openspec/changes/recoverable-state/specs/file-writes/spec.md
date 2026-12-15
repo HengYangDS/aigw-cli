@@ -12,9 +12,10 @@ compensated.
 ### Requirement: A rollback restores the symbolic link it found
 
 A rollback SHALL return the path to the state its preimage recorded, including a symbolic link that stood there:
-the link SHALL stand at the path again and the preimage's bytes SHALL be written to the file it names. A preimage
-whose path was a link leading nowhere SHALL be restored as that link, with no file. A Token file is excepted: the
-store's transaction removes and restores it as given.
+the link SHALL stand at the path again and the preimage's bytes SHALL be written to the file it named, however many
+links the path crossed. A preimage whose path was a link leading nowhere SHALL be restored as that link, with no
+file; that link then refuses the next write at the path, as it did before. A Token file is excepted: the store's
+transaction removes and restores it as given.
 
 #### Scenario: A rollback after a removal through a link
 
@@ -27,6 +28,12 @@ store's transaction removes and restores it as given.
 
 - **WHEN** the preimage recorded a symbolic link at the path whose file was already gone
 - **THEN** the rollback SHALL restore the link and SHALL create no file.
+
+#### Scenario: A rollback refuses state written after the removal
+
+- **WHEN** the file the link named holds bytes other than the preimage's and other than the removal's postimage,
+  or the path holds a link or a file that the preimage did not record
+- **THEN** the rollback SHALL leave that state as it is and SHALL report that newer state was not overwritten.
 
 #### Scenario: A rollback with no link at the path
 

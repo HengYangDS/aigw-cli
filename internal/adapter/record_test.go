@@ -105,24 +105,25 @@ func (adapter failingRecordAdapter) ApplyRecord(context.Context, Dependencies, d
 	return nil, errors.New("the record cannot be written")
 }
 
-// A record write that fails returns the withdrawal's receipt with its failure,
-// so the withdrawal's files are rolled back although the record never landed.
+// One client is withdrawn and records a selection in the same transition: its
+// files are restored, and then the record that follows cannot be written. The
+// withdrawal's receipt comes back beside that failure, so the restored files
+// are rolled back although the record never landed.
 func TestARecordFailureCompensatesTheWithdrawalBeforeIt(t *testing.T) {
 	var events []string
-	withdrawn := failingProjectionAdapter{id: "withdrawn", events: &events}
-	recorder := failingRecordAdapter{failingProjectionAdapter{id: "recorder", events: &events}}
-	registry, err := NewRegistry(withdrawn, recorder)
+	both := failingRecordAdapter{failingProjectionAdapter{id: "both", events: &events}}
+	registry, err := NewRegistry(both)
 	if err != nil {
 		t.Fatal(err)
 	}
 	before := domain.NewConfig(registry.Admission())
 	after := domain.NewConfig(registry.Admission())
-	deps := Dependencies{WithdrawOnly: []string{"withdrawn"}, RecordOnly: []string{"recorder"}}
+	deps := Dependencies{WithdrawOnly: []string{"both"}, RecordOnly: []string{"both"}}
 	if _, _, err := registry.Apply(t.Context(), deps, before, after); err == nil || !strings.Contains(err.Error(), "the record cannot be written") {
 		t.Fatalf("apply = %v, want the record's failure", err)
 	}
-	if last := events[len(events)-1]; last != "rollback:withdrawn" {
-		t.Fatalf("the failed record left the withdrawal in place: %v", events)
+	if want := []string{"plan:both", "apply:both", "record:both", "rollback:both"}; !reflect.DeepEqual(events, want) {
+		t.Fatalf("the failed record left the withdrawal in place: %v, want %v", events, want)
 	}
 }
 
