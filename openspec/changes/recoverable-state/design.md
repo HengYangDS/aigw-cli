@@ -31,8 +31,15 @@ link and never learns that the path was one. `Equal` compares those four fields.
 - **Record the link target in the snapshot, read with `Lstat` and `Readlink` before the open.** The resolution has
   to survive the removal's own deletion of the link, and the snapshot is the only value that crosses from the
   removal to the restore.
-- **Recreate first, then write at the recorded target rather than resolving the path again.** After the removal the
-  path is absent; resolving it again returns the path, which is what produced a regular file.
+- **Recreate the link, then write at the file the capture resolved.** After the removal the path is absent, and the
+  links between it and the file may lead nowhere: a chain `path -> a.json -> b.json` loses `b.json` and leaves
+  `a.json` dangling, so resolving the path again fails and the preimage's bytes would be lost. The snapshot records
+  the resolved file (`LinkFile`) at capture, the one moment the chain still leads to it, and the rollback writes
+  there. A snapshot without that record, which a caller may hold from before this change, falls back to resolving
+  the link's own text.
+- **Refuse newer state at every step of the rollback.** A link at the path that names something other than the
+  preimage's target, a regular file where the preimage had a link, and bytes at the resolved file that match neither
+  the preimage nor the removal's postimage are all reported as newer external state and left as they are.
 - **Keep `Equal` as it is.** It answers whether the file's content changed, and both sides of the removal's
   comparison are the same file read two ways.
 - **Keep the receipt, not a second record.** `applyClient` already holds the receipt when the record write fails;
@@ -40,9 +47,13 @@ link and never learns that the path was one. `Equal` compares those four fields.
 
 ## Risks / Trade-offs
 
-- A preimage captured on a path that was a link and later became a regular file now restores the link instead of a
-  file. The guard still compares bytes and mode, so a newer external edit is still refused; only the link identity
-  follows the preimage, which is the state the rollback is meant to return to.
+- A path that held a regular file when the rollback runs, after the preimage recorded a link there, is refused as
+  newer state; the rollback reports it rather than turn the file back into a link.
+- Restoring a preimage whose link already led nowhere puts that link back as it was, and the next write at the path
+  is then refused until the link points at a file. This is the state the preimage recorded, not a regression of the
+  rollback, and AIGW reports the refusal when the write happens.
+- An external edit to the file the link names, made after the removal, keeps its bytes: the rollback refuses to
+  overwrite them and reports the refusal.
 
 ## Migration Plan
 

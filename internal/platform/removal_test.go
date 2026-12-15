@@ -1,8 +1,10 @@
 package platform
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -204,5 +206,143 @@ func TestRestoreOfALinkThatLedNowhereLeavesTheLinkWithoutAFile(t *testing.T) {
 	}
 	if _, err := os.Lstat(target); !os.IsNotExist(err) {
 		t.Fatalf("the rollback created a file at %s: %v", target, err)
+	}
+}
+
+// The links between the path and the file may form a chain, and a removal
+// takes the file at its end and the link at the path, which leaves the middle
+// link leading nowhere. The rollback still writes the recorded bytes, at the
+// file the capture resolved.
+func TestRestoreAfterRemovalThroughAChainOfLinksPutsBothBack(t *testing.T) {
+	root := t.TempDir()
+	middle := filepath.Join(root, "dotfiles", "linked.json")
+	final := filepath.Join(root, "dotfiles", "settings.json")
+	path := filepath.Join(root, "home", "settings.json")
+	for _, folder := range []string{filepath.Dir(final), filepath.Dir(path)} {
+		if err := os.MkdirAll(folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(final, []byte("before\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(final, middle); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(middle, path); err != nil {
+		t.Fatal(err)
+	}
+	canonical, err := CanonicalPath(final)
+	if err != nil {
+		t.Fatal(err)
+	}
+	preimage, err := CaptureFileSnapshot(path)
+	if err != nil || preimage.LinkTarget != middle || preimage.LinkFile != canonical {
+		t.Fatalf("the preimage = %+v, %v; want the chain to %s", preimage, err, canonical)
+	}
+	postimage, err := RemoveFileFollowingIfUnchanged(path, preimage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Restore(path, preimage, postimage).Err; err != nil {
+		t.Fatal(err)
+	}
+	if named, err := os.Readlink(path); err != nil || named != middle {
+		t.Fatalf("the restored link names %q, %v; want %s", named, err, middle)
+	}
+	if data, err := os.ReadFile(final); err != nil || string(data) != "before\n" {
+		t.Fatalf("the end of the chain = %q, %v", data, err)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "before\n" {
+		t.Fatalf("the path reads %q, %v", data, err)
+	}
+}
+
+// A relative link, as a dotfiles manager writes it, is restored with its own
+// text, so the link still means the same file wherever the folder stood.
+func TestRestoreKeepsARelativeLinkRelative(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join(root, "dotfiles", "settings.json")
+	path := filepath.Join(root, "home", "settings.json")
+	for _, folder := range []string{filepath.Dir(target), filepath.Dir(path)} {
+		if err := os.MkdirAll(folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(target, []byte("before\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../dotfiles/settings.json", path); err != nil {
+		t.Fatal(err)
+	}
+	preimage, err := CaptureFileSnapshot(path)
+	if err != nil || preimage.LinkTarget != "../dotfiles/settings.json" {
+		t.Fatalf("the preimage = %+v, %v; want the relative link", preimage, err)
+	}
+	postimage, err := RemoveFileFollowingIfUnchanged(path, preimage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Restore(path, preimage, postimage).Err; err != nil {
+		t.Fatal(err)
+	}
+	if named, err := os.Readlink(path); err != nil || named != "../dotfiles/settings.json" {
+		t.Fatalf("the restored link names %q, %v; want the relative link unchanged", named, err)
+	}
+	if data, err := os.ReadFile(target); err != nil || string(data) != "before\n" {
+		t.Fatalf("the link's target = %q, %v", data, err)
+	}
+}
+
+// Someone wrote the file after the removal. The rollback keeps those bytes and
+// reports the refusal, rather than overwrite state that the transaction never
+// read.
+func TestRestoreRefusesAFileWrittenAfterTheRemoval(t *testing.T) {
+	path, target := linkedFile(t, "before\n")
+	preimage, err := CaptureFileSnapshot(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	postimage, err := RemoveFileFollowingIfUnchanged(path, preimage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(target, []byte("newer\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err = Restore(path, preimage, postimage).Err
+	if failed, ok := errors.AsType[*FileError](err); !ok || !failed.Changed || !strings.Contains(failed.Error(), "changed after the removal") {
+		t.Fatalf("restore = %v, want a refusal to overwrite newer state", err)
+	}
+	if data, err := os.ReadFile(target); err != nil || string(data) != "newer\n" {
+		t.Fatalf("the rollback overwrote the newer file: %q, %v", data, err)
+	}
+}
+
+// Someone put a link of their own at the path after the removal. The rollback
+// does not take it for the one it recorded, and does not write its file.
+func TestRestoreRefusesALinkLeftBySomeoneElse(t *testing.T) {
+	path, target := linkedFile(t, "before\n")
+	preimage, err := CaptureFileSnapshot(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	postimage, err := RemoveFileFollowingIfUnchanged(path, preimage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	elsewhere := filepath.Join(filepath.Dir(path), "elsewhere.json")
+	if err := os.Symlink(elsewhere, path); err != nil {
+		t.Fatal(err)
+	}
+	err = Restore(path, preimage, postimage).Err
+	if failed, ok := errors.AsType[*FileError](err); !ok || !failed.Changed || !strings.Contains(failed.Error(), "now names") {
+		t.Fatalf("restore = %v, want a refusal of the foreign link", err)
+	}
+	if named, err := os.Readlink(path); err != nil || named != elsewhere {
+		t.Fatalf("the foreign link was replaced: %q, %v", named, err)
+	}
+	if _, err := os.Lstat(target); !os.IsNotExist(err) {
+		t.Fatalf("the rollback wrote the file of a foreign link: %v", err)
 	}
 }

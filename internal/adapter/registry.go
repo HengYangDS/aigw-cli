@@ -156,6 +156,10 @@ type Adapter interface {
 	// time. Nil or empty plans mean no projection effects; ChangesState covers
 	// every effect that would alter the current native state.
 	Plan(deps Dependencies, before, after domain.Config) ([]ProjectionPlan, error)
+	// Apply writes the projection that Plan described. It may return a receipt
+	// beside an error, for the writes that already landed; the caller then
+	// compensates them together with the earlier clients' receipts, so a
+	// failure in a later step of the same client leaves nothing behind.
 	Apply(ctx context.Context, deps Dependencies, before, after domain.Config) (ProjectionReceipt, error)
 	ProjectionChanged(before, after domain.Config) bool
 	Inspect(ctx context.Context, deps Dependencies, cfg domain.Config, runtime domain.Runtime) Status
