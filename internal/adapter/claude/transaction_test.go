@@ -215,36 +215,61 @@ func isTargetFailure(err error, path string) bool {
 func TestSettingsWriteFollowsLinksAtEveryPath(t *testing.T) {
 	home := t.TempDir()
 	path := filepath.Join(home, "settings.json")
-	first := domain.Runtime{Model: domain.NewModelRef("gateway", "team"), ProviderID: "gateway", Endpoint: "https://first.test"}
-	second := domain.Runtime{Model: first.Model, ProviderID: first.ProviderID, Endpoint: "https://second.test"}
+	first := domain.Runtime{
+		Model: domain.NewModelRef("gateway", "team"), ProviderID: "gateway", Endpoint: "https://first.test",
+		Auxiliary: domain.AuxiliaryModel{Family: "claude-haiku-5-5", Model: domain.NewModelRef("gateway", "claude-haiku-5-5"), ID: "claude-haiku-5-5"},
+	}
+	second := domain.Runtime{
+		Model: first.Model, ProviderID: first.ProviderID, Endpoint: "https://second.test",
+		Auxiliary: domain.AuxiliaryModel{Family: "claude-haiku-5-5", Model: domain.NewModelRef("gateway", "claude-haiku-5-5"), ID: "claude-haiku-5-6"},
+	}
 	if _, err := ReconcileSettings(path, false, first, testExecutable(), first.UpstreamModel); err != nil {
 		t.Fatal(err)
 	}
 	// Each file that AIGW owns becomes a link to a copy in another folder.
 	linked := map[string]string{}
-	for _, written := range []string{path, path + adapter.StateSuffix} {
-		target := filepath.Join(home, "dotfiles", filepath.Base(written))
+	written := map[string][]byte{}
+	for _, file := range []string{path, path + adapter.StateSuffix, adapter.OwnedSettingsPath(path)} {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		written[file] = data
+		target := filepath.Join(home, "dotfiles", filepath.Base(file))
 		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Rename(written, target); err != nil {
+		if err := os.Rename(file, target); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Symlink(target, written); err != nil {
+		if err := os.Symlink(target, file); err != nil {
 			t.Fatal(err)
 		}
-		linked[written] = target
+		linked[file] = target
 	}
 
 	if _, err := ReconcileSettings(path, false, second, testExecutable(), second.UpstreamModel); err != nil {
 		t.Fatal(err)
 	}
-	for written := range linked {
-		if info, err := os.Lstat(written); err != nil || info.Mode()&os.ModeSymlink == 0 {
-			t.Fatalf("%s is no longer a link: %v, %v", written, info, err)
+	for file, target := range linked {
+		requireSymbolicLink(t, file)
+		data, err := os.ReadFile(target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Equal(data, written[file]) {
+			t.Fatalf("the second write did not reach the target of %s", file)
 		}
 	}
 	if data, err := os.ReadFile(linked[path]); err != nil || !strings.Contains(string(data), second.Endpoint) {
 		t.Fatalf("the link's target = %q, %v", data, err)
+	}
+}
+
+// requireSymbolicLink fails unless path is still a symbolic link.
+func requireSymbolicLink(t *testing.T, path string) {
+	t.Helper()
+	if info, err := os.Lstat(path); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("%s is no longer a link: %v, %v", path, info, err)
 	}
 }

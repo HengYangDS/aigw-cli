@@ -95,6 +95,10 @@ func (s Store) Commit(before Snapshot, cfg domain.Config) (Snapshot, error) {
 		return before, nil
 	}
 	after := before
+	configPath, err := platform.WriteTarget(s.path)
+	if err != nil {
+		return Snapshot{}, fmt.Errorf("write config: %w", err)
+	}
 	if before.Config.Exists {
 		backupPath, err := platform.WriteTarget(s.backupPath())
 		if err != nil {
@@ -105,10 +109,6 @@ func (s Store) Commit(before Snapshot, cfg domain.Config) (Snapshot, error) {
 			return Snapshot{}, fmt.Errorf("back up current config: %w", err)
 		}
 		after.Backup = backup
-	}
-	configPath, err := platform.WriteTarget(s.path)
-	if err != nil {
-		return Snapshot{}, fmt.Errorf("write config: %w", err)
 	}
 	config, err := writeConfigurationFileIfUnchanged(configPath, before.Config, data, 0o600)
 	if err != nil {
@@ -191,15 +191,11 @@ func (s Store) RestoreSnapshot(before, after Snapshot) error {
 	)
 }
 
-// restoreSnapshotFile restores one file's preimage through the file that a
-// symbolic link at its path names.
+// restoreSnapshotFile restores one file's preimage while it still holds the
+// commit's postimage, and names the file when the restore fails.
 func restoreSnapshotFile(label, path string, before, after platform.FileSnapshot) error {
-	target, err := platform.WriteTarget(path)
-	if err == nil {
-		err = platform.RestoreFileAtomicIfPostimage(target, before, after)
-	}
-	if err != nil {
-		return fmt.Errorf("restore %s snapshot: %w", label, err)
+	if outcome := platform.Restore(path, before, after); outcome.Err != nil {
+		return fmt.Errorf("restore %s snapshot: %w", label, outcome.Err)
 	}
 	return nil
 }

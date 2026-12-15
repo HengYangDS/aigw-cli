@@ -87,7 +87,10 @@ func (s Store) SaveVerifiedCheckpoint(ctx context.Context, cfg domain.Config, cl
 	if !equal {
 		return errors.New("configuration changed during the check; run `aigw check --depth client` again")
 	}
-	checkpointPath := s.verifiedPath()
+	checkpointPath, err := platform.WriteTarget(s.verifiedPath())
+	if err != nil {
+		return err
+	}
 	checkpointBefore, err := platform.CaptureFileSnapshot(checkpointPath)
 	if err != nil {
 		return err
