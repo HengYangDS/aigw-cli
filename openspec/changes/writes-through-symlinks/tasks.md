@@ -29,7 +29,7 @@
 
 ## 6. Gates
 
-- [ ] 6.1 The repository's checks pass on the Change's tree (`mise run check` under a host-admission ticket). Done
-  when it reports no gaps. a5976d4e3 passed; the review's fixes carry their own head and need their own check.
+- [x] 6.1 The repository's checks pass on the Change's tree (`mise run check` under a host-admission ticket). Done
+  when it reports no gaps. 8ec40c8d9 passed (rc0, statement coverage 95.44%); a5976d4e3 passed before it.
 - [x] 6.2 An independent review of the whole Change answers its findings in code or in this design. Done: its eight
   findings each landed as a fix, a test or a change to this design and the `file-writes` spec.
