@@ -108,11 +108,12 @@ evidence remain required.
 The workflow's `candidate_tag` input selects a published matrix and
 `baseline_tag` selects the predecessor, which must be 0.7.0 or later;
 `native_clients` adds provisioned clients, `diagnostic_client` names one, and
-`native_platform` selects the platforms to run. CUE forwards `AIGW_CANDIDATE_TAG`,
-`AIGW_BASELINE_TAG` and `AIGW_NATIVE_DIAGNOSTIC_CLIENT` after `ci native --`;
-source checks do not inherit them. Prebuilt bytes and the signed pre-tag product
-commit reach only the native command itself, through `--input-archive` with
-`--input-sha256` and `--candidate-source`.
+`native_platform` selects the platforms to run. CUE exports `AIGW_CANDIDATE_TAG`,
+`AIGW_BASELINE_TAG` and `AIGW_NATIVE_DIAGNOSTIC_CLIENT` as job environment, and the
+native acceptance command reads them as `--tag`, `--baseline-tag` and
+`--diagnostic-client`; source checks do not inherit them. Prebuilt bytes and the
+signed pre-tag product commit reach only that command itself, through
+`--input-archive` with `--input-sha256` and `--candidate-source`.
 
 Explicit prebuilt inputs without full quality or lock refresh select only native
 artifact tools and the existing release journey; they do not repeat source-wide
