@@ -96,64 +96,9 @@ func TestGitHubPublisherRejectsUploadAndDownloadFailures(t *testing.T) {
 	}
 }
 
-func TestGitLabPublisherFailClosedCases(t *testing.T) {
-	artifacts := releaseFixture(t, "0.1.0")
-	for name, payload := range map[string]string{
-		"malformed metadata": "{",
-		"wrong tag":          `{"tag_name":"v9.9.9","assets":{"links":[]}}`,
-		"asset count":        `{"tag_name":"v0.1.0","assets":{"links":[]}}`,
-	} {
-		t.Run(name, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
-				_, _ = response.Write([]byte(payload))
-			}))
-			defer server.Close()
-			if _, err := PublishGitLab(context.Background(), server.Client(), GitLabConfig{
-				APIBase: server.URL, ProjectID: "7", Tag: "v0.1.0", JobToken: "secret", Artifacts: artifacts, Trust: fixtureTrust(artifacts), Source: fixtureSource(artifacts), VerifyDistribution: fixtureDistribution,
-			}); err == nil {
-				t.Fatal("invalid GitLab state accepted")
-			}
-		})
-	}
-}
-
-func TestGitLabPublisherRejectsMissingAndMismatchedAssets(t *testing.T) {
-	artifacts := releaseFixture(t, "0.1.0")
-	for name, mutate := range map[string]func(map[string][]byte){
-		"missing": func(remote map[string][]byte) {
-			delete(remote, artifact.Names("0.1.0")[0])
-			remote["unexpected.bin"] = []byte("unexpected")
-		},
-		"mismatch": func(remote map[string][]byte) {
-			remote[artifact.Names("0.1.0")[0]] = []byte("tampered")
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			remote := readReleaseFixture(t, artifacts, "0.1.0")
-			mutate(remote)
-			server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
-				if after, ok := strings.CutPrefix(request.URL.Path, "/packages/"); ok {
-					_, _ = response.Write(remote[after])
-					return
-				}
-				writeGitLabFixture(t, response, "http://"+request.Host, remote)
-			}))
-			defer server.Close()
-			if _, err := PublishGitLab(context.Background(), server.Client(), GitLabConfig{
-				APIBase: server.URL, ProjectID: "7", Tag: "v0.1.0", JobToken: "secret", Artifacts: artifacts, Trust: fixtureTrust(artifacts), Source: fixtureSource(artifacts), VerifyDistribution: fixtureDistribution,
-			}); err == nil {
-				t.Fatal("invalid GitLab asset state accepted")
-			}
-		})
-	}
-}
-
 func TestPublisherInputErrorsPropagate(t *testing.T) {
 	if _, err := PublishGitHub(context.Background(), http.DefaultClient, GitHubConfig{}); err == nil {
 		t.Fatal("invalid GitHub configuration accepted")
-	}
-	if _, err := PublishGitLab(context.Background(), http.DefaultClient, GitLabConfig{}); err == nil {
-		t.Fatal("invalid GitLab configuration accepted")
 	}
 }
 
@@ -164,12 +109,6 @@ func TestCreationTransportAndStatusFailuresPropagate(t *testing.T) {
 		"github": func(client *http.Client) error {
 			_, err := PublishGitHub(context.Background(), client, GitHubConfig{
 				APIBase: "https://example.test", Repository: "acme/aigw", Tag: "v0.1.0", Token: "secret", Artifacts: artifacts, Trust: fixtureTrust(artifacts), Source: fixtureSource(artifacts), VerifyDistribution: fixtureDistribution,
-			})
-			return err
-		},
-		"gitlab": func(client *http.Client) error {
-			_, err := PublishGitLab(context.Background(), client, GitLabConfig{
-				APIBase: "https://example.test", ProjectID: "7", Tag: "v0.1.0", JobToken: "secret", Artifacts: artifacts, Trust: fixtureTrust(artifacts), Source: fixtureSource(artifacts), VerifyDistribution: fixtureDistribution,
 			})
 			return err
 		},
@@ -187,15 +126,6 @@ func TestCreationTransportAndStatusFailuresPropagate(t *testing.T) {
 				t.Fatalf("transport error lost: %v", err)
 			}
 		})
-	}
-
-	client := &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
-		return response(http.StatusNotFound, ""), nil
-	})}
-	if _, err := PublishGitLab(context.Background(), client, GitLabConfig{
-		APIBase: "https://example.test", ProjectID: "7", Tag: "v0.1.0", JobToken: "secret", Artifacts: artifacts, Trust: fixtureTrust(artifacts), Source: fixtureSource(artifacts), VerifyDistribution: fixtureDistribution,
-	}); err == nil || !strings.Contains(err.Error(), "HTTP 404") {
-		t.Fatalf("GitLab publication status accepted: %v", err)
 	}
 }
 
@@ -227,65 +157,6 @@ func TestPostCreationRefreshFailuresPropagate(t *testing.T) {
 			t.Fatalf("refresh error = %v", err)
 		}
 	})
-
-	t.Run("GitLab", func(t *testing.T) {
-		created := false
-		client := &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
-			if request.Method == http.MethodGet {
-				if created {
-					return nil, want
-				}
-				return response(http.StatusNotFound, ""), nil
-			}
-			created = true
-			return response(http.StatusCreated, ""), nil
-		})}
-		_, err := PublishGitLab(context.Background(), client, GitLabConfig{
-			APIBase: "https://example.test", ProjectID: "7", Tag: "v0.1.0", JobToken: "secret", Artifacts: artifacts, Trust: fixtureTrust(artifacts), Source: fixtureSource(artifacts), VerifyDistribution: fixtureDistribution,
-		})
-		if !errors.Is(err, want) {
-			t.Fatalf("refresh error = %v", err)
-		}
-	})
-}
-
-func TestGitLabUploadUsesOnlyTheArtifactInventory(t *testing.T) {
-	directory := releaseFixture(t, "0.1.0")
-	if err := os.Mkdir(filepath.Join(directory, "nested"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	uploads := 0
-	client := &http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
-		if filepath.Base(request.URL.Path) == "nested" {
-			t.Fatal("directory entry triggered an upload")
-		}
-		uploads++
-		return response(http.StatusCreated, ""), nil
-	})}
-	if err := UploadGitLab(context.Background(), client, GitLabConfig{
-		APIBase: "https://example.test", ProjectID: "7", Tag: "v0.1.0", JobToken: "secret", Artifacts: directory, Trust: fixtureTrust(directory), Source: fixtureSource(directory), VerifyDistribution: fixtureDistribution,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if uploads != len(artifact.Names("0.1.0")) {
-		t.Fatalf("uploaded %d artifacts", uploads)
-	}
-}
-
-func TestGitLabUploadRequiresEveryDeclaredArtifact(t *testing.T) {
-	directory := releaseFixture(t, "0.1.0")
-	if err := os.Remove(filepath.Join(directory, artifact.Archives("0.1.0")[0])); err != nil {
-		t.Fatal(err)
-	}
-	client := &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
-		t.Fatal("incomplete matrix triggered a network request")
-		return nil, errors.New("unexpected upload")
-	})}
-	if err := UploadGitLab(context.Background(), client, GitLabConfig{
-		APIBase: "https://example.test", ProjectID: "7", Tag: "v0.1.0", JobToken: "secret", Artifacts: directory, Trust: fixtureTrust(directory), Source: fixtureSource(directory), VerifyDistribution: fixtureDistribution,
-	}); err == nil || !strings.Contains(err.Error(), "missing or empty") {
-		t.Fatal("unreadable upload artifact was accepted")
-	}
 }
 
 func TestGitHubAssetHelpersFailClosed(t *testing.T) {
@@ -340,48 +211,6 @@ func TestVerificationReportsLocalArtifactReadFailures(t *testing.T) {
 	}
 	if err := verifyGitHubAssets(context.Background(), server.Client(), GitHubConfig{Tag: "v" + version, Token: "token", Artifacts: artifacts}, github, version); err == nil {
 		t.Fatal("unreadable local GitHub artifact accepted")
-	}
-
-	expected := releaseDocument("v"+version, server.URL+"/assets")
-	actual := remoteRelease{TagName: "v" + version}
-	for _, link := range expected.Assets.Links {
-		actual.Assets.Links = append(actual.Assets.Links, struct {
-			URL string `json:"url"`
-		}{URL: link.URL})
-	}
-	if err := verifyGitLabAssets(context.Background(), server.Client(), GitLabConfig{APIBase: server.URL, Tag: "v" + version, JobToken: "token", Artifacts: artifacts}, expected, actual, version); err == nil {
-		t.Fatal("unreadable local GitLab artifact accepted")
-	}
-}
-
-func TestGitLabAssetHelperErrorPaths(t *testing.T) {
-	version := "0.1.0"
-	expected := releaseDocument("v"+version, "https://example.test/packages")
-	actual := remoteRelease{TagName: "v" + version}
-	for _, link := range expected.Assets.Links {
-		actual.Assets.Links = append(actual.Assets.Links, struct {
-			URL string `json:"url"`
-		}{URL: "://invalid/" + strings.TrimPrefix(link.DirectAssetPath, "/")})
-	}
-	config := GitLabConfig{APIBase: "https://example.test", Tag: "v" + version, JobToken: "secret", Artifacts: releaseFixture(t, version)}
-	if err := verifyGitLabAssets(context.Background(), http.DefaultClient, config, expected, actual, version); err == nil {
-		t.Fatal("invalid GitLab asset authority accepted")
-	}
-
-	actual = remoteRelease{TagName: "v" + version}
-	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
-		_, _ = response.Write([]byte(filepath.Base(request.URL.Path) + "\n"))
-	}))
-	defer server.Close()
-	for _, name := range artifact.Names(version) {
-		actual.Assets.Links = append(actual.Assets.Links, struct {
-			URL string `json:"url"`
-		}{URL: server.URL + "/" + name})
-	}
-	config.APIBase = server.URL
-	config.Artifacts = t.TempDir()
-	if err := verifyGitLabAssets(context.Background(), server.Client(), config, expected, actual, version); err == nil {
-		t.Fatal("missing local GitLab artifact accepted")
 	}
 }
 
@@ -483,19 +312,6 @@ func writeGitHubFixture(t *testing.T, response http.ResponseWriter, host string,
 	}{ID: 1, UploadURL: "http://" + host + "/uploads{?name,label}"}
 	for name := range assets {
 		payload.Assets = append(payload.Assets, asset{Name: name, URL: "http://" + host + "/assets/" + name})
-	}
-	if err := json.NewEncoder(response).Encode(payload); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func writeGitLabFixture(t *testing.T, response http.ResponseWriter, base string, assets map[string][]byte) {
-	t.Helper()
-	payload := remoteRelease{TagName: "v0.1.0"}
-	for name := range assets {
-		payload.Assets.Links = append(payload.Assets.Links, struct {
-			URL string `json:"url"`
-		}{URL: base + "/packages/" + name})
 	}
 	if err := json.NewEncoder(response).Encode(payload); err != nil {
 		t.Fatal(err)

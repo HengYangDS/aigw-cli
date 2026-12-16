@@ -12,6 +12,7 @@ relations:
 
 - Date: 2026-08-19
 - Owner: Release maintainers
+- Narrowed by: [DR-0014](dr-0014-one-forge.md) on 2026-12-16; the object-identity invariants stand, the open peer set becomes one declared peer
 
 ## Context
 

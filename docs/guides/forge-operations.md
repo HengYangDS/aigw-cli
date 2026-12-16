@@ -3,77 +3,40 @@ subject: aigw:forge-operations
 role: how-to
 state: canonical
 relations:
-  canonical_for: independent Forge operation
+  canonical_for: declared Forge operation
 ---
 
 # Forge Operations
 
 ## Authority
 
-Local Git is the only commit and annotated-tag authority. GitLab and GitHub are
-independent optional publication peers. Each receives the same locally signed
-object; neither peer is an input to the other.
+Local Git is the only commit and annotated-tag authority. This repository
+declares one optional publication peer, GitHub. It receives the locally signed
+object unchanged; no other source is an input to it.
 
 | Concern                    | Authority                            |
 | -------------------------- | ------------------------------------ |
 | Commit and tag bytes       | Local Git                            |
 | Product object trust       | Explicit allowed-signers file        |
-| GitLab transport           | Git/SSH or GitLab credential context |
 | GitHub transport           | Git/SSH or GitHub credential context |
-| Hosted `Verified` display  | Each Forge account projection        |
-| Release assets and records | Each selected peer, independently    |
+| Hosted `Verified` display  | The Forge account projection         |
+| Release assets and records | The declared peer                    |
 
 Transport credentials never construct, rewrite, or sign product objects.
 
-Protected pipelines on both peers verify every pushed commit against the
+Protected pipelines on the peer verify every pushed commit against the
 allowed-signers file. GitHub also refuses unsigned pushes to `dev` and `main`.
-This GitLab instance offers no push rules, so GitLab cannot refuse one; an
-unsigned Maintainer push fails the next protected pipeline instead.
 
-## GitLab Runner Admission
+## CI admission
 
-The CUE workflow selects Linux runners before jobs are created. `quality`,
-`native-linux`, `linux-secret-service`, and `release-assets` consume the same
-`AIGW_CI_LINUX_RUNNER_TAG`; no project variable chooses that tag.
-
-| Ref context                        | Linux runner tag                     | Runner access   |
-| ---------------------------------- | ------------------------------------ | --------------- |
-| Same-project MR or unprotected ref | `ci-linux-arm64-container`           | `not_protected` |
-| Accepted branch or release tag     | `ci-linux-arm64-container-protected` | `ref_protected` |
-| Manual run on a protected ref      | `ci-linux-arm64-container-protected` | `ref_protected` |
-| Manual run on an unprotected ref   | `ci-linux-arm64-container`           | `not_protected` |
-
-Each registration is project-scoped, locked, tagged-only, and uses a disposable
-container. Review and protected execution require distinct Runner registrations
-and isolated caches. Public author and allowed-signers inputs remain available
-to review; credentials and protected release variables remain restricted.
-`release-assets` admits only explicit dispatch on a protected release tag.
-Darwin retains control-plane object and tag verification; the Darwin native
-and selection-matrix jobs keep separate review and protected registrations,
-tagged `macos-latest` with `review` and `macos-latest` with `protected`.
-
-The Darwin review job qualifies its isolation when the unprotected project
-variable `AIGW_REVIEW_PROTECTED_FILE` names the protected Runner's
-configuration. Its privilege inquiry runs `sudo -n -l` as the review account,
-and macOS sudo asks for a password before listing by default. The review host
-therefore sets `Defaults:<review account> listpw=never` for that account
-alone: the account can list its own empty grant, and nothing more is
-authorized. Without that default the job fails before product execution.
-
-CUE enables GitLab's [`FF_GIT_URLS_WITHOUT_TOKENS`](https://docs.gitlab.com/runner/configuration/feature-flags/)
-for every job. The native Runner obtains the job Token from its environment
-instead of embedding it in Git configuration or caching it in a credential
-helper. This limits job-Token persistence; it does not isolate a persistent
-Shell account from its Runner registration credential or other jobs.
+The CUE workflow selects the declared peer's hosted runners for each job; no
+project variable overrides that selection. Review and protected execution
+remain separate jobs with their own inputs.
 
 Selected Linux release and performance journeys use the same private Secret
-Service session on either peer. This includes prebuilt candidates and published
-predecessors; source-only locked-store checks remain separate. A passing source
-store check does not qualify the shipped executable's credential succession.
-
-No project variable selects a runner tag; the former runner-tag variables are
-retired. Do not set a project variable named `AIGW_CI_LINUX_RUNNER_TAG`, which
-would override the workflow's selection.
+Service session. This includes prebuilt candidates and published predecessors;
+source-only locked-store checks remain separate. A passing source store check
+does not qualify the shipped executable's credential succession.
 
 ## Verify Local Objects
 
@@ -115,7 +78,7 @@ declared peer. The preview derives an exact compare-and-swap request from the
 local object and the observed peer ref:
 
 ```sh
-ethos publish --ref refs/heads/main --peer gitlab --probe-remote \
+ethos publish --ref refs/heads/main --peer github --probe-remote \
   --expect-head "$HEAD" --json
 ```
 
@@ -128,8 +91,8 @@ ethos publish --receipt "$RECEIPT" --receipt-sha256 "$RECEIPT_SHA256" \
   --apply --authorize --expect-head "$HEAD" --json
 ```
 
-Without `--peer`, a request selects every declared peer and reports each
-peer's outcome; it does not claim atomicity across peers.
+Without `--peer`, a request selects every declared peer; this repository
+declares one.
 
 ## macOS signing and notarization
 
@@ -233,10 +196,9 @@ Before downloading assets, the workflow resolves the selected tag to its
 product commit and requires this peer's latest successful tag-push `Verify`
 attempt at that SHA. Quality, macOS, macOS selection matrix, Linux, Linux
 Secret Service and version jobs must all have passed in that same attempt.
-Branch or manual runs, an earlier attempt, another peer, or incomplete GitHub
-Actions evidence do not qualify. The workflow has read-only Actions access for
-this check; GitLab instead uses same-pipeline `needs` for the same six
-obligations, the selection matrix only where its pipeline runs it. A tag whose
+Branch or manual runs, an earlier attempt, another source, or incomplete
+GitHub Actions evidence do not qualify. The workflow has read-only Actions
+access for this check. A tag whose
 `Verify` attempt predates the selection matrix job has no such job; run the
 workflow from that tag, whose own workflow names the jobs it had.
 
@@ -268,38 +230,6 @@ Service still requires the separate isolated user-bus qualification. A queued
 job, inspected archive or successful checksum does not prove native execution.
 Real-client and live-Provider acceptance remain separate from this lifecycle.
 
-### Supply a native job with public inputs
-
-The existing GitLab native jobs can consume a reviewed generic package instead
-of requiring an operator to stage a host or VM. Select `AIGW_NATIVE_PLATFORM`,
-`AIGW_NATIVE_INPUT_PACKAGE`, the exact `AIGW_CANDIDATE_SOURCE`, and the archive's
-`AIGW_NATIVE_INPUT_SHA256`. The package version is that source commit; its single
-download is `public-inputs.tar`. Select `AIGW_BASELINE_TAG` and
-`AIGW_NATIVE_CLIENTS=true` for retained-predecessor client acceptance with
-explicitly supplied native clients.
-
-The archive holds complete `candidate/` and `baseline/` matrices, which the
-portable release owner reads. No job reads Hermes source from it.
-The release owner downloads once into private scratch, verifies the exact
-archive SHA256, and extracts the candidate's complete current matrix and the
-files that can belong to the predecessor's version; the predecessor's own signed
-manifest then decides its completeness. The predecessor must be 0.7.0 or later: the owner refuses an older
-`AIGW_BASELINE_TAG` before it downloads anything, because older releases cannot
-read `aigw.toml`. Signatures, source identity, published-predecessor admission and
-lifecycle execution retain their existing release owners.
-
-Locked uv is an acceptance tool, not an AIGW runtime dependency. The job
-cleans its supplies; release acceptance cleans its extracted inputs on success
-or failure.
-
-Trust comes from the independently configured source/artifact signer file
-variables and signer principal, never from trust files inside the downloaded
-archive. The checkout must contain the selected signed source and published
-predecessor tag. Package inspection or successful preparation is not native
-acceptance; original job execution must prove it. Full-quality and lock-refresh
-requests retain their source gates. After the native supplier transition passes,
-retire its superseded installer stages rather than keeping two preparation paths.
-
 ### Measure native candidate performance
 
 The existing `accept-native` command also consumes the
@@ -316,13 +246,13 @@ Every published selector admits only a predecessor of 0.7.0 or later, the oldest
 journey can start from. The 0.7.0 release has no admissible predecessor, so it
 runs no predecessor journey and no performance comparison; later releases run
 both against 0.7.0 or later.
-`--input-package` with `--input-sha256`, `--candidate-source`, `--candidate`,
-`--baseline-tag`, `--peer gitlab` and `--repository` admits the complete package
-without staging a host. An absolute `--input-archive` instead consumes the same
-signed input contract offline. These two input carriers are mutually exclusive;
-both require the original checksum, signed candidate source and published
-predecessor identity. GitHub has no such carrier: its dispatches select
-published tags with `baseline_tag` and `candidate_tag`.
+An absolute `--input-archive` with `--input-sha256`, `--candidate-source`,
+`--candidate` and `--baseline-tag` consumes the signed input contract offline and
+requires the original checksum, signed candidate source and published
+predecessor identity. GitHub dispatches instead select published tags with
+`baseline_tag` and `candidate_tag`. Locked uv is an acceptance tool, not an AIGW
+runtime dependency; the acceptance owner cleans its extracted inputs on success
+or failure.
 
 The existing native owner verifies the archive checksum before extraction.
 Complete matrix signatures and provenance bind the exact candidate producer and
@@ -330,8 +260,8 @@ published predecessor, independently of the package or verifier. Its private
 workspace reclaims downloads on success, failure and cancellation.
 
 For published remote inputs, `--tag`, `--baseline-tag`, `--peer` and
-`--repository` select that peer's native CLI with a bounded no-prompt download;
-neither Forge is a transport fallback for the other. See
+`--repository` select the declared peer's native CLI with a bounded no-prompt
+download; no other source is a transport fallback. See
 [native artifact acceptance](../../CONTRIBUTING.md#tagged-artifact-acceptance).
 
 Pre-archive samples qualify only that candidate. Archive changes source identity;
@@ -366,23 +296,19 @@ and credentials. Construction and CI costs remain tied to their original build
 and job receipts, not these samples.
 
 The GitHub Verify workflow accepts `performance=true` together with
-`baseline_tag` and `candidate_tag`. GitLab's existing native jobs accept
-`AIGW_NATIVE_PERFORMANCE=true` in a web or API pipeline with `AIGW_BASELINE_TAG`
-and either `AIGW_CANDIDATE_TAG` or the signed `AIGW_CANDIDATE_ARTIFACTS` input.
-Both peers reuse the same release acceptance and measurement owner, not a
-second build or lifecycle.
+`baseline_tag` and `candidate_tag`. It reuses the release acceptance and
+measurement owner, not a second build or lifecycle.
 
 Standalone Secret Service qualification follows
-source-quality admission on both peers: review, accepted-branch push, tag, and
+source-quality admission on the peer: review, accepted-branch push, tag, and
 explicit source checks retain it; artifact-only performance runs stay isolated.
 Transport-only `--peer` and `--repository` inputs
 do not repeat source lifecycle qualification.
 
-GitLab prepares Hyperfine for
+GitHub prepares Hyperfine for
 selected prebuilt performance and GNU time on Linux; raw samples, warnings,
 individual blocks and pooled p95 remain under `build/verification/performance`
-in the existing always-retained verification artifact. GitHub retains the
-corresponding native performance artifact, including on failure.
+in the always-retained native performance artifact, which survives failure.
 
 Each case uses five warmups and two reversed-order blocks of forty samples.
 Hyperfine 2.0 invokes each workload directly with time metrics; preparation still
@@ -426,9 +352,8 @@ warnings and selected executable file identities without weakening or satisfying
 the full-performance budgets.
 Ordinary acceptance explicitly disables inherited attribution scope.
 
-Both peers project this scope from the same CUE owner. GitHub requires
-`performance=true` with `performance_attribution=true`; GitLab requires
-`AIGW_NATIVE_PERFORMANCE=true` with `AIGW_NATIVE_PERFORMANCE_ATTRIBUTION=true`.
+CUE projects this scope as a workflow input: GitHub requires
+`performance=true` with `performance_attribution=true`.
 Use one bounded diagnostic before choosing a product repair or repeating full
 qualification; unchanged signed inputs may diagnose their own bytes, not a newer
 source commit.
@@ -457,15 +382,14 @@ rather than deleting samples or changing budgets to obtain a pass.
 
 ### Observe publication and integration
 
-Branch or tag publication is complete only when local Git and every selected
+Branch or tag publication is complete only when local Git and the declared
 peer expose the same object OID. Hosted CI, Release records, assets, checksums,
 installation, and runtime acceptance remain separate evidence boundaries.
 
-For a review merge, read back the review state and exact target-ref OID. A
-successful GitLab fast-forward may have no `merge_commit_sha` because no merge
-commit was constructed. Require the target to equal the admitted signed object
-and the merged proposal ref to be absent; a null merge-commit field alone is
-neither failure nor completion.
+For a review merge, read back the review state and exact target-ref OID.
+Require the target to equal the admitted signed object and the merged proposal
+ref to be absent; a null merge-commit field alone is neither failure nor
+completion.
 
 Successful CI is distinct from enforced admission. Verify the native main/dev
 rules require the intended checks and producer identity where supported, then

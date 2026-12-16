@@ -29,7 +29,7 @@ import (
 // Local paths never imply a network request; tags require an explicit peer to download.
 type NativeAcceptance struct {
 	Artifacts, Tag, BaselineArtifacts, BaselineTag string
-	InputPackage, InputArchive, InputSHA256        string
+	InputArchive, InputSHA256                      string
 	Peer, Repository                               string
 	CandidateSource                                string
 	Candidate, Clients, PerformanceAttribution     bool
@@ -56,11 +56,11 @@ func ParseNativeAcceptance(arguments []string) (NativeAcceptance, error) {
 	flags.StringVar(&input.Tag, "tag", "", "Select the published candidate tag")
 	flags.StringVar(&input.BaselineArtifacts, "baseline-artifacts", "", "Consume a local published predecessor matrix")
 	flags.StringVar(&input.BaselineTag, "baseline-tag", "", "Select the published predecessor tag")
-	flags.StringVar(&input.Peer, "peer", "", "Download missing tagged inputs from github or gitlab")
+	flags.StringVar(&input.Peer, "peer", "", "Download missing tagged inputs from the GitHub peer")
 	flags.StringVar(&input.Repository, "repository", "", "Explicit repository for the selected peer")
 	flags.BoolVar(&input.Candidate, "candidate", false, "Bind untagged artifacts to signed source")
 	flags.StringVar(&input.CandidateSource, "candidate-source", "", "Exact signed candidate commit; defaults to verifier HEAD")
-	flags.StringVar(&input.InputPackage, "input-package", "", "Acquire signed candidate and predecessor matrices from a GitLab package")
+
 	flags.StringVar(&input.InputArchive, "input-archive", "", "Consume a caller-owned native input package without downloading")
 	flags.StringVar(&input.InputSHA256, "input-sha256", "", "Exact SHA256 of the selected native input package")
 	flags.BoolVar(&input.Clients, "clients", false, "Verify explicitly supplied native clients")
@@ -167,8 +167,8 @@ func (input *NativeAcceptance) validate() error {
 	if input.Candidate && (input.Tag != "" || identity.SelectedReleaseTag() != "") {
 		return errors.New("candidate acceptance cannot select a release tag")
 	}
-	if input.Peer != "" && (input.Peer != "github" && input.Peer != "gitlab" || input.Repository == "") {
-		return errors.New("native release transport requires github or gitlab and an explicit repository")
+	if input.Peer != "" && (input.Peer != "github" || input.Repository == "") {
+		return errors.New("native release transport requires the github peer and an explicit repository")
 	}
 	if input.Peer == "" && (input.Tag != "" && input.Artifacts == "" || input.BaselineTag != "" && input.BaselineArtifacts == "" && input.InputArchive == "") {
 		return errors.New("native tagged acceptance requires local artifacts or an explicit peer")
@@ -286,11 +286,7 @@ func downloadNativeRelease(root string, input NativeAcceptance, tag, directory s
 	if err := os.Mkdir(directory, 0o700); err != nil {
 		return err
 	}
-	call := toolCall{Name: "gh", Directory: root, Timeout: 2 * time.Minute, Env: []string{"GH_PROMPT_DISABLED=1", "GLAB_NO_PROMPT=1", "GLAB_ENABLE_CI_AUTOLOGIN=true"}, Args: []string{"release", "download", tag, "--repo", input.Repository, "--dir", directory}}
-	if input.Peer == "gitlab" {
-		call.Name = "glab"
-		call.Args = append(call.Args, "--asset-name", "aigw_*", "--asset-name", "checksums.txt*")
-	}
+	call := toolCall{Name: "gh", Directory: root, Timeout: 2 * time.Minute, Env: []string{"GH_PROMPT_DISABLED=1"}, Args: []string{"release", "download", tag, "--repo", input.Repository, "--dir", directory}}
 	if err := run(call); err != nil {
 		return fmt.Errorf("download %s native release %s: %w", input.Peer, tag, err)
 	}

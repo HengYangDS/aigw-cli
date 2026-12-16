@@ -51,25 +51,14 @@ The host-container recipe has macOS evidence.
 
 Use a runnable upstream CI image (`mise-debian`) with a complete immutable
 multi-platform reference; do not compensate for scratch images with entrypoint
-hacks. Derive its projections from CUE's one version/digest literal. On GitLab's
-macOS runner, AIGW runs the host's shared Homebrew Mise; each job verifies that
-executable's digest and version and makes the word `mise` run it through a
-job-owned symlink, so no other Homebrew tool joins PATH. Every GitLab job points Mise's global and system
-configuration at the checkout's `.config/mise/external`; only with
-`AIGW_TOOL_SOURCE=peer` do Mise's data and cache move to a job-owned directory,
-whose exact cleanup must succeed under both review and protected identities. A
-runner-held executable that no job runs is removed; AIGW keeps no Mise of its
-own on the macOS host.
+hacks. Derive its projections from CUE's one version/digest literal. Every job
+points Mise's global and system configuration at the checkout's
+`.config/mise/external`, and its data and cache live in a job-owned directory
+whose exact cleanup must succeed under both review and protected identities.
 
-Tool acquisition defaults to locked official upstreams. On GitLab only,
-`AIGW_TOOL_SOURCE=peer` selects that registry's checksum-verified copies; it is
-not an automatic fallback. GitHub jobs always download from the official
-upstream that the lock declares.
-
-GitLab's registry mirrors GitHub assets and release metadata using job-local
-CI_JOB_TOKEN netrc, removed with its owned scope. CUE projects the selector and
-its browser/API rewriting; the lock remains version/checksum SSOT. Missing or
-altered selected copies fail.
+Tool acquisition downloads from the locked official upstream that the lock
+declares. A peer registry is not an automatic fallback; the lock remains the
+version and checksum SSOT, and missing or altered copies fail.
 
 Native upstream bootstrap and peer-isolated cold acquisition are separate
 claims; local inventory cannot establish either hosted result.

@@ -389,11 +389,11 @@ For a Homebrew installation, disable enabled clients first with
 `aigw client disable <client>` and let Homebrew remove the package; AIGW does
 not overwrite or delete package-manager-owned files.
 
-Online portable updates read the GitHub release that official builds name; a
-GitLab peer joins only when `AIGW_GITLAB_RELEASE_ORIGIN` and
-`AIGW_GITLAB_RELEASE_REPOSITORY` name one at run time. A selected peer must
-provide one complete release; AIGW never combines a tag, checksum, or asset
-across peers. Online portable updates authenticate `checksums.txt.sig` against
+Online portable updates read the GitHub release that official builds name.
+The repository declares that one peer; the retired GitLab source is refused, so
+setting `AIGW_GITLAB_RELEASE_ORIGIN` or `AIGW_GITLAB_RELEASE_REPOSITORY` stops
+the update with an error that names the variable. One release must provide the
+tag, checksums and assets together; AIGW never combines them across sources. Online portable updates authenticate `checksums.txt.sig` against
 the release key embedded in AIGW before checking hashes, extracting, or executing
 downloaded programs. Missing or invalid signatures stop the update and preserve
 the current program and rollback file; downloads never supply their own trust.

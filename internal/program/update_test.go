@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -51,7 +52,6 @@ func TestReleaseHTTPClientStripsCredentialsAcrossOriginChain(t *testing.T) {
 		t.Fatal(err)
 	}
 	request.Header.Set("Authorization", "Bearer secret")
-	request.Header.Set("Private-Token", "secret")
 	response, err := client.Do(request)
 	if err != nil {
 		t.Fatal(err)
@@ -99,7 +99,6 @@ func TestReleaseHTTPClientUsesSchemeInOrigin(t *testing.T) {
 				t.Fatal(err)
 			}
 			request.Header.Set("Authorization", "Bearer secret")
-			request.Header.Set("Private-Token", "secret")
 			want := request.Header.Clone()
 			if request.URL.Scheme != previous.URL.Scheme {
 				want = make(http.Header)
@@ -108,7 +107,7 @@ func TestReleaseHTTPClientUsesSchemeInOrigin(t *testing.T) {
 			if err := client.CheckRedirect(request, []*http.Request{previous}); err != nil {
 				t.Fatal(err)
 			}
-			for _, name := range []string{"Authorization", "Private-Token"} {
+			for _, name := range []string{"Authorization"} {
 				if request.Header.Get(name) != want.Get(name) {
 					t.Errorf("%s = %q, want %q", name, request.Header.Get(name), want.Get(name))
 				}
@@ -192,7 +191,6 @@ func TestReleaseHTTPClientDefaultsClientWhenUnset(t *testing.T) {
 func TestUpdateWithNilRunnerRequiresConfiguredSource(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	for _, name := range []string{
-		"AIGW_GITLAB_RELEASE_ORIGIN", "AIGW_GITLAB_RELEASE_REPOSITORY",
 		"AIGW_GITHUB_RELEASE_ORIGIN", "AIGW_GITHUB_RELEASE_REPOSITORY",
 	} {
 		t.Setenv(name, "")
@@ -210,7 +208,7 @@ func TestUpdateRejectsUnwritableWorkspace(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "does-not-exist")
 	t.Setenv("TMPDIR", missing)
 	u := Updater{Runner: &recordingRunner{}}
-	releases := []resolvedRelease{{Source: ReleaseSource{Provider: ReleaseProviderGitLab}, Tag: "v1.0.0"}}
+	releases := []resolvedRelease{{Source: ReleaseSource{Provider: ReleaseProviderGitHub}, Tag: "v1.0.0"}}
 	if _, err := u.updateFromResolvedPeers(t.Context(), releases, "0.1.0"); err == nil || !strings.Contains(err.Error(), "create update workspace") {
 		t.Fatalf("error = %v", err)
 	}
@@ -315,61 +313,74 @@ func TestUpdateRefusesARollbackDirectoryBeforeDownloading(t *testing.T) {
 }
 
 func TestDownloadPeerAssetsPropagatesNonUnavailableFailure(t *testing.T) {
-	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusForbidden)
 	}))
 	defer server.Close()
-	t.Setenv("GITLAB_TOKEN", "token")
-	u := Updater{
-		HTTPClient: server.Client(),
-		Runner:     &recordingRunner{err: errors.New("permission denied")},
-		GitLab:     ReleaseSource{Origin: server.URL, Repository: "group/project"},
-	}
-	releases := []resolvedRelease{{Source: ReleaseSource{Provider: ReleaseProviderGitLab, Origin: server.URL, Repository: "group/project"}, Tag: "v1.0.0"}}
+	u := Updater{HTTPClient: server.Client()}
+	releases := []resolvedRelease{{Source: ReleaseSource{Provider: ReleaseProviderGitHub, Origin: server.URL, Repository: "team/product"}, Tag: "v1.0.0"}}
 	if _, err := u.downloadPeerAssets(context.Background(), releases, "asset.tar.gz", t.TempDir()); err == nil || !strings.Contains(err.Error(), "release assets failed") {
 		t.Fatalf("error = %v", err)
 	}
 }
 
 func TestDownloadPeerAssetsFailsWhenAllSourcesAreUnavailable(t *testing.T) {
-	u := Updater{Runner: &recordingRunner{err: exec.ErrNotFound}}
-	releases := []resolvedRelease{{Source: ReleaseSource{Provider: ReleaseProviderGitLab}, Tag: "v1.0.0"}}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+	u := Updater{HTTPClient: server.Client()}
+	releases := []resolvedRelease{{Source: ReleaseSource{Provider: ReleaseProviderGitHub, Origin: server.URL, Repository: "team/product"}, Tag: "v1.0.0"}}
 	_, err := u.downloadPeerAssets(context.Background(), releases, "asset.tar.gz", t.TempDir())
 	if err == nil || !strings.Contains(err.Error(), "all reachable release sources failed") {
 		t.Fatalf("error = %v", err)
 	}
 }
 
-func TestUnavailablePeersPreserveEveryCause(t *testing.T) {
-	gitlabFailure := errors.New("GitLab transport failure")
-	githubFailure := errors.New("GitHub transport failure")
-	t.Setenv("GITLAB_TOKEN", "fixture-token")
+func TestUnavailableSourcePreservesItsCause(t *testing.T) {
+	transportFailure := errors.New("GitHub transport failure")
 	u := Updater{
 		Runner: &recordingRunner{err: exec.ErrNotFound},
 		HTTPClient: &http.Client{Transport: githubRoundTripFunc(func(request *http.Request) (*http.Response, error) {
-			if request.URL.Host == "gitlab.test" {
-				return nil, gitlabFailure
-			}
-			return nil, githubFailure
+			return nil, transportFailure
 		})},
 	}
-	sources := []ReleaseSource{
-		{Provider: ReleaseProviderGitLab, Origin: "https://gitlab.test", Repository: "team/product"},
-		{Provider: ReleaseProviderGitHub, Origin: "https://github.test", Repository: "team/product"},
-	}
+	sources := []ReleaseSource{{Provider: ReleaseProviderGitHub, Origin: "https://github.test", Repository: "team/product"}}
 	t.Run("metadata", func(t *testing.T) {
 		_, err := resolveLatestRelease(t.Context(), sources, u.latestTagFromSource, "release metadata failed", "no configured release source is reachable")
-		if !errors.Is(err, gitlabFailure) || !errors.Is(err, githubFailure) {
-			t.Fatalf("peer metadata error lost a cause: %v", err)
+		if !errors.Is(err, transportFailure) {
+			t.Fatalf("metadata error lost its cause: %v", err)
 		}
 	})
 	t.Run("assets", func(t *testing.T) {
-		releases := []resolvedRelease{{Source: sources[0], Tag: "v1.0.0"}, {Source: sources[1], Tag: "v1.0.0"}}
+		releases := []resolvedRelease{{Source: sources[0], Tag: "v1.0.0"}}
 		_, err := u.downloadPeerAssets(t.Context(), releases, "asset.tar.gz", t.TempDir())
-		if !errors.Is(err, gitlabFailure) || !errors.Is(err, githubFailure) {
-			t.Fatalf("peer asset error lost a cause: %v", err)
+		if !errors.Is(err, transportFailure) {
+			t.Fatalf("asset error lost its cause: %v", err)
 		}
 	})
+}
+
+// TestRetiredReleaseSourceVariablesAreRefused shows that a run which still
+// names the retired GitLab peer fails by that name instead of updating from
+// GitHub alone.
+func TestRetiredReleaseSourceVariablesAreRefused(t *testing.T) {
+	for _, name := range RetiredReleaseSourceVariables {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv(name, "https://gitlab.example.test")
+			executable := filepath.Join(t.TempDir(), "aigw")
+			if err := os.WriteFile(executable, []byte("program"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			u := Updater{GOOS: runtime.GOOS, GOARCH: runtime.GOARCH, Executable: executable}
+			if _, err := u.Update(t.Context(), "0.1.0"); err == nil || !strings.Contains(err.Error(), name) {
+				t.Fatalf("update error = %v, want refusal naming %s", err, name)
+			}
+			if _, err := u.Preview(t.Context(), "0.1.0"); err == nil || !strings.Contains(err.Error(), name) {
+				t.Fatalf("preview error = %v, want refusal naming %s", err, name)
+			}
+		})
+	}
 }
 
 func TestUpdateRejectsUnauthenticatedReleaseBeforeExecution(t *testing.T) {

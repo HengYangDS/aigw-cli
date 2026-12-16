@@ -26,7 +26,7 @@ func TestNativeClientSupplyMatchesEachHostsJourneys(t *testing.T) {
 			Steps []step `yaml:"steps"`
 		} `yaml:"jobs"`
 	}
-	if err := yaml.Unmarshal([]byte(projections[1].Content), &workflow); err != nil {
+	if err := yaml.Unmarshal([]byte(projections[0].Content), &workflow); err != nil {
 		t.Fatal(err)
 	}
 	const selection = "github.event_name == 'workflow_dispatch' && inputs.native_clients && inputs.baseline_tag != ''"

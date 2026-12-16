@@ -50,7 +50,6 @@ var projectionExpressions = []struct {
 	path       string
 	expression string
 }{
-	{path: ".gitlab-ci.yml", expression: "gitlab"},
 	{path: ".github/workflows/verify.yml", expression: "githubVerify"},
 	{path: ".github/workflows/release.yml", expression: "githubRelease"},
 }

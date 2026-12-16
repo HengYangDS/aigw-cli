@@ -13,7 +13,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -27,19 +26,6 @@ type GitHubConfig struct {
 	Repository         string
 	Tag                string
 	Token              string
-	Artifacts          string
-	Trust              provenance.SignatureTrust
-	Source             provenance.SourceTrust
-	VerifyDistribution func(context.Context, string, string) error
-}
-
-// GitLabConfig contains the exact release identity, project, credential, and artifact directory for GitLab publication.
-type GitLabConfig struct {
-	APIBase            string
-	ProjectID          string
-	Tag                string
-	JobToken           string
-	AccessToken        string
 	Artifacts          string
 	Trust              provenance.SignatureTrust
 	Source             provenance.SourceTrust
@@ -105,97 +91,12 @@ func PublishGitHub(ctx context.Context, client *http.Client, config GitHubConfig
 	return true, nil
 }
 
-// PublishGitLab creates or verifies one immutable GitLab Release and its complete asset inventory.
-func PublishGitLab(ctx context.Context, client *http.Client, config GitLabConfig) (bool, error) {
-	header, token, err := config.credential()
-	if err != nil {
-		return false, err
-	}
-	identity, err := config.admission(token).admit(ctx)
-	if err != nil {
-		return false, err
-	}
-	version := identity.String()
-	base := strings.TrimSuffix(config.APIBase, "/") + "/projects/" + url.PathEscape(config.ProjectID)
-	releaseURL := base + "/releases/" + config.Tag
-	release, status, err := gitLabRequest(ctx, client, http.MethodGet, releaseURL, header, token, nil)
-	if err != nil {
-		return false, err
-	}
-	created := false
-	if status == http.StatusNotFound {
-		packageBase := base + "/packages/generic/aigw/" + version
-		payload, _ := json.Marshal(releaseDocument(config.Tag, packageBase))
-		_, status, err = gitLabRequest(ctx, client, http.MethodPost, base+"/releases", header, token, payload)
-		if err != nil {
-			return false, err
-		}
-		if status != http.StatusCreated && status != http.StatusConflict {
-			return false, fmt.Errorf("GitLab release publication failed with HTTP %d", status)
-		}
-		created = status == http.StatusCreated
-		release, status, err = gitLabRequest(ctx, client, http.MethodGet, releaseURL, header, token, nil)
-		if err != nil {
-			return false, err
-		}
-	}
-	if status != http.StatusOK {
-		return false, fmt.Errorf("GitLab release preflight failed with HTTP %d", status)
-	}
-	expected := releaseDocument(config.Tag, base+"/packages/generic/aigw/"+version)
-	if err := verifyGitLabAssets(ctx, client, config, expected, release, version); err != nil {
-		return false, err
-	}
-	return created, nil
-}
-
-// UploadGitLab uploads one complete artifact set through GitLab's generic package boundary before Release publication.
-func UploadGitLab(ctx context.Context, client *http.Client, config GitLabConfig) error {
-	header, token, err := config.credential()
-	if err != nil {
-		return err
-	}
-	identity, err := config.admission(token).admit(ctx)
-	if err != nil {
-		return err
-	}
-	version := identity.String()
-	base := strings.TrimSuffix(config.APIBase, "/") + "/projects/" + url.PathEscape(config.ProjectID) + "/packages/generic/aigw/" + url.PathEscape(version)
-	for _, name := range artifact.Names(version) {
-		file, err := os.Open(filepath.Join(config.Artifacts, name))
-		if err != nil {
-			return err
-		}
-		// publishInputs validates the base URL and every dynamic path segment is
-		// escaped, so request construction has no remaining error domain.
-		request, _ := http.NewRequestWithContext(ctx, http.MethodPut, base+"/"+url.PathEscape(name), file)
-		request.Header.Set(header, token)
-		response, err := requestWithoutRedirects(client, request)
-		_ = file.Close()
-		if err != nil {
-			return err
-		}
-		_ = response.Body.Close()
-		if response.StatusCode < 200 || response.StatusCode >= 300 {
-			return fmt.Errorf("GitLab artifact upload failed for %s with HTTP %d", name, response.StatusCode)
-		}
-	}
-	return nil
-}
-
 // admission is what a publication verifies before its first Forge request.
 type admission struct {
 	apiBase, target, tag, token, artifacts string
 	trust                                  provenance.SignatureTrust
 	source                                 provenance.SourceTrust
 	verifyDistribution                     func(context.Context, string, string) error
-}
-
-func (config GitLabConfig) admission(token string) admission {
-	return admission{
-		apiBase: config.APIBase, target: config.ProjectID, tag: config.Tag, token: token, artifacts: config.Artifacts,
-		trust: config.Trust, source: config.Source, verifyDistribution: config.VerifyDistribution,
-	}
 }
 
 // admit verifies the publication inputs, the signed artifact matrix, the
@@ -322,48 +223,6 @@ func verifyGitHubAssets(ctx context.Context, client *http.Client, config GitHubC
 	return download.compare(ctx, client, assets, expected, config.Artifacts)
 }
 
-func gitLabRequest(ctx context.Context, client *http.Client, method, endpoint, header, token string, body []byte) (remoteRelease, int, error) {
-	request, err := http.NewRequestWithContext(ctx, method, endpoint, bytes.NewReader(body))
-	if err != nil {
-		return remoteRelease{}, 0, err
-	}
-	request.Header.Set(header, token)
-	if body != nil {
-		request.Header.Set("Content-Type", "application/json")
-	}
-	response, err := requestWithoutRedirects(client, request)
-	if err != nil {
-		return remoteRelease{}, 0, err
-	}
-	defer func() { _ = response.Body.Close() }()
-	var release remoteRelease
-	if response.StatusCode != http.StatusNotFound {
-		if err := json.NewDecoder(response.Body).Decode(&release); err != nil && response.StatusCode != http.StatusCreated && response.StatusCode != http.StatusConflict {
-			return remoteRelease{}, response.StatusCode, err
-		}
-	}
-	return release, response.StatusCode, nil
-}
-
-func verifyGitLabAssets(ctx context.Context, client *http.Client, config GitLabConfig, expected releasePayload, actual remoteRelease, version string) error {
-	header, token, err := config.credential()
-	if err != nil {
-		return err
-	}
-	if actual.TagName != config.Tag {
-		return errors.New("GitLab release verification returned the wrong tag")
-	}
-	if len(actual.Assets.Links) != len(expected.Assets.Links) {
-		return errors.New("GitLab release asset set differs")
-	}
-	remote := map[string]string{}
-	for _, link := range actual.Assets.Links {
-		remote[lastPath(link.URL)] = link.URL
-	}
-	download := assetDownload{forge: "GitLab", apiBase: config.APIBase, header: header, credential: token}
-	return download.compare(ctx, client, remote, artifact.Names(version), config.Artifacts)
-}
-
 // assetDownload is how one Forge serves release assets: its name in messages,
 // the API base whose authority alone receives the credential header, and the
 // Accept header that a download needs, if any.
@@ -406,47 +265,4 @@ func (download assetDownload) compare(ctx context.Context, client *http.Client, 
 		}
 	}
 	return nil
-}
-
-type releaseLink struct {
-	Name            string `json:"name"`
-	URL             string `json:"url"`
-	DirectAssetPath string `json:"direct_asset_path"`
-}
-
-type releaseAssets struct {
-	Links []releaseLink `json:"links"`
-}
-
-type releasePayload struct {
-	TagName     string        `json:"tag_name"`
-	Name        string        `json:"name"`
-	Description string        `json:"description"`
-	Assets      releaseAssets `json:"assets"`
-}
-
-type remoteRelease struct {
-	TagName string `json:"tag_name"`
-	Assets  struct {
-		Links []struct {
-			URL string `json:"url"`
-		} `json:"links"`
-	} `json:"assets"`
-}
-
-func releaseDocument(tag, base string) releasePayload {
-	version := strings.TrimPrefix(tag, "v")
-	payload := releasePayload{TagName: tag, Name: "AIGW " + tag, Description: "Cross-platform AIGW CLI release. Verify downloads with checksums.txt."}
-	for _, name := range artifact.Names(version) {
-		payload.Assets.Links = append(payload.Assets.Links, releaseLink{Name: name, URL: strings.TrimSuffix(base, "/") + "/" + name, DirectAssetPath: "/" + name})
-	}
-	return payload
-}
-
-func lastPath(raw string) string {
-	parsed, err := url.Parse(raw)
-	if err != nil {
-		return ""
-	}
-	return path.Base(parsed.Path)
 }

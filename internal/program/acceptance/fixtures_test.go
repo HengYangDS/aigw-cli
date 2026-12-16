@@ -2,6 +2,7 @@ package acceptance_test
 
 import (
 	"aigw-cli/internal/platform/process"
+	"aigw-cli/internal/program"
 	"aigw-cli/internal/program/artifact"
 	"archive/tar"
 	"bytes"
@@ -10,18 +11,21 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"fmt"
+	"io"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/hiddeco/sshsig"
 	"golang.org/x/crypto/ssh"
 )
-
-const testReleaseProject = "example-group/example-project"
 
 var releaseTestSigner ssh.Signer
 
@@ -41,20 +45,15 @@ func TestMain(m *testing.M) {
 	}
 
 	values := map[string]string{
-		"AIGW_GITLAB_RELEASE_ORIGIN":     "https://gitlab.example.test",
-		"AIGW_GITLAB_RELEASE_REPOSITORY": testReleaseProject,
 		"AIGW_GITHUB_RELEASE_ORIGIN":     "",
 		"AIGW_GITHUB_RELEASE_REPOSITORY": "",
 		"AIGW_GITHUB_TOKEN":              "",
 		"GITHUB_TOKEN":                   "",
 		"GH_TOKEN":                       "",
-		"GITLAB_TOKEN":                   "",
-		"GITLAB_HOST":                    "",
-		"GLAB_CONFIG_DIR":                filepath.Join(isolated, "glab"),
 		"XDG_CONFIG_HOME":                filepath.Join(isolated, "config"),
 		"HOME":                           filepath.Join(isolated, "home"),
 	}
-	for _, directory := range []string{values["GLAB_CONFIG_DIR"], values["XDG_CONFIG_HOME"], values["HOME"]} {
+	for _, directory := range []string{values["XDG_CONFIG_HOME"], values["HOME"]} {
 		if err := os.MkdirAll(directory, 0o700); err != nil {
 			panic(err)
 		}
@@ -78,6 +77,53 @@ func releaseSignature(manifest string) ([]byte, error) {
 		return nil, err
 	}
 	return sshsig.Armor(signature), nil
+}
+
+// githubReleaseServer serves one published release of example-owner/aigw-cli:
+// its latest tag, the tag's asset list, the archive bytes and the signed
+// checksum manifest that the test supplies. It counts asset downloads, so a
+// test can prove that a refused update downloaded nothing.
+type githubReleaseServer struct {
+	*httptest.Server
+	downloads atomic.Int64
+}
+
+func newGitHubReleaseServer(t *testing.T, goos, goarch, tag string, archive []byte, checksum string) *githubReleaseServer {
+	t.Helper()
+	asset := (artifact.Target{OS: goos, Arch: goarch}).ArchiveName(strings.TrimPrefix(tag, "v"))
+	server := &githubReleaseServer{}
+	const repository = "/repos/example-owner/aigw-cli/releases"
+	server.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == repository+"/latest" || r.URL.Path == repository+"/tags/"+url.PathEscape(tag) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprintf(w, `{"tag_name":%q,"assets":[{"name":%q,"browser_download_url":%q},{"name":"checksums.txt","browser_download_url":%q},{"name":"checksums.txt.sig","browser_download_url":%q}]}`,
+				tag, asset, server.URL+"/downloads/"+asset, server.URL+"/downloads/checksums.txt", server.URL+"/downloads/checksums.txt.sig")
+			return
+		}
+		switch r.URL.Path {
+		case "/downloads/" + asset:
+			server.downloads.Add(1)
+			_, _ = w.Write(archive)
+		case "/downloads/checksums.txt":
+			_, _ = io.WriteString(w, checksum)
+		case "/downloads/checksums.txt.sig":
+			_, _ = w.Write(signedManifest(t, checksum))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+	return server
+}
+
+// githubUpdater is the updater of a portable program that reads its release
+// from a githubReleaseServer and runs no release client.
+func githubUpdater(binary, goos, goarch, version string, server *githubReleaseServer) program.Updater {
+	return program.Updater{
+		GOOS: goos, GOARCH: goarch, Executable: binary,
+		Runner: &unavailableRunner{version: version},
+		GitHub: program.ReleaseSource{Provider: program.ReleaseProviderGitHub, Origin: server.URL, Repository: "example-owner/aigw-cli"},
+	}
 }
 
 func signedManifest(t *testing.T, manifest string) []byte {
@@ -174,30 +220,10 @@ func (r *releaseRunner) RunCapture(_ context.Context, plan process.Plan) ([]byte
 	return nil, os.WriteFile(filepath.Join(dir, asset), r.archive, 0o600)
 }
 
-func (r *releaseRunner) downloaded(asset string) bool {
-	for _, call := range r.calls {
-		for i, part := range call {
-			if part == "--asset-name" && i+1 < len(call) && call[i+1] == asset {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 func calledCommand(calls [][]string, prefix ...string) bool {
 	return slices.ContainsFunc(calls, func(call []string) bool {
 		return len(call) >= len(prefix) && slices.Equal(call[:len(prefix)], prefix)
 	})
-}
-
-func containsSequence(values []string, want ...string) bool {
-	for i := 0; i+len(want) <= len(values); i++ {
-		if slices.Equal(values[i:i+len(want)], want) {
-			return true
-		}
-	}
-	return false
 }
 
 func tarGz(t *testing.T, name string, payloads ...[]byte) []byte {

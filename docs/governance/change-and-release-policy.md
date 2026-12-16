@@ -113,9 +113,10 @@ a longer range. Manual or same-SHA sibling checks cannot replace required events
 Review-target-main, accepted-ref parity, tag/version and release observations retain
 separate obligations. A green review does not imply merge or proposal deletion.
 
-Same-project GitLab MR admission requires equal source/project IDs and disabled
-fork-parent pipelines. This closes a fork path, not arbitrary developer-code trust
-or persistent Runner credential isolation. Keep proposals unprotected.
+Review admission binds the reviewed commit to its repository; a fork's pipeline
+environment is not a source of repository credentials. This closes a fork path,
+not arbitrary developer-code trust or persistent runner credential isolation.
+Keep proposals unprotected.
 
 Runner-manager credentials and protected-job state must live outside the ordinary
 review identity's authority. Native review admission requires OS-enforced identity,
@@ -286,7 +287,7 @@ effectiveness; add every applicable concern without another registry or generic 
 and typos. Actionlint checks workflow structure with its ShellCheck integration
 disabled; the workflow owner extracts each embedded Bash or sh fragment and runs
 locked ShellCheck on it with recorded exclusions and retained JSON evidence.
-GitLab relies on CUE projection and actual native execution. No separate YAML formatter,
+The peer relies on CUE projection and actual native execution. No separate YAML formatter,
 Pants/Dagger/Nix/CEL plane is admitted without demonstrated replaced responsibility and
 native benefit on every supported platform. OpenSpec findings remain visible and block admission
 at every severity, including INFO; unknown severities, malformed reports and failed
@@ -305,11 +306,9 @@ AIGW supports macOS on ARM64 and Linux on ARM64 and AMD64. Releases publish the
 last release that published their archives.
 
 Support needs native macOS and Linux evidence. The one [CUE graph](../../.config/ci/pipeline.cue)
-declares one native job per operating system and renders it to each Forge: GitHub runs
-them on `macos-latest` and `ubuntu-24.04`; GitLab runs them on its ARM64 macOS runner
-(`macos-latest` with `review` for proposals and merge requests, `protected` for `dev`,
-`main` and tags) and its ARM64 Linux runner. GitHub's release verification adds
-`ubuntu-24.04-arm` for the published `linux-arm64` lifecycle.
+declares one native job per operating system and renders it to the declared Forge:
+GitHub runs them on `macos-latest` and `ubuntu-24.04`. GitHub's release verification
+adds `ubuntu-24.04-arm` for the published `linux-arm64` lifecycle.
 An unavailable executor remains unproved, not an indefinitely pending/allowed-failure
 substitute. Cross-compilation only constructs targets. Run exact portable archive
 install/update/rollback/uninstall with retained state and native credentials separately.
@@ -504,8 +503,8 @@ observations of each selected surface, not a checkbox or proposed operation.
 ## Branch and Worktree Closeout
 
 Merge only the admitted object through current ETHOS/peer policy. Verify exact target
-OID, review state and source-ref deletion on each peer; null GitLab merge_commit_sha
-can be a successful fast-forward. Retire the exact owned lane through ETHOS after
+OID, review state and source-ref deletion on the peer; a null `merge_commit_sha`
+alone proves neither failure nor completion. Retire the exact owned lane through ETHOS after
 pending evidence and active consumers are preserved. Do not delete foreign/unknown
 work or obsolete bytes merely by age/name. [Forge closeout](../guides/forge-operations.md#observe-publication-and-integration)
 owns the reproducible checks; [output ownership](../../CONTRIBUTING.md#output-ownership-and-cleanup)

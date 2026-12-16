@@ -445,7 +445,6 @@ func TestProjectCommandRendersAndChecksTheTrackedProjections(t *testing.T) {
 		t.Fatal(err)
 	}
 	content := `package ci
-gitlab: {stages: ["verify"]}
 githubVerify: {name: "Verify"}
 githubRelease: {name: "Release"}
 `
@@ -458,7 +457,7 @@ githubRelease: {name: "Release"}
 	if err := run([]string{"project", "--check", "--root", root}, &bytes.Buffer{}, nil); err != nil {
 		t.Fatalf("fresh projection check: %v", err)
 	}
-	for _, relative := range []string{".gitlab-ci.yml", ".github/workflows/verify.yml", ".github/workflows/release.yml"} {
+	for _, relative := range []string{".github/workflows/verify.yml", ".github/workflows/release.yml"} {
 		path := filepath.Join(root, relative)
 		if data, err := os.ReadFile(path); err != nil || len(data) == 0 {
 			t.Fatalf("projection %s: data=%q error=%v", relative, data, err)
@@ -467,7 +466,7 @@ githubRelease: {name: "Release"}
 }
 
 func TestProjectCommandReportsRenderingFailure(t *testing.T) {
-	if err := run([]string{"project", "--root", t.TempDir()}, &bytes.Buffer{}, nil); err == nil || !strings.Contains(err.Error(), "render .gitlab-ci.yml") {
+	if err := run([]string{"project", "--root", t.TempDir()}, &bytes.Buffer{}, nil); err == nil || !strings.Contains(err.Error(), "render .github/workflows/verify.yml") {
 		t.Fatalf("project command model error = %v", err)
 	}
 }

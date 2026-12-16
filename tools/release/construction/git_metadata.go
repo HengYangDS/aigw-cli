@@ -47,10 +47,8 @@ func goReleaserGitEnvironment(root string, environment []string, run toolRunner)
 		// the remote's URL.
 		return gitConfigurationEnvironment("remote.origin.url", ".")
 	}
-	for _, peer := range []string{"github", "gitlab"} {
-		if slices.Contains(remotes, peer) {
-			return gitConfigurationEnvironment(key, peer)
-		}
+	if slices.Contains(remotes, "github") {
+		return gitConfigurationEnvironment(key, "github")
 	}
 	return nil, errors.New("release source needs an explicitly selected native branch peer")
 }

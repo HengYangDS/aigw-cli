@@ -53,7 +53,7 @@ not this design contract.
 | Claude Code               | Session and client runtime behavior                              |
 | External endpoint product | Traffic normalization, retries, service lifecycle                |
 | Local Git                 | Signed commit and annotated-tag objects                          |
-| GitLab / GitHub           | Independent hosting, CI observations, Release records and assets |
+| GitHub                    | Hosting, CI observations, Release records and assets             |
 
 AIGW never edits conversation state and never manages an external endpoint
 process.
@@ -292,8 +292,8 @@ programs untouched and does not execute the candidate.
 
 Release-source selection resolves embedded defaults and explicit environment
 overrides once per update. Metadata lookup and asset retrieval consume that
-same source snapshot, including the GitLab CLI and authenticated HTTP fallback.
-Provider-neutral selection and dispatch belong to the source owner, not either
+same source snapshot, including the GitHub CLI and authenticated HTTP fallback.
+Provider-neutral selection and dispatch belong to the source owner, not any
 Forge transport; a transport cannot silently reselect its host or repository.
 
 Upgrade helper invocations use the shared process plan: executable, arguments,
@@ -303,14 +303,14 @@ launcher, process-group ownership, bounded diagnostic capture, and pipe-drain
 deadline. File capture streams artifact bytes directly; a failed command, an
 incomplete diagnostic stream, or an unclosed pipe rejects and removes the partial
 asset. Upgrade owns Forge error interpretation, not a second executor or output
-limiter. GitLab binds its selected host for both paths; executor capability does
-not change peer selection or silently discard the host environment.
+limiter. Executor capability does not change peer selection or silently
+discard the host environment.
 
-GitLab also binds API host, scheme and root path, so ambient CLI aliases and
-stored API routing cannot redirect the selected release source. GitHub's CLI
-fallback binds the admitted source host instead of inheriting `GH_HOST`.
-Overrides use the [Go process API](https://pkg.go.dev/os/exec)'s last-value precedence, not a separate environment
-merger. Native GitLab conformance uses the locked CLI, isolated configuration,
+The GitHub CLI binds the admitted source host instead of inheriting `GH_HOST`,
+and the API fallback binds host, scheme and root path, so ambient CLI aliases
+and stored API routing cannot redirect the selected release source. Overrides
+use the [Go process API](https://pkg.go.dev/os/exec)'s last-value precedence, not a separate environment
+merger. Native conformance uses the locked CLI, isolated configuration,
 synthetic credentials and two loopback servers to prove both capture and file
 download reach only the selected origin.
 

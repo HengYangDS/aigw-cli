@@ -5,7 +5,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"reflect"
 	"regexp"
 	"runtime"
 	"slices"
@@ -60,21 +59,10 @@ func TestNativeRunsTheSelectionMatrixOnlyWithFullQuality(t *testing.T) {
 			t.Errorf("native %q ran the selection matrix %d times, want %d", args, got, want)
 		}
 	}
-	nativeJobEnvironment(t, map[string]string{"CI_PIPELINE_SOURCE": "push", "CI_PROJECT_URL": "https://gitlab.example/aigw", "AIGW_VERIFY_SYSTEM_KEYRING": "0"})
-	var calls []command
-	if err := runNativeJob(nativeHost{getenv: os.Getenv, platform: runtime.GOOS, workdir: "/work"}, &bytes.Buffer{}, func(call command) error {
-		calls = append(calls, call)
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if got := runsTheMatrix(calls); got != 0 {
-		t.Fatalf("a GitLab native job ran the selection matrix %d times, want none", got)
-	}
 }
 
 func TestNativeRefusesTheSelectionMatrixFlag(t *testing.T) {
-	for _, args := range [][]string{{"--selection-matrix"}, {"--selection-matrix", "--from-env"}} {
+	for _, args := range [][]string{{"--selection-matrix"}} {
 		err := run(append([]string{"native", "--platform", runtime.GOOS}, args...), &bytes.Buffer{}, func(command) error { return nil })
 		if err == nil || !strings.Contains(err.Error(), "usage: ci native") {
 			t.Errorf("native %q = %v, want the usage", args, err)
@@ -149,7 +137,7 @@ func readGitHubVerify(t *testing.T) map[string]githubVerifyJob {
 	return workflow.Jobs
 }
 
-func TestEachForgeRunsTheSelectionMatrixOnEveryPlatformWithoutItsQualityJob(t *testing.T) {
+func TestGitHubRunsTheSelectionMatrixOnEveryPlatformWithoutItsQualityJob(t *testing.T) {
 	github := map[string]forgeJob{}
 	for name, job := range readGitHubVerify(t) {
 		var lines []string
@@ -158,27 +146,9 @@ func TestEachForgeRunsTheSelectionMatrixOnEveryPlatformWithoutItsQualityJob(t *t
 		}
 		github[name] = forgeJob{runner: job.RunsOn, commands: lines}
 	}
-	data, err := os.ReadFile(filepath.Join(repositoryRoot(t), ".gitlab-ci.yml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var document map[string]any
-	if err := yaml.Unmarshal(data, &document); err != nil {
-		t.Fatal(err)
-	}
-	gitlab := map[string]forgeJob{}
-	for name, value := range document {
-		if job, ok := value.(map[string]any); ok {
-			gitlab[name] = forgeJob{runner: strings.Join(anyStrings(job["tags"]), ","), commands: anyStrings(job["script"])}
-		}
-	}
-	githubPlacement := nativeMatrixPlacement(t, "GitHub", github)
-	gitlabPlacement := nativeMatrixPlacement(t, "GitLab", gitlab)
-	if !reflect.DeepEqual(githubPlacement, gitlabPlacement) {
-		t.Fatalf("the Forges run the matrix on different platforms: GitHub %v, GitLab %v", githubPlacement, gitlabPlacement)
-	}
-	if values := slices.Collect(maps.Values(githubPlacement)); !slices.Contains(values, true) || !slices.Contains(values, false) {
-		t.Fatalf("matrix placement %v names no platform that runs it or none that leaves it to the quality job", githubPlacement)
+	placement := nativeMatrixPlacement(t, "GitHub", github)
+	if values := slices.Collect(maps.Values(placement)); !slices.Contains(values, true) || !slices.Contains(values, false) {
+		t.Fatalf("matrix placement %v names no platform that runs it or none that leaves it to the quality job", placement)
 	}
 }
 
@@ -203,17 +173,6 @@ func runsTheSelectionMatrix(line string) bool {
 		}
 	}
 	return false
-}
-
-func anyStrings(value any) []string {
-	items, _ := value.([]any)
-	texts := make([]string, 0, len(items))
-	for _, item := range items {
-		if text, ok := item.(string); ok {
-			texts = append(texts, text)
-		}
-	}
-	return texts
 }
 
 // selectionMatrixTimeout reads the bound that the matrix's command gives Go.

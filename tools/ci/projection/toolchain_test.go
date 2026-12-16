@@ -3,7 +3,6 @@ package projection
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -13,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"go.yaml.in/yaml/v4"
 )
@@ -31,117 +31,13 @@ type misePlatformLock struct {
 	URLAPI     string `toml:"url_api"`
 }
 
-func TestToolchainCacheStaysOutsideGoPackageDiscovery(t *testing.T) {
-	checkout := filepath.Clean(filepath.Join("..", "..", ".."))
-	projections, err := renderProjections(checkout)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var pipeline struct {
-		Linux struct {
-			Variables map[string]string "yaml:\"variables\""
-		} "yaml:\".linux-toolchain\""
-	}
-	if err := yaml.Unmarshal([]byte(projections[0].Content), &pipeline); err != nil {
-		t.Fatal(err)
-	}
-	mirrorOutput, err := projectionCommand(checkout, "miseMirror.unixDirectory").Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var mirrorTemplate string
-	if err := yaml.Unmarshal(mirrorOutput, &mirrorTemplate); err != nil {
-		t.Fatal(err)
-	}
-	root := t.TempDir()
-	physicalRoot, err := filepath.EvalSymlinks(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cache := strings.ReplaceAll(pipeline.Linux.Variables["MISE_DATA_DIR"], "$CI_PROJECT_DIR", physicalRoot)
-	mirror := strings.NewReplacer(
-		"$(pwd -P)", physicalRoot,
-		"$CI_PROJECT_DIR", "builds/runner/0/group/repo",
-		"$CI_JOB_ID", "123",
-	).Replace(mirrorTemplate)
-	wantMirror := filepath.Join(physicalRoot, "build", "tmp", ".aigw-mise-mirror-123")
-	if filepath.Clean(mirror) != wantMirror {
-		t.Fatalf("peer mirror path = %q, want physical checkout path %q", mirror, wantMirror)
-	}
-	for path, source := range map[string]string{
-		filepath.Join(root, "go.mod"):                                            "module fixture\n",
-		filepath.Join(root, "product.go"):                                        "package fixture\n",
-		filepath.Join(cache, "installs", "tool", "src", "tool.go"):               "package tool\n",
-		filepath.Join(mirror, "mise-data", "installs", "tool", "src", "tool.go"): "package mirrored\n",
-	} {
-		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte(source), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	command := exec.Command("go", "list", "./...")
-	command.Dir = root
-	output, err := command.CombinedOutput()
-	if err != nil || strings.TrimSpace(string(output)) != "fixture" {
-		t.Fatalf("tool cache became a product package: %s, %v", output, err)
-	}
-}
-
 func TestToolchainCachesPreserveLockAndExecutionBoundaries(t *testing.T) {
 	root := filepath.Clean(filepath.Join("..", "..", ".."))
 	projections, err := renderProjections(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var pipeline struct {
-		Linux struct {
-			Variables    map[string]string `yaml:"variables"`
-			BeforeScript []string          `yaml:"before_script"`
-			Cache        struct {
-				Key struct {
-					Files  []string `yaml:"files"`
-					Prefix string   `yaml:"prefix"`
-				} `yaml:"key"`
-				Paths  []string `yaml:"paths"`
-				Policy string   `yaml:"policy"`
-				When   string   `yaml:"when"`
-			} `yaml:"cache"`
-		} `yaml:".linux-toolchain"`
-	}
-	if err := yaml.Unmarshal([]byte(projections[0].Content), &pipeline); err != nil {
-		t.Fatal(err)
-	}
-	linux := pipeline.Linux
-	cacheRoot := "$CI_PROJECT_DIR/build/runtime/tool-cache/.mise/$AIGW_TOOL_SOURCE"
-	cacheRoots := []string{linux.Variables["AIGW_MISE_DATA_ROOT"], linux.Variables["MISE_DATA_DIR"]}
-	if !slices.Equal(cacheRoots, []string{cacheRoot, cacheRoot}) {
-		t.Fatalf("the selected acquisition source must own the same cache and native Mise root: %q, want %q", cacheRoots, cacheRoot)
-	}
-	if !slices.Equal(linux.Cache.Key.Files, []string{".config/mise/config.toml", ".config/mise/mise.lock"}) || linux.Cache.Policy != "pull-push" {
-		t.Fatalf("tool cache must be bound to native manifests and locks: %#v", linux.Cache)
-	}
-	if linux.Cache.When != "always" {
-		t.Fatal("completed tool installations must survive a later job failure")
-	}
-	for input, required := range map[string]bool{"linux": true, "$CI_RUNNER_ID": true, "$CI_JOB_NAME": true, "$CI_COMMIT_REF_SLUG": false} {
-		if strings.Contains(linux.Cache.Key.Prefix, input) != required {
-			t.Fatalf("GitLab cache key membership for %s = %t, want %t: %s", input, !required, required, linux.Cache.Key.Prefix)
-		}
-	}
-	if len(linux.Cache.Paths) != 2 || linux.Variables["MISE_DATA_DIR"]+"/installs/" != "$CI_PROJECT_DIR/"+linux.Cache.Paths[0] || linux.Variables["MISE_CACHE_DIR"]+"/" != "$CI_PROJECT_DIR/"+linux.Cache.Paths[1] {
-		t.Fatalf("cache must retain job-local installs with their native completion metadata: %#v", linux)
-	}
-	layout := strings.ReplaceAll(strings.TrimPrefix(linux.Variables["MISE_DATA_DIR"], "$CI_PROJECT_DIR/"), "/", "-")
-	directories := make([]string, 0, len(linux.Cache.Paths))
-	for _, path := range linux.Cache.Paths {
-		directories = append(directories, filepath.Base(filepath.Clean(path)))
-	}
-	if !strings.Contains(linux.Cache.Key.Prefix, layout+"-"+strings.Join(directories, "-")) {
-		t.Fatal("cache key must invalidate archives from a different installation or metadata layout")
-	}
-	for _, projection := range projections[1:] {
+	for _, projection := range projections {
 		var workflow struct {
 			Jobs map[string]struct {
 				Env   map[string]string `yaml:"env"`
@@ -182,122 +78,26 @@ func TestToolchainCachesPreserveLockAndExecutionBoundaries(t *testing.T) {
 	}
 }
 
-func TestGitLabToolchainUsesOfficialRunnableMiseImage(t *testing.T) {
-	root := filepath.Clean(filepath.Join("..", "..", ".."))
-	projections, err := renderProjections(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var pipeline struct {
-		Toolchain gitLabJob `yaml:".linux-toolchain"`
-	}
-	if err := yaml.Unmarshal([]byte(projections[0].Content), &pipeline); err != nil {
-		t.Fatal(err)
-	}
-	image, digest, pinned := strings.Cut(pipeline.Toolchain.Image, "@sha256:")
-	if !pinned || len(digest) != 64 || !strings.HasPrefix(image, "docker.io/jdxcode/mise:") || !strings.HasSuffix(image, "-debian") {
-		t.Fatalf("GitLab must use one runnable official mise image pinned by digest: %q", pipeline.Toolchain.Image)
-	}
-	if strings.Contains(projections[0].Content, "entrypoint:") {
-		t.Fatal("GitLab projection overrides the official runnable image entrypoint")
-	}
-}
-
-func TestGitLabLinuxNativeJobUsesTheSharedLockedToolchain(t *testing.T) {
-	projections := canonicalProjections(t)
-	var pipeline struct {
-		LinuxToolchain gitLabJob  `yaml:".linux-toolchain"`
-		NativeLinux    *gitLabJob `yaml:"native-linux"`
-		Quality        gitLabJob  `yaml:"quality"`
-	}
-	if err := yaml.Unmarshal([]byte(projections[0].Content), &pipeline); err != nil {
-		t.Fatal(err)
-	}
-	bootstrap := pipeline.LinuxToolchain.BeforeScript
-	if len(bootstrap) != 3 || bootstrap[2] != "env GODEBUG=http2client=0 mise install --locked" {
-		t.Fatalf("Linux bootstrap does not install locked tools after native preparation: %q", bootstrap)
-	}
-	for _, required := range []string{
-		"timeout --verbose --kill-after=5s 240s",
-		"Acquire::http::Timeout=30",
-		"Acquire::https::Timeout=30",
-		"set -eu\n",
-		" update\nDEBIAN_FRONTEND=noninteractive ",
-		" install --no-install-recommends -y libatomic1 openssh-client procps time",
-	} {
-		if !strings.Contains(bootstrap[0], required) {
-			t.Fatalf("Linux bootstrap omits %q: %q", required, bootstrap[0])
-		}
-	}
-	if strings.Count(bootstrap[0], "timeout --verbose --kill-after=5s 240s") != 2 || strings.Contains(bootstrap[0], "-qq") {
-		t.Fatalf("Linux apt commands are silent or unbounded: %q", bootstrap[0])
-	}
-	if pipeline.NativeLinux == nil {
-		t.Fatal("GitLab lacks the required native Linux job")
-	}
-	if !slices.Equal(pipeline.NativeLinux.Extends, []string{".linux-toolchain"}) {
-		t.Fatalf("GitLab native Linux must inherit the shared bootstrap: %#v", pipeline.NativeLinux)
-	}
-	if !slices.Equal(pipeline.Quality.Extends, []string{".linux-toolchain"}) || pipeline.Quality.Variables["CGO_ENABLED"] != "0" {
-		t.Fatalf("GitLab quality must use the declared Linux toolchain: %#v", pipeline.Quality)
-	}
-	if !slices.Equal(pipeline.Quality.Tags, []string{"$AIGW_CI_LINUX_RUNNER_TAG"}) {
-		t.Fatalf("GitLab quality runner tags = %q", pipeline.Quality.Tags)
-	}
-	if len(pipeline.Quality.Script) < 1 || pipeline.Quality.Script[0] != "mise run bootstrap" {
-		t.Fatalf("GitLab quality bootstrap = %q", pipeline.Quality.Script)
-	}
-}
-
-func TestGitLabLinuxPreparationStopsBeforeToolInstallation(t *testing.T) {
-	projections := canonicalProjections(t)
-	var pipeline struct {
-		LinuxToolchain gitLabJob `yaml:".linux-toolchain"`
-	}
-	if err := yaml.Unmarshal([]byte(projections[0].Content), &pipeline); err != nil {
-		t.Fatal(err)
-	}
-	prepare := pipeline.LinuxToolchain.BeforeScript[0]
-	for _, shell := range []string{"sh", "bash"} {
-		for failure := range 3 {
-			t.Run(fmt.Sprintf("%s/failure-%d", shell, failure), func(t *testing.T) {
-				script := fmt.Sprintf("set -eu\ncount=0\ntimeout() { count=$((count + 1)); if [ \"$count\" -eq %d ]; then return 47; fi; }\n%s\nprintf 'NEXT_STEP\\n'", failure, prepare)
-				command := exec.CommandContext(t.Context(), shell, "-c", script)
-				output, err := command.CombinedOutput()
-				if failure == 0 {
-					if err != nil || !strings.Contains(string(output), "NEXT_STEP") {
-						t.Fatalf("successful prerequisites did not continue: %v, %s", err, output)
-					}
-					return
-				}
-				var exit *exec.ExitError
-				if !errors.As(err, &exit) || exit.ExitCode() != 47 || strings.Contains(string(output), "NEXT_STEP") {
-					t.Fatalf("failed prerequisite reached tool installation: %v, %s", err, output)
-				}
-			})
-		}
-	}
-}
-
 func TestForgeBootstrapUsesOneMiseRelease(t *testing.T) {
 	root := filepath.Clean(filepath.Join("..", "..", ".."))
 	projections, err := renderProjections(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var gitlab struct {
-		Toolchain gitLabJob `yaml:".linux-toolchain"`
-	}
-	if err := yaml.Unmarshal([]byte(projections[0].Content), &gitlab); err != nil {
+	output, err := projectionCommand(root, "{version: miseVersion}").Output()
+	if err != nil {
 		t.Fatal(err)
 	}
-	image, digest, pinned := strings.Cut(gitlab.Toolchain.Image, "@sha256:")
-	_, version, tagged := strings.Cut(image, ":")
-	version, runnable := strings.CutSuffix(version, "-debian")
-	if !pinned || len(digest) != 64 || !tagged || !runnable || version == "" {
-		t.Fatalf("mise image must identify one runnable version and digest: %q", gitlab.Toolchain.Image)
+	var declared struct {
+		Version string `yaml:"version"`
 	}
-	for _, projection := range projections[1:] {
+	if err := yaml.Unmarshal(output, &declared); err != nil {
+		t.Fatal(err)
+	}
+	if declared.Version == "" {
+		t.Fatal("the CI model must declare one Mise release")
+	}
+	for _, projection := range projections {
 		var github struct {
 			Jobs map[string]struct {
 				Steps []struct {
@@ -314,14 +114,14 @@ func TestForgeBootstrapUsesOneMiseRelease(t *testing.T) {
 			for _, step := range job.Steps {
 				if strings.HasPrefix(step.Uses, "jdx/mise-action@") {
 					observed++
-					if got := step.With["version"]; got != version {
-						t.Errorf("%s bootstrap version = %q, want image version %q", name, got, version)
+					if got := step.With["version"]; got != declared.Version {
+						t.Errorf("%s/%s bootstrap version = %q, want the declared %q", projection.Path, name, got, declared.Version)
 					}
 				}
 			}
 		}
 		if observed == 0 {
-			t.Fatal("workflow did not exercise a mise bootstrap step")
+			t.Fatalf("%s did not exercise a mise bootstrap step", projection.Path)
 		}
 	}
 }
@@ -416,6 +216,11 @@ func TestForgeToolchainsIgnoreForeignMiseConfiguration(t *testing.T) {
 	}
 }
 
+// miseChildHangBound stops a mise child that hangs; it is not a speed check. A
+// CI host shared with other jobs runs a child several times slower than a
+// quiet one.
+const miseChildHangBound = 3 * time.Minute
+
 func assertMiseConfigurationBoundary(t *testing.T, root, directory string, environment []string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), miseChildHangBound)
@@ -468,7 +273,7 @@ func TestLockRefreshIsExplicitAndUsesOneNativeTask(t *testing.T) {
 			} `yaml:"steps"`
 		} `yaml:"jobs"`
 	}
-	if err := yaml.Unmarshal([]byte(projections[1].Content), &workflow); err != nil {
+	if err := yaml.Unmarshal([]byte(projections[0].Content), &workflow); err != nil {
 		t.Fatal(err)
 	}
 	input, present := workflow.On.Dispatch.Inputs["refresh_locks"]
@@ -488,18 +293,6 @@ func TestLockRefreshIsExplicitAndUsesOneNativeTask(t *testing.T) {
 		}
 		if !found {
 			t.Fatalf("%s lacks manual lock resolution", platform)
-		}
-	}
-	var gitlab struct {
-		Darwin gitLabJob `yaml:"native-darwin"`
-	}
-	if err := yaml.Unmarshal([]byte(projections[0].Content), &gitlab); err != nil {
-		t.Fatal(err)
-	}
-	for platform, job := range map[string]gitLabJob{"darwin": gitlab.Darwin} {
-		// The native command runs the same opt-in task when AIGW_REFRESH_LOCKS is true.
-		if !slices.ContainsFunc(job.Script, isNativeJobCommand(platform)) {
-			t.Fatalf("GitLab %s lacks the same opt-in lock task", platform)
 		}
 	}
 }

@@ -17,11 +17,11 @@ import (
 // for a body that is not JSON; a download has no parse failure. limit is the
 // number of body bytes that a metadata request reads.
 type releaseCall struct {
-	name                                string
-	run                                 func(t *testing.T, u Updater, origin, directory string) error
-	accept, authorization, privateToken string
-	status, transfer, parse             string
-	limit                               int
+	name                    string
+	run                     func(t *testing.T, u Updater, origin, directory string) error
+	accept, authorization   string
+	status, transfer, parse string
+	limit                   int
 	// document returns a metadata body of exactly size bytes that the call
 	// accepts.
 	document func(size int) string
@@ -30,9 +30,6 @@ type releaseCall struct {
 func releaseCalls() []releaseCall {
 	github := func(origin string) ReleaseSource {
 		return ReleaseSource{Provider: ReleaseProviderGitHub, Origin: origin, Repository: "o/r"}
-	}
-	gitlab := func(origin string) ReleaseSource {
-		return ReleaseSource{Provider: ReleaseProviderGitLab, Origin: origin, Repository: "group/project"}
 	}
 	release := func(size int) string { return padded(`{"tag_name":"v1.0.0","padding":"`, `"}`, size) }
 	return []releaseCall{
@@ -43,15 +40,6 @@ func releaseCalls() []releaseCall {
 				return err
 			},
 			status: "github query public release metadata: 418 I'm a teapot", transfer: "query public release metadata: Get ",
-			parse: "parse public release metadata: invalid character '<' looking for beginning of value",
-		},
-		{
-			name: "public GitLab release", accept: "application/json", limit: 4 << 20, document: release,
-			run: func(t *testing.T, u Updater, origin, _ string) error {
-				_, err := u.publicLatestTag(t.Context(), gitlab(origin))
-				return err
-			},
-			status: "gitlab query public release metadata: 418 I'm a teapot", transfer: "query public release metadata: Get ",
 			parse: "parse public release metadata: invalid character '<' looking for beginning of value",
 		},
 		{
@@ -77,31 +65,12 @@ func releaseCalls() []releaseCall {
 			parse: "parse GitHub prerelease metadata: invalid character '<' looking for beginning of value",
 		},
 		{
-			name: "GitLab release", privateToken: "gitlab-fixture", limit: 1 << 20, document: release,
-			run: func(t *testing.T, u Updater, origin, _ string) error {
-				u.GitLab = gitlab(origin)
-				_, err := u.latestTagFromGitLabAPI(t.Context())
-				return err
-			},
-			status: "gitlab query latest release: 418 I'm a teapot", transfer: "query GitLab latest release: Get ",
-			parse: "parse GitLab latest release: invalid character '<' looking for beginning of value",
-		},
-		{
 			name: "GitHub asset", authorization: "Bearer github-fixture",
 			run: func(t *testing.T, u Updater, origin, directory string) error {
 				return downloadListedAsset(t, u, origin+"/asset.tar.gz", filepath.Join(directory, "asset.tar.gz"))
 			},
 			status:   "download GitHub release asset asset.tar.gz: github download release asset: 418 I'm a teapot",
 			transfer: "download GitHub release asset asset.tar.gz: Get ",
-		},
-		{
-			name: "GitLab asset", privateToken: "gitlab-fixture",
-			run: func(t *testing.T, u Updater, origin, directory string) error {
-				u.GitLab = gitlab(origin)
-				return u.downloadReleaseAssetFromGitLabAPI(t.Context(), "v1.0.0", "asset.tar.gz", directory)
-			},
-			status:   "gitlab download release asset asset.tar.gz: 418 I'm a teapot",
-			transfer: "download release asset asset.tar.gz: Get ",
 		},
 	}
 }
@@ -158,7 +127,6 @@ func (server *releaseServer) answer(status int, body string) {
 // public, and keeps the words of each of its failures.
 func TestReleaseRequestsKeepTheirHeadersAndFailures(t *testing.T) {
 	t.Setenv("AIGW_GITHUB_TOKEN", "github-fixture")
-	t.Setenv("GITLAB_TOKEN", "gitlab-fixture")
 	for _, call := range releaseCalls() {
 		t.Run(call.name, func(t *testing.T) {
 			server := newReleaseServer(t)
@@ -172,7 +140,7 @@ func TestReleaseRequestsKeepTheirHeadersAndFailures(t *testing.T) {
 			if err := call.run(t, u, server.URL, directory); err != nil {
 				t.Fatalf("request failed: %v", err)
 			}
-			for name, want := range map[string]string{"Accept": call.accept, "Authorization": call.authorization, "Private-Token": call.privateToken} {
+			for name, want := range map[string]string{"Accept": call.accept, "Authorization": call.authorization} {
 				if got := server.header.Get(name); got != want {
 					t.Fatalf("%s = %q, want %q", name, got, want)
 				}
@@ -206,7 +174,6 @@ func TestReleaseRequestsKeepTheirHeadersAndFailures(t *testing.T) {
 // and a longer one is cut short.
 func TestReleaseMetadataRequestsKeepTheirLimits(t *testing.T) {
 	t.Setenv("AIGW_GITHUB_TOKEN", "github-fixture")
-	t.Setenv("GITLAB_TOKEN", "gitlab-fixture")
 	for _, call := range releaseCalls() {
 		if call.document == nil {
 			continue

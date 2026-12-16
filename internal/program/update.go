@@ -33,7 +33,6 @@ type Updater struct {
 	Executable       string
 	Runner           process.CaptureRunner
 	HTTPClient       *http.Client
-	GitLab           ReleaseSource
 	GitHub           ReleaseSource
 	ReleasePublicKey string
 }
@@ -62,7 +61,6 @@ func (u Updater) releaseHTTPClient() *http.Client {
 			}
 			if request.URL.Scheme != prior.URL.Scheme || !strings.EqualFold(request.URL.Host, prior.URL.Host) {
 				request.Header.Del("Authorization")
-				request.Header.Del("Private-Token")
 			}
 		}
 		return nil
@@ -203,9 +201,6 @@ func Current(executable string) Updater {
 		GOARCH:     runtime.GOARCH,
 		Executable: executable,
 		Runner:     process.Runner{},
-		// No build embeds a GitLab source; the environment names one at run
-		// time.
-		GitLab: ReleaseSource{Provider: ReleaseProviderGitLab},
 		GitHub: ReleaseSource{
 			Provider:   ReleaseProviderGitHub,
 			Origin:     strings.TrimSpace(BuildGitHubReleaseOrigin),
@@ -223,7 +218,10 @@ func (u Updater) Update(ctx context.Context, currentVersion string) (Transition,
 	if u.Runner == nil {
 		u.Runner = process.Runner{}
 	}
-	sources := u.forgeSources()
+	sources, err := u.forgeSources()
+	if err != nil {
+		return Transition{}, err
+	}
 	if err := validateReleaseSources(sources...); err != nil {
 		return Transition{}, err
 	}

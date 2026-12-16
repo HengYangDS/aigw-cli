@@ -22,18 +22,12 @@ func TestNativeInputSelectionRequiresOneTransportAndExactIdentities(t *testing.T
 	producer := strings.Repeat("a", 40)
 	archive := filepath.Join(t.TempDir(), "public-inputs.tar")
 	selection := []string{"--candidate", "--candidate-source", producer, "--input-sha256", strings.Repeat("b", 64), "--baseline-tag", "v1.2.3"}
-	for _, transport := range [][]string{
-		{"--input-archive", archive},
-		{"--input-package", "native-inputs", "--peer", "gitlab", "--repository", "group/product"},
-	} {
-		input, err := ParseNativeAcceptance(append(slices.Clone(selection), transport...))
-		if err != nil || input.CandidateSource != producer || input.BaselineTag != "v1.2.3" || !input.Candidate {
-			t.Fatalf("valid native selection lost producer or predecessor: %#v, %v", input, err)
-		}
+	input, err := ParseNativeAcceptance(append(slices.Clone(selection), "--input-archive", archive))
+	if err != nil || input.CandidateSource != producer || input.BaselineTag != "v1.2.3" || !input.Candidate {
+		t.Fatalf("valid native selection lost producer or predecessor: %#v, %v", input, err)
 	}
 	for _, arguments := range [][]string{
 		{"--unknown"}, {"positional"}, {"--input-sha256", strings.Repeat("b", 64)},
-		{"--input-package", "native-inputs", "--peer", "github", "--repository", "group/product"},
 		append(slices.Clone(selection), "--input-archive", "relative.tar"),
 		{"--input-archive", archive},
 		{"--candidate", "--candidate-source", producer, "--input-archive", archive, "--input-sha256", "invalid", "--baseline-tag", "v1.2.3"},

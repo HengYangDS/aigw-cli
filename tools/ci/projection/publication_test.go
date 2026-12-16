@@ -18,30 +18,6 @@ func TestQualityJobsProjectEventCommitBases(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var gitlab struct {
-		Quality      gitLabJob `yaml:"quality"`
-		NativeDarwin gitLabJob `yaml:"native-darwin"`
-	}
-	if err := yaml.Unmarshal([]byte(projections[0].Content), &gitlab); err != nil {
-		t.Fatal(err)
-	}
-	wantGitLabBases := []string{
-		"$CI_COMMIT_SHA^",
-		"$CI_MERGE_REQUEST_DIFF_BASE_SHA",
-		"$CI_COMMIT_BEFORE_SHA",
-		"$CI_COMMIT_SHA^",
-	}
-	for index, want := range wantGitLabBases {
-		if got := gitlab.Quality.Rules[index].Variables["AIGW_COMMIT_BASE"]; got != want {
-			t.Fatalf("GitLab commit base rule %d = %q, want %q", index, got, want)
-		}
-	}
-	for index, rule := range gitlab.NativeDarwin.Rules {
-		if _, leaked := rule.Variables["AIGW_COMMIT_BASE"]; leaked {
-			t.Fatalf("GitLab native rule %d received source-only commit-base state", index)
-		}
-	}
-
 	var github struct {
 		Jobs map[string]struct {
 			Steps []struct {
@@ -50,7 +26,7 @@ func TestQualityJobsProjectEventCommitBases(t *testing.T) {
 			} `yaml:"steps"`
 		} `yaml:"jobs"`
 	}
-	if err := yaml.Unmarshal([]byte(projections[1].Content), &github); err != nil {
+	if err := yaml.Unmarshal([]byte(projections[0].Content), &github); err != nil {
 		t.Fatal(err)
 	}
 	steps := github.Jobs["quality"].Steps
@@ -86,35 +62,11 @@ func TestQualityJobsProjectEventCommitBases(t *testing.T) {
 			} `yaml:"workflow_dispatch"`
 		} `yaml:"on"`
 	}
-	if err := yaml.Unmarshal([]byte(projections[1].Content), &manual); err != nil {
+	if err := yaml.Unmarshal([]byte(projections[0].Content), &manual); err != nil {
 		t.Fatal(err)
 	}
 	if input, ok := manual.On.WorkflowDispatch.Inputs["commit_base"]; !ok || input.Required {
 		t.Fatalf("GitHub manual diagnostics must allow an omitted commit_base: %#v", manual.On.WorkflowDispatch.Inputs)
-	}
-}
-
-func TestGitLabReleaseAssetVerificationUsesLinuxContainer(t *testing.T) {
-	root := filepath.Clean(filepath.Join("..", "..", ".."))
-	projections, err := renderProjections(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var pipeline struct {
-		Assets       gitLabJob `yaml:"release-assets"`
-		NativeDarwin gitLabJob `yaml:"native-darwin"`
-		NativeLinux  gitLabJob `yaml:"native-linux"`
-	}
-	if err := yaml.Unmarshal([]byte(projections[0].Content), &pipeline); err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Equal(pipeline.Assets.Extends, []string{".linux-toolchain"}) ||
-		!slices.Equal(pipeline.Assets.Tags, pipeline.NativeLinux.Tags) ||
-		slices.Equal(pipeline.Assets.Tags, pipeline.NativeDarwin.Tags) {
-		t.Fatalf("release asset verifier is not isolated from the macOS Shell runner: %+v", pipeline.Assets)
-	}
-	if !slices.Contains(pipeline.Assets.Script, "mise exec --locked -- go run ./tools/release verify-artifacts build/artifacts/published") {
-		t.Fatalf("release artifact verification was dropped: %q", pipeline.Assets.Script)
 	}
 }
 
@@ -125,55 +77,13 @@ func TestAcceptedPublicationChecksRefParityFromMain(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var gitlab struct {
-		AcceptedRefParity gitLabJob `yaml:"accepted-ref-parity"`
-		Quality           gitLabJob `yaml:"quality"`
-		Darwin            gitLabJob `yaml:"native-darwin"`
-		ReleaseAssets     gitLabJob `yaml:"release-assets"`
-	}
-	if err := yaml.Unmarshal([]byte(projections[0].Content), &gitlab); err != nil {
-		t.Fatal(err)
-	}
-	parity := gitlab.AcceptedRefParity
-	if len(parity.Script) == 0 {
-		t.Fatal("GitLab projection lacks accepted-ref-parity")
-	}
-	if len(parity.Rules) != 2 ||
-		parity.Rules[0].If != `$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "main"` ||
-		parity.Rules[1].When != "never" {
-		t.Fatalf("GitLab accepted parity rules = %#v", parity.Rules)
-	}
-	for name, job := range map[string]gitLabJob{
-		"quality":       gitlab.Quality,
-		"native-darwin": gitlab.Darwin,
-	} {
-		protectedPushRuleSeen := false
-		for _, rule := range job.Rules {
-			if rule.If == `$CI_PIPELINE_SOURCE == "push" && ($CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main")` {
-				protectedPushRuleSeen = true
-			}
-		}
-		if !protectedPushRuleSeen {
-			t.Fatalf("GitLab %s does not admit both protected branch pushes", name)
-		}
-	}
-	for name, job := range map[string]gitLabJob{
-		"release-assets": gitlab.ReleaseAssets,
-	} {
-		for _, rule := range job.Rules {
-			if strings.Contains(rule.If, "$CI_COMMIT_BRANCH") {
-				t.Fatalf("GitLab %s must remain tag-only, got branch rule", name)
-			}
-		}
-	}
-
 	var github struct {
 		Jobs map[string]struct {
 			If  string            `yaml:"if"`
 			Env map[string]string `yaml:"env"`
 		} `yaml:"jobs"`
 	}
-	if err := yaml.Unmarshal([]byte(projections[1].Content), &github); err != nil {
+	if err := yaml.Unmarshal([]byte(projections[0].Content), &github); err != nil {
 		t.Fatal(err)
 	}
 	if got := github.Jobs["accepted-ref-parity"].If; got != "github.event_name == 'push' && github.ref_name == 'main'" {
@@ -229,7 +139,7 @@ func TestVerificationConcurrencyPreservesIndependentManualRuns(t *testing.T) {
 			CancelInProgress bool   `yaml:"cancel-in-progress"`
 		} `yaml:"concurrency"`
 	}
-	if err := yaml.Unmarshal([]byte(projections[1].Content), &workflow); err != nil {
+	if err := yaml.Unmarshal([]byte(projections[0].Content), &workflow); err != nil {
 		t.Fatal(err)
 	}
 	const want = "verify-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'automatic' }}"
@@ -251,7 +161,7 @@ func TestManualHistoricalAcceptanceSelectsAnExplicitRelease(t *testing.T) {
 			Steps []step `yaml:"steps"`
 		} `yaml:"jobs"`
 	}
-	if err := yaml.Unmarshal([]byte(projections[1].Content), &workflow); err != nil {
+	if err := yaml.Unmarshal([]byte(projections[0].Content), &workflow); err != nil {
 		t.Fatal(err)
 	}
 	const selection = "github.event_name == 'workflow_dispatch' && (inputs.baseline_tag != '' || inputs.candidate_tag != '' || inputs.native_clients || inputs.diagnostic_client != '' || inputs.macos_keychain || inputs.performance || inputs.performance_attribution)"
@@ -317,12 +227,12 @@ func TestManualPrebuiltPerformanceUsesItsExactToolClosure(t *testing.T) {
 			Env map[string]string `yaml:"env"`
 		} `yaml:"jobs"`
 	}
-	if err := yaml.Unmarshal([]byte(projections[1].Content), &workflow); err != nil {
+	if err := yaml.Unmarshal([]byte(projections[0].Content), &workflow); err != nil {
 		t.Fatal(err)
 	}
 	const source = "${{ (github.event_name != 'workflow_dispatch' || inputs.full_quality || inputs.refresh_locks || inputs.native_clients || inputs.candidate_tag == '') && '"
 	for _, platform := range []string{"darwin", "linux"} {
-		// A GitHub artifact journey prepares gh, never the GitLab CLI.
+		// A GitHub artifact journey prepares gh, never the retired GitLab CLI.
 		artifactTools := "go,gh,github:goreleaser/goreleaser"
 		if platform == "darwin" {
 			artifactTools += ",github:indygreg/apple-platform-rs"
@@ -346,7 +256,7 @@ func TestPerformanceHostPreparesNativeMemoryTool(t *testing.T) {
 			} `yaml:"steps"`
 		} `yaml:"jobs"`
 	}
-	if err := yaml.Unmarshal([]byte(projections[1].Content), &workflow); err != nil {
+	if err := yaml.Unmarshal([]byte(projections[0].Content), &workflow); err != nil {
 		t.Fatal(err)
 	}
 	prepared := false
@@ -370,99 +280,23 @@ func TestPerformanceHostPreparesNativeMemoryTool(t *testing.T) {
 	if !prepared {
 		t.Fatal("GitHub Linux source qualification lacks its native memory sampler")
 	}
-	var pipeline struct {
-		Linux          gitLabJob `yaml:"native-linux"`
-		LinuxToolchain gitLabJob `yaml:".linux-toolchain"`
-	}
-	if err := yaml.Unmarshal([]byte(projections[0].Content), &pipeline); err != nil {
-		t.Fatal(err)
-	}
-	preparation := strings.Join(pipeline.Linux.BeforeScript, "\n")
-	if !strings.Contains(preparation, "install --no-install-recommends -y libatomic1 openssh-client procps time") ||
-		!strings.Contains(strings.Join(pipeline.LinuxToolchain.BeforeScript, "\n"), "install --no-install-recommends -y libatomic1 openssh-client procps time") {
-		t.Fatal("GitLab Linux selected performance must prepare its native GNU time prerequisite")
-	}
-}
-
-func TestGitLabPerformanceUsesItsSelectedNativeClosure(t *testing.T) {
-	projections := canonicalProjections(t)
-	var pipeline map[string]yaml.Node
-	if err := yaml.Unmarshal([]byte(projections[0].Content), &pipeline); err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{"native-linux", "native-darwin-review", "native-darwin"} {
-		t.Run(name, func(t *testing.T) {
-			var job struct {
-				BeforeScript []string     `yaml:"before_script"`
-				Script       []string     `yaml:"script"`
-				Rules        []gitLabRule `yaml:"rules"`
-				Artifacts    struct {
-					When  string   `yaml:"when"`
-					Paths []string `yaml:"paths"`
-				} `yaml:"artifacts"`
-			}
-			node := pipeline[name]
-			if err := node.Decode(&job); err != nil {
-				t.Fatal(err)
-			}
-			// The native command fences performance to manual pipelines and
-			// writes it under the physical checkout; its table tests cover both.
-			platform := strings.TrimSuffix(strings.TrimPrefix(name, "native-"), "-review")
-			if !slices.ContainsFunc(job.Script, isNativeJobCommand(platform)) {
-				t.Fatal("native performance command is missing")
-			}
-			if !slices.ContainsFunc(job.Rules, func(rule gitLabRule) bool {
-				return strings.Contains(rule.If, `$AIGW_NATIVE_PERFORMANCE == "true"`) && strings.Contains(rule.Variables["MISE_ENABLE_TOOLS"], "github:sharkdp/hyperfine")
-			}) {
-				t.Error("selected native performance omits its measurement tool")
-			}
-			if job.Artifacts.When != "always" || !slices.Contains(job.Artifacts.Paths, "./{.config/mise/mise.lock,.config/mise/locks,build/verification}") {
-				t.Fatal("performance samples must remain in the existing verification artifact on success and failure")
-			}
-		})
-	}
-}
-
-func TestGitLabQualityCarriesProductProvenanceIdentity(t *testing.T) {
-	content := `package ci
-gitlab: {
-	variables: {GIT_DEPTH: "0"}
-	quality: {
-		variables: {AIGW_RELEASE_AUTHOR_EMAIL: "team@example.invalid"}
-	}
-	"native-darwin": {}
-	"native-linux": {}
-}
-githubVerify: {name: "Verify"}
-githubRelease: {name: "Release"}
-`
-	root := projectionRoot(t, content)
-
-	projections, err := renderProjections(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	gitlab := projections[0].Content
-	if !strings.Contains(gitlab, "AIGW_RELEASE_AUTHOR_EMAIL") {
-		t.Fatalf("GitLab projection lost product provenance identity:\n%s", gitlab)
-	}
 }
 
 func TestLinuxArm64GitHubArtifactsDeclareProvenance(t *testing.T) {
 	root := filepath.Clean(filepath.Join("..", "..", ".."))
-	var pipeline struct {
-		Quality struct {
-			Variables map[string]string `yaml:"variables"`
-		} `yaml:"quality"`
+	var workflow struct {
+		Jobs map[string]struct {
+			Env map[string]string `yaml:"env"`
+		} `yaml:"jobs"`
 	}
 	projections, err := renderProjections(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := yaml.Unmarshal([]byte(projections[0].Content), &pipeline); err != nil {
+	if err := yaml.Unmarshal([]byte(projections[0].Content), &workflow); err != nil {
 		t.Fatal(err)
 	}
-	enabled := strings.Split(pipeline.Quality.Variables["MISE_ENABLE_TOOLS"], ",")
+	enabled := strings.Split(workflow.Jobs["quality"].Env["MISE_ENABLE_TOOLS"], ",")
 
 	content, err := os.ReadFile(filepath.Join(root, ".config", "mise", "mise.lock"))
 	if err != nil {

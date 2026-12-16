@@ -2,7 +2,6 @@ package projection
 
 import (
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -22,35 +21,6 @@ func declaredValue(t *testing.T, expression string, value any) {
 	}
 }
 
-// macosRunnerTags are the GitLab tag sets of the macOS runners: one for
-// protected pipelines and one for review pipelines.
-type macosRunnerTags struct {
-	Protected []string `yaml:"protectedTags"`
-	Review    []string `yaml:"reviewTags"`
-}
-
-func declaredMacOSRunnerTags(t *testing.T) macosRunnerTags {
-	t.Helper()
-	var tags macosRunnerTags
-	declaredValue(t, "nativeEvidence.darwin.gitlab", &tags)
-	// GitLab gives a job to a runner that holds all of its tags, so neither
-	// set may hold the other: a review job never reaches a protected runner.
-	if len(tags.Protected) == 0 || len(tags.Review) == 0 || subset(tags.Protected, tags.Review) || subset(tags.Review, tags.Protected) {
-		t.Fatalf("macOS runner tags do not separate protected and review pipelines: %+v", tags)
-	}
-	return tags
-}
-
-// subset reports whether every element of part is in whole.
-func subset(part, whole []string) bool {
-	for _, element := range part {
-		if !slices.Contains(whole, element) {
-			return false
-		}
-	}
-	return true
-}
-
 // nativeCommandFlags returns the flags of a native acceptance command line for
 // the platform; ok is false for any other line.
 func nativeCommandFlags(line, platform string) (flags []string, ok bool) {
@@ -59,13 +29,4 @@ func nativeCommandFlags(line, platform string) (flags []string, ok bool) {
 		return nil, false
 	}
 	return strings.Fields(strings.TrimPrefix(line, base)), true
-}
-
-// isNativeJobCommand reports whether a GitLab script line runs the platform's
-// native command in its job-input form.
-func isNativeJobCommand(platform string) func(line string) bool {
-	return func(line string) bool {
-		flags, ok := nativeCommandFlags(line, platform)
-		return ok && slices.Equal(flags, []string{"--from-env"})
-	}
 }

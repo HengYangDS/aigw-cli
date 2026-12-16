@@ -51,7 +51,7 @@ func TestNativeClientAcceptancePreservesExplicitPublishedPredecessor(t *testing.
 
 func TestNativeAcceptanceRejectsCompetingPredecessorInputs(t *testing.T) {
 	t.Setenv("AIGW_ACCEPTANCE_BASELINE", "/explicit/published/aigw")
-	err := AcceptNative(t.Context(), NativeAcceptance{BaselineTag: "v1.2.3", Peer: "gitlab", Repository: "group/product"})
+	err := AcceptNative(t.Context(), NativeAcceptance{BaselineTag: "v1.2.3", Peer: "github", Repository: "group/product"})
 	if err == nil || !strings.Contains(err.Error(), "mutually exclusive") {
 		t.Fatalf("competing published baselines were accepted: %v", err)
 	}
@@ -250,37 +250,29 @@ func TestNativeDiagnosticClientSelectsOnlyItsRetainedJourney(t *testing.T) {
 }
 
 func TestNativeReleaseDownloadUsesSelectedPeerAndBoundedNativeRunner(t *testing.T) {
-	for _, peer := range []string{"github", "gitlab"} {
-		t.Run(peer, func(t *testing.T) {
-			input := NativeAcceptance{Peer: peer, Repository: "group/product"}
-			directory := filepath.Join(t.TempDir(), "download")
-			var calls []toolCall
-			err := downloadNativeRelease("source", input, "v1.2.3", directory, func(call toolCall) error {
-				calls = append(calls, call)
-				return nil
-			})
-			if err != nil || len(calls) != 1 {
-				t.Fatalf("download execution: %v, %#v", err, calls)
-			}
-			call := calls[0]
-			name := "gh"
-			if peer == "gitlab" {
-				name = "glab"
-			}
-			if call.Name != name || call.Timeout != 2*time.Minute || !slices.Contains(call.Args, "v1.2.3") || !slices.Contains(call.Args, directory) {
-				t.Fatalf("download escaped its selected peer or deadline: %#v", call)
-			}
-			if !slices.Contains(call.Env, "GH_PROMPT_DISABLED=1") || !slices.Contains(call.Env, "GLAB_NO_PROMPT=1") {
-				t.Fatal("download permits interactive authentication")
-			}
-			err = downloadNativeRelease("source", input, "v1.2.3", directory, func(call toolCall) error {
-				t.Fatalf("occupied destination reached a repeated download: %#v", call)
-				return nil
-			})
-			if !errors.Is(err, os.ErrExist) {
-				t.Fatalf("download did not preserve its occupied destination: %v", err)
-			}
-		})
+	input := NativeAcceptance{Peer: "github", Repository: "group/product"}
+	directory := filepath.Join(t.TempDir(), "download")
+	var calls []toolCall
+	err := downloadNativeRelease("source", input, "v1.2.3", directory, func(call toolCall) error {
+		calls = append(calls, call)
+		return nil
+	})
+	if err != nil || len(calls) != 1 {
+		t.Fatalf("download execution: %v, %#v", err, calls)
+	}
+	call := calls[0]
+	if call.Name != "gh" || call.Timeout != 2*time.Minute || !slices.Contains(call.Args, "v1.2.3") || !slices.Contains(call.Args, directory) {
+		t.Fatalf("download escaped its selected peer or deadline: %#v", call)
+	}
+	if !slices.Contains(call.Env, "GH_PROMPT_DISABLED=1") {
+		t.Fatal("download permits interactive authentication")
+	}
+	err = downloadNativeRelease("source", input, "v1.2.3", directory, func(call toolCall) error {
+		t.Fatalf("occupied destination reached a repeated download: %#v", call)
+		return nil
+	})
+	if !errors.Is(err, os.ErrExist) {
+		t.Fatalf("download did not preserve its occupied destination: %v", err)
 	}
 }
 
@@ -289,17 +281,17 @@ func TestNativeTaggedPeerInputsShareTheReleaseLifecycle(t *testing.T) {
 	root := releaseRoot(t)
 	baseline := signedNativeInputFixture(t, root, "1.2.3", key)
 	candidate := signedNativeInputFixture(t, root, "1.2.4", key)
-	for _, peer := range []string{"github", "gitlab"} {
-		t.Run(peer, func(t *testing.T) {
+	{
+		t.Run("github", func(t *testing.T) {
 			request := buildRequest{Root: root, Version: "1.2.4", Epoch: "1784246400"}
-			input := NativeAcceptance{Peer: peer, Repository: "group/product", Tag: "v1.2.4", BaselineTag: "v1.2.3"}
+			input := NativeAcceptance{Peer: "github", Repository: "group/product", Tag: "v1.2.4", BaselineTag: "v1.2.3"}
 			downloads, journeys := 0, 0
 			var scratch string
 			err := acceptNativeInput(t.Context(), input, request, func(call toolCall) error {
 				switch call.Name {
 				case "git":
 					return nil
-				case "gh", "glab":
+				case "gh":
 					downloads++
 					index := slices.Index(call.Args, "--dir")
 					if index < 0 || call.Timeout != 2*time.Minute {
@@ -347,7 +339,7 @@ func TestNativeInputFailuresReclaimExactWorkspaceWithoutRunningArtifacts(t *test
 			t.Setenv("TMPDIR", temp)
 			t.Setenv("TMP", temp)
 			t.Setenv("TEMP", temp)
-			input := NativeAcceptance{Tag: "v1.2.3", Peer: "gitlab", Repository: "group/product"}
+			input := NativeAcceptance{Tag: "v1.2.3", Peer: "github", Repository: "group/product"}
 			if strings.HasPrefix(failure, "baseline") {
 				input.Tag, input.BaselineTag = "", "v1.2.2"
 			}
@@ -360,7 +352,7 @@ func TestNativeInputFailuresReclaimExactWorkspaceWithoutRunningArtifacts(t *test
 				switch call.Name {
 				case "git":
 					return nil
-				case "glab":
+				case "gh":
 					calls++
 					if strings.HasSuffix(failure, "download") {
 						return sentinel
@@ -398,7 +390,7 @@ func TestNativeInputAdmissionFailurePrecedesArtifactsAndCleansScratch(t *testing
 			t.Setenv("TMPDIR", temp)
 			t.Setenv("TMP", temp)
 			t.Setenv("TEMP", temp)
-			input := NativeAcceptance{Tag: "v1.2.3", Peer: "gitlab", Repository: "group/product"}
+			input := NativeAcceptance{Tag: "v1.2.3", Peer: "github", Repository: "group/product"}
 			if failure == "journey" {
 				input = NativeAcceptance{}
 			}

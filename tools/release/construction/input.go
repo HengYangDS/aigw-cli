@@ -13,11 +13,10 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 )
 
 func (input *NativeAcceptance) hasPackage() bool {
-	return input.InputPackage != "" || input.InputArchive != ""
+	return input.InputArchive != ""
 }
 
 func (input *NativeAcceptance) validatePackage() error {
@@ -27,10 +26,7 @@ func (input *NativeAcceptance) validatePackage() error {
 		}
 		return nil
 	}
-	if input.InputPackage != "" && (input.InputArchive != "" || input.Peer != "gitlab" || input.Repository == "") {
-		return errors.New("native input package requires an explicit GitLab transport without a competing archive")
-	}
-	if input.InputArchive != "" && !filepath.IsAbs(input.InputArchive) {
+	if !filepath.IsAbs(input.InputArchive) {
 		return errors.New("native input archive requires an absolute caller-owned path")
 	}
 	if !input.Candidate || input.BaselineTag == "" || input.Artifacts != "" || input.Tag != "" || input.BaselineArtifacts != "" {
@@ -63,17 +59,6 @@ func (input *NativeAcceptance) preparePackage(ctx context.Context, request build
 		return nil
 	}
 	archive := input.InputArchive
-	if archive == "" {
-		archive = filepath.Join(workspace, "public-inputs.tar")
-		call := toolCall{
-			Name: "glab", Directory: request.Root, Timeout: 2 * time.Minute,
-			Args: []string{"packages", "download", "--repo", input.Repository, "--name", input.InputPackage, "--version", input.CandidateSource, "--filename", "public-inputs.tar", "--path", archive},
-			Env:  []string{"GLAB_NO_PROMPT=1", "GLAB_ENABLE_CI_AUTOLOGIN=true", "GLAB_CONFIG_DIR=" + filepath.Join(workspace, "glab")},
-		}
-		if err := run(call); err != nil {
-			return fmt.Errorf("download native input package: %w", err)
-		}
-	}
 	info, err := os.Lstat(archive)
 	if err != nil {
 		return err

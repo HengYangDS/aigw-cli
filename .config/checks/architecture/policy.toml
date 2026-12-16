@@ -221,8 +221,7 @@ responsibility = "recorded operating-system glue that projected CI steps keep as
 exact_paths = [".config/ci/retained-steps.toml"]
 
 [tracked_carrier_classes.ci-projection]
-responsibility = "generated GitHub and GitLab CI projections"
-exact_paths = [".gitlab-ci.yml"]
+responsibility = "generated GitHub CI projection"
 prefixes = [".github"]
 
 [tracked_carrier_classes.quality-policy]

@@ -26,7 +26,7 @@ func TestPublishedArtifactVerificationUsesExactTagAndPublicTrust(t *testing.T) {
 			} `yaml:"steps"`
 		} `yaml:"jobs"`
 	}
-	if err := yaml.Unmarshal([]byte(projections[2].Content), &workflow); err != nil {
+	if err := yaml.Unmarshal([]byte(projections[1].Content), &workflow); err != nil {
 		t.Fatal(err)
 	}
 	job, present := workflow.Jobs["release-assets"]
@@ -103,7 +103,7 @@ func TestPublishedNativeLifecycleUsesSelectedIsolatedRunner(t *testing.T) {
 			} `yaml:"steps"`
 		} `yaml:"jobs"`
 	}
-	if err := yaml.Unmarshal([]byte(projections[2].Content), &workflow); err != nil {
+	if err := yaml.Unmarshal([]byte(projections[1].Content), &workflow); err != nil {
 		t.Fatal(err)
 	}
 	job := workflow.Jobs["release-assets"]
@@ -137,48 +137,5 @@ func TestPublishedNativeLifecycleUsesSelectedIsolatedRunner(t *testing.T) {
 	}
 	if lifecycle.Env["AIGW_BASELINE_TAG"] != "${{ inputs.baseline_tag }}" {
 		t.Fatal("native lifecycle must pass the selected published predecessor")
-	}
-}
-
-func TestGitLabPublishedAssetsUsePeerLocalDownloadAndVerification(t *testing.T) {
-	projections := canonicalProjections(t)
-	var pipeline struct {
-		Version   gitLabJob `yaml:"release-version"`
-		Assets    gitLabJob `yaml:"release-assets"`
-		Toolchain struct {
-			AfterScript []string `yaml:"after_script"`
-		} `yaml:".linux-toolchain"`
-	}
-	if err := yaml.Unmarshal([]byte(projections[0].Content), &pipeline); err != nil {
-		t.Fatal(err)
-	}
-	if len(pipeline.Version.Script) != 5 || len(pipeline.Version.AfterScript) != 1 ||
-		!strings.Contains(pipeline.Version.Script[0], "Host Mise digest differs") ||
-		!strings.Contains(pipeline.Version.Script[1], "MISE_NETRC_FILE") ||
-		!slices.Equal(pipeline.Version.Script[2:4], []string{"env GODEBUG=http2client=0 mise install --locked", "mise exec --locked -- go run ./tools/release validate-version-tag"}) ||
-		pipeline.Version.Script[4] != pipeline.Version.AfterScript[0] {
-		t.Fatal("tag admission is missing")
-	}
-	want := []string{"mkdir -p build/artifacts/published", `mise exec --locked -- glab release download "$CI_COMMIT_TAG" --repo "$CI_PROJECT_URL" --asset-name 'aigw_*' --asset-name 'checksums.txt*' --dir build/artifacts/published`, "mise exec --locked -- go run ./tools/release verify-artifacts build/artifacts/published"}
-	if len(pipeline.Toolchain.AfterScript) != 1 || !strings.Contains(pipeline.Toolchain.AfterScript[0], "Mise job-owned supply state retired.") {
-		t.Fatal("published asset acceptance requires exact job-owned cleanup")
-	}
-	want = append(want, pipeline.Toolchain.AfterScript[0])
-	if !slices.Equal(pipeline.Assets.Extends, []string{".linux-toolchain"}) || !slices.Equal(pipeline.Assets.Script, want) {
-		t.Fatalf("GitLab asset verification = %q", pipeline.Assets.Script)
-	}
-	variables := pipeline.Assets.Variables
-	if variables["AIGW_RELEASE_ALLOWED_SIGNERS_FILE"] != "$AIGW_RELEASE_ALLOWED_SIGNERS" || variables["AIGW_RELEASE_ARTIFACT_ALLOWED_SIGNERS_FILE"] != "$AIGW_RELEASE_ARTIFACT_ALLOWED_SIGNERS" || variables["GLAB_ENABLE_CI_AUTOLOGIN"] != "true" {
-		t.Fatal("GitLab asset verification lacks native job authentication or public trust")
-	}
-	var needs []string
-	for _, need := range pipeline.Assets.Needs {
-		needs = append(needs, need.Job)
-	}
-	if !slices.Equal(needs, []string{"quality", "native-darwin", "native-linux", "selection-matrix-darwin", "linux-secret-service", "release-version"}) {
-		t.Fatalf("release requirements = %q", needs)
-	}
-	if len(pipeline.Assets.Rules) != 2 || pipeline.Assets.Rules[0].If != `$CI_COMMIT_TAG && ($CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "web") && $CI_COMMIT_REF_PROTECTED == "true"` || pipeline.Assets.Rules[1].When != "never" {
-		t.Fatal("asset verification must follow explicit post-publication dispatch")
 	}
 }

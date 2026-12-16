@@ -240,19 +240,17 @@ version and platform checksum. Installation alone cannot generate the full graph
 When upstream metadata needs authentication, scope
 `MISE_GITHUB_CREDENTIAL_COMMAND` to the locked `gh auth token` command for that
 resolver process. Never log/export its Token, initiate login or widen scopes.
-GitHub manual `refresh_locks` provides its job token only to that step; GitLab
-`AIGW_REFRESH_LOCKS=true` requires separately admitted `MISE_GITHUB_TOKEN` or a native credential-command input.
+GitHub manual `refresh_locks` provides its job token only to that step; a local
+`AIGW_REFRESH_LOCKS=true` requires a separately admitted `MISE_GITHUB_TOKEN` or a native credential-command input.
 Both retain locks even on drift. Repository credentials do not confer upstream
 access. Keep provenance checks and raw warnings; cache installation and online
 lock resolution prove different properties.
 
 ### CI tool caches
 
-[CUE](.config/ci/pipeline.cue) owns both peer projections; every job still installs
+[CUE](.config/ci/pipeline.cue) owns the GitHub projection; every job still installs
 locked tools and bootstraps its checkout. GitHub's pinned action keys caches by
-platform, image, Mise version, config/locks and job. GitLab Linux keeps `installs/`
-and completion metadata together under `build/runtime/tool-cache/.mise/`, keyed
-by directory roles, image digest, runner, job, branch and input hashes.
+platform, image, Mise version, config/locks and job.
 
 Preserve protected/review separation and complete-tool markers; an interrupted
 installation cannot become ready by copying binaries alone. Cache copies exclude
@@ -293,7 +291,7 @@ Complete tool qualification replaces, rather than repeats, the Go-only check:
 mise exec --locked -- go run ./tools/ci native --full-quality
 ```
 
-Manual GitHub `native_platform` and GitLab `AIGW_NATIVE_PLATFORM` select
+Manual GitHub `native_platform` and local `AIGW_NATIVE_PLATFORM` select
 `all|darwin|linux`; empty means all. Combine with `full_quality` /
 `AIGW_FULL_NATIVE_QUALITY=true` and `refresh_locks` / `AIGW_REFRESH_LOCKS=true`
 for targeted diagnostics. Source-native and full-quality runs share their locked
@@ -303,7 +301,7 @@ Review, accepted
 push and tag admission require quality and the complete native set. Scoped manual
 artifact diagnostics may omit source quality; [manual runs do not substitute
 for required PR checks](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks#checks-from-some-workflow-jobs-are-not-evaluated).
-GitLab `AIGW_COMMIT_BASE` is an exclusive base; omitted means the selected
+A local `AIGW_COMMIT_BASE` names an exclusive base; omitted means the selected
 commit's first parent. Missing author/signer trust fails before other gates.
 
 `accept-native --diagnostic-client <client>` runs only that supplied client's
@@ -340,7 +338,7 @@ steps:
 
 A release with no admissible predecessor skips every step that needs one: the
 pre-tag `accept-native --artifacts --candidate` below, `release.yml` with
-`native_lifecycle`, GitLab's candidate-artifact jobs, and real-client runs
+`native_lifecycle`, and real-client runs
 against release bytes (`--clients`). From 0.7.1 on, these run against 0.7.0 or
 later.
 
@@ -399,7 +397,7 @@ mise exec --locked -- go run ./tools/release accept-native \
 ```
 
 Select public trust and exact `CI_COMMIT_TAG`. Alternatively use `--tag` and
-`--baseline-tag` with `--peer github|gitlab --repository <repository>`; the chosen
+`--baseline-tag` with `--peer github --repository <repository>`; the chosen
 native CLI owns downloads with no prompts, closed stdin and a two-minute deadline.
 Local artifact paths never imply network access. The release owner verifies the
 full matrix/source, copies native archive/checksums into scratch, extracts through
@@ -434,7 +432,7 @@ ordinary hosted environment-backend proof is not Secret Service qualification.
 Omitted tags select source-built current-schema acceptance. Published baselines
 need complete signed matrices/source provenance and a version of 0.7.0 or later;
 unsigned archives are rejected.
-Local and GitLab input matrices remain independently verifiable without GitHub.
+Local and archived input matrices remain independently verifiable without GitHub.
 
 ## Release and metadata
 
@@ -469,12 +467,12 @@ signature envelope. Never derive trust from the downloaded signature. All networ
 publication entrypoints require `AIGW_RELEASE_ARTIFACT_ALLOWED_SIGNERS_FILE` and
 `AIGW_RELEASE_ARTIFACT_SIGNER` before contacting a Forge.
 
-GitLab uses exactly one of `GITLAB_TOKEN` or `CI_JOB_TOKEN`; both or neither fail
-before publication. [Native headers](https://docs.gitlab.com/api/rest/authentication/)
-apply to uploads and same-origin readback, never cross-origin redirects. Tokens
-stay in approved process environments, not URLs, arguments or tracked files.
-Local execution uses explicit `CI_API_V4_URL`, `CI_PROJECT_ID`, `CI_COMMIT_TAG`
-and source trust; these names do not require a CI Runner. Transport permission
+GitHub publication uses one of `GH_TOKEN` or `GITHUB_TOKEN`; neither fails before
+publication. The Bearer credential applies to uploads and same-origin readback,
+never cross-origin redirects. Tokens stay in approved process environments, not
+URLs, arguments or tracked files. Local execution uses explicit `GITHUB_API_URL`,
+`GITHUB_REPOSITORY`, `CI_COMMIT_TAG` and source trust; these names do not require
+a CI Runner. Transport permission
 and publication need actual observations, not a successful build.
 
 Before upload, the owner resolves the tag once, verifies source and tree, requires
@@ -484,7 +482,7 @@ trust or installation. Keep the artifact directory immutable and exclusively own
 
 ### One signed matrix, independent publication
 
-Build/sign once, then publish those identical bytes to every selected peer.
+Build/sign once, then publish those identical bytes to the declared peer.
 `build-ci` compares two reproducible construction passes; its historical name does
 not require a Runner. Final Developer ID/timestamped bytes are separately verified
 rather than claimed byte-identical. ETHOS publishes [tags](docs/guides/forge-operations.md#publish-a-tag);
@@ -495,13 +493,13 @@ Never rebuild, rewrite history or re-sign separately at each peer.
 
 CI materializes public source/artifact trust from `AIGW_RELEASE_ALLOWED_SIGNERS`
 and `AIGW_RELEASE_ARTIFACT_ALLOWED_SIGNERS` into their corresponding `_FILE` inputs.
-GitLab API/project/tag/Job Token and GitHub `GITHUB_API_URL`, `GITHUB_REPOSITORY`, `GITHUB_TOKEN` and `GH_TOKEN`
+GitHub `GITHUB_API_URL`, `GITHUB_REPOSITORY`, `GITHUB_TOKEN` and `GH_TOKEN`
 remain peer execution inputs, not product defaults or shared credential authority.
 Use [Forge Operations](docs/guides/forge-operations.md) for publication commands.
 
 After complete uploads, dispatch each selected peer's **Release** on the exact
 tag; verification must not race assets. Each `release-assets` job uses locked
-gh/glab and that peer's read-only/native authentication to run the same complete
+gh and the peer's read-only/native authentication to run the same complete
 signature/source/provenance verifier. Missing trust, assets or authentication
 fail. Source CI, asset readback, [native released-byte execution](docs/guides/forge-operations.md#verify-published-bytes-on-a-native-host)
 and installation remain separate acceptance boundaries.
@@ -511,7 +509,7 @@ and installation remain separate acceptance boundaries.
 Use focused Conventional Commits and validate [chronology](CHANGELOG.md):
 `mise exec --locked -- go run ./tools/release validate-changelog`.
 `## Unreleased` contains only changes after the latest published tag; historical
-headings require their exact signed tag/date. GitLab display name `AIGW CLI`
+headings require their exact signed tag/date. A Forge display name
 does not authorize changing the stable clone path `aigw-cli`.
 
 ETHOS owns [branch publication](docs/guides/forge-operations.md#publish-a-branch):

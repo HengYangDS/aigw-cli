@@ -60,22 +60,3 @@ func (runner *recordingRunner) RunCapture(_ context.Context, plan process.Plan) 
 	}
 	return append([]byte(nil), runner.output...), runner.err
 }
-
-type recordingFileRunner struct {
-	recordingRunner
-	fileErr      error
-	content      []byte
-	destinations []string
-}
-
-func (runner *recordingFileRunner) RunToFile(_ context.Context, destination string, plan process.Plan) error {
-	runner.plans = append(runner.plans, plan)
-	runner.destinations = append(runner.destinations, destination)
-	if runner.fileErr != nil {
-		return runner.fileErr
-	}
-	if runner.content == nil {
-		return nil
-	}
-	return os.WriteFile(destination, runner.content, 0o600)
-}

@@ -1,12 +1,4 @@
 [[publication.peers]]
-id = "gitlab"
-provider = "gitlab"
-role = "organization_collaboration"
-git_remote = "gitlab"
-capabilities = ["repository", "ci_cd", "publication"]
-ci_surface = ".gitlab-ci.yml"
-
-[[publication.peers]]
 id = "github"
 provider = "github"
 role = "public_distribution"

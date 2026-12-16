@@ -23,7 +23,10 @@ func (u Updater) Preview(ctx context.Context, currentVersion string) (Transition
 	if err := RequirePortableOwnership(u.Executable); err != nil {
 		return Transition{}, err
 	}
-	sources := u.forgeSources()
+	sources, err := u.forgeSources()
+	if err != nil {
+		return Transition{}, err
+	}
 	if err := validateReleaseSources(sources...); err != nil {
 		return Transition{}, err
 	}
@@ -125,19 +128,6 @@ func (u Updater) publicLatestTag(ctx context.Context, source ReleaseSource) (str
 			return "", err
 		}
 		if err != nil {
-			return "", err
-		}
-		if release.TagName == "" {
-			return "", fmt.Errorf("no AIGW release is available")
-		}
-		return release.TagName, nil
-	case ReleaseProviderGitLab:
-		gitlab := u
-		gitlab.GitLab = source
-		var release struct {
-			TagName string `json:"tag_name"`
-		}
-		if err := public(gitlab.gitLabAPIURL("releases/permalink/latest"), &release); err != nil {
 			return "", err
 		}
 		if release.TagName == "" {
