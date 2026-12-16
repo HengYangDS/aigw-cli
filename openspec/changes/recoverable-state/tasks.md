@@ -34,5 +34,14 @@
 
 ## 5. Gates
 
-- [x] 5.1 `check` passes, including the full test suite and the coverage floor. Done: `check` at 065678d19,
-  statement coverage 95.39% (23053/24167), above the 95.00% floor.
+- [x] 5.1 `check` passes, including the full test suite and the coverage floor. Done: `check` at 4c7911f5e,
+  statement coverage 95.40% (23067/24178), above the 95.00% floor; the commits after it change this file alone.
+
+## 6. Review
+
+- [x] 6.1 An independent reviewer that did not write the change reads the whole range before the archive. Done:
+  three reads over `644d44d3..17bf5486`, `644d44d3..065678d1` and `644d44d3..bba25f646` found the chain-of-links
+  data loss, a test green before its fix, a missing guard at the recorded file, an adopted foreign link, refusals
+  after the link was recreated, the Hermes capture/restore mismatch, the stale checkpoint scenario and the
+  retargeted chain; each is answered in the code or in `design.md`'s Risks, and the archive's receipt covers the
+  range that includes this file.
