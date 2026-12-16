@@ -177,7 +177,7 @@ func PrepareTransition(path string, desired *Desired, shown *Selection, explicit
 		return Plan{}, err
 	}
 	plan := Plan{path: file, Action: "unchanged"}
-	plan.configBefore, err = adapter.CaptureTarget(path, desired != nil)
+	plan.configBefore, err = adapter.CaptureTarget(file, desired != nil)
 	if err != nil {
 		return Plan{}, err
 	}

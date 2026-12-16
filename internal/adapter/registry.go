@@ -334,8 +334,9 @@ func (registry Registry) planning(deps Dependencies, before, after domain.Config
 
 // Apply rechecks current plans and skips converged, unchanged configurations
 // and the clients whose files wait for their program. On success it reports
-// native state changes and returns one compensation receipt. Earlier adapters
-// are compensated on failure.
+// native state changes and returns one compensation receipt. On failure it
+// compensates every receipt that arrived, including the steps that the failing
+// client completed before it failed.
 func (registry Registry) Apply(ctx context.Context, deps Dependencies, before, after domain.Config, clientIDs ...string) (resultReceipt ProjectionReceipt, projectionChanged bool, resultErr error) {
 	if err := ctx.Err(); err != nil {
 		return nil, false, err

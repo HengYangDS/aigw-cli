@@ -317,6 +317,61 @@ func TestRestoreRefusesAFileWrittenAfterTheRemoval(t *testing.T) {
 	if data, err := os.ReadFile(target); err != nil || string(data) != "newer\n" {
 		t.Fatalf("the rollback overwrote the newer file: %q, %v", data, err)
 	}
+	if _, err := os.Lstat(path); !os.IsNotExist(err) {
+		t.Fatalf("a rollback that refused still changed the path: %v", err)
+	}
+}
+
+// Someone put a regular file where the preimage recorded a link. The rollback
+// refuses it, as it refuses any path that no longer holds the removal's
+// postimage, and writes nothing at what the link used to name.
+func TestRestoreRefusesAFilePutAtThePath(t *testing.T) {
+	path, target := linkedFile(t, "before\n")
+	preimage, err := CaptureFileSnapshot(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	postimage, err := RemoveFileFollowingIfUnchanged(path, preimage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("theirs\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err = Restore(path, preimage, postimage).Err
+	if failed, ok := errors.AsType[*FileError](err); !ok || !failed.Changed {
+		t.Fatalf("restore = %v, want a refusal of the file at the path", err)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "theirs\n" {
+		t.Fatalf("the rollback overwrote the file at the path: %q, %v", data, err)
+	}
+	if _, err := os.Lstat(target); !os.IsNotExist(err) {
+		t.Fatalf("the rollback wrote the link's file: %v", err)
+	}
+}
+
+// A preimage without the resolved file, as one recorded before the snapshot
+// kept it, still restores a link one step deep by resolving its own text.
+func TestRestoreResolvesTheLinkWhenTheSnapshotHasNoFile(t *testing.T) {
+	path, target := linkedFile(t, "before\n")
+	preimage, err := CaptureFileSnapshot(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	preimage.LinkFile = ""
+	postimage, err := RemoveFileFollowingIfUnchanged(path, preimage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Restore(path, preimage, postimage).Err; err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(target); err != nil || string(data) != "before\n" {
+		t.Fatalf("the link's target = %q, %v", data, err)
+	}
+	if named, err := os.Readlink(path); err != nil || named != target {
+		t.Fatalf("the restored link names %q, %v; want %s", named, err, target)
+	}
 }
 
 // Someone put a link of their own at the path after the removal. The rollback

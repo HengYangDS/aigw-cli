@@ -13,9 +13,13 @@
   the preimage's bytes at the resolved file it recorded, and restores a link that led nowhere as a link with no file.
   Done: a test removes a file through a link, restores the preimage, and finds the link and its file back.
 - [x] 2.2 A rollback refuses newer external state: a foreign link at the path, a regular file there, and bytes at
-  the resolved file that match neither preimage nor postimage. Done: three tests remove through a link, put each
-  state in place, and find the rollback reporting the refusal with that state untouched; a further test restores
-  a chain of links and a relative link with their own texts.
+  the resolved file that match neither preimage nor postimage, and the refusal comes before the link is made.
+  Done: three tests remove through a link, put each state in place, and find the rollback reporting the refusal
+  with that state untouched; a further test restores a chain of links and a relative link with their own texts,
+  and one restores a snapshot that resolved no file by the link's own text.
+- [x] 2.3 Hermes captures its configuration preimage at the file the plan writes, not at the configured path, so a
+  rollback of a linked configuration restores the bytes instead of refusing the link. Done: a test plans and rolls
+  back a write through a link and finds the user's bytes back with the link intact.
 
 ## 3. The receipt survives a record failure
 
@@ -30,4 +34,5 @@
 
 ## 5. Gates
 
-- [ ] 5.1 `check` passes, including the full test suite and the coverage floor.
+- [x] 5.1 `check` passes, including the full test suite and the coverage floor. Done: `check` at 065678d19,
+  statement coverage 95.39% (23053/24167), above the 95.00% floor.

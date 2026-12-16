@@ -35,13 +35,15 @@ link and never learns that the path was one. `Equal` compares those four fields.
   links between it and the file may lead nowhere: a chain `path -> a.json -> b.json` loses `b.json` and leaves
   `a.json` dangling, so resolving the path again fails and the preimage's bytes would be lost. The snapshot records
   the resolved file (`LinkFile`) at capture, the one moment the chain still leads to it, and the rollback writes
-  there. A snapshot without that record, which a caller may hold from before this change, falls back to resolving
-  the link's own text.
+  there. When the capture could not record that file, which happens only if the resolution raced the removal, the
+  rollback falls back to resolving the link's own text: one step still restores, and a chain ends in a refusal
+  rather than a wrong write.
 - **Refuse newer state at every step of the rollback.** A link at the path that names something other than the
   preimage's target, a regular file where the preimage had a link, and bytes at the resolved file that match neither
   the preimage nor the removal's postimage are all reported as newer external state and left as they are.
-- **Keep `Equal` as it is.** It answers whether the file's content changed, and both sides of the removal's
-  comparison are the same file read two ways.
+- **Keep `Equal` as it is, and say what it ignores.** It answers whether the file's content changed, and both
+  sides of the removal's comparison are the same file read two ways, so it compares existence, bytes, digest and
+  mode and leaves `LinkTarget` and `LinkFile` out.
 - **Keep the receipt, not a second record.** `applyClient` already holds the receipt when the record write fails;
   returning it with the error costs no new state, and `Registry.Apply` then compensates like any other failure.
 
