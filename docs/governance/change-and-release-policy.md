@@ -18,7 +18,7 @@ relations:
 | Go dependency graph                    | [go.mod](../../go.mod) and [go.sum](../../go.sum)                                                                                                                                    |
 | Runtimes and standalone tools          | [.config/mise/config.toml](../../.config/mise/config.toml), [.config/mise/mise.lock](../../.config/mise/mise.lock) and native sidecars                                               |
 | npm graph                              | [package.json](../../package.json) and [package-lock.json](../../package-lock.json)                                                                                                  |
-| CI topology                            | [CUE](../../.config/ci/pipeline.cue), projected to both peers                                                                                                                        |
+| CI topology                            | [CUE](../../.config/ci/pipeline.cue), projected to the declared peer                                                                                                                 |
 | Quality and source size                | [Coverage policy](../../.config/checks/coverage/policy.toml), [Go policy](../../.config/checks/golangci-lint/golangci-lint.toml), [SCC budget](../../.config/checks/scc/policy.toml) |
 | Construction and publication           | [Release owner](../../tools/release/) and native packaging policy                                                                                                                    |
 
@@ -144,8 +144,8 @@ maps, tree-only/suffix parity and per-peer re-signing.
 
 ## Independent Forge Publication
 
-Zero, one or two peers are valid. Local operation remains complete; neither peer
-queries, downloads from, repairs or authorizes the other. A failed peer remains
+Zero or one declared peer is valid. Local operation remains complete, and no peer
+queries, downloads from, repairs or authorizes another. A failed peer remains
 incomplete while independent work continues. [Forge Operations](../guides/forge-operations.md)
 owns commands and exact-effect observations.
 
@@ -201,7 +201,7 @@ without exported keys, imported trust or access-policy changes.
 
 Reproducible CI signatures use release time; timestamped Developer ID bytes are a
 separate distribution artifact, not a repeatable-byte claim. Sign once, verify final
-archives and publish the same matrix to both peers. After Apple accepts, use:
+archives and publish the same matrix to the declared peer. After Apple accepts, use:
 
 ```bash
 mise exec --locked -- go run ./tools/release verify-macos-distribution \
