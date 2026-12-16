@@ -57,6 +57,8 @@
 
 ## 8. Verification
 
-- [ ] 8.1 Run `mise exec --locked -- go test ./...`, `mise exec --locked -- golangci-lint run ./...` and
-      `mise exec --locked -- go run ./tools/ci fast`. Done when all three exit zero.
-- [ ] 8.2 Run `mise run check` at the branch head. Done when it exits zero with coverage above the floor.
+- [x] 8.1 Run `mise exec --locked -- go test ./...`, `mise exec --locked -- golangci-lint run ./...` and
+      `mise exec --locked -- go run ./tools/ci fast`. Done when all three exit zero. Green on `82b493335`: `fast`
+      before queueing, the other two as the check's own `go-analysis` and `coverage` gates.
+- [x] 8.2 Run `mise run check` at the branch head. Done when it exits zero with coverage above the floor. rc0 on
+      `82b493335`; statement coverage 95.31% (22713/23831) against the 95.00% floor.
