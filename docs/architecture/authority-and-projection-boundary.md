@@ -45,15 +45,15 @@ not this design contract.
 
 ## Authority
 
-| Owner                     | Authoritative state                                              |
-| ------------------------- | ---------------------------------------------------------------- |
-| AIGW configuration        | Providers, models, recommendations, and each client's selection  |
-| Selected Token store      | Provider Tokens; the selection policy belongs to AIGW            |
-| Codex                     | Conversations, JSONL, SQLite, model metadata, Desktop GUI state  |
-| Claude Code               | Session and client runtime behavior                              |
-| External endpoint product | Traffic normalization, retries, service lifecycle                |
-| Local Git                 | Signed commit and annotated-tag objects                          |
-| GitHub                    | Hosting, CI observations, Release records and assets             |
+| Owner                     | Authoritative state                                             |
+| ------------------------- | --------------------------------------------------------------- |
+| AIGW configuration        | Providers, models, recommendations, and each client's selection |
+| Selected Token store      | Provider Tokens; the selection policy belongs to AIGW           |
+| Codex                     | Conversations, JSONL, SQLite, model metadata, Desktop GUI state |
+| Claude Code               | Session and client runtime behavior                             |
+| External endpoint product | Traffic normalization, retries, service lifecycle               |
+| Local Git                 | Signed commit and annotated-tag objects                         |
+| GitHub                    | Hosting, CI observations, Release records and assets            |
 
 AIGW never edits conversation state and never manages an external endpoint
 process.
@@ -68,7 +68,7 @@ that its subtree declares. No two production packages share a base name, and
 names follow the [glossary](../reference/product-concepts.md#glossary). From the
 top:
 
-1. **[CI](../../tools/ci/):** Repository gates and their projection into both Forges; CI drives the release tool
+1. **[CI](../../tools/ci/):** Repository gates and their projection into the declared Forge; CI drives the release tool
 2. **[Repository tools](repository-tooling.md):** Architecture, coverage, Forge operations, releases, Git test fixtures and client verification, which import product packages only from the adapters' layer down
 3. **[Program entry point](../../cmd/aigw/):** Starts the command-line application
 4. **[CLI](../../internal/cli/) and [client admission](../../internal/clients/):** One package per command, sharing CLI behavior only through [invocation](../../internal/cli/invocation/), and the composition root's list of built-in client adapters
