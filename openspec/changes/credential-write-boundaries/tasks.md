@@ -33,7 +33,8 @@
 - [x] 4.1 Run `mise exec --locked -- go run ./tools/ci fast` and the touched packages' tests. Done when both exit
       zero. Green before the first commit: `fast`, and `internal/app/synchronization`, `internal/adapter/claude`,
       `internal/cli`, `internal/cli/check`, `internal/cli/credential` and `internal/cli/invocation`.
-- [ ] 4.2 Run `mise run check` at the branch head. Done when it exits zero with coverage at or above the floor.
+- [x] 4.2 Run `mise run check` at the branch head. Done when it exits zero with coverage at or above the floor. rc0 on
+      `c0f1e5e3e`; statement coverage 95.32% (22756/23874) against the 95.00% floor.
 
 ## Workflow follow-up
 
