@@ -278,7 +278,7 @@ sk-once-token-0002
     {
       "name": "environment",
       "state": "passed",
-      "detail": "No ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN or OPENAI_API_KEY is set"
+      "detail": "No ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, ANTHROPIC_CUSTOM_HEADERS or OPENAI_API_KEY is set"
     },
     {
       "name": "configuration",
@@ -351,7 +351,7 @@ Fix
     {
       "name": "environment",
       "state": "passed",
-      "detail": "No ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN or OPENAI_API_KEY is set"
+      "detail": "No ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, ANTHROPIC_CUSTOM_HEADERS or OPENAI_API_KEY is set"
     },
     {
       "name": "configuration",
@@ -420,7 +420,7 @@ Fix
     {
       "name": "environment",
       "state": "passed",
-      "detail": "No ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN or OPENAI_API_KEY is set"
+      "detail": "No ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, ANTHROPIC_CUSTOM_HEADERS or OPENAI_API_KEY is set"
     },
     {
       "name": "configuration",
@@ -490,7 +490,7 @@ Clients
                        Auxiliary model: None · family team-model declares no auxiliary family
 
 Local checks
-  ✓ Environment          No ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN or OPENAI_API_KEY is set
+  ✓ Environment          No ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, ANTHROPIC_CUSTOM_HEADERS or OPENAI_API_KEY is set
   ✓ Configuration        Valid
   ✓ Credential backend   file, read and write
   ✓ Claude model         team/team-model on Anthropic Messages
@@ -547,7 +547,7 @@ Result
     {
       "name": "environment",
       "state": "passed",
-      "detail": "No ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN or OPENAI_API_KEY is set"
+      "detail": "No ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, ANTHROPIC_CUSTOM_HEADERS or OPENAI_API_KEY is set"
     },
     {
       "name": "configuration",
@@ -697,7 +697,7 @@ Next
     {
       "name": "environment",
       "state": "passed",
-      "detail": "No ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN or OPENAI_API_KEY is set"
+      "detail": "No ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, ANTHROPIC_CUSTOM_HEADERS or OPENAI_API_KEY is set"
     },
     {
       "name": "configuration",
@@ -769,7 +769,7 @@ Next
     {
       "name": "environment",
       "state": "passed",
-      "detail": "No ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN or OPENAI_API_KEY is set"
+      "detail": "No ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, ANTHROPIC_CUSTOM_HEADERS or OPENAI_API_KEY is set"
     },
     {
       "name": "configuration",
@@ -853,7 +853,7 @@ Fix
     {
       "name": "environment",
       "state": "passed",
-      "detail": "No ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN or OPENAI_API_KEY is set"
+      "detail": "No ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, ANTHROPIC_CUSTOM_HEADERS or OPENAI_API_KEY is set"
     },
     {
       "name": "configuration",
@@ -926,7 +926,7 @@ Fix
     {
       "name": "environment",
       "state": "passed",
-      "detail": "No ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN or OPENAI_API_KEY is set"
+      "detail": "No ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, ANTHROPIC_CUSTOM_HEADERS or OPENAI_API_KEY is set"
     },
     {
       "name": "configuration",
