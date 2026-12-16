@@ -3,7 +3,6 @@ package synchronization
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 
 	"aigw-cli/internal/domain"
@@ -110,9 +109,9 @@ func (s Synchronizer) selectModel(ctx context.Context, before, after domain.Conf
 	}
 	defer func() {
 		switch {
-		case resultErr == nil:
-		case keepsToken(resultErr):
-			resultErr = fmt.Errorf("%s: %w", tokenKept, resultErr)
+		case resultErr == nil || token == "":
+		case keepsTokens(resultErr, before, selected.ProviderID):
+			resultErr = errors.Join(resultErr, errTokensKept)
 		default:
 			resultErr = errors.Join(resultErr, platform.FailedUndo("removing the Token that this command stored for provider "+selected.ProviderID, rollback()))
 		}

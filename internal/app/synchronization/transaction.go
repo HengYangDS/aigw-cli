@@ -187,7 +187,7 @@ func (s Synchronizer) applyProjection(
 		if rollbackErr := s.Config.RestoreSnapshot(configBefore, configAfter); rollbackErr != nil {
 			return nil, false, projectionError{cause: fmt.Errorf("synchronization failed: %w; rollback also failed: %w", err, rollbackErr)}
 		}
-		if !keepsToken(err) {
+		if !clientMayStillRead(err) {
 			err = errors.Join(err, undoCreatedEntrypoint(undoEntrypoint))
 		}
 		return nil, false, projectionError{cause: fmt.Errorf("synchronization failed; configuration was rolled back: %w", err), restored: true}
@@ -195,15 +195,35 @@ func (s Synchronizer) applyProjection(
 	return receipt, changed, nil
 }
 
-// tokenKept says what a failed command did with the Token it stored when
-// keepsToken holds.
-const tokenKept = "the Token was kept, because a client file that could not be restored still reads it"
+// clientMayStillRead reports whether a failed commit left a client file that
+// its adapter could not restore, which may still call the credential
+// entrypoint; commit keeps the entrypoint then.
+func clientMayStillRead(err error) bool { return errors.Is(err, adapter.ErrProjectionRollbackFailed) }
 
-// keepsToken reports whether a failed command keeps the Token it stored: a
-// client file that its adapter could not restore may still call the
-// credential entrypoint, which commit keeps for that reason, and the
-// entrypoint returns that Token.
-func keepsToken(err error) bool { return errors.Is(err, adapter.ErrProjectionRollbackFailed) }
+// keepsTokens reports whether a failed command keeps the Tokens it stored for
+// providers: a client file may still read them (clientMayStillRead), and the
+// configuration that the credential entrypoint reads names every one of them,
+// either because it could not be restored and still holds the command's
+// change, or because before, the configuration it was restored to, does. A
+// Token of a provider that the restored configuration lacks is one that no
+// entrypoint can return, so it is taken back.
+func keepsTokens(err error, before domain.Config, providers ...string) bool {
+	if len(providers) == 0 || !clientMayStillRead(err) {
+		return false
+	}
+	if recovery, recorded := errors.AsType[projectionError](err); recorded && !recovery.restored {
+		return true
+	}
+	for _, provider := range providers {
+		if _, present := before.Providers[provider]; !present {
+			return false
+		}
+	}
+	return true
+}
+
+// errTokensKept is what a failed command reports when keepsTokens holds.
+var errTokensKept = &platform.KeptError{Kept: "the Token that this command stored", Reason: "a client file that AIGW could not restore may still read it"}
 
 // projectionError preserves the verified configuration outcome without
 // claiming that every client or credential entrypoint was restored.

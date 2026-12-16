@@ -17,6 +17,18 @@ signing, and GA status remain separate evidence.
   and release construction refuse, naming it, when `AIGW_GITLAB_RELEASE_ORIGIN` or `AIGW_GITLAB_RELEASE_REPOSITORY`
   is set, and `.ethos/release.toml` declares GitHub alone. The GitLab transport, credential, runner-admission and
   tooling paths leave with it.
+- **Breaking:** `aigw credential <client> <fingerprint>` refuses when its standard output is an interactive terminal,
+  writes no Token, and names `aigw check <client> --depth local`. Clients read it through a pipe, which behaves as
+  before.
+
+### Fixed
+
+- A setup or a client selection that fails after a client file could not be restored keeps the Token it stored, and
+  says so, while the restored configuration still names its provider; the client file may still read that Token
+  through the credential entrypoint, which AIGW already keeps in that case. It no longer reports the credentials as
+  rolled back.
+- `aigw check claude --depth client` starts Claude Code without the caller's `ANTHROPIC_CUSTOM_HEADERS`, so the check
+  sends the selected provider only what AIGW's files configure.
 
 ## [0.18.3] - 2026-12-15
 

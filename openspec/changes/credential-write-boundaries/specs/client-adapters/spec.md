@@ -24,6 +24,4 @@ provider beside the files that AIGW wrote.
 
 - **GIVEN** the environment that runs the check sets `ANTHROPIC_CUSTOM_HEADERS`
 - **WHEN** `aigw check claude --depth client` starts Claude Code
-- **THEN** Claude Code SHALL start without that variable
-- **AND** `aigw check claude --depth local` SHALL report it as a conflicting
-  variable by name, never by value.
+- **THEN** Claude Code SHALL start without that variable.

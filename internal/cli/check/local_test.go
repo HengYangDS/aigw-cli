@@ -29,23 +29,17 @@ func (d recordingDiscovery) Discover(clients ...string) discovery.Result {
 // A variable that competes with AIGW's Token fails the local depth by its
 // exact name; another spelling hands a client nothing.
 func TestEnvironmentCheckNamesACompetingVariableAsTheClientReadsIt(t *testing.T) {
-	environment := []string{"PATH=/usr/bin", "anthropic_api_key=sk-other", "Openai_Api_Key=sk-other", "ANTHROPIC_AUTH_TOKEN=", "ANTHROPIC_CUSTOM_HEADERS="}
+	environment := []string{"PATH=/usr/bin", "anthropic_api_key=sk-other", "Openai_Api_Key=sk-other", "ANTHROPIC_AUTH_TOKEN="}
 	if got := environmentCheck(environment); got.State != checkPassed {
 		t.Fatalf("another spelling: %+v", got)
 	}
 	if got := environmentCheck([]string{"ANTHROPIC_API_KEY=sk-other", "OPENAI_API_KEY=sk-other"}); got.State != checkFailed ||
-		got.Detail != "ANTHROPIC_API_KEY and OPENAI_API_KEY are set in the environment, which a client may send instead of, or beside, the Token that AIGW gives it" ||
+		got.Detail != "ANTHROPIC_API_KEY and OPENAI_API_KEY are set in the environment, which a client may send instead of the Token that AIGW gives it" ||
 		got.fix != "Remove ANTHROPIC_API_KEY and OPENAI_API_KEY from the environment that starts your clients." {
 		t.Fatalf("two exact names: %+v", got)
 	}
 	if got := environmentCheck([]string{"ANTHROPIC_API_KEY=sk-other"}); got.State != checkFailed || !strings.HasPrefix(got.Detail, "ANTHROPIC_API_KEY is set") {
 		t.Fatalf("the exact name: %+v", got)
-	}
-	// A gateway's routing header is reported by its variable's name, and its
-	// value, which may carry a tenant or an authorization, never appears.
-	if got := environmentCheck([]string{"ANTHROPIC_CUSTOM_HEADERS=X-Tenant: secret-tenant"}); got.State != checkFailed ||
-		!strings.HasPrefix(got.Detail, "ANTHROPIC_CUSTOM_HEADERS is set") || strings.Contains(got.Detail+got.fix, "secret-tenant") {
-		t.Fatalf("a custom header: %+v", got)
 	}
 }
 

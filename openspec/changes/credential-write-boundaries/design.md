@@ -34,9 +34,13 @@ without it.
 
 ### A failed client-file rollback keeps the Token, in both deferred rollbacks
 
-Each `defer` returns early when `errors.Is(resultErr, adapter.ErrProjectionRollbackFailed)` and joins a recognizable
-note that the Token was kept, so the presentation says it instead of "credentials were rolled back". The test is the
-same one the transaction already applies to the entrypoint, so the Token and the entrypoint stay or leave together.
+Each `defer` keeps the Token when `keepsTokens` holds and joins a `platform.KeptError`, which the terminal states in
+the failure's impact instead of "credentials were rolled back". `keepsTokens` holds when the command stored a Token,
+the failure wraps `adapter.ErrProjectionRollbackFailed` (the same test by which the transaction keeps the
+entrypoint), and the configuration that the entrypoint reads names every provider whose Token was stored: either the
+configuration could not be restored and still holds the command's change, or the configuration it was restored to
+already names them. A setup on an empty home that fails this way restores a configuration without the provider, so
+no entrypoint can return its Token, and the Token leaves.
 
 - Alternative: move the Token's undo into the transaction beside the entrypoint's. That would give one owner for both,
   but `commit` does not know which Tokens this command stored, and the selection path stores one before it computes
@@ -51,13 +55,12 @@ there would make the adapter treat a user's own settings entry as AIGW's. The de
 in the function that already removes the parent session's names, and its comment says why: the check verifies the
 files AIGW wrote, and a header the caller set is not one of them.
 
-The local depth adds the name to `conflictingVariables`, so `aigw check --depth local` fails while it is set, naming
-it and never its value, with the same fix sentence ("Remove … from the environment that starts your clients"). The
-check's existing wording, "which a client may send instead of the Token", does not fit a header that is sent beside
-the Token, so the message becomes "which a client may send instead of, or beside, the Token that AIGW gives it".
+The local depth does not report the header. A gateway user sets it on purpose for their real sessions (a non-goal
+below), and it does not replace the Token; listing it among the conflicting variables would fail every client's local
+check for that user.
 
-- Alternative: a separate warning for the header. One list and one message is the smaller change, and the
-  accepted requirement already says that no `ANTHROPIC_*` variable may conflict at the local depth.
+- Alternative: add it to `conflictingVariables`. That fails the local depth for every client, Codex included, which
+  never reads the header, and tells the user to remove a setting the gateway needs.
 
 ### The credential command refuses a terminal by observing its own output
 
@@ -77,8 +80,8 @@ refusal reads nothing. The refusal is a `terminal.ProblemError` that names `aigw
   needs the raw value can still pipe it, which is a deliberate act.
 - [A client that someday starts the helper on a pseudo-terminal] → Both current callers use a pipe, verified by the
   existing client-depth journeys, which would fail at once if that changed.
-- [A gateway user's local check now fails while the header is set] → That is the intended report: the check cannot
-  tell the header from AIGW's settings, and its fix line says what to do.
+- [A kept Token outlives the failure] → The error names it, and the next successful setup or selection replaces it;
+  the Token the command replaced is not put back, because the surviving client file names the new provider.
 
 ## Migration Plan
 
