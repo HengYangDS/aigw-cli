@@ -291,11 +291,11 @@ Complete tool qualification replaces, rather than repeats, the Go-only check:
 mise exec --locked -- go run ./tools/ci native --full-quality
 ```
 
-Manual GitHub `native_platform` and local `AIGW_NATIVE_PLATFORM` select
-`all|darwin|linux`; empty means all. Combine with `full_quality` /
-`AIGW_FULL_NATIVE_QUALITY=true` and `refresh_locks` / `AIGW_REFRESH_LOCKS=true`
-for targeted diagnostics. Source-native and full-quality runs share their locked
-native tool closure; explicit prebuilt acceptance selects only artifact tools.
+Manual GitHub `native_platform` selects `all|darwin|linux`; empty means all.
+Combine it with `full_quality`, or locally `--full-quality`, and with
+`refresh_locks`, or locally `AIGW_REFRESH_LOCKS=true`, for targeted diagnostics.
+Source-native and full-quality runs share their locked native tool closure;
+explicit prebuilt acceptance selects only artifact tools.
 
 Review, accepted
 push and tag admission require quality and the complete native set. Scoped manual

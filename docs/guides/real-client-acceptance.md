@@ -105,13 +105,14 @@ GitHub review and protected jobs use hosted runners, not a self-hosted
 fallback; proposals stay unprotected. Disposable execution and peer-local
 evidence remain required.
 
-The workflow's `AIGW_CANDIDATE_TAG` selects a published matrix;
-`AIGW_CANDIDATE_ARTIFACTS` selects local pre-tag bytes. `AIGW_BASELINE_TAG`
-selects the predecessor, which must be 0.7.0 or later, and `AIGW_NATIVE_CLIENTS=true`
-adds provisioned clients.
-CUE forwards these after `ci native --`; source checks do not inherit them.
-`AIGW_CANDIDATE_SOURCE` forwards the exact signed pre-tag product commit to
-`--candidate-source` when a newer verifier consumes existing candidate bytes.
+The workflow's `candidate_tag` input selects a published matrix and
+`baseline_tag` selects the predecessor, which must be 0.7.0 or later;
+`native_clients` adds provisioned clients, `diagnostic_client` names one, and
+`native_platform` selects the platforms to run. CUE forwards `AIGW_CANDIDATE_TAG`,
+`AIGW_BASELINE_TAG` and `AIGW_NATIVE_DIAGNOSTIC_CLIENT` after `ci native --`;
+source checks do not inherit them. Prebuilt bytes and the signed pre-tag product
+commit reach only the native command itself, through `--input-archive` with
+`--input-sha256` and `--candidate-source`.
 
 Explicit prebuilt inputs without full quality or lock refresh select only native
 artifact tools and the existing release journey; they do not repeat source-wide

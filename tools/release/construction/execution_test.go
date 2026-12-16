@@ -188,7 +188,7 @@ func TestReleaseToolSeparatesAcquisitionCredentials(t *testing.T) {
 					err = nil
 				}
 			case "acquisition":
-				err = downloadNativeRelease(request.Root, NativeAcceptance{Peer: "gitlab", Repository: "group/product"}, "v1.2.3", filepath.Join(t.TempDir(), "download"), child)
+				err = downloadNativeRelease(request.Root, NativeAcceptance{Peer: "github", Repository: "owner/product"}, "v1.2.3", filepath.Join(t.TempDir(), "download"), child)
 			}
 			if err != nil {
 				t.Fatal(err)

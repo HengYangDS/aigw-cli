@@ -1,5 +1,5 @@
-// Package program owns dual-Forge release resolution, verified artifact
-// retrieval, channel-aware installation, and portable rollback.
+// Package program owns release resolution, verified artifact retrieval,
+// channel-aware installation, and portable rollback.
 package program
 
 import (

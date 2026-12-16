@@ -53,8 +53,8 @@ Use a runnable upstream CI image (`mise-debian`) with a complete immutable
 multi-platform reference; do not compensate for scratch images with entrypoint
 hacks. Derive its projections from CUE's one version/digest literal. Every job
 points Mise's global and system configuration at the checkout's
-`.config/mise/external`, and its data and cache live in a job-owned directory
-whose exact cleanup must succeed under both review and protected identities.
+`.config/mise/external`, and project discovery ignores that external tier, so
+review and protected runs resolve the same tools.
 
 Tool acquisition downloads from the locked official upstream that the lock
 declares. A peer registry is not an automatic fallback; the lock remains the

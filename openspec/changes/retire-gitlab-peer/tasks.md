@@ -37,8 +37,9 @@
 ## 5. Tool pins
 
 - [x] 5.1 Remove `glab` from `.config/mise/config.toml`, `.config/mise/mise.lock` and the native tool lists in
-      `pipeline.cue`. Done when no tracked non-history file names `glab` — the changelog and archived changes keep
-      their text — and `mise exec --locked -- true` resolves the remaining tools.
+      `pipeline.cue`. Done when no tracked non-history file installs or invokes `glab` — the changelog, archived
+      changes and credential scrubbing keep their text — and `mise exec --locked -- true` resolves the remaining
+      tools.
 
 ## 6. Specifications
 
