@@ -12,8 +12,10 @@ See proposal.md for why. Three facts in the current code shape the approach.
   Claude Code. It removes the settings keys AIGW owns and the variables of a parent session. Claude Code adds each line
   of `ANTHROPIC_CUSTOM_HEADERS` (`Name: Value`) to every request it sends to its endpoint, and gateway documentation
   tells users to set it; the rule leaves it in place, and `plan_test.go` pins it as retained.
-- `aigw credential` writes the Token to `invocation.Context.Out`. Both callers, Claude Code's `apiKeyHelper` and
-  Codex's auth command, start it with a pipe for standard output. The context records whether standard input is a
+- `aigw credential` writes the Token to `invocation.Context.Out`. Four clients call it: Claude Code's `apiKeyHelper`,
+  Codex's auth command and Hermes's credential command, whose native journeys start it with a pipe for standard
+  output, and Claude Desktop's `inferenceCredentialHelper`, which AIGW cannot start (its acceptance is inside the app),
+  so how Desktop connects the helper's output is not observed. The context records whether standard input is a
   terminal (`Interactive`) and nothing about standard output.
 
 ## Goals / Non-Goals
@@ -24,7 +26,9 @@ without it.
 **Non-goals:**
 
 - Redacting `ANTHROPIC_CUSTOM_HEADERS` values that a provider echoes in an error body. With the variable gone from
-  the check's environment, there is nothing of the user's to echo.
+  the caller's environment that the check passes on, there is nothing of the caller's to echo; a header that the
+  user's own `settings.json` sets in its `env` block is out of scope, as is whether Claude Code applies that block
+  under `--bare`.
 - Removing the header from a user's real Claude Code sessions. AIGW does not own the user's shell, and a gateway user
   may need the header there.
 - Hiding the Token from a person who redirects the command to a file on purpose. The refusal is for the accidental
@@ -34,19 +38,23 @@ without it.
 
 ### A failed client-file rollback keeps the Token, in both deferred rollbacks
 
-Each `defer` keeps the Token when `keepsTokens` holds and joins a `platform.KeptError`, which the terminal states in
-the failure's impact instead of "credentials were rolled back". `keepsTokens` holds when the command stored a Token,
-the failure wraps `adapter.ErrProjectionRollbackFailed` (the same test by which the transaction keeps the
-entrypoint), and the configuration that the entrypoint reads names every provider whose Token was stored: either the
-configuration could not be restored and still holds the command's change, or the configuration it was restored to
-already names them. A setup on an empty home that fails this way restores a configuration without the provider, so
-no entrypoint can return its Token, and the Token leaves.
+Each `defer` asks `keptTokens` which of the Tokens it stored stay, keeps those, takes back the rest, and joins a
+`platform.KeptError` naming the kept providers, which the terminal states in the failure's impact instead of
+"credentials were rolled back". Nothing stays unless the failure wraps `adapter.ErrProjectionRollbackFailed` (the
+same test by which the transaction keeps the entrypoint). Then every Token stays when the configuration could not be
+restored, since it still holds the command's change; otherwise each Token stays whose provider the configuration it
+was restored to names, decided per provider. A setup on an empty home that fails this way restores a configuration
+without the provider, so no entrypoint can return its Token, and it leaves; a setup that adds provider B beside an
+already configured A keeps A's Token and takes back B's. `secret.ReplaceKeeping` gives the setup a compensation that
+puts back every Token but the kept ones, and keeps the backend choice while any Token stays in it; `secret.Replace`
+keeps its signature for the other callers.
 
 - Alternative: move the Token's undo into the transaction beside the entrypoint's. That would give one owner for both,
   but `commit` does not know which Tokens this command stored, and the selection path stores one before it computes
   the desired configuration. Passing the undo down widens `commit` for two callers; the two-line guard does not.
-- The kept Token is the one this command stored, which may have replaced an older one. Putting the older one back
-  would also break the surviving client file, which now names the new provider, so it is not put back either.
+- The kept Token is the one this command stored, which may have replaced an older Token of the same provider. The
+  older one is not put back: the command validated the new Token before storing it, and a client file that survived
+  the failure was written for the command's configuration, not the one before it.
 
 ### The custom-header variable leaves through `WithoutParentSession`, not `managedEnvironmentKeys`
 
@@ -55,7 +63,9 @@ there would make the adapter treat a user's own settings entry as AIGW's. The de
 in the function that already removes the parent session's names, and its comment says why: the check verifies the
 files AIGW wrote, and a header the caller set is not one of them.
 
-The local depth does not report the header. A gateway user sets it on purpose for their real sessions (a non-goal
+A failed session whose caller set the header says that the check started Claude Code without it, naming the variable
+and never its value, before the retry command: a gateway that routes on the header refuses the session, and nothing
+else in the failure would name the cause. The local depth does not report the header. A gateway user sets it on purpose for their real sessions (a non-goal
 below), and it does not replace the Token; listing it among the conflicting variables would fail every client's local
 check for that user.
 
@@ -78,8 +88,10 @@ refusal reads nothing. The refusal is a `terminal.ProblemError` that names `aigw
 
 - [A user relied on reading the Token by hand in a terminal] → The refusal names the inspection command; anyone who
   needs the raw value can still pipe it, which is a deliberate act.
-- [A client that someday starts the helper on a pseudo-terminal] → Both current callers use a pipe, verified by the
-  existing client-depth journeys, which would fail at once if that changed.
+- [A client that starts the helper on a pseudo-terminal] → Claude Code, Codex and Hermes use a pipe, verified by
+  their native journeys, which would fail at once if that changed. Claude Desktop is not observed: if it gave the
+  helper a terminal, its authentication would fail with the refusal's message, and the next Desktop acceptance would
+  show it.
 - [A kept Token outlives the failure] → The error names it, and the next successful setup or selection replaces it;
   the Token the command replaced is not put back, because the surviving client file names the new provider.
 

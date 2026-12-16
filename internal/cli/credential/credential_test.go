@@ -489,7 +489,8 @@ func TestCredentialHelperRefusesAnInteractiveTerminal(t *testing.T) {
 			runtime, buffer := helperRuntime(t, client, true)
 			args := helperArgs(t, runtime, client)
 			runtime.OutputTerminal = true
-			runtime.Config = store.NewStore(filepath.Join(t.TempDir(), "missing", "aigw.toml"), clients.Admission())
+			// A directory fails to load, so a read before the refusal changes the problem.
+			runtime.Config = store.NewStore(t.TempDir(), clients.Admission())
 			runtime.Secrets = unreadableSecrets{secret.NewMemoryStore()}
 			command := NewCommand(runtime)
 			err := command.RunE(command, args)

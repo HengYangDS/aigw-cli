@@ -116,3 +116,39 @@ func TestVerifyClaude(t *testing.T) {
 		})
 	}
 }
+
+// A failed session names the caller's ANTHROPIC_CUSTOM_HEADERS, which the
+// check left out, and never its value; a passing session, or a caller that
+// set none, adds nothing.
+func TestAFailedSessionNamesTheLeftOutHeaders(t *testing.T) {
+	failure := errors.New("Claude minimal verification request failed: client or endpoint rejected authentication")
+	set := []string{"PATH=/bin", "anthropic_custom_headers=X-Tenant: secret-tenant"}
+	got := withoutCallerHeaders(failure, set)
+	if !strings.Contains(got.Error(), "without the caller's ANTHROPIC_CUSTOM_HEADERS") || strings.Contains(got.Error(), "secret-tenant") || !errors.Is(got, failure) {
+		t.Fatalf("failure = %v", got)
+	}
+	for _, env := range [][]string{{"PATH=/bin"}, {"ANTHROPIC_CUSTOM_HEADERS="}} {
+		if got := withoutCallerHeaders(failure, env); got.Error() != failure.Error() {
+			t.Fatalf("failure without the header = %v", got)
+		}
+	}
+	if withoutCallerHeaders(nil, set) != nil {
+		t.Fatal("a passing session became a failure")
+	}
+	// The session's own failure carries it.
+	t.Setenv("ANTHROPIC_CUSTOM_HEADERS", "X-Tenant: secret-tenant")
+	cfg := verificationConfig()
+	selected, err := cfg.ResolveRuntime(ID, domain.ModelRef{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	selected.CredentialCommand = filepath.Join(t.TempDir(), "aigw")
+	settings := filepath.Join(t.TempDir(), "settings.json")
+	if _, err := ReconcileSettings(settings, false, selected, selected.CredentialCommand, selected.UpstreamModel); err != nil {
+		t.Fatal(err)
+	}
+	runner := captureRunner{output: []byte(`{"type":"result","is_error":true,"result":"tenant required"}`)}
+	if _, err := verifyRuntime(t.Context(), runner, "claude", settings, selected, "", ""); err == nil || !strings.Contains(err.Error(), "ANTHROPIC_CUSTOM_HEADERS") || strings.Contains(err.Error(), "secret-tenant") {
+		t.Fatalf("session failure = %v", err)
+	}
+}

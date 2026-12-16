@@ -23,12 +23,13 @@ signing, and GA status remain separate evidence.
 
 ### Fixed
 
-- A setup or a client selection that fails after a client file could not be restored keeps the Token it stored, and
-  says so, while the restored configuration still names its provider; the client file may still read that Token
+- A setup or a client selection that fails after a client file could not be restored keeps each Token it stored whose
+  provider the restored configuration still names, and names those providers; the client file may still read that Token
   through the credential entrypoint, which AIGW already keeps in that case. It no longer reports the credentials as
   rolled back.
-- `aigw check claude --depth client` starts Claude Code without the caller's `ANTHROPIC_CUSTOM_HEADERS`, so the check
-  sends the selected provider only what AIGW's files configure.
+- `aigw check claude --depth client` starts Claude Code without the caller's `ANTHROPIC_CUSTOM_HEADERS`, so the
+  caller's headers do not reach the selected provider; a failed check names the variable it left out, never its
+  value.
 
 ## [0.18.3] - 2026-12-15
 

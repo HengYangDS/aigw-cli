@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"aigw-cli/internal/adapter"
 	"aigw-cli/internal/domain"
@@ -200,30 +202,36 @@ func (s Synchronizer) applyProjection(
 // entrypoint; commit keeps the entrypoint then.
 func clientMayStillRead(err error) bool { return errors.Is(err, adapter.ErrProjectionRollbackFailed) }
 
-// keepsTokens reports whether a failed command keeps the Tokens it stored for
-// providers: a client file may still read them (clientMayStillRead), and the
-// configuration that the credential entrypoint reads names every one of them,
-// either because it could not be restored and still holds the command's
-// change, or because before, the configuration it was restored to, does. A
-// Token of a provider that the restored configuration lacks is one that no
-// entrypoint can return, so it is taken back.
-func keepsTokens(err error, before domain.Config, providers ...string) bool {
-	if len(providers) == 0 || !clientMayStillRead(err) {
-		return false
+// keptTokens returns, in order, the providers among those whose Tokens a
+// failed command stored that keep them: while a client file may still read
+// them (clientMayStillRead), each whose Token the configuration that the
+// credential entrypoint reads still names, every one when that configuration
+// could not be restored and still holds the command's change, and otherwise
+// those that before, the configuration it was restored to, names. A Token of
+// a provider that the restored configuration lacks is one that no entrypoint
+// can return, so it is taken back.
+func keptTokens(err error, before domain.Config, providers []string) []string {
+	if !clientMayStillRead(err) {
+		return nil
 	}
 	if recovery, recorded := errors.AsType[projectionError](err); recorded && !recovery.restored {
-		return true
+		return providers
 	}
-	for _, provider := range providers {
-		if _, present := before.Providers[provider]; !present {
-			return false
-		}
-	}
-	return true
+	return slices.DeleteFunc(slices.Clone(providers), func(provider string) bool {
+		_, present := before.Providers[provider]
+		return !present
+	})
 }
 
-// errTokensKept is what a failed command reports when keepsTokens holds.
-var errTokensKept = &platform.KeptError{Kept: "the Token that this command stored", Reason: "a client file that AIGW could not restore may still read it"}
+// tokensKept is what a failed command reports about the Tokens of providers
+// that keptTokens kept.
+func tokensKept(providers []string) error {
+	subject := "the Token that this command stored for provider " + providers[0]
+	if len(providers) > 1 {
+		subject = "the Tokens that this command stored for providers " + strings.Join(providers, ", ")
+	}
+	return &platform.KeptError{Kept: subject, Reason: "a client file that AIGW could not restore may still read it"}
+}
 
 // projectionError preserves the verified configuration outcome without
 // claiming that every client or credential entrypoint was restored.

@@ -5,6 +5,8 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/creack/pty"
 )
 
 // TestMainProcess runs the program's entry point in a process of its own: the
@@ -77,6 +79,28 @@ func TestRunCredentialFailureKeepsStandardOutputEmpty(t *testing.T) {
 	}
 	if !strings.Contains(stderr.String(), "credential") || !strings.Contains(stderr.String(), "aigw sync") {
 		t.Fatalf("credential failure lacks recovery guidance: %q", stderr.String())
+	}
+}
+
+// The credential command refuses the stdout that run is given when it is a
+// terminal, and only then: a buffer gets the command's own answer.
+func TestRunRefusesACredentialReadOnTheGivenTerminal(t *testing.T) {
+	setAIGWTestEnvironment(t)
+	controller, terminalSide, err := pty.Open()
+	if err != nil {
+		t.Skip("no pseudo-terminal:", err)
+	}
+	t.Cleanup(func() { _ = terminalSide.Close(); _ = controller.Close() })
+	for name, stdout := range map[string]interface {
+		Write([]byte) (int, error)
+	}{"terminal": terminalSide, "buffer": &bytes.Buffer{}} {
+		var stderr bytes.Buffer
+		if code := run([]string{"credential", "codex", "projection"}, stdout, &stderr); code != 1 {
+			t.Fatalf("%s: exit code = %d", name, code)
+		}
+		if refused := strings.Contains(stderr.String(), "writes no Token to a terminal"); refused != (name == "terminal") {
+			t.Fatalf("%s: refusal = %t, stderr = %q", name, refused, stderr.String())
+		}
 	}
 }
 
