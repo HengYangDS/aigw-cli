@@ -11,6 +11,46 @@ import (
 	"aigw-cli/internal/platform"
 )
 
+// A compensation told to keep an account puts back every other Token and
+// keeps the automatic backend choice, in which the kept Token lives; told to
+// keep none, it takes the choice back too.
+func TestReplaceKeepingKeepsTheBackendOfAKeptToken(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "secrets")
+	store, err := Select(Selection{
+		GOOS: runtime.GOOS, Root: root,
+		KeyringProbe: func(Store) error { return errors.New("isolated file backend") },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	compensate, err := ReplaceKeeping(store, map[string]string{"one": "token-one", "two": "token-two"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	choice := filepath.Join(root, backendChoiceName)
+	if err := compensate("one"); err != nil {
+		t.Fatal(err)
+	}
+	if token, err := store.Get("one"); err != nil || token != "token-one" {
+		t.Fatalf("kept Token = %q, %v", token, err)
+	}
+	if _, err := store.Get("two"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("Token that was not kept survived: %v", err)
+	}
+	if _, err := os.Stat(choice); err != nil {
+		t.Fatalf("backend choice that holds the kept Token was removed: %v", err)
+	}
+	if err := compensate(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Get("one"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("Token survived the full compensation: %v", err)
+	}
+	if _, err := os.Stat(choice); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("backend choice survived the full compensation: %v", err)
+	}
+}
+
 func TestReplacementCompensationOwnsItsAutomaticBackend(t *testing.T) {
 	for _, view := range []struct {
 		name   string

@@ -5,16 +5,17 @@
 `aigw use` SHALL validate any Token it needs and add any model or protocol in
 the same transaction as the selection, through the shared credential and
 synchronization owners. A failure or cancellation before commit SHALL undo
-only that attempt's writes, except a Token that "A Token stays while a client
-file may still read it" keeps, and a rendering failure after commit SHALL NOT
+only that attempt's writes, except a Token and its backend choice that "A Token
+stays while a client file may still read it" keeps, and a rendering failure
+after commit SHALL NOT
 undo the committed configuration or credentials.
 
 #### Scenario: Selection fails after Token storage
 
 - **WHEN** writing a client configuration file or the configuration fails
 - **THEN** unchanged credential postimages and a newly saved automatic backend
-  choice SHALL be compensated, except a Token that a client file that could
-  not be restored may still read
+  choice SHALL be compensated, except a Token, and the backend choice that
+  holds it, that "A Token stays while a client file may still read it" keeps
 - **AND** any compensation error SHALL remain visible with the original failure.
 
 #### Scenario: A selection that adds a model fails

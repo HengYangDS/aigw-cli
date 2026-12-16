@@ -2,11 +2,12 @@
 
 ### Requirement: A Token stays while a client file may still read it
 
-When a command that stored a provider Token fails, it SHALL keep that Token and
-the credential entrypoint while a client file that it could not restore may
-still call the entrypoint and the configuration that the entrypoint reads names
-the Token's provider, and SHALL say that it kept the Token. Any other failure
-SHALL remove the Token that the command stored.
+When a command that stored a provider Token fails, it SHALL keep that Token,
+the automatic backend choice that holds it and the credential entrypoint while
+a client file that it could not restore may still call the entrypoint and the
+configuration that the entrypoint reads names the Token's provider, and SHALL
+say that it kept the Token. Any other failure SHALL remove the Token that the
+command stored.
 
 #### Scenario: A client file cannot be restored after a Token was stored
 

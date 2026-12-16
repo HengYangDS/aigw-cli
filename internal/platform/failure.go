@@ -89,15 +89,15 @@ func FailedUndo(undo string, err error) error {
 	return &RestoreError{Undo: undo, Err: err}
 }
 
-// KeptError reports, beside a failure, an effect of the failed attempt that
-// it kept on purpose, as a report names it, and why: a Token that a client
-// file it could not restore may still read.
+// KeptError reports, beside a failure, what the failed attempt kept on
+// purpose and why, each as a report states it: "the Token … was kept" and "a
+// client file … may still read it".
 type KeptError struct {
 	Kept, Reason string
 }
 
-// Error names the kept effect and why it was kept.
-func (e *KeptError) Error() string { return e.Kept + " was kept: " + e.Reason }
+// Error names what was kept and why.
+func (e *KeptError) Error() string { return e.Kept + ": " + e.Reason }
 
 // WriteError is a failed attempt to write several files that undid the
 // files it had written: its failure, as its owner reports it, and what the

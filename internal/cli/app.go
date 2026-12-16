@@ -64,8 +64,9 @@ type App struct {
 	Out                   io.Writer
 	Err                   io.Writer
 	Interactive           bool
-	// OutputTerminal reports whether standard output is an interactive
-	// terminal, which the credential command refuses to write a Token to.
+	// OutputTerminal reports whether Out is an interactive terminal, which the
+	// credential command refuses to write a Token to; whoever replaces Out
+	// sets it again.
 	OutputTerminal bool
 	Color          bool
 	Runner         process.VerificationRunner

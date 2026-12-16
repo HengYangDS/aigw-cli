@@ -109,8 +109,8 @@ func versionedReaderPath(dataDir, source, installName string) (string, error) {
 // Token it stored, and names its provider, while the configuration that the
 // credential entrypoint reads still names that provider; a Token that no
 // entrypoint can return, or one whose client file was restored, is taken
-// back. The provider extra, which only the two-provider setup stores, is
-// never in the restored configuration, so its Token never stays.
+// back. The provider extra, which only a two-provider setup stores, is in
+// the configuration only when it could not be restored.
 func TestAFailedClientRollbackKeepsTheStoredToken(t *testing.T) {
 	configured := testConfig(t, filepath.Join(t.TempDir(), "codex.toml"))
 	empty := domain.NewConfig(clients.Admission())
@@ -121,18 +121,20 @@ func TestAFailedClientRollbackKeepsTheStoredToken(t *testing.T) {
 	elsewhere.Models[other] = domain.Model{Label: "Other", Provider: "gateway", Family: "gpt-other", ID: "gpt-other", Protocols: map[domain.EndpointProtocol][]domain.Capability{domain.ProtocolResponses: {}}}
 	elsewhere.SetSelectedModel(codex.ID, other, "")
 	notRestored := errors.New("restore projection: newer edit")
+	const gatewayKept = "the Token that this command stored for provider gateway was kept"
 	for _, tc := range []struct {
 		name       string
 		commands   []string
 		before     domain.Config
 		clientErr  error
 		restoreErr error
-		kept       bool
+		kept       string
 	}{
-		{name: "client file not restored, provider configured", commands: []string{"setup", "selection"}, before: configured, clientErr: notRestored, kept: true},
-		{name: "client file not restored, configuration not restored", commands: []string{"setup"}, before: empty, clientErr: notRestored, restoreErr: errors.New("newer configuration"), kept: true},
+		{name: "client file not restored, provider configured", commands: []string{"setup", "selection"}, before: configured, clientErr: notRestored, kept: gatewayKept},
+		{name: "client file not restored, configuration not restored", commands: []string{"setup"}, before: empty, clientErr: notRestored, restoreErr: errors.New("newer configuration"), kept: gatewayKept},
+		{name: "client file not restored, configuration not restored, two providers", commands: []string{"setup of two providers"}, before: empty, clientErr: notRestored, restoreErr: errors.New("newer configuration"), kept: "the Tokens that this command stored for providers extra, gateway were kept"},
 		{name: "client file not restored, provider not configured", commands: []string{"setup"}, before: empty, clientErr: notRestored},
-		{name: "client file not restored, one of two providers configured", commands: []string{"setup of two providers"}, before: configured, clientErr: notRestored, kept: true},
+		{name: "client file not restored, one of two providers configured", commands: []string{"setup of two providers"}, before: configured, clientErr: notRestored, kept: gatewayKept},
 		{name: "client file not restored, no Token stored", commands: []string{"selection without a Token"}, before: elsewhere, clientErr: notRestored},
 		{name: "client file restored", commands: []string{"setup", "selection"}, before: configured},
 	} {
@@ -147,17 +149,17 @@ func TestAFailedClientRollbackKeepsTheStoredToken(t *testing.T) {
 				}
 				kept, said := errors.AsType[*platform.KeptError](got.err)
 				token, getErr := got.secrets.Get("gateway")
-				if extra, err := got.secrets.Get("extra"); err == nil {
-					t.Fatalf("Token %q of a provider that the restored configuration lacks survived", extra)
+				if extra, err := got.secrets.Get("extra"); (err == nil) != strings.Contains(tc.kept, "extra") {
+					t.Fatalf("Token of provider extra = %q, %v; want it only where the configuration names extra", extra, err)
 				}
 				switch {
-				case tc.kept && (getErr != nil || token != "new-token"):
+				case tc.kept != "" && (getErr != nil || token != "new-token"):
 					t.Fatalf("Token = %q, %v; want the stored Token kept", token, getErr)
-				case tc.kept && (!said || kept.Kept != "the Token that this command stored for provider gateway" || strings.Contains(got.err.Error(), "credentials were rolled back")):
-					t.Fatalf("error does not say that the Token of provider gateway was kept: %v", got.err)
-				case !tc.kept && token == "new-token":
+				case tc.kept != "" && (!said || kept.Kept != tc.kept || strings.Contains(got.err.Error(), "credentials were rolled back")):
+					t.Fatalf("error does not say %q: %v", tc.kept, got.err)
+				case tc.kept == "" && token == "new-token":
 					t.Fatalf("Token %q survived a failure that no client file can read it after", token)
-				case !tc.kept && said:
+				case tc.kept == "" && said:
 					t.Fatalf("error claims a kept Token: %v", got.err)
 				}
 			})
