@@ -101,11 +101,11 @@ Homebrew's public-link replacement gap needs its own installed upgrade proof.
 
 ## Hosted qualification
 
-GitLab review/protected jobs use separate registrations selected by literal CUE
-tags; proposals stay unprotected. Disposable execution and peer-local evidence
-remain required. GitHub uses hosted runners, not self-hosted fallback.
+GitHub review and protected jobs use hosted runners, not a self-hosted
+fallback; proposals stay unprotected. Disposable execution and peer-local
+evidence remain required.
 
-GitLab `AIGW_CANDIDATE_TAG` selects a published matrix;
+The workflow's `AIGW_CANDIDATE_TAG` selects a published matrix;
 `AIGW_CANDIDATE_ARTIFACTS` selects local pre-tag bytes. `AIGW_BASELINE_TAG`
 selects the predecessor, which must be 0.7.0 or later, and `AIGW_NATIVE_CLIENTS=true`
 adds provisioned clients.
@@ -120,11 +120,10 @@ their complete quality and security graph. A partial artifact run cannot satisfy
 the failed quality job or release readiness. GitHub dispatches use `Manual`
 check names, including tag dispatches and single-platform runs; only review and
 accepted push events report canonical required checks. Release evidence requires
-the exact tag push and canonical job set. GitLab retains its complete MR graph
-and native MR-pipeline admission, not a manually dispatched pipeline substitute.
+the exact tag push and canonical job set; a manually dispatched pipeline is not
+its substitute.
 
-GitLab downloads use its explicit project and Job Token, not sibling credentials.
-GitHub manual `candidate_tag`/`baseline_tag` selects that peer's same bytes, with
+Manual `candidate_tag`/`baseline_tag` selects the peer's same bytes, with
 `native_clients` for real-client execution. A reviewed verifier may have a
 different SHA but must declare the candidate version; signed provenance still
 binds execution to the selected source.
@@ -156,7 +155,7 @@ Codex requires working user namespaces and bubblewrap. Check both through the
 actual client; containers are not interchangeable with native Linux hosts.
 Never weaken an operator's security policy or silently remove the client's sandbox
 to make acceptance pass. Use a test-owned Git repository where required rather
-than global safe-directory changes. gh/glab probes use private config directories.
+than global safe-directory changes. gh probes use private config directories.
 
 Retained-state acceptance executes projected helpers through the real native
 shell and preserves configuration bytes before active-program sync. The baseline

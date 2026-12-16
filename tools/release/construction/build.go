@@ -288,13 +288,8 @@ func ValidateSources() error {
 	return request.validateSources()
 }
 
-// gitLabSourceVariables name a GitLab release source, which no build embeds:
-// the private peer's origin and project path must not be public. At run time
-// they still add a GitLab peer to an update.
-var gitLabSourceVariables = []string{"AIGW_GITLAB_RELEASE_ORIGIN", "AIGW_GITLAB_RELEASE_REPOSITORY"}
-
 func (request buildRequest) validateSources() error {
-	for _, name := range gitLabSourceVariables {
+	for _, name := range program.RetiredReleaseSourceVariables {
 		if strings.TrimSpace(os.Getenv(name)) != "" {
 			return fmt.Errorf("a build embeds only the GitHub release source; unset %s", name)
 		}

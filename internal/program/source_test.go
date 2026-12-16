@@ -3,89 +3,36 @@ package program
 import (
 	"context"
 	"errors"
-	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"os/exec"
-	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 )
 
-func TestReleaseSourceSnapshotBindsGitLabProcess(t *testing.T) {
-	t.Setenv("AIGW_GITLAB_RELEASE_ORIGIN", "https://selected.example.test")
-	t.Setenv("AIGW_GITLAB_RELEASE_REPOSITORY", "selected/project")
-	runner := &recordingRunner{output: []byte("v1.0.0\n")}
-	u := Updater{Runner: runner}
-	source := u.forgeSources()[0]
-	t.Setenv("AIGW_GITLAB_RELEASE_ORIGIN", "https://changed.example.test")
-	t.Setenv("AIGW_GITLAB_RELEASE_REPOSITORY", "changed/project")
-
-	tag, unavailableFlag, err := u.latestTagFromSource(t.Context(), source)
-	if err != nil || unavailableFlag || tag != "v1.0.0" {
-		t.Fatalf("release = %q, unavailable = %v, error = %v", tag, unavailableFlag, err)
-	}
-	directory := t.TempDir()
-	if err := os.WriteFile(filepath.Join(directory, "asset.tar.gz"), []byte("payload"), 0o600); err != nil {
+func TestForgeSourcesNameTheOneEmbeddedSource(t *testing.T) {
+	t.Setenv("AIGW_GITHUB_RELEASE_ORIGIN", "https://selected.example.test")
+	t.Setenv("AIGW_GITHUB_RELEASE_REPOSITORY", "owner/project")
+	u := Updater{}
+	sources, err := u.forgeSources()
+	if err != nil {
 		t.Fatal(err)
 	}
-	if unavailableFlag, err := u.downloadReleaseAssetsFromExactSource(t.Context(), source, tag, directory, "asset.tar.gz"); err != nil || unavailableFlag {
-		t.Fatalf("download unavailable = %v, error = %v", unavailableFlag, err)
+	if len(sources) != 1 || sources[0].Provider != ReleaseProviderGitHub {
+		t.Fatalf("sources = %#v, want exactly the GitHub source", sources)
 	}
-	if len(runner.plans) != 2 {
-		t.Fatalf("process plans = %d, want metadata and asset download", len(runner.plans))
-	}
-	for _, plan := range runner.plans {
-		if !slices.Contains(plan.Env, "GITLAB_HOST="+source.Origin) {
-			t.Error("process host differs from selected release source")
-		}
-		if !strings.Contains(strings.Join(plan.Args, " "), "-R "+source.Repository) {
-			t.Errorf("process repository differs from selected release source: %v", plan.Args)
-		}
+	if sources[0].Origin != "https://selected.example.test" || sources[0].Repository != "owner/project" {
+		t.Fatalf("source did not take the environment: %#v", sources[0])
 	}
 }
 
-func TestReleaseSourceSnapshotBindsGitLabHTTPFallback(t *testing.T) {
-	t.Setenv("AIGW_GITLAB_RELEASE_ORIGIN", "https://selected.example.test")
-	t.Setenv("AIGW_GITLAB_RELEASE_REPOSITORY", "selected/project")
-	t.Setenv("GITLAB_TOKEN", "test-token")
-	var requests []string
-	u := Updater{
-		Runner: &recordingRunner{err: exec.ErrNotFound},
-		HTTPClient: &http.Client{Transport: githubRoundTripFunc(func(request *http.Request) (*http.Response, error) {
-			requests = append(requests, request.URL.String())
-			if request.URL.Host != "selected.example.test" || request.Header.Get("Private-Token") != "test-token" {
-				t.Errorf("request does not use selected authenticated source: %s", request.URL)
+func TestForgeSourcesRefuseRetiredGitLabVariables(t *testing.T) {
+	for _, name := range RetiredReleaseSourceVariables {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv(name, "retired")
+			if _, err := (Updater{}).forgeSources(); err == nil || !strings.Contains(err.Error(), name) {
+				t.Fatalf("error = %v, want a refusal naming %s", err, name)
 			}
-			body := "payload"
-			if strings.HasSuffix(request.URL.Path, "/permalink/latest") {
-				body = `{"tag_name":"v1.0.0"}`
-			}
-			return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body))}, nil
-		})},
-	}
-	source := u.forgeSources()[0]
-	t.Setenv("AIGW_GITLAB_RELEASE_ORIGIN", "https://changed.example.test")
-	t.Setenv("AIGW_GITLAB_RELEASE_REPOSITORY", "changed/project")
-	tag, unavailableFlag, err := u.latestTagFromSource(t.Context(), source)
-	if err != nil || unavailableFlag || tag != "v1.0.0" {
-		t.Fatalf("release = %q, unavailable = %v, error = %v", tag, unavailableFlag, err)
-	}
-	directory := t.TempDir()
-	if unavailableFlag, err := u.downloadReleaseAssetsFromExactSource(t.Context(), source, tag, directory, "asset.tar.gz"); err != nil || unavailableFlag {
-		t.Fatalf("download unavailable = %v, error = %v", unavailableFlag, err)
-	}
-	want := []string{
-		source.Origin + "/api/v4/projects/selected%2Fproject/releases/permalink/latest",
-		source.Origin + "/selected/project/-/releases/v1.0.0/downloads/asset.tar.gz",
-	}
-	if !slices.Equal(requests, want) {
-		t.Errorf("requests = %v, want %v", requests, want)
-	}
-	if payload, err := os.ReadFile(filepath.Join(directory, "asset.tar.gz")); err != nil || string(payload) != "payload" {
-		t.Fatalf("asset = %q, error = %v", payload, err)
+		})
 	}
 }
 
@@ -138,20 +85,13 @@ func TestValidateReleaseSourceRejectsGitHubOverPlainHTTPForRealHost(t *testing.T
 	}
 }
 
-func TestValidateReleaseSourceRejectsGitLabOverPlainHTTPForRealHost(t *testing.T) {
-	source := ReleaseSource{Provider: ReleaseProviderGitLab, Origin: "http://gitlab.example.com", Repository: "group/project"}
-	if err := source.Validate(); err == nil || !strings.Contains(err.Error(), "must use HTTPS") {
-		t.Fatalf("error = %v", err)
-	}
-}
-
-func TestValidateReleaseSourceAllowsPrivateGitLabOverPlainHTTP(t *testing.T) {
+func TestValidateReleaseSourceAllowsPrivateHostOverPlainHTTP(t *testing.T) {
 	for _, origin := range []string{
 		"http://172.16.5.10:8080",
 		"http://10.0.0.8",
 		"http://[fd00::8]:8080",
 	} {
-		source := ReleaseSource{Provider: ReleaseProviderGitLab, Origin: origin, Repository: "group/project"}
+		source := ReleaseSource{Provider: ReleaseProviderGitHub, Origin: origin, Repository: "o/r"}
 		if err := source.Validate(); err != nil {
 			t.Fatalf("origin=%q error = %v", origin, err)
 		}
@@ -171,7 +111,7 @@ func TestValidateReleaseSourceAllowsGitHubOverPlainHTTPForTestHosts(t *testing.T
 func TestValidateReleaseSourceRejectsInvalidRepositoryPath(t *testing.T) {
 	cases := []string{"/o/r", "o/r/", "o/r?x=1", "o/r#frag", "o\r\n/r", "project", "o/r with space", "o/r\tname", "o/%2e%2e", "o/r%2Fother"}
 	for _, repository := range cases {
-		source := ReleaseSource{Provider: ReleaseProviderGitLab, Origin: "https://example.test", Repository: repository}
+		source := ReleaseSource{Provider: ReleaseProviderGitHub, Origin: "https://example.test", Repository: repository}
 		if err := source.Validate(); err == nil {
 			t.Fatalf("repository=%q: accepted an invalid path", repository)
 		}
@@ -183,7 +123,7 @@ func TestValidateReleaseSourceRequiresOneAuthority(t *testing.T) {
 		"https://:443", "https://example.test?", "https://example.test#", "https://example.test///",
 	} {
 		t.Run(origin, func(t *testing.T) {
-			source := ReleaseSource{Provider: ReleaseProviderGitLab, Origin: origin, Repository: "group/project"}
+			source := ReleaseSource{Provider: ReleaseProviderGitHub, Origin: origin, Repository: "o/r"}
 			if err := source.Validate(); err == nil {
 				t.Fatalf("non-authority origin %q was admitted", origin)
 			}
@@ -203,20 +143,19 @@ func TestValidateReleaseSourceRejectsGitHubRepositoryWithWrongPartCount(t *testi
 }
 
 func TestValidateReleaseSourceRejectsRepositoryPartsWithDotDotOrBackslash(t *testing.T) {
-	cases := []string{"group/..", "group/.", "group\\name/project", "group/"}
+	cases := []string{"o/..", "o/.", "o\\name/r", "o/"}
 	for _, repository := range cases {
-		source := ReleaseSource{Provider: ReleaseProviderGitLab, Origin: "https://example.test", Repository: repository}
+		source := ReleaseSource{Provider: ReleaseProviderGitHub, Origin: "https://example.test", Repository: repository}
 		if err := source.Validate(); err == nil {
 			t.Fatalf("repository=%q: accepted an invalid segment", repository)
 		}
 	}
 }
 
-func TestValidateReleaseSourceAcceptsNestedGitLabNamespace(t *testing.T) {
+func TestValidateReleaseSourceAcceptsGitHubRepositoryShape(t *testing.T) {
 	for _, source := range []ReleaseSource{
-		{Provider: ReleaseProviderGitLab, Origin: "https://gitlab.example.test", Repository: "group/subgroup/project"},
-		{Provider: ReleaseProviderGitLab, Origin: "https://[fd00::8]:8443/", Repository: "group_name/project.name-1"},
 		{Provider: ReleaseProviderGitHub, Origin: "https://github.example.test/", Repository: "owner_name/project.name-1"},
+		{Provider: ReleaseProviderGitHub, Origin: "https://[fd00::8]:8443/", Repository: "owner/project"},
 	} {
 		if err := source.Validate(); err != nil {
 			t.Fatalf("valid source %#v: %v", source, err)

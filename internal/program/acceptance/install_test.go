@@ -55,8 +55,8 @@ func TestUpdateRejectsDuplicateChecksumEntries(t *testing.T) {
 	if err := os.WriteFile(binary, []byte("old-binary"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	runner := &releaseRunner{archive: archive, checksum: fmt.Sprintf("%x  %s\n%x  ./%s\n", sum, name, sum, name)}
-	u := program.Updater{GOOS: "darwin", GOARCH: "arm64", Executable: binary, Runner: runner}
+	checksum := fmt.Sprintf("%x  %s\n%x  ./%s\n", sum, name, sum, name)
+	u := githubUpdater(binary, "darwin", "arm64", "0.2.0", newGitHubReleaseServer(t, "darwin", "arm64", "v0.2.0", archive, checksum))
 	_, err := u.Update(context.Background(), "0.1.0")
 	if err == nil || !strings.Contains(err.Error(), "duplicate checksum") {
 		t.Fatalf("error = %v", err)
@@ -78,8 +78,8 @@ func TestUpdateRejectsArchiveWithMultipleBinaries(t *testing.T) {
 	if err := os.WriteFile(binary, []byte("old-binary"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	runner := &releaseRunner{archive: archive, checksum: fmt.Sprintf("%x  %s\n", sum, name)}
-	u := program.Updater{GOOS: "darwin", GOARCH: "arm64", Executable: binary, Runner: runner}
+	checksum := fmt.Sprintf("%x  %s\n", sum, name)
+	u := githubUpdater(binary, "darwin", "arm64", "0.2.0", newGitHubReleaseServer(t, "darwin", "arm64", "v0.2.0", archive, checksum))
 	_, err := u.Update(context.Background(), "0.1.0")
 	if err == nil || !strings.Contains(err.Error(), "multiple expected AIGW binaries") {
 		t.Fatalf("error = %v", err)
@@ -104,10 +104,8 @@ func TestUpdateDownloadsVerifiesAndAtomicallyReplacesBinary(t *testing.T) {
 	if err := os.Chmod(binary, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	runner := &releaseRunner{
-		archive: archive, checksum: fmt.Sprintf("%x  ./%s\n", sum, name),
-	}
-	u := program.Updater{GOOS: "darwin", GOARCH: "arm64", Executable: binary, Runner: runner}
+	checksum := fmt.Sprintf("%x  ./%s\n", sum, name)
+	u := githubUpdater(binary, "darwin", "arm64", "0.2.0", newGitHubReleaseServer(t, "darwin", "arm64", "v0.2.0", archive, checksum))
 	message, err := u.Update(context.Background(), "0.1.0")
 	if err != nil {
 		t.Fatal(err)
@@ -144,8 +142,8 @@ func TestUpdateReplacesOnlyTheSinglePreviousRollbackBinary(t *testing.T) {
 	if err := os.WriteFile(backupPath, []byte("older-binary"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	runner := &releaseRunner{archive: archive, checksum: fmt.Sprintf("%x  ./%s\n", sum, name)}
-	u := program.Updater{GOOS: "darwin", GOARCH: "arm64", Executable: binary, Runner: runner}
+	checksum := fmt.Sprintf("%x  ./%s\n", sum, name)
+	u := githubUpdater(binary, "darwin", "arm64", "0.2.0", newGitHubReleaseServer(t, "darwin", "arm64", "v0.2.0", archive, checksum))
 	if _, err := u.Update(context.Background(), "0.1.0"); err != nil {
 		t.Fatal(err)
 	}
@@ -179,8 +177,8 @@ func TestUpdateMakesReplacedRollbackBinaryExecutable(t *testing.T) {
 	if err := os.Chmod(backupPath, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	runner := &releaseRunner{archive: archive, checksum: fmt.Sprintf("%x  ./%s\n", sum, name)}
-	u := program.Updater{GOOS: "darwin", GOARCH: "arm64", Executable: binary, Runner: runner}
+	checksum := fmt.Sprintf("%x  ./%s\n", sum, name)
+	u := githubUpdater(binary, "darwin", "arm64", "0.2.0", newGitHubReleaseServer(t, "darwin", "arm64", "v0.2.0", archive, checksum))
 	if _, err := u.Update(context.Background(), "0.1.0"); err != nil {
 		t.Fatal(err)
 	}
@@ -252,10 +250,8 @@ func TestUpdateRefusesChecksumMismatch(t *testing.T) {
 	archive := tarGz(t, "aigw_0.2.0_linux_amd64/aigw", []byte("new-binary"))
 	binary := filepath.Join(t.TempDir(), "aigw")
 	_ = os.WriteFile(binary, []byte("old-binary"), 0o755)
-	runner := &releaseRunner{
-		archive: archive, checksum: strings.Repeat("0", 64) + "  ./aigw_0.2.0_linux_amd64.tar.gz\n",
-	}
-	u := program.Updater{GOOS: "linux", GOARCH: "amd64", Executable: binary, Runner: runner}
+	checksum := strings.Repeat("0", 64) + "  ./aigw_0.2.0_linux_amd64.tar.gz\n"
+	u := githubUpdater(binary, "linux", "amd64", "0.2.0", newGitHubReleaseServer(t, "linux", "amd64", "v0.2.0", archive, checksum))
 	_, err := u.Update(context.Background(), "0.1.0")
 	if err == nil || !strings.Contains(err.Error(), "checksum") {
 		t.Fatalf("error = %v", err)

@@ -40,7 +40,7 @@ verification output does not become current documentation.
 | -------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | Review and distribute capability | [Team rollout](guides/team-rollout.md)                                                                 |
 | Understand security boundaries   | [Security model](architecture/security-model.md)                                                       |
-| Operate GitLab and GitHub        | [Forge operations](guides/forge-operations.md)                                                         |
+| Operate the declared Forge       | [Forge operations](guides/forge-operations.md)                                                         |
 | Review release evidence          | [Quality and platform evidence](governance/change-and-release-policy.md#quality-and-platform-evidence) |
 
 ## Contributors and extenders

@@ -41,57 +41,6 @@ gitEnvironment: {
 	GIT_CONFIG_VALUE_0: "main"
 }
 
-// Peer-local copies transport only the upstream bytes selected by .config/mise/mise.lock.
-// They do not own dependencies or checksums; missing copies fail locally.
-miseMirror: {
-	package:          "mise-github"
-	resource:         "packages/generic/\(package)/"
-	metadataPattern:  "regex:^https://api[.]github[.]com/repos/([^/]+)/([^/]+)/releases/tags/([^/?]+)$"
-	metadataResource: "release-$1-$2-$3.json"
-	unixDirectory:    "$(pwd -P)/build/tmp/.aigw-mise-mirror-$CI_JOB_ID"
-	unixPrepare: #"""
-		set -eu
-		case "${AIGW_TOOL_SOURCE:-upstream}" in
-		  upstream) ;;
-		  peer)
-		: "${CI_API_V4_URL:?}"
-		: "${CI_PROJECT_ID:?}"
-		: "${CI_SERVER_HOST:?}"
-		: "${CI_JOB_ID:?}"
-		: "${CI_JOB_TOKEN:?}"
-		mirror_dir="\#(unixDirectory)"
-		mkdir -p -m 700 "$mirror_dir"
-		if command -v sha256sum >/dev/null 2>&1; then
-		  lock_digest="$(sha256sum .config/mise/mise.lock)"
-		else
-		  lock_digest="$(shasum -a 256 .config/mise/mise.lock)"
-		fi
-		lock_digest="${lock_digest%% *}"
-		export MISE_DATA_DIR="$mirror_dir/mise-data"
-		export MISE_CACHE_DIR="$MISE_DATA_DIR/cache"
-		(umask 077; printf 'machine %s login gitlab-ci-token password %s\n' "$CI_SERVER_HOST" "$CI_JOB_TOKEN" > "$mirror_dir/netrc")
-		export MISE_NETRC_FILE="$mirror_dir/netrc"
-		export MISE_NETRC=1
-		mirror_base="$CI_API_V4_URL/projects/$CI_PROJECT_ID/\#(resource)$lock_digest/"
-		export MISE_URL_REPLACEMENTS="$(printf '{"\#(metadataPattern)":"%s\#(metadataResource)","https://github.com/":"%s","https://api.github.com/":"%s"}' "$mirror_base" "$mirror_base" "$mirror_base")"
-		    ;;
-		  *) printf '%s\n' 'AIGW_TOOL_SOURCE must be upstream or peer' >&2; exit 1 ;;
-		esac
-		"""#
-	unixCleanup: #"""
-		set -eu
-		if [ -n "${CI_JOB_ID:-}" ]; then
-		  mirror_dir="\#(unixDirectory)"
-		  rm -rf -- "$mirror_dir"
-		  if [ -e "$mirror_dir" ] || [ -L "$mirror_dir" ]; then
-		    printf '%s\n' 'Mise job-owned supply state remains after cleanup.' >&2
-		    exit 1
-		  fi
-		  printf '%s\n' 'Mise job-owned supply state retired.'
-		fi
-		"""#
-}
-
 linuxApt: {
 	deadline: "timeout --verbose --kill-after=5s 240s"
 	options:  "-o Acquire::Retries=1 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30"
@@ -124,8 +73,6 @@ linuxSecretService: {
 	journey:       (session & {command: "mise exec --locked -- go test ./tools/release -run \"^TestNativeProductJourney/system_credential_store$\" -count=1 -v"}).run
 	githubPrepare: "sudo -n \(linuxApt.update)\nsudo -n DEBIAN_FRONTEND=noninteractive \(linuxApt.install) \(packages)"
 	github:        "\(githubPrepare)\n\(journey)"
-	// The GitLab Mise image is root-owned; its shared before_script updates apt.
-	gitlab: "DEBIAN_FRONTEND=noninteractive \(linuxApt.install) \(packages)\n\(journey)"
 }
 
 // Codex's Linux sandbox runs commands through bubblewrap. On the Ubuntu 24.04
@@ -151,18 +98,9 @@ commands: {
 	}
 	// The quality graph owns the gate's command; a matrix job runs it by name.
 	selectionMatrix: "mise exec --locked -- go run ./tools/ci gate selection-matrix"
-	// GitLab native jobs derive their scope from the declared job inputs.
-	nativeJob: {
-		for platform in productEvidence.native {
-			(platform): "\(native[platform]) --from-env"
-		}
-	}
 	version:   "mise exec --locked -- go run ./tools/release validate-version-tag"
 	artifacts: "mise exec --locked -- go run ./tools/release verify-artifacts build/artifacts/published"
-	acceptedRefParity: {
-		gitlab: "mise exec --locked -- go run ./tools/forge refs --remote \(lifecycle.checkoutRemote) --expect \"\(lifecycle.releaseBranch)=$CI_COMMIT_SHA\" --expect \"\(lifecycle.acceptedBranch)=$CI_COMMIT_SHA\""
-		github: "mise exec --locked -- go run ./tools/forge refs --remote \(lifecycle.checkoutRemote) --expect \"\(lifecycle.releaseBranch)=${{ github.sha }}\" --expect \"\(lifecycle.acceptedBranch)=${{ github.sha }}\""
-	}
+	acceptedRefParity: "mise exec --locked -- go run ./tools/forge refs --remote \(lifecycle.checkoutRemote) --expect \"\(lifecycle.releaseBranch)=${{ github.sha }}\" --expect \"\(lifecycle.acceptedBranch)=${{ github.sha }}\""
 }
 
 toolchainTools: {
@@ -186,14 +124,10 @@ toolchainTools: {
 	]])
 	links:   ["github:lycheeverse/lychee"]
 	quality: list.Concat([portableQuality, links])
-	// Native Go suites execute real glab against disposable GitLab origins.
-	native: list.Concat([quality, ["github:anchore/syft", "gh", "glab"]])
-	// An artifact-only journey prepares only its own Forge's CLI, so a GitHub
-	// job never asks a tool carrier for glab, nor a GitLab job for gh.
-	nativeArtifact: {
-		github: ["go", "gh", "github:goreleaser/goreleaser"]
-		gitlab: ["go", "glab", "github:goreleaser/goreleaser"]
-	}
+	// Native jobs run the portable quality tools beside syft and gh.
+	native: list.Concat([quality, ["github:anchore/syft", "gh"]])
+	// An artifact-only journey prepares only its own Forge's CLI.
+	nativeArtifact: ["go", "gh", "github:goreleaser/goreleaser"]
 	nativeClientSupply: ["node"]
 	secretService:      ["go", "github:goreleaser/goreleaser"]
 	darwin:             ["github:indygreg/apple-platform-rs"]
@@ -212,16 +146,12 @@ nativeToolchain: {
 }
 
 nativeArtifactToolchain: {
-	for peer in ["github", "gitlab"] {
-		(peer): {
-			for platform in productEvidence.native {
-				(platform): MISE_ENABLE_TOOLS: strings.Join(list.Concat([
-					toolchainTools.nativeArtifact[peer],
-					if platform == "darwin" {toolchainTools.darwin},
-					if platform != "darwin" {[]},
-				]), ",")
-			}
-		}
+	for platform in productEvidence.native {
+		(platform): MISE_ENABLE_TOOLS: strings.Join(list.Concat([
+			toolchainTools.nativeArtifact,
+			if platform == "darwin" {toolchainTools.darwin},
+			if platform != "darwin" {[]},
+		]), ",")
 	}
 }
 
@@ -238,15 +168,13 @@ lifecycle: {
 // Product evidence is declared once; each Forge projects the complete matrix.
 productEvidence: native: ["darwin", "linux"]
 
-gitlabControlPlatform: #OperatingSystem & "darwin"
-
 // Both Forges' quality jobs run the whole quality graph on this platform's
 // runners; their toolchain setup is written for Linux.
 qualityPlatform: #OperatingSystem & "linux"
 
 // Every other native platform runs the quality graph's selection-matrix gate
 // in a job of its own, beside that platform's native job. Its jobs are written
-// for runner hosts like GitLab's macOS host, not for a Linux container.
+// for the macOS runner host, not for a Linux container.
 matrixPlatforms: [for platform in productEvidence.native if platform != qualityPlatform {platform & "darwin"}]
 
 // The matrix jobs, named after their platforms.
@@ -269,7 +197,7 @@ selectionMatrixPrecedingWork: {
 // The budget of every GitHub job that can run the selection matrix, the
 // quality job, each native job and each matrix job: the preceding work and the
 // matrix's bound, rounded up to whole ten minutes, so a slower measured run
-// raises it. GitLab jobs take the project's limit.
+// raises it.
 matrixJobMinutes: div(selectionMatrixPrecedingWork.runStepSeconds+selectionMatrixPrecedingWork.setupSeconds+selectionMatrixBoundMinutes*60+599, 600) * 10
 
 // This map owns native execution evidence only. Product release targets remain
@@ -277,24 +205,12 @@ matrixJobMinutes: div(selectionMatrixPrecedingWork.runStepSeconds+selectionMatri
 nativeEvidence: {
 	darwin: {
 		name: "macOS"
-		// Both Forges name their ARM64 macOS runner with this one label. GitLab
-		// adds the pipeline kind: protected for dev, main and tags, review for
-		// proposal and merge-request pipelines.
+		// The declared Forge names its ARM64 macOS runner with this one label.
 		_runner: "macos-latest"
-		gitlab: {
-			protectedTags: [_runner, "protected"]
-			reviewTags:    [_runner, "review"]
-			tags:          protectedTags
-		}
 		github: runner: _runner
 	}
 	linux: {
 		name: "Linux"
-		gitlab: {
-			protectedTag: "ci-linux-arm64-container-protected"
-			reviewTag:    "ci-linux-arm64-container"
-			tags:         ["$AIGW_CI_LINUX_RUNNER_TAG"]
-		}
 		github: runner: "ubuntu-24.04"
 	}
 }
@@ -322,40 +238,6 @@ githubTagEvidenceJobs: strings.Join([
 	},
 ], " ")
 
-gitlabVerificationCondition: {
-	tag: "$CI_COMMIT_TAG"
-	// A fork MR run in the parent has a different source project ID.
-	review:        "$CI_PIPELINE_SOURCE == \"merge_request_event\" && ($CI_MERGE_REQUEST_TARGET_BRANCH_NAME == \"\(lifecycle.acceptedBranch)\" || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == \"\(lifecycle.releaseBranch)\") && $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_PROJECT_ID"
-	protectedPush: "$CI_PIPELINE_SOURCE == \"push\" && ($CI_COMMIT_BRANCH == \"\(lifecycle.acceptedBranch)\" || $CI_COMMIT_BRANCH == \"\(lifecycle.releaseBranch)\")"
-	manual:        "$CI_PIPELINE_SOURCE == \"web\" || $CI_PIPELINE_SOURCE == \"api\""
-	manualSource:  "($CI_PIPELINE_SOURCE == \"web\" || $CI_PIPELINE_SOURCE == \"api\") && (($AIGW_NATIVE_INPUT_PACKAGE == null || $AIGW_NATIVE_INPUT_PACKAGE == \"\") && ($AIGW_CANDIDATE_ARTIFACTS == null || $AIGW_CANDIDATE_ARTIFACTS == \"\") && ($AIGW_CANDIDATE_TAG == null || $AIGW_CANDIDATE_TAG == \"\") || $AIGW_FULL_NATIVE_QUALITY == \"true\" || $AIGW_REFRESH_LOCKS == \"true\")"
-}
-
-gitlabPipelineRules: [
-	{
-		if: gitlabVerificationCondition.tag
-		auto_cancel: on_new_commit:          "none"
-		variables: AIGW_CI_LINUX_RUNNER_TAG: nativeEvidence.linux.gitlab.protectedTag
-	},
-	{
-		if: gitlabVerificationCondition.review
-		variables: AIGW_CI_LINUX_RUNNER_TAG: nativeEvidence.linux.gitlab.reviewTag
-	},
-	{
-		if: gitlabVerificationCondition.protectedPush
-		auto_cancel: on_new_commit:          "none"
-		variables: AIGW_CI_LINUX_RUNNER_TAG: nativeEvidence.linux.gitlab.protectedTag
-	},
-	for protected, tag in {true: nativeEvidence.linux.gitlab.protectedTag, false: nativeEvidence.linux.gitlab.reviewTag} {
-		{
-			if: "(\(gitlabVerificationCondition.manual)) && $CI_COMMIT_REF_PROTECTED == \"\(protected)\""
-			auto_cancel: on_new_commit:          "none"
-			variables: AIGW_CI_LINUX_RUNNER_TAG: tag
-		}
-	},
-	{when: "never"},
-]
-
 githubFullVerificationCondition:   "github.ref_type == 'tag' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref_name == '\(lifecycle.acceptedBranch)' || github.ref_name == '\(lifecycle.releaseBranch)'))"
 githubSourceVerificationCondition: "(\(githubFullVerificationCondition)) && (github.event_name != 'workflow_dispatch' || github.ref_type == 'tag' || inputs.full_quality || inputs.refresh_locks || inputs.native_clients || inputs.candidate_tag == '')"
 
@@ -369,37 +251,8 @@ _graphOrder: {
 	}
 }
 
-miseImage:   "docker.io/jdxcode/mise:2026.12.7-debian@sha256:84fba5201a45a7ec3bde239717cc14b6b6e24239d33d6c98320f5d3d72ca18f5"
-miseVersion: strings.TrimSuffix(strings.Split(strings.Split(miseImage, ":")[1], "@")[0], "-debian")
-// GitLab's macOS ARM64 host runs the shared Homebrew Mise, which every project
-// there uses; each AIGW job verifies this digest and the declared version
-// before any locked tool runs. AIGW keeps no copy of its own.
-miseMacosArm64Executable:       "/opt/homebrew/bin/mise"
-miseMacosArm64ExecutableSHA256: "98b08e9687d4988037cd752f6874898c5bb2f5469b82c55af079d78e6c243972"
-// GitLab's macOS jobs verify that Mise before any locked tool runs and make
-// the word `mise` run it for the rest of the job: first on PATH, and without
-// the shell function that a login profile's `mise activate` defines, which
-// would call the host's shared Mise by its absolute path.
-macosRunnerMise: #"""
-	set -eu
-	mise='\#(miseMacosArm64Executable)'
-	if [ ! -x "$mise" ]; then printf '%s\n' 'Host Mise is missing.' >&2; exit 1; fi
-	digest="$(shasum -a 256 "$mise")"
-	if [ "${digest%% *}" != '\#(miseMacosArm64ExecutableSHA256)' ]; then printf '%s\n' 'Host Mise digest differs from the admitted release.' >&2; exit 1; fi
-	mise_version="$("$mise" --version)" || { printf '%s\n' 'Host Mise does not run.' >&2; exit 1; }
-	case "$mise_version" in
-	  '\#(miseVersion) '*) ;;
-	  *) printf '%s\n' 'Host Mise version differs from the admitted release.' >&2; exit 1 ;;
-	esac
-	mise_bin="${TMPDIR:-/tmp}/aigw-mise-bin"
-	mkdir -p "$mise_bin"
-	ln -sfn "$mise" "$mise_bin/mise"
-	export PATH="$mise_bin:$PATH"
-	unset -f mise 2>/dev/null || :
-	hash -r 2>/dev/null || :
-	if [ "$(command -v mise)" != "$mise_bin/mise" ]; then printf '%s\n' 'The word mise does not run the verified Mise.' >&2; exit 1; fi
-	printf '%s\n' "Host Mise verified: $mise_version"
-	"""#
+// The Mise release every job installs; the GitHub setup action's version input.
+miseVersion: "2026.12.7"
 
 // Official native clients for real-client acceptance, pinned once. Each GitHub
 // native job installs the clients its host declares.
@@ -414,31 +267,6 @@ nativeClients: {
 	}
 }
 
-// Artifact-only journeys enable only the artifact tool closure and, on Linux,
-// no compiler; source, full-quality and lock-refresh runs keep the complete
-// native closure. GitLab selects them from the inputs the native job reads.
-nativeArtifactScope: {
-	_prebuilt:    "($AIGW_NATIVE_INPUT_PACKAGE || $AIGW_CANDIDATE_ARTIFACTS || $AIGW_CANDIDATE_TAG) && $AIGW_FULL_NATIVE_QUALITY != \"true\" && $AIGW_REFRESH_LOCKS != \"true\""
-	_performance: "$AIGW_NATIVE_PERFORMANCE == \"true\""
-	for platform in productEvidence.native {
-		(platform): [
-			for performance in [true, false] {
-				if: strings.Join(list.Concat([[_prebuilt], [if performance {_performance}]]), " && ")
-				variables: {
-					MISE_ENABLE_TOOLS: strings.Join(list.Concat([
-						[nativeArtifactToolchain.gitlab[platform].MISE_ENABLE_TOOLS],
-						[if performance {strings.Join(toolchainTools.performance, ",")}],
-					]), ",")
-					if platform == "linux" {
-						CGO_ENABLED:                  "0"
-						AIGW_LINUX_COMPILER_PACKAGES: ""
-					}
-				}
-			},
-		]
-	}
-}
-
 actions: {
 	checkout: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"        // v7.0.1
 	mise:     "jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca"         // v5.6.0
@@ -448,9 +276,8 @@ actions: {
 dependencyEvidencePath: "build/verification/dependencies"
 workflowEvidencePath:   "build/verification/workflows"
 
-// Every artifact that a job retains expires after this many days, on both Forges.
+// Every artifact that a job retains expires after this many days.
 evidenceRetentionDays: 7
-_gitLabEvidenceExpiry: "\(evidenceRetentionDays) days"
 
 #DependencyEvidenceGitHubStep: {
 	_name: string
@@ -463,14 +290,6 @@ _gitLabEvidenceExpiry: "\(evidenceRetentionDays) days"
 		"if-no-files-found": "ignore"
 		"retention-days":    evidenceRetentionDays
 	}
-}
-
-#ReleaseTrustFiles: {
-	AIGW_RELEASE_ALLOWED_SIGNERS_FILE:          "$AIGW_RELEASE_ALLOWED_SIGNERS"
-	AIGW_RELEASE_ARTIFACT_ALLOWED_SIGNERS_FILE: "$AIGW_RELEASE_ARTIFACT_ALLOWED_SIGNERS"
-	SSH_ASKPASS_REQUIRE:                        "never"
-	GLAB_ENABLE_CI_AUTOLOGIN:                   "true"
-	MISE_ENABLE_TOOLS:                          "go,glab"
 }
 
 #SourceCheckout: {
@@ -564,7 +383,7 @@ githubNativeSourceRun: "github.event_name != 'workflow_dispatch' || (!inputs.ful
 
 	"timeout-minutes": matrixJobMinutes
 	if:                githubNativePlatformCondition[_platform]
-	env: MISE_ENABLE_TOOLS: "${{ (\(_sourceCondition)) && '\(nativeToolchain[_platform].MISE_ENABLE_TOOLS)' || inputs.performance && '\(nativeArtifactToolchain.github[_platform].MISE_ENABLE_TOOLS),\(strings.Join(toolchainTools.performance, ","))' || '\(nativeArtifactToolchain.github[_platform].MISE_ENABLE_TOOLS)' }}\(_clientTools)"
+	env: MISE_ENABLE_TOOLS: "${{ (\(_sourceCondition)) && '\(nativeToolchain[_platform].MISE_ENABLE_TOOLS)' || inputs.performance && '\(nativeArtifactToolchain[_platform].MISE_ENABLE_TOOLS),\(strings.Join(toolchainTools.performance, ","))' || '\(nativeArtifactToolchain[_platform].MISE_ENABLE_TOOLS)' }}\(_clientTools)"
 	steps: [
 		#SourceCheckout,
 		#Toolchain,
@@ -681,259 +500,6 @@ githubNativeSourceRun: "github.event_name != 'workflow_dispatch' || (!inputs.ful
 	]
 }
 
-#NativeGitLabJob: {
-	_platform: #OperatingSystem
-	tags:      [string, ...string]
-	// Each admission condition first admits its artifact-only scopes.
-	_admission: [...string]
-	rules: list.Concat([for condition in _admission {
-		list.Concat([[for scope in nativeArtifactScope[_platform] {if: "(\(condition)) && \(scope.if)", variables: scope.variables}], [{if: condition}]])
-	}, [{when: "never"}]])
-	"after_script": [miseMirror.unixCleanup]
-	stage:          graph["native-\(_platform)"].stage
-	variables: nativeToolchain[_platform] & {
-		GLAB_NO_PROMPT: "1"
-	}
-	artifacts: {
-		when:      "always"
-		expire_in: _gitLabEvidenceExpiry
-		paths:     ["./{.config/mise/mise.lock,.config/mise/locks,build/verification}"]
-	}
-	if _platform == "linux" {
-		interruptible: true
-		extends:       [".linux-toolchain"]
-		variables: {
-			CGO_ENABLED:                  "1"
-			AIGW_LINUX_COMPILER_PACKAGES: strings.Join(linuxToolchain.compilerPackages, " ")
-		}
-		"before_script": [
-			linuxToolchain.prepare,
-			"DEBIAN_FRONTEND=noninteractive \(linuxApt.install) $AIGW_LINUX_COMPILER_PACKAGES \(linuxSecretService.packages)",
-			miseMirror.unixPrepare, commands.install,
-		]
-		script: [commands.nativeJob[_platform], miseMirror.unixCleanup]
-	}
-	if _platform == "darwin" {
-		script: [macosRunnerMise, miseMirror.unixPrepare, commands.install, commands.nativeJob[_platform], miseMirror.unixCleanup]
-	}
-}
-
-_nativeManualCondition: {
-	for platform in productEvidence.native {
-		(platform): "(\(gitlabVerificationCondition.manual)) && ($AIGW_NATIVE_PLATFORM == null || $AIGW_NATIVE_PLATFORM == \"\" || $AIGW_NATIVE_PLATFORM == \"all\" || $AIGW_NATIVE_PLATFORM == \"\(platform)\")"
-	}
-}
-
-// A runner host's protected and review registrations each admit their own
-// pipelines; the host's native job and matrix job share them.
-_runnerHostAdmission: {
-	for platform in productEvidence.native if platform != "linux" {
-		(platform): {
-			protected: [
-				gitlabVerificationCondition.tag,
-				gitlabVerificationCondition.protectedPush,
-				"(\(_nativeManualCondition[platform])) && $CI_COMMIT_REF_PROTECTED == \"true\"",
-			]
-			review: [
-				gitlabVerificationCondition.review,
-				"(\(_nativeManualCondition[platform])) && $CI_COMMIT_REF_PROTECTED == \"false\"",
-			]
-		}
-	}
-}
-
-// The selection tests of a runner host without a quality job, in the source
-// runs of its native job: not with prebuilt artifacts only, which run no source
-// test, nor with every quality tool, whose quality graph holds the tests.
-#MatrixGitLabJob: {
-	_platform:  #OperatingSystem & "darwin"
-	_admission: [...string]
-	tags:       [string, ...string]
-	stage:      graph["selection-matrix-\(_platform)"].stage
-	variables:  goToolchain
-	rules: list.Concat([[
-		{if: nativeArtifactScope._prebuilt, when: "never"},
-		{if: "$AIGW_FULL_NATIVE_QUALITY == \"true\"", when: "never"},
-	], [for condition in _admission {if: condition}], [{when: "never"}]])
-	script:         [macosRunnerMise, miseMirror.unixPrepare, commands.install, commands.selectionMatrix, miseMirror.unixCleanup]
-	"after_script": [miseMirror.unixCleanup]
-}
-
-_gitlabControlJob: {
-	_commands: [...string]
-	tags:      nativeEvidence[gitlabControlPlatform].gitlab.tags
-	if gitlabControlPlatform == "linux" {
-		extends: [".linux-toolchain"]
-		script:  list.Concat([_commands, [miseMirror.unixCleanup]])
-	}
-	if gitlabControlPlatform == "darwin" {
-		script:         list.Concat([[macosRunnerMise, miseMirror.unixPrepare, commands.install], _commands, [miseMirror.unixCleanup]])
-		"after_script": [miseMirror.unixCleanup]
-	}
-}
-
-gitlab: {
-	variables: gitEnvironment & (#MiseConfigurationEnvironment & {_root: "$CI_PROJECT_DIR"}) & {
-		GIT_DEPTH:                  "0"
-		FF_GIT_URLS_WITHOUT_TOKENS: "true"
-		GOPROXY:                    "https://goproxy.cn|https://proxy.golang.org|direct"
-		AIGW_TOOL_SOURCE:           "upstream"
-		// GitLab jobs carry no GitHub token, and with use_versions_host off each
-		// attestation lookup would spend GitHub's anonymous rate limit, which
-		// this host's guests share. They trust the provenance that `mise lock`
-		// verified and recorded in the lock; GitHub jobs verify it again.
-		MISE_LOCKED_VERIFY_PROVENANCE: "false"
-	}
-	workflow: {
-		auto_cancel: on_new_commit: "conservative"
-		rules: gitlabPipelineRules
-	}
-	stages: ["verify", "release"]
-	".linux-toolchain": {
-		_dataDirectory:    "build/runtime/tool-cache/.mise/$AIGW_TOOL_SOURCE"
-		_cacheDirectories: ["installs", "cache"]
-		image:             miseImage
-		variables: {
-			AIGW_MISE_DATA_ROOT: "$CI_PROJECT_DIR/\(_dataDirectory)"
-			MISE_DATA_DIR:       "$CI_PROJECT_DIR/\(_dataDirectory)"
-			MISE_CACHE_DIR:      "$CI_PROJECT_DIR/\(_dataDirectory)/cache"
-		}
-		cache: {
-			key: {
-				files:  [".config/mise/config.toml", ".config/mise/mise.lock"]
-				prefix: "mise-linux-\(strings.Split(miseImage, "@sha256:")[1])-\(strings.Join(strings.Split(_dataDirectory, "/"), "-"))-\(strings.Join(_cacheDirectories, "-"))-$CI_RUNNER_ID-$CI_JOB_NAME"
-			}
-			paths:  [for directory in _cacheDirectories {"\(_dataDirectory)/\(directory)/"}]
-			policy: "pull-push"
-			when:   "always"
-		}
-		"before_script": [linuxToolchain.prepare, miseMirror.unixPrepare, commands.install]
-		"after_script":  [miseMirror.unixCleanup]
-	}
-	quality: {
-		interruptible: true
-		extends:       [".linux-toolchain"]
-		tags:          nativeEvidence[qualityPlatform].gitlab.tags
-		script: [
-			commands.bootstrap,
-			"export AIGW_RELEASE_ALLOWED_SIGNERS_FILE=\"$AIGW_RELEASE_ALLOWED_SIGNERS\"",
-			commands.quality,
-			miseMirror.unixCleanup,
-		]
-		artifacts: {when: "always", expire_in: _gitLabEvidenceExpiry, paths: [dependencyEvidencePath, workflowEvidencePath, "build/verification/coverage"]}
-
-		stage:     graph.quality.stage
-		variables: qualityToolchain & {CGO_ENABLED: "0"}
-		rules: [
-			{if: gitlabVerificationCondition.tag, variables: AIGW_COMMIT_BASE: "$CI_COMMIT_SHA^"},
-			{
-				if: gitlabVerificationCondition.review
-				variables: AIGW_COMMIT_BASE: "$CI_MERGE_REQUEST_DIFF_BASE_SHA"
-			},
-			{
-				if: gitlabVerificationCondition.protectedPush
-				variables: AIGW_COMMIT_BASE: "$CI_COMMIT_BEFORE_SHA"
-			},
-			{if: gitlabVerificationCondition.manualSource, variables: AIGW_COMMIT_BASE: "$CI_COMMIT_SHA^"},
-			{when: "never"},
-		]
-	}
-	"accepted-ref-parity": _gitlabControlJob & {
-		_commands: [commands.acceptedRefParity.gitlab]
-		stage:     graph["accepted-ref-parity"].stage
-		variables: goToolchain
-		rules: [
-			{if: "$CI_PIPELINE_SOURCE == \"push\" && $CI_COMMIT_BRANCH == \"\(lifecycle.releaseBranch)\""},
-			{when: "never"},
-		]
-	}
-	for platform in productEvidence.native {
-		if platform == "linux" {
-			"native-linux": #NativeGitLabJob & {
-				_platform: platform
-				tags:      nativeEvidence.linux.gitlab.tags
-				_admission: [
-					gitlabVerificationCondition.tag,
-					gitlabVerificationCondition.review,
-					gitlabVerificationCondition.protectedPush,
-					_nativeManualCondition[platform],
-				]
-			}
-		}
-		if platform != "linux" {
-			"native-\(platform)": #NativeGitLabJob & {
-				_platform:  platform
-				tags:       nativeEvidence[platform].gitlab.protectedTags
-				_admission: _runnerHostAdmission[platform].protected
-			}
-			"native-\(platform)-review": #NativeGitLabJob & {
-				_platform:  platform
-				tags:       nativeEvidence[platform].gitlab.reviewTags
-				_admission: _runnerHostAdmission[platform].review
-			}
-		}
-	}
-	for platform in matrixPlatforms {
-		"selection-matrix-\(platform)": #MatrixGitLabJob & {
-			_platform:  platform
-			tags:       nativeEvidence[platform].gitlab.protectedTags
-			_admission: _runnerHostAdmission[platform].protected
-		}
-		"selection-matrix-\(platform)-review": #MatrixGitLabJob & {
-			_platform:  platform
-			tags:       nativeEvidence[platform].gitlab.reviewTags
-			_admission: _runnerHostAdmission[platform].review
-		}
-	}
-	"linux-secret-service": {
-		interruptible: true
-		extends:       [".linux-toolchain"]
-		stage:         graph["linux-secret-service"].stage
-		tags:          nativeEvidence.linux.gitlab.tags
-		variables: {
-			MISE_ENABLE_TOOLS: strings.Join(toolchainTools.secretService, ",")
-			CGO_ENABLED:       "0"
-		}
-		rules:  gitlab.quality.rules
-		script: [linuxSecretService.gitlab, miseMirror.unixCleanup]
-	}
-	"release-version": _gitlabControlJob & {
-		_commands: [commands.version]
-		stage:     graph["release-version"].stage
-		variables: goToolchain
-		rules: [
-			{if: "$CI_COMMIT_TAG"},
-			{when: "never"},
-		]
-	}
-	"release-assets": {
-		extends: [".linux-toolchain"]
-		script: [
-			#"mkdir -p build/artifacts/published"#,
-			#"mise exec --locked -- glab release download "$CI_COMMIT_TAG" --repo "$CI_PROJECT_URL" --asset-name 'aigw_*' --asset-name 'checksums.txt*' --dir build/artifacts/published"#,
-			commands.artifacts,
-			miseMirror.unixCleanup,
-		]
-		stage:     graph["release-assets"].stage
-		tags:      nativeEvidence.linux.gitlab.tags
-		variables: #ReleaseTrustFiles
-		rules: [
-			{
-				if: "$CI_COMMIT_TAG && ($CI_PIPELINE_SOURCE == \"api\" || $CI_PIPELINE_SOURCE == \"web\") && $CI_COMMIT_REF_PROTECTED == \"true\""
-			},
-			{when: "never"},
-		]
-		// A pipeline whose native job accepts prebuilt artifacts or runs the whole
-		// quality graph has no matrix job, so the release needs one only where it
-		// runs.
-		needs: [for dependency in graph["release-assets"].needs {
-			job: dependency
-			if list.Contains(matrixJobs, dependency) {optional: true}
-		}]
-	}
-
-}
-
 githubVerify: {
 	name: "Verify"
 	defaults: run: shell: "bash"
@@ -1023,7 +589,7 @@ githubVerify: {
 			steps: [
 				#SourceCheckout,
 				#Toolchain,
-				{name: "Verify main and dev name the same product object", run: commands.acceptedRefParity.github},
+				{name: "Verify main and dev name the same product object", run: commands.acceptedRefParity},
 			]
 		}
 		quality: {

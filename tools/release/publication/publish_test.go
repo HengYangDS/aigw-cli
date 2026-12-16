@@ -16,70 +16,6 @@ import (
 	"testing"
 )
 
-func TestUploadGitLabArtifactsUsesGenericPackageAPI(t *testing.T) {
-	directory := releaseFixture(t, "1.2.3")
-	expected := readReleaseFixture(t, directory, "1.2.3")
-	uploaded := 0
-	header := "Job-Token"
-	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
-		if request.Method != http.MethodPut || !strings.HasPrefix(request.URL.Path, "/projects/7/packages/generic/aigw/1.2.3/") {
-			t.Fatalf("request=%s %s", request.Method, request.URL.Path)
-		}
-		if request.Header.Get(header) != "token" || request.Header.Get("Job-Token") == request.Header.Get("Private-Token") {
-			t.Error("upload did not select exactly one native credential")
-		}
-		data, _ := io.ReadAll(request.Body)
-		if string(data) != string(expected[filepath.Base(request.URL.Path)]) {
-			t.Fatalf("payload=%q", data)
-		}
-		uploaded++
-		response.WriteHeader(http.StatusCreated)
-	}))
-	defer server.Close()
-	config := GitLabConfig{APIBase: server.URL, ProjectID: "7", Tag: "v1.2.3", Artifacts: directory, Trust: fixtureTrust(directory), Source: fixtureSource(directory), VerifyDistribution: fixtureDistribution}
-	for _, mode := range []string{"Job-Token", "Private-Token"} {
-		header = mode
-		config.JobToken, config.AccessToken = "token", ""
-		if mode == "Private-Token" {
-			config.JobToken, config.AccessToken = "", "token"
-		}
-		if err := UploadGitLab(t.Context(), server.Client(), config); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if uploaded != 2*len(expected) {
-		t.Fatalf("uploaded=%d, expected=%d", uploaded, 2*len(expected))
-	}
-}
-
-func TestUploadGitLabArtifactsFailsClosedAtEveryBoundary(t *testing.T) {
-	directory := releaseFixture(t, "1.2.3")
-	valid := GitLabConfig{APIBase: "https://example.test/api/v4", ProjectID: "7", Tag: "v1.2.3", JobToken: "token", Artifacts: directory, Trust: fixtureTrust(directory), Source: fixtureSource(directory), VerifyDistribution: fixtureDistribution}
-	if err := UploadGitLab(context.Background(), http.DefaultClient, GitLabConfig{}); err == nil {
-		t.Fatal("invalid upload inputs accepted")
-	}
-	missing := valid
-	missing.Artifacts = filepath.Join(t.TempDir(), "missing")
-	if err := UploadGitLab(context.Background(), http.DefaultClient, missing); err == nil {
-		t.Fatal("missing artifact directory accepted")
-	}
-	if err := os.Mkdir(filepath.Join(valid.Artifacts, "nested"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	transport := &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
-		return nil, errors.New("upload unavailable")
-	})}
-	if err := UploadGitLab(context.Background(), transport, valid); err == nil || !strings.Contains(err.Error(), "upload unavailable") {
-		t.Fatalf("transport error = %v", err)
-	}
-	status := &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
-		return response(http.StatusConflict, ""), nil
-	})}
-	if err := UploadGitLab(context.Background(), status, valid); err == nil || !strings.Contains(err.Error(), "HTTP 409") {
-		t.Fatalf("status error = %v", err)
-	}
-}
-
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func TestPublicationRequiresSourceProvenanceBeforeNetwork(t *testing.T) {
@@ -100,17 +36,6 @@ func TestPublicationRequiresSourceProvenanceBeforeNetwork(t *testing.T) {
 				APIBase: "https://example.test", Repository: "acme/aigw", Tag: "v1.2.3", Token: "token", Artifacts: directory, Trust: trust, Source: source,
 			})
 			return err
-		},
-		"gitlab": func(client *http.Client) error {
-			_, err := PublishGitLab(t.Context(), client, GitLabConfig{
-				APIBase: "https://example.test", ProjectID: "7", Tag: "v1.2.3", JobToken: "token", Artifacts: directory, Trust: trust, Source: source,
-			})
-			return err
-		},
-		"gitlab upload": func(client *http.Client) error {
-			return UploadGitLab(t.Context(), client, GitLabConfig{
-				APIBase: "https://example.test", ProjectID: "7", Tag: "v1.2.3", JobToken: "token", Artifacts: directory, Trust: trust, Source: source,
-			})
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -135,17 +60,6 @@ func TestPublicationRequiresArtifactAuthorizationBeforeNetwork(t *testing.T) {
 				APIBase: "https://example.test", Repository: "acme/aigw", Tag: "v1.2.3", Token: "token", Artifacts: artifacts, Trust: trust,
 			})
 			return err
-		},
-		"gitlab release": func(client *http.Client, trust provenance.SignatureTrust) error {
-			_, err := PublishGitLab(context.Background(), client, GitLabConfig{
-				APIBase: "https://example.test", ProjectID: "7", Tag: "v1.2.3", JobToken: "token", Artifacts: artifacts, Trust: trust,
-			})
-			return err
-		},
-		"gitlab upload": func(client *http.Client, trust provenance.SignatureTrust) error {
-			return UploadGitLab(context.Background(), client, GitLabConfig{
-				APIBase: "https://example.test", ProjectID: "7", Tag: "v1.2.3", JobToken: "token", Artifacts: artifacts, Trust: trust,
-			})
 		},
 	} {
 		for condition, input := range map[string]provenance.SignatureTrust{
@@ -289,66 +203,6 @@ func TestGitHubPublisherAcceptsExistingExactRelease(t *testing.T) {
 	}
 }
 
-func TestGitLabPublisherCreatesAndVerifiesImmutableRelease(t *testing.T) {
-	artifacts := releaseFixture(t, "0.1.0")
-	remote := readReleaseFixture(t, artifacts, "0.1.0")
-	created := false
-	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
-		if request.Header.Get("Private-Token") != "secret" || request.Header.Get("Job-Token") != "" {
-			t.Fatalf("missing GitLab authorization")
-		}
-		switch {
-		case request.Method == http.MethodGet && request.URL.Path == "/api/v4/projects/7/releases/v0.1.0":
-			if !created {
-				http.NotFound(response, request)
-				return
-			}
-			writeGitLabFixture(t, response, "http://"+request.Host, remote)
-		case request.Method == http.MethodPost && request.URL.Path == "/api/v4/projects/7/releases":
-			created = true
-			response.WriteHeader(http.StatusCreated)
-		case request.Method == http.MethodGet && strings.HasPrefix(request.URL.Path, "/packages/"):
-			_, _ = response.Write(remote[strings.TrimPrefix(request.URL.Path, "/packages/")])
-		default:
-			t.Fatalf("unexpected GitLab request: %s %s", request.Method, request.URL.String())
-		}
-	}))
-	defer server.Close()
-
-	createdNow, err := PublishGitLab(context.Background(), server.Client(), GitLabConfig{
-		APIBase: server.URL + "/api/v4", ProjectID: "7", Tag: "v0.1.0", AccessToken: "secret", Artifacts: artifacts, Trust: fixtureTrust(artifacts), Source: fixtureSource(artifacts), VerifyDistribution: fixtureDistribution,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !createdNow {
-		t.Fatal("GitLab release was not created")
-	}
-}
-
-func TestGitLabPublisherAcceptsExistingExactRelease(t *testing.T) {
-	artifacts := releaseFixture(t, "0.1.0")
-	remote := readReleaseFixture(t, artifacts, "0.1.0")
-	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
-		if request.Method == http.MethodPost {
-			t.Fatal("exact existing release must not be mutated")
-		}
-		if after, ok := strings.CutPrefix(request.URL.Path, "/packages/"); ok {
-			_, _ = response.Write(remote[after])
-			return
-		}
-		writeGitLabFixture(t, response, "http://"+request.Host, remote)
-	}))
-	defer server.Close()
-
-	created, err := PublishGitLab(context.Background(), server.Client(), GitLabConfig{
-		APIBase: server.URL + "/api/v4", ProjectID: "7", Tag: "v0.1.0", JobToken: "secret", Artifacts: artifacts, Trust: fixtureTrust(artifacts), Source: fixtureSource(artifacts), VerifyDistribution: fixtureDistribution,
-	})
-	if err != nil || created {
-		t.Fatalf("created=%v err=%v", created, err)
-	}
-}
-
 func TestPublishInputsFailClosed(t *testing.T) {
 	for name, values := range map[string][5]string{
 		"missing":   {"", "target", "v1.2.3", "token", "dist"},
@@ -376,8 +230,8 @@ func TestPublicationValidatesSemanticIdentityBeforeUpload(t *testing.T) {
 				requests++
 				return response(http.StatusCreated, ""), nil
 			})}
-			err := UploadGitLab(t.Context(), client, GitLabConfig{
-				APIBase: "https://example.test", ProjectID: "7", Tag: tag, JobToken: "token", Artifacts: directory,
+			_, err := PublishGitHub(t.Context(), client, GitHubConfig{
+				APIBase: "https://example.test", Repository: "acme/aigw", Tag: tag, Token: "token", Artifacts: directory,
 			})
 			if err == nil || !strings.Contains(err.Error(), "semver") || requests != 0 {
 				t.Fatalf("publication error=%v requests=%d", err, requests)
@@ -398,11 +252,6 @@ func TestPublishersRejectUnexpectedRemoteStates(t *testing.T) {
 	}); err == nil {
 		t.Fatal("GitHub 500 accepted")
 	}
-	if _, err := PublishGitLab(context.Background(), server.Client(), GitLabConfig{
-		APIBase: server.URL, ProjectID: "7", Tag: "v0.1.0", JobToken: "secret", Artifacts: artifacts, Trust: fixtureTrust(artifacts), Source: fixtureSource(artifacts), VerifyDistribution: fixtureDistribution,
-	}); err == nil {
-		t.Fatal("GitLab 500 accepted")
-	}
 }
 
 func TestPublishersRejectInvalidArtifactsAndTransportFailure(t *testing.T) {
@@ -414,12 +263,6 @@ func TestPublishersRejectInvalidArtifactsAndTransportFailure(t *testing.T) {
 		"github": func(artifacts string, client *http.Client) error {
 			_, err := PublishGitHub(context.Background(), client, GitHubConfig{
 				APIBase: "https://example.test", Repository: "acme/aigw", Tag: "v0.1.0", Token: "secret", Artifacts: artifacts, Trust: fixtureTrust(artifacts), Source: fixtureSource(artifacts), VerifyDistribution: fixtureDistribution,
-			})
-			return err
-		},
-		"gitlab": func(artifacts string, client *http.Client) error {
-			_, err := PublishGitLab(context.Background(), client, GitLabConfig{
-				APIBase: "https://example.test/api/v4", ProjectID: "7", Tag: "v0.1.0", JobToken: "secret", Artifacts: artifacts, Trust: fixtureTrust(artifacts), Source: fixtureSource(artifacts), VerifyDistribution: fixtureDistribution,
 			})
 			return err
 		},

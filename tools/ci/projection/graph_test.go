@@ -18,52 +18,6 @@ func TestVerificationRoutingCoversReviewAndMaintainerPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var gitlab struct {
-		Quality  gitLabJob  `yaml:"quality"`
-		Linux    *gitLabJob `yaml:"native-linux"`
-		Workflow struct {
-			Rules []struct {
-				If   string `yaml:"if"`
-				When string `yaml:"when"`
-			} `yaml:"rules"`
-		} `yaml:"workflow"`
-	}
-	if err := yaml.Unmarshal([]byte(projections[0].Content), &gitlab); err != nil {
-		t.Fatal(err)
-	}
-	if gitlab.Linux == nil {
-		t.Fatal("GitLab lacks native Linux acceptance")
-	}
-	wantGitLabWorkflow := []struct {
-		If   string
-		When string
-	}{
-		{If: "$CI_COMMIT_TAG"},
-		{If: `$CI_PIPELINE_SOURCE == "merge_request_event" && ($CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "dev" || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main") && $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_PROJECT_ID`},
-		{If: `$CI_PIPELINE_SOURCE == "push" && ($CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main")`},
-		{If: `($CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api") && $CI_COMMIT_REF_PROTECTED == "true"`},
-		{If: `($CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api") && $CI_COMMIT_REF_PROTECTED == "false"`},
-		{When: "never"},
-	}
-	if len(gitlab.Workflow.Rules) != len(wantGitLabWorkflow) {
-		t.Fatalf("GitLab verification routes = %#v, want %#v", gitlab.Workflow.Rules, wantGitLabWorkflow)
-	}
-	for index, want := range wantGitLabWorkflow {
-		got := gitlab.Workflow.Rules[index]
-		if got.If != want.If || got.When != want.When {
-			t.Errorf("GitLab verification route %d = %#v, want %#v", index, got, want)
-		}
-	}
-	for name, job := range map[string]gitLabJob{"quality": gitlab.Quality, "native-linux": *gitlab.Linux} {
-		rules := admissionRules(job.Rules)
-		if len(rules) != 5 || rules[1].If != wantGitLabWorkflow[1].If {
-			t.Errorf("GitLab %s must verify reviews into both integration and release: %#v", name, rules)
-			continue
-		}
-		if got := rules[2].If; got != wantGitLabWorkflow[2].If {
-			t.Errorf("GitLab %s protected-push rule = %q", name, got)
-		}
-	}
 	var github struct {
 		On struct {
 			Push struct {
@@ -76,7 +30,7 @@ func TestVerificationRoutingCoversReviewAndMaintainerPaths(t *testing.T) {
 			WorkflowDispatch any `yaml:"workflow_dispatch"`
 		} `yaml:"on"`
 	}
-	if err := yaml.Unmarshal([]byte(projections[1].Content), &github); err != nil {
+	if err := yaml.Unmarshal([]byte(projections[0].Content), &github); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(github.On.Push.Branches, []string{"dev", "main"}) || !slices.Equal(github.On.Push.Tags, []string{"v*"}) {
@@ -87,53 +41,6 @@ func TestVerificationRoutingCoversReviewAndMaintainerPaths(t *testing.T) {
 	}
 	if github.On.WorkflowDispatch == nil {
 		t.Fatal("GitHub verification lacks the explicit maintainer dispatch route")
-	}
-}
-
-func TestGitLabSupersededReviewCancellationPreservesNativeShellJobs(t *testing.T) {
-	projections := canonicalProjections(t)
-	var gitlab struct {
-		Quality            gitLabJob `yaml:"quality"`
-		Darwin             gitLabJob `yaml:"native-darwin"`
-		DarwinReview       gitLabJob `yaml:"native-darwin-review"`
-		Linux              gitLabJob `yaml:"native-linux"`
-		LinuxSecretService gitLabJob `yaml:"linux-secret-service"`
-		Workflow           struct {
-			AutoCancel struct {
-				OnNewCommit string `yaml:"on_new_commit"`
-			} `yaml:"auto_cancel"`
-			Rules []struct {
-				AutoCancel struct {
-					OnNewCommit string `yaml:"on_new_commit"`
-				} `yaml:"auto_cancel"`
-			} `yaml:"rules"`
-		} `yaml:"workflow"`
-	}
-	if err := yaml.Unmarshal([]byte(projections[0].Content), &gitlab); err != nil {
-		t.Fatal(err)
-	}
-	if gitlab.Workflow.AutoCancel.OnNewCommit != "conservative" {
-		t.Fatal("superseded review pipelines must cancel only before a noninterruptible job starts")
-	}
-	for index, want := range []string{"none", "", "none", "none", "none"} {
-		if got := gitlab.Workflow.Rules[index].AutoCancel.OnNewCommit; got != want {
-			t.Errorf("GitLab route %d auto-cancel = %q, want %q", index, got, want)
-		}
-	}
-	for name, job := range map[string]gitLabJob{
-		"quality": gitlab.Quality, "native-linux": gitlab.Linux,
-		"linux-secret-service": gitlab.LinuxSecretService,
-	} {
-		if job.Interruptible == nil || !*job.Interruptible {
-			t.Errorf("review job %s must be interruptible", name)
-		}
-	}
-	for name, job := range map[string]gitLabJob{
-		"native-darwin": gitlab.Darwin, "native-darwin-review": gitlab.DarwinReview,
-	} {
-		if job.Interruptible != nil && *job.Interruptible {
-			t.Errorf("persistent shell-native job %s must not be interrupted", name)
-		}
 	}
 }
 
@@ -158,7 +65,7 @@ func TestFullNativeQualityIsExplicitAndUsesTheExistingEntryPoint(t *testing.T) {
 			} `yaml:"steps"`
 		} `yaml:"jobs"`
 	}
-	if err := yaml.Unmarshal([]byte(projections[1].Content), &github); err != nil {
+	if err := yaml.Unmarshal([]byte(projections[0].Content), &github); err != nil {
 		t.Fatal(err)
 	}
 	input, present := github.On.Dispatch.Inputs["full_quality"]
@@ -192,26 +99,6 @@ func TestFullNativeQualityIsExplicitAndUsesTheExistingEntryPoint(t *testing.T) {
 	}
 }
 
-func TestGitLabFullNativeQualityUsesTheExistingEntryPoint(t *testing.T) {
-	projections := canonicalProjections(t)
-	var jobs map[string]yaml.Node
-	if err := yaml.Unmarshal([]byte(projections[0].Content), &jobs); err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{"native-darwin", "native-darwin-review", "native-linux"} {
-		var job gitLabJob
-		node := jobs[name]
-		if err := node.Decode(&job); err != nil {
-			t.Fatal(err)
-		}
-		platform := strings.TrimSuffix(strings.TrimPrefix(name, "native-"), "-review")
-		// The native command maps AIGW_FULL_NATIVE_QUALITY to its own --full-quality flag.
-		if !slices.ContainsFunc(job.Script, isNativeJobCommand(platform)) {
-			t.Fatalf("GitLab %s lacks the same explicit native-quality entrypoint", name)
-		}
-	}
-}
-
 func TestGitHubDarwinSystemCredentialJourneyRequiresAnEphemeralHost(t *testing.T) {
 	root := filepath.Clean(filepath.Join("..", "..", ".."))
 	projections, err := renderProjections(root)
@@ -235,7 +122,7 @@ func TestGitHubDarwinSystemCredentialJourneyRequiresAnEphemeralHost(t *testing.T
 			} `yaml:"steps"`
 		} `yaml:"jobs"`
 	}
-	if err := yaml.Unmarshal([]byte(projections[1].Content), &workflow); err != nil {
+	if err := yaml.Unmarshal([]byte(projections[0].Content), &workflow); err != nil {
 		t.Fatal(err)
 	}
 	steps := workflow.Jobs["native-darwin"].Steps
@@ -282,26 +169,6 @@ func TestVerificationProjectsIndependentQualityAndNativeFacts(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var gitlab map[string]yaml.Node
-	if err := yaml.Unmarshal([]byte(projections[0].Content), &gitlab); err != nil {
-		t.Fatal(err)
-	}
-	for _, metadata := range []string{".linux-toolchain", "stages", "variables", "workflow"} {
-		delete(gitlab, metadata)
-	}
-	wantGitLabJobs := []string{"accepted-ref-parity", "linux-secret-service", "native-darwin", "native-darwin-review", "native-linux", "quality", "release-assets", "release-version", "selection-matrix-darwin", "selection-matrix-darwin-review"}
-	if got := slices.Sorted(maps.Keys(gitlab)); !slices.Equal(got, wantGitLabJobs) {
-		t.Fatalf("GitLab jobs = %q, want %q", got, wantGitLabJobs)
-	}
-	var qualityJob gitLabJob
-	qualityNode := gitlab["quality"]
-	if err := qualityNode.Decode(&qualityJob); err != nil {
-		t.Fatal(err)
-	}
-	if got := qualityJob.Script; !slices.Contains(got, "mise exec --locked -- go run ./tools/ci quality") {
-		t.Fatalf("GitLab quality job = %#v", got)
-	}
-
 	type gitHubStep struct {
 		Run string            `yaml:"run"`
 		Env map[string]string `yaml:"env"`
@@ -313,7 +180,7 @@ func TestVerificationProjectsIndependentQualityAndNativeFacts(t *testing.T) {
 			Steps []gitHubStep `yaml:"steps"`
 		} `yaml:"jobs"`
 	}
-	if err := yaml.Unmarshal([]byte(projections[1].Content), &github); err != nil {
+	if err := yaml.Unmarshal([]byte(projections[0].Content), &github); err != nil {
 		t.Fatal(err)
 	}
 	wantGitHubJobs := []string{"accepted-ref-parity", "linux-secret-service", "native-darwin", "native-linux", "quality", "release-version", "selection-matrix-darwin"}
@@ -347,7 +214,7 @@ func TestManualGitHubChecksCannotSatisfyRequiredVerification(t *testing.T) {
 			Name string `yaml:"name"`
 		} `yaml:"jobs"`
 	}
-	if err := yaml.Unmarshal([]byte(projections[1].Content), &workflow); err != nil {
+	if err := yaml.Unmarshal([]byte(projections[0].Content), &workflow); err != nil {
 		t.Fatal(err)
 	}
 	for job, required := range map[string]string{
@@ -367,7 +234,7 @@ func TestManualGitHubChecksCannotSatisfyRequiredVerification(t *testing.T) {
 			} `yaml:"steps"`
 		} `yaml:"jobs"`
 	}
-	if err := yaml.Unmarshal([]byte(projections[2].Content), &release); err != nil {
+	if err := yaml.Unmarshal([]byte(projections[1].Content), &release); err != nil {
 		t.Fatal(err)
 	}
 	for _, step := range release.Jobs["release-assets"].Steps {
@@ -391,7 +258,7 @@ func TestGitHubVerificationChecksOutTheExactProductCommit(t *testing.T) {
 			} `yaml:"steps"`
 		} `yaml:"jobs"`
 	}
-	if err := yaml.Unmarshal([]byte(projections[1].Content), &workflow); err != nil {
+	if err := yaml.Unmarshal([]byte(projections[0].Content), &workflow); err != nil {
 		t.Fatal(err)
 	}
 	const productRef = "${{ github.event.pull_request.head.sha || github.sha }}"
@@ -411,58 +278,25 @@ func TestGitHubVerificationChecksOutTheExactProductCommit(t *testing.T) {
 	}
 }
 
-func TestHostedGitCommandsPreserveBranchesPathsAndJobTokenScope(t *testing.T) {
+func TestHostedGitCommandsPreserveBranchesAndPaths(t *testing.T) {
 	projections := canonicalProjections(t)
-	for index, carrier := range projections {
+	for _, carrier := range projections {
 		var workflow struct {
-			Env       map[string]string `yaml:"env"`
-			Variables map[string]string `yaml:"variables"`
+			Env map[string]string `yaml:"env"`
 		}
 		if err := yaml.Unmarshal([]byte(carrier.Content), &workflow); err != nil {
 			t.Fatal(err)
-		}
-		environment := workflow.Env
-		if index == 0 {
-			environment = workflow.Variables
-			if environment["FF_GIT_URLS_WITHOUT_TOKENS"] != "true" {
-				t.Fatal("GitLab job tokens must remain outside Git configuration and native credential caches")
-			}
 		}
 		for name, value := range map[string]string{
 			"GIT_CONFIG_COUNT":   "1",
 			"GIT_CONFIG_KEY_0":   "init.defaultBranch",
 			"GIT_CONFIG_VALUE_0": "main",
 		} {
-			if got := environment[name]; got != value {
-				t.Fatalf("projection %d %s = %q, want %q", index, name, got, value)
+			if got := workflow.Env[name]; got != value {
+				t.Fatalf("%s %s = %q, want %q", carrier.Path, name, got, value)
 			}
 		}
 	}
-}
-
-type gitLabJob struct {
-	AfterScript   []string          `yaml:"after_script"`
-	BeforeScript  []string          `yaml:"before_script"`
-	Extends       []string          `yaml:"extends"`
-	Image         string            `yaml:"image"`
-	Interruptible *bool             `yaml:"interruptible"`
-	Needs         []gitLabNeed      `yaml:"needs"`
-	Script        []string          `yaml:"script"`
-	Tags          []string          `yaml:"tags"`
-	Variables     map[string]string `yaml:"variables"`
-	Rules         []gitLabRule      `yaml:"rules"`
-}
-
-type gitLabRule struct {
-	If        string            `yaml:"if"`
-	When      string            `yaml:"when"`
-	Variables map[string]string `yaml:"variables"`
-}
-
-// admissionRules drops the artifact-only scopes that GitLab evaluates before
-// each native admission rule, leaving the routes that admit the job.
-func admissionRules(rules []gitLabRule) []gitLabRule {
-	return slices.DeleteFunc(slices.Clone(rules), func(rule gitLabRule) bool { return rule.Variables["MISE_ENABLE_TOOLS"] != "" })
 }
 
 func TestSemanticGraphDefinesExactClaims(t *testing.T) {
@@ -499,9 +333,4 @@ func TestSemanticGraphDefinesExactClaims(t *testing.T) {
 	if !reflect.DeepEqual(graph, wantGraph) {
 		t.Fatalf("CI graph = %#v, want %#v", graph, wantGraph)
 	}
-}
-
-type gitLabNeed struct {
-	Job      string `yaml:"job"`
-	Optional bool   `yaml:"optional"`
 }

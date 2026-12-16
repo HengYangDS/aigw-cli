@@ -500,8 +500,8 @@ review the team file itself and distribute the new token-free revision.
 
 ## Release installation
 
-GitLab and GitHub are independent release sources. Verify one complete artifact
-set from one source; do not mix a tag, checksum file, and archive across Forges.
+GitHub is the repository's declared release source. Verify one complete artifact
+set from it; do not mix a tag, checksum file, and archive from different sources.
 
 | Platform | Install asset                                 |
 | -------- | --------------------------------------------- |

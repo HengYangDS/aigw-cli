@@ -1,10 +1,7 @@
 package projection
 
 import (
-	"maps"
 	"path/filepath"
-	"reflect"
-	"slices"
 	"strings"
 	"testing"
 
@@ -17,8 +14,7 @@ func TestNativeJobsEnableTheirExactCommandToolClosure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	checkGitLabNativeToolClosure(t, projections[0].Content)
-	for _, item := range projections[1:] {
+	for _, item := range projections {
 		if item.Path == ".github/workflows/verify.yml" {
 			checkGitHubNativeToolClosure(t, item)
 			return
@@ -30,19 +26,6 @@ func TestNativeJobsEnableTheirExactCommandToolClosure(t *testing.T) {
 func TestLinuxSecretServiceUsesOnlyItsLockedExecutableClosure(t *testing.T) {
 	projections := canonicalProjections(t)
 	const tools = "go,github:goreleaser/goreleaser"
-	var gitlab struct {
-		SecretService gitLabJob `yaml:"linux-secret-service"`
-	}
-	if err := yaml.Unmarshal([]byte(projections[0].Content), &gitlab); err != nil {
-		t.Fatal(err)
-	}
-	if got := gitlab.SecretService.Variables["MISE_ENABLE_TOOLS"]; got != tools {
-		t.Fatalf("GitLab Secret Service toolchain = %q, want %q", got, tools)
-	}
-	if len(gitlab.SecretService.Script) != 2 || !strings.Contains(gitlab.SecretService.Script[0], "TestNativeProductJourney/system_credential_store") ||
-		!strings.Contains(gitlab.SecretService.Script[1], "Mise job-owned supply state retired.") {
-		t.Fatal("GitLab Secret Service job runs more than its focused qualification")
-	}
 	var github struct {
 		Jobs map[string]struct {
 			Env   map[string]string `yaml:"env"`
@@ -51,7 +34,7 @@ func TestLinuxSecretServiceUsesOnlyItsLockedExecutableClosure(t *testing.T) {
 			} `yaml:"steps"`
 		} `yaml:"jobs"`
 	}
-	if err := yaml.Unmarshal([]byte(projections[1].Content), &github); err != nil {
+	if err := yaml.Unmarshal([]byte(projections[0].Content), &github); err != nil {
 		t.Fatal(err)
 	}
 	job, present := github.Jobs["linux-secret-service"]
@@ -65,32 +48,6 @@ func TestLinuxSecretServiceUsesOnlyItsLockedExecutableClosure(t *testing.T) {
 
 func TestNativePrebuiltAcceptanceKeepsBootstrapConditional(t *testing.T) {
 	projections := canonicalProjections(t)
-	var gitlab struct {
-		Linux   gitLabJob `yaml:"native-linux"`
-		Darwin  gitLabJob `yaml:"native-darwin-review"`
-		Quality gitLabJob `yaml:"quality"`
-	}
-	if err := yaml.Unmarshal([]byte(projections[0].Content), &gitlab); err != nil {
-		t.Fatal(err)
-	}
-	manualQuality := gitlab.Quality.Rules[len(gitlab.Quality.Rules)-2].If
-	for _, required := range []string{"AIGW_CANDIDATE_ARTIFACTS", "AIGW_CANDIDATE_TAG", "AIGW_FULL_NATIVE_QUALITY", "AIGW_REFRESH_LOCKS"} {
-		if !strings.Contains(manualQuality, required) {
-			t.Errorf("manual quality admission ignores artifact scope %s", required)
-		}
-	}
-	for name, job := range map[string]gitLabJob{"native-linux": gitlab.Linux, "native-darwin-review": gitlab.Darwin} {
-		for _, script := range job.Script {
-			if script == "mise run bootstrap" {
-				t.Errorf("%s installs the source toolchain unconditionally before prebuilt acceptance", name)
-			}
-		}
-		if !slices.ContainsFunc(job.Rules, func(rule gitLabRule) bool {
-			return strings.Contains(rule.If, "$AIGW_CANDIDATE_ARTIFACTS") && strings.HasPrefix(rule.Variables["MISE_ENABLE_TOOLS"], "go,glab,github:goreleaser/goreleaser")
-		}) {
-			t.Errorf("%s lacks the explicit prebuilt tool closure", name)
-		}
-	}
 	var github struct {
 		Jobs map[string]struct {
 			If    string `yaml:"if"`
@@ -100,7 +57,7 @@ func TestNativePrebuiltAcceptanceKeepsBootstrapConditional(t *testing.T) {
 			} `yaml:"steps"`
 		} `yaml:"jobs"`
 	}
-	if err := yaml.Unmarshal([]byte(projections[1].Content), &github); err != nil {
+	if err := yaml.Unmarshal([]byte(projections[0].Content), &github); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(github.Jobs["quality"].If, "inputs.candidate_tag") || !strings.Contains(github.Jobs["quality"].If, "inputs.full_quality") {
@@ -112,54 +69,6 @@ func TestNativePrebuiltAcceptanceKeepsBootstrapConditional(t *testing.T) {
 				t.Errorf("%s does not scope source bootstrap away from explicit prebuilt inputs", name)
 			}
 		}
-	}
-}
-
-// Each admission rule of a native job is preceded by its artifact-only scopes,
-// so GitLab selects the same tool closure the former shell selected.
-func TestGitLabArtifactScopesPrecedeEachNativeAdmission(t *testing.T) {
-	projections := canonicalProjections(t)
-	var pipeline map[string]yaml.Node
-	if err := yaml.Unmarshal([]byte(projections[0].Content), &pipeline); err != nil {
-		t.Fatal(err)
-	}
-	const prebuilt = `($AIGW_NATIVE_INPUT_PACKAGE || $AIGW_CANDIDATE_ARTIFACTS || $AIGW_CANDIDATE_TAG) && $AIGW_FULL_NATIVE_QUALITY != "true" && $AIGW_REFRESH_LOCKS != "true"`
-	const performance = ` && $AIGW_NATIVE_PERFORMANCE == "true"`
-	for _, name := range []string{"native-linux", "native-darwin", "native-darwin-review"} {
-		t.Run(name, func(t *testing.T) {
-			platform := strings.TrimSuffix(strings.TrimPrefix(name, "native-"), "-review")
-			// A GitLab artifact journey prepares glab, never the GitHub CLI.
-			tools := "go,glab,github:goreleaser/goreleaser"
-			if platform == "darwin" {
-				tools += ",github:indygreg/apple-platform-rs"
-			}
-			type scope struct{ condition, tools string }
-			scopes := []scope{{prebuilt + performance, tools + ",github:sharkdp/hyperfine"}, {prebuilt, tools}}
-			var job gitLabJob
-			node := pipeline[name]
-			if err := node.Decode(&job); err != nil {
-				t.Fatal(err)
-			}
-			admitted := admissionRules(job.Rules)
-			if len(admitted) < 2 || admitted[len(admitted)-1].When != "never" || len(job.Rules) != (len(admitted)-1)*(len(scopes)+1)+1 {
-				t.Fatalf("%s rules = %#v", name, job.Rules)
-			}
-			for index, admission := range admitted[:len(admitted)-1] {
-				start := index * (len(scopes) + 1)
-				for offset, selected := range scopes {
-					want := map[string]string{"MISE_ENABLE_TOOLS": selected.tools}
-					if platform == "linux" {
-						want["CGO_ENABLED"], want["AIGW_LINUX_COMPILER_PACKAGES"] = "0", ""
-					}
-					if rule := job.Rules[start+offset]; rule.If != "("+admission.If+") && "+selected.condition || !maps.Equal(rule.Variables, want) {
-						t.Fatalf("%s scope %d of %q = %#v, want %q with %v", name, offset, admission.If, rule, selected.condition, want)
-					}
-				}
-				if job.Rules[start+len(scopes)].If != admission.If {
-					t.Fatalf("%s admission %q does not follow its artifact scopes", name, admission.If)
-				}
-			}
-		})
 	}
 }
 
@@ -178,7 +87,7 @@ func TestLinuxSecretServiceHasItsOwnRequiredJob(t *testing.T) {
 			} `yaml:"steps"`
 		} `yaml:"jobs"`
 	}
-	if err := yaml.Unmarshal([]byte(projections[1].Content), &workflow); err != nil {
+	if err := yaml.Unmarshal([]byte(projections[0].Content), &workflow); err != nil {
 		t.Fatal(err)
 	}
 	prepared := false
@@ -200,8 +109,8 @@ func TestLinuxSecretServiceHasItsOwnRequiredJob(t *testing.T) {
 	if secretService.If != workflow.Jobs["quality"].If {
 		t.Fatal("GitHub Secret Service qualification must follow source admission, not artifact-only native selection")
 	}
-	githubQualification := secretService.Steps[2].Run
-	if strings.Contains(githubQualification, "./internal/secret/native") {
+	qualification := secretService.Steps[2].Run
+	if strings.Contains(qualification, "./internal/secret/native") {
 		t.Fatal("standalone Secret Service job repeats source-level credential qualification")
 	}
 	for _, required := range []string{
@@ -214,80 +123,14 @@ func TestLinuxSecretServiceHasItsOwnRequiredJob(t *testing.T) {
 		"TestNativeProductJourney/system_credential_store",
 		"AIGW_VERIFY_SYSTEM_KEYRING=1 mise exec --locked -- go test ./tools/release -run \"^TestNativeProductJourney/system_credential_store$\" -count=1 -v\nAIGW_SECRET_SERVICE",
 	} {
-		if !strings.Contains(githubQualification, required) {
+		if !strings.Contains(qualification, required) {
 			t.Fatalf("Linux Secret Service qualification omits %q", required)
 		}
 	}
-	var gitlab struct {
-		Quality       gitLabJob  `yaml:"quality"`
-		Linux         gitLabJob  `yaml:"native-linux"`
-		SecretService *gitLabJob `yaml:"linux-secret-service"`
-	}
-	if err := yaml.Unmarshal([]byte(projections[0].Content), &gitlab); err != nil {
-		t.Fatal(err)
-	}
-	if gitlab.SecretService == nil {
-		t.Fatal("GitLab lacks independent Linux Secret Service evidence")
-	}
-	if strings.Contains(strings.Join(gitlab.Linux.Script, "\n"), "TestNativeProductJourney/system_credential_store") {
-		t.Fatal("GitLab native Linux job duplicates Secret Service qualification")
-	}
-	if !slices.Equal(gitlab.SecretService.Extends, []string{".linux-toolchain"}) ||
-		!slices.Equal(gitlab.SecretService.Tags, gitlab.Linux.Tags) ||
-		!reflect.DeepEqual(gitlab.SecretService.Rules, gitlab.Quality.Rules) {
-		t.Fatal("GitLab Secret Service job must use its Linux runner and source admission")
-	}
-	if len(gitlab.SecretService.Script) != 2 {
-		t.Fatal("GitLab native Linux CI does not qualify real Secret Service")
-	}
-	gitlabQualification := gitlab.SecretService.Script[0]
-	for _, required := range []string{
-		"DEBIAN_FRONTEND=noninteractive timeout --verbose --kill-after=5s 240s",
-		"Acquire::http::Timeout=30",
-		"install --no-install-recommends -y dbus-x11 gnome-keyring libglib2.0-bin",
-	} {
-		if !strings.Contains(gitlabQualification, required) {
-			t.Fatalf("GitLab Secret Service preparation omits %q", required)
-		}
-	}
-	githubBus := strings.Index(githubQualification, "dbus-run-session")
-	gitlabBus := strings.Index(gitlabQualification, "dbus-run-session")
-	if githubBus < 0 || gitlabBus < 0 || githubQualification[githubBus:] != gitlabQualification[gitlabBus:] {
-		t.Fatal("GitHub and GitLab native Linux jobs must run the same Secret Service journey")
-	}
 }
 
-func TestLinuxCompilerPrerequisitesBelongOnlyToNativeRaceExecution(t *testing.T) {
+func TestCompilerPrerequisitesBelongOnlyToRaceExecution(t *testing.T) {
 	projections := canonicalProjections(t)
-	var pipeline struct {
-		Toolchain     gitLabJob `yaml:".linux-toolchain"`
-		Quality       gitLabJob `yaml:"quality"`
-		SecretService gitLabJob `yaml:"linux-secret-service"`
-		NativeLinux   gitLabJob `yaml:"native-linux"`
-	}
-	if err := yaml.Unmarshal([]byte(projections[0].Content), &pipeline); err != nil {
-		t.Fatal(err)
-	}
-	for name, job := range map[string]gitLabJob{
-		"quality": pipeline.Quality, "linux-secret-service": pipeline.SecretService,
-	} {
-		if job.Variables["CGO_ENABLED"] != "0" {
-			t.Errorf("%s adds a compiler without executing cgo or race", name)
-		}
-	}
-	shared := strings.Join(pipeline.Toolchain.BeforeScript, "\n")
-	for _, compiler := range []string{" gcc ", " libc6-dev "} {
-		if strings.Contains(shared, compiler) {
-			t.Errorf("shared bootstrap downloads native-race prerequisite %q", compiler)
-		}
-	}
-	if pipeline.NativeLinux.Variables["CGO_ENABLED"] != "1" || pipeline.NativeLinux.Variables["AIGW_LINUX_COMPILER_PACKAGES"] != "gcc libc6-dev" || len(pipeline.NativeLinux.BeforeScript) < 2 {
-		t.Fatal("native Linux race lacks its explicit compiler prerequisite")
-	}
-	if compiler := pipeline.NativeLinux.BeforeScript[1]; !strings.Contains(compiler, " install --no-install-recommends -y $AIGW_LINUX_COMPILER_PACKAGES dbus-x11 gnome-keyring libglib2.0-bin") {
-		t.Fatalf("native Linux compiler preparation = %q", compiler)
-	}
-	checkLinuxNativeSupplySelection(t, pipeline.NativeLinux.BeforeScript[1])
 	var github struct {
 		Jobs map[string]struct {
 			Env   map[string]string `yaml:"env"`
@@ -297,7 +140,7 @@ func TestLinuxCompilerPrerequisitesBelongOnlyToNativeRaceExecution(t *testing.T)
 			} `yaml:"steps"`
 		} `yaml:"jobs"`
 	}
-	if err := yaml.Unmarshal([]byte(projections[1].Content), &github); err != nil {
+	if err := yaml.Unmarshal([]byte(projections[0].Content), &github); err != nil {
 		t.Fatal(err)
 	}
 	if github.Jobs["linux-secret-service"].Env["CGO_ENABLED"] != "0" {
@@ -306,41 +149,6 @@ func TestLinuxCompilerPrerequisitesBelongOnlyToNativeRaceExecution(t *testing.T)
 	for _, step := range github.Jobs["quality"].Steps {
 		if step.Name == "Run quality and governance" && step.Env["CGO_ENABLED"] != "0" {
 			t.Fatal("GitHub static quality adds a compiler without running race")
-		}
-	}
-}
-
-func checkGitLabNativeToolClosure(t *testing.T, content string) {
-	t.Helper()
-	var pipeline struct {
-		NativeDarwin *gitLabJob `yaml:"native-darwin"`
-		NativeLinux  *gitLabJob `yaml:"native-linux"`
-	}
-	if err := yaml.Unmarshal([]byte(content), &pipeline); err != nil {
-		t.Fatal(err)
-	}
-	if pipeline.NativeDarwin == nil || pipeline.NativeLinux == nil {
-		t.Fatal("GitLab must project both native acceptance jobs")
-	}
-	for name, job := range map[string]gitLabJob{
-		"native-darwin": *pipeline.NativeDarwin,
-		"native-linux":  *pipeline.NativeLinux,
-	} {
-		enabled := strings.Split(job.Variables["MISE_ENABLE_TOOLS"], ",")
-		// The native Go suite includes real glab loopback tests in internal/program.
-		for _, tool := range []string{"go", "node", "npm", "github:golangci/golangci-lint", "github:goreleaser/goreleaser", "github:anchore/syft", "github:lycheeverse/lychee", "gh", "glab"} {
-			if !slices.Contains(enabled, tool) {
-				t.Errorf("GitLab %s lacks native acceptance tool %s", name, tool)
-			}
-		}
-		hasDarwinSigner := slices.Contains(enabled, "github:indygreg/apple-platform-rs")
-		if hasDarwinSigner != (name == "native-darwin") {
-			t.Errorf("GitLab %s Darwin signer presence = %t", name, hasDarwinSigner)
-		}
-		// The native command bootstraps locked dependencies before source qualification.
-		native := slices.IndexFunc(job.Script, isNativeJobCommand(strings.TrimPrefix(name, "native-")))
-		if native < 0 || native >= len(job.Script)-1 {
-			t.Errorf("GitLab %s must prepare locked dependencies before native acceptance", name)
 		}
 	}
 }
@@ -361,7 +169,7 @@ func checkGitHubNativeToolClosure(t *testing.T, projection projection) {
 	for _, name := range []string{"native-darwin", "native-linux"} {
 		job := workflow.Jobs[name]
 		tools := job.Env["MISE_ENABLE_TOOLS"]
-		for _, required := range []string{"go,node,npm", "github:golangci/golangci-lint", "github:goreleaser/goreleaser", "github:anchore/syft", "github:lycheeverse/lychee", "gh", "glab"} {
+		for _, required := range []string{"go,node,npm", "github:golangci/golangci-lint", "github:goreleaser/goreleaser", "github:anchore/syft", "github:lycheeverse/lychee", "gh"} {
 			if !strings.Contains(tools, required) {
 				t.Errorf("%s %s tool closure lacks %q: %q", projection.Path, name, required, tools)
 			}
@@ -370,8 +178,7 @@ func checkGitHubNativeToolClosure(t *testing.T, projection projection) {
 		if hasDarwinSigner != (name == "native-darwin") {
 			t.Errorf("%s %s Darwin signer presence = %t", projection.Path, name, hasDarwinSigner)
 		}
-		clientTools := strings.Contains(tools, "inputs.native_clients && ',node'")
-		if !clientTools {
+		if !strings.Contains(tools, "inputs.native_clients && ',node'") {
 			t.Errorf("%s %s lacks the selected native client tool closure", projection.Path, name)
 		}
 		bootstrap := false
@@ -380,30 +187,6 @@ func checkGitHubNativeToolClosure(t *testing.T, projection projection) {
 				t.Errorf("%s %s runs native acceptance before locked dependency preparation", projection.Path, name)
 			}
 			bootstrap = bootstrap || step.Run == "mise run bootstrap"
-		}
-	}
-}
-
-// Every GitHub native job supplies the official clients that the release
-// owner's journey declares for its host, and retires them after any outcome.
-func TestGitLabNativeAcceptanceForwardsPeerLocalArtifactAndClientInputs(t *testing.T) {
-	projections := canonicalProjections(t)
-	var jobs struct {
-		Linux  gitLabJob `yaml:"native-linux"`
-		Darwin gitLabJob `yaml:"native-darwin-review"`
-	}
-	if err := yaml.Unmarshal([]byte(projections[0].Content), &jobs); err != nil {
-		t.Fatal(err)
-	}
-	for name, job := range map[string]gitLabJob{"native-linux": jobs.Linux, "native-darwin-review": jobs.Darwin} {
-		if job.Variables["GLAB_ENABLE_CI_AUTOLOGIN"] != "" {
-			t.Fatal("CI login must be scoped to native downloads, not the source or test environment")
-		}
-		// The native command maps every declared release input and fences
-		// diagnostics; its table tests cover each input.
-		platform := strings.TrimSuffix(strings.TrimPrefix(name, "native-"), "-review")
-		if strings.Contains(strings.Join(job.Script, "\n"), "gh release download") || !slices.ContainsFunc(job.Script, isNativeJobCommand(platform)) {
-			t.Errorf("%s must use its own peer and the existing native controller", name)
 		}
 	}
 }

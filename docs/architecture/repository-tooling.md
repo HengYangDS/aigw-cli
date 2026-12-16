@@ -64,18 +64,17 @@ does not import repository tools. Both built and published inputs use that
 reader; acceptance owns scratch, never the input artifact directory.
 
 Construction owns validation of the embedded release source. An official build
-embeds only the public GitHub source, because the private GitLab peer's origin
-and project path must not be public: the standalone source check and build
+embeds only the public GitHub source: the standalone source check and build
 admission refuse an environment that sets `AIGW_GITLAB_RELEASE_ORIGIN` or
 `AIGW_GITLAB_RELEASE_REPOSITORY`, naming the variable to unset, before running
-tools. Both check the GitHub source, which is optional, with the
-[release-source validator](../../internal/program/source.go): a selected source
-requires an admitted origin and an owner/repository pair together. HTTPS is
-required except for localhost, `.test` names, and literal loopback, private, or
-link-local IP addresses, which may use HTTP. At run time the GitLab variables
-still add a peer to a program update under the same validator, which permits
-nested GitLab namespaces. Runtime endpoint overrides remain the upgrade owner's
-responsibility, not a dependency of construction.
+tools. A program update refuses the same variables through the same validator,
+so the retired peer cannot rejoin a run. Both check the GitHub source, which is
+optional, with the [release-source validator](../../internal/program/source.go):
+a selected source requires an admitted origin and an owner/repository pair
+together. HTTPS is required except for localhost, `.test` names, and literal
+loopback, private, or link-local IP addresses, which may use HTTP. Runtime
+endpoint overrides remain the upgrade owner's responsibility, not a dependency
+of construction.
 
 An origin contains only a scheme and nonempty hostname with an optional port
 and root slash. Native URL reconstruction rejects credentials, paths and even
@@ -84,5 +83,5 @@ paths with a namespace; native path validation and URL escaping must preserve
 the input exactly. Encoded separators cannot change its routing meaning.
 Both boundaries use the standard library rather than separate segment scanners.
 Embedded metadata and runtime source overrides share this origin admission rule.
-The direct-request `GITLAB_TOKEN` fallback separately requires HTTPS; that
+The authenticated API fallback separately requires HTTPS; that
 credential-transport rule does not invalidate admitted private HTTP release metadata.

@@ -31,10 +31,8 @@ func TestPublishedPredecessorRefusesReleasesThatCannotReadTheTeamFile(t *testing
 func TestEveryPredecessorSelectorIsRefusedBeforeAnyToolRuns(t *testing.T) {
 	for name, input := range map[string]NativeAcceptance{
 		"github tag":    {Peer: "github", Repository: "group/product", Tag: "v0.7.0", BaselineTag: "v0.6.1"},
-		"gitlab tag":    {Peer: "gitlab", Repository: "group/product", Tag: "v0.7.0", BaselineTag: "v0.6.1"},
 		"local matrix":  {Artifacts: "/candidate", BaselineArtifacts: "/baseline", BaselineTag: "v0.6.1"},
 		"retained":      {Candidate: true, InputArchive: "/inputs.tar", InputSHA256: strings.Repeat("a", 64), CandidateSource: strings.Repeat("b", 40), BaselineTag: "v0.6.1"},
-		"package":       {Candidate: true, Peer: "gitlab", Repository: "group/product", InputPackage: "native-inputs", InputSHA256: strings.Repeat("a", 64), CandidateSource: strings.Repeat("b", 40), BaselineTag: "v0.6.1"},
 		"version 0.0.1": {Peer: "github", Repository: "group/product", Tag: "v0.7.0", BaselineTag: "v0.0.1"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -51,12 +49,12 @@ func TestEveryPredecessorSelectorIsRefusedBeforeAnyToolRuns(t *testing.T) {
 
 func TestParsedArgumentsRefuseAnOldPredecessor(t *testing.T) {
 	for _, tag := range []string{"v0.6.1", "v0.3.1"} {
-		_, err := ParseNativeAcceptance([]string{"--baseline-tag", tag, "--peer", "gitlab", "--repository", "group/product"})
+		_, err := ParseNativeAcceptance([]string{"--baseline-tag", tag, "--peer", "github", "--repository", "group/product"})
 		if err == nil || !strings.Contains(err.Error(), "0.7.0 is the oldest release a journey can start from") {
 			t.Fatalf("arguments naming %s were parsed: %v", tag, err)
 		}
 	}
-	if _, err := ParseNativeAcceptance([]string{"--baseline-tag", "v0.7.0", "--peer", "gitlab", "--repository", "group/product"}); err != nil {
+	if _, err := ParseNativeAcceptance([]string{"--baseline-tag", "v0.7.0", "--peer", "github", "--repository", "group/product"}); err != nil {
 		t.Fatalf("the oldest admissible predecessor was refused: %v", err)
 	}
 }

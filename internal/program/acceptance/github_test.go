@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -28,9 +27,6 @@ func (r *githubReleaseRunner) RunCapture(_ context.Context, plan process.Plan) (
 	r.calls = append(r.calls, append([]string{name}, args...))
 	if filepath.IsAbs(name) && slices.Equal(args, []string{"--version"}) {
 		return []byte("aigw version 0.2.0-rc.1\n"), nil
-	}
-	if name == "glab" {
-		return nil, &exec.Error{Name: name, Err: exec.ErrNotFound}
 	}
 	if name != "gh" || len(args) < 2 {
 		return nil, fmt.Errorf("unexpected command: %s %v", name, args)
@@ -140,7 +136,6 @@ func TestUpdateUsesAuthenticatedGHCLIForPrivatePublishedPrerelease(t *testing.T)
 		Executable: binary,
 		Runner:     runner,
 		HTTPClient: client,
-		GitLab:     program.ReleaseSource{Provider: program.ReleaseProviderGitLab, Origin: "https://gitlab.example.test", Repository: testReleaseProject},
 		GitHub:     program.ReleaseSource{Provider: program.ReleaseProviderGitHub, Origin: "https://github.com", Repository: "example-owner/aigw-cli"},
 	}
 	message, err := u.Update(context.Background(), "0.1.0-rc.0")

@@ -39,7 +39,6 @@ func TestCanonicalProjectionFixtureRendersOnceAndIsolatesReaders(t *testing.T) {
 
 func TestReconcileOwnsRenderingAndReadOnlyVerification(t *testing.T) {
 	content := `package ci
-gitlab: {stages: ["verify"]}
 githubVerify: {name: "Verify"}
 githubRelease: {name: "Release"}
 `
@@ -47,7 +46,7 @@ githubRelease: {name: "Release"}
 	if err := Reconcile(root, true); err == nil {
 		t.Fatal("check reported missing projections as current")
 	}
-	if _, err := os.Stat(filepath.Join(root, ".gitlab-ci.yml")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(root, ".github")); !os.IsNotExist(err) {
 		t.Fatalf("check created a projection: %v", err)
 	}
 	if err := Reconcile(root, false); err != nil {
@@ -82,7 +81,7 @@ githubRelease: {name: "Release"}
 
 func TestProjectionRenderingReportsModelAndExecutableFailures(t *testing.T) {
 	root := projectionRoot(t, "not valid CUE")
-	if _, err := renderProjections(root); err == nil || !strings.Contains(err.Error(), "render .gitlab-ci.yml") {
+	if _, err := renderProjections(root); err == nil || !strings.Contains(err.Error(), "render .github/workflows/verify.yml") {
 		t.Fatalf("invalid model error = %v", err)
 	}
 
@@ -93,12 +92,15 @@ func TestProjectionRenderingReportsModelAndExecutableFailures(t *testing.T) {
 }
 
 func TestReconcileKeepsExistingFilesWhenRenderingFails(t *testing.T) {
-	root := projectionRoot(t, "package ci\ngitlab: {name: \"New\"}\n")
-	path := filepath.Join(root, ".gitlab-ci.yml")
+	root := projectionRoot(t, "package ci\ngithubVerify: {name: \"Verify\"}\n")
+	path := filepath.Join(root, ".github", "workflows", "verify.yml")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(path, []byte("name: Existing\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := Reconcile(root, false); err == nil || !strings.Contains(err.Error(), "github/workflows/verify.yml") {
+	if err := Reconcile(root, false); err == nil || !strings.Contains(err.Error(), "github/workflows/release.yml") {
 		t.Fatalf("incomplete model: %v", err)
 	}
 	if data, err := os.ReadFile(path); err != nil || string(data) != "name: Existing\n" {
@@ -113,16 +115,16 @@ func TestReconcileReportsOwnedTargetWriteFailures(t *testing.T) {
 		folder bool
 		want   string
 	}{
-		{name: "file target is directory", path: ".gitlab-ci.yml", folder: true, want: "write projection"},
+		{name: "file target is directory", path: ".github/workflows/verify.yml", folder: true, want: "write projection"},
 		{name: "parent is file", path: ".github", want: "create projection directory"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
-			content := "package ci\ngitlab: {}\ngithubVerify: {}\ngithubRelease: {}\n"
+			content := "package ci\ngithubVerify: {}\ngithubRelease: {}\n"
 			root := projectionRoot(t, content)
 			path := filepath.Join(root, testCase.path)
 			var err error
 			if testCase.folder {
-				err = os.Mkdir(path, 0o700)
+				err = os.MkdirAll(path, 0o700)
 			} else {
 				err = os.WriteFile(path, []byte("existing file"), 0o600)
 			}
@@ -163,25 +165,12 @@ func TestProjectionUsesSharedBranchRoles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var gitlab struct {
-		Parity  gitLabJob `yaml:"accepted-ref-parity"`
-		Quality gitLabJob `yaml:"quality"`
-	}
-	if err := yaml.Unmarshal([]byte(items[0].Content), &gitlab); err != nil {
-		t.Fatal(err)
-	}
-	if got := gitlab.Parity.Rules[0].If; got != `$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "main"` {
-		t.Fatalf("GitLab release role = %q", got)
-	}
-	if got := gitlab.Quality.Rules[1].If; got != `$CI_PIPELINE_SOURCE == "merge_request_event" && ($CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "dev" || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "main") && $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_PROJECT_ID` {
-		t.Errorf("GitLab review roles = %q", got)
-	}
 	var github struct {
 		On map[string]struct {
 			Branches []string `yaml:"branches"`
 		} `yaml:"on"`
 	}
-	if err := yaml.Unmarshal([]byte(items[1].Content), &github); err != nil {
+	if err := yaml.Unmarshal([]byte(items[0].Content), &github); err != nil {
 		t.Fatal(err)
 	}
 	for _, event := range []string{"push", "pull_request"} {

@@ -241,29 +241,9 @@ func TestRunPublicationCommands(t *testing.T) {
 		}
 	}))
 	defer github.Close()
-	gitlab := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
-		switch {
-		case request.Method == http.MethodPut:
-			response.WriteHeader(http.StatusCreated)
-			return
-		case strings.HasPrefix(request.URL.Path, "/packages/"):
-			http.ServeFile(response, request, filepath.Join(artifacts, filepath.Base(request.URL.Path)))
-			return
-		}
-		links := make([]map[string]string, 0, len(artifact.Names(version)))
-		for _, name := range artifact.Names(version) {
-			links = append(links, map[string]string{"url": "http://" + request.Host + "/packages/" + name})
-		}
-		if err := json.NewEncoder(response).Encode(map[string]any{"tag_name": "v" + version, "assets": map[string]any{"links": links}}); err != nil {
-			t.Fatal(err)
-		}
-	}))
-	defer gitlab.Close()
-
 	for name, value := range map[string]string{
 		"GITHUB_API_URL": github.URL, "GITHUB_REPOSITORY": "acme/aigw",
 		"CI_COMMIT_TAG": "v" + version, "GH_TOKEN": "secret",
-		"CI_API_V4_URL": gitlab.URL, "CI_PROJECT_ID": "7", "CI_JOB_TOKEN": "", "GITLAB_TOKEN": "local-release-token",
 	} {
 		t.Setenv(name, value)
 	}
@@ -281,17 +261,14 @@ func TestRunPublicationCommands(t *testing.T) {
 		cause  error
 	}{
 		{"publish-github", &output, nil},
-		{"upload-gitlab", &output, nil},
-		{"publish-gitlab", &output, nil},
 		{"publish-github", closed, os.ErrClosed},
-		{"publish-gitlab", closed, os.ErrClosed},
 	} {
 		err := run([]string{scenario.name, artifacts}, scenario.writer)
 		if !errors.Is(err, scenario.cause) {
 			t.Errorf("%s: error=%v, want cause=%v", scenario.name, err, scenario.cause)
 		}
 	}
-	if output.String() != "GitHub release verified (created=false)\nGitLab release verified (created=false)\n" {
+	if output.String() != "GitHub release verified (created=false)\n" {
 		t.Fatalf("publication report = %q", output.String())
 	}
 }

@@ -160,37 +160,25 @@ func resolveTagCommit(tag string, inquiry outputRunner) (string, error) {
 	return commit, nil
 }
 
-const nativeUsage = "usage: ci native [--platform <darwin|linux>] [--full-quality] [--protected-file <path>] [-- <release accept-native arguments>] | ci native [--platform <darwin|linux>] --from-env"
+const nativeUsage = "usage: ci native [--platform <darwin|linux>] [--full-quality] [--protected-file <path>] [-- <release accept-native arguments>]"
 
 func runNative(args []string, stdout io.Writer, runner commandRunner) error {
 	request := nativeRequest{}
-	separated := false
 	if separator := slices.Index(args, "--"); separator >= 0 {
-		request.release, args, separated = args[separator+1:], args[:separator], true
+		request.release, args = args[separator+1:], args[:separator]
 	}
 	flags := flag.NewFlagSet("ci native", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	flags.StringVar(&request.platform, "platform", runtime.GOOS, "darwin or linux")
 	flags.BoolVar(&request.fullQuality, "full-quality", false, "Qualify every repository quality tool on this host before native acceptance")
 	flags.StringVar(&request.protectedFile, "protected-file", "", "Qualify denial and no elevation grant for an exact native review resource")
-	fromEnvironment := flags.Bool("from-env", false, "Derive the native job from its GitLab inputs")
-	session := flags.Bool("secret-service-session", false, "Run the derived job inside its private Secret Service session")
-	if err := flags.Parse(args); err != nil || flags.NArg() != 0 || !supportedNativePlatform(request.platform) ||
-		*session && !*fromEnvironment || *fromEnvironment && (request.fullQuality || request.protectedFile != "" || separated) {
+	if err := flags.Parse(args); err != nil || flags.NArg() != 0 || !supportedNativePlatform(request.platform) {
 		return errors.New(nativeUsage)
 	}
 	if request.platform != runtime.GOOS {
 		return fmt.Errorf("native acceptance requires %s host, running on %s", request.platform, runtime.GOOS)
 	}
-	if !*fromEnvironment {
-		return runNativeRequest(request, stdout, runner)
-	}
-	workdir, err := physicalWorkdir()
-	if err != nil {
-		return err
-	}
-	host := nativeHost{getenv: os.Getenv, platform: request.platform, workdir: workdir, session: *session, inquiry: systemOutputRunner, attach: runAttached}
-	return runNativeJob(host, stdout, runner)
+	return runNativeRequest(request, stdout, runner)
 }
 
 // nativeRequest is one native acceptance invocation. Every command inherits

@@ -13,8 +13,7 @@ import (
 
 // BuildGitHubRelease* identify the public GitHub release source, the only one
 // that official artifacts embed. A source build leaves them empty, so remote
-// updates require explicit source configuration. A GitLab peer is named only
-// at run time, by AIGW_GITLAB_RELEASE_ORIGIN and AIGW_GITLAB_RELEASE_REPOSITORY.
+// updates require explicit source configuration.
 var (
 	BuildGitHubReleaseOrigin     string
 	BuildGitHubReleaseRepository string
@@ -24,25 +23,31 @@ var (
 type ReleaseProvider string
 
 const (
-	// ReleaseProviderGitLab selects GitLab as the release metadata source.
-	ReleaseProviderGitLab ReleaseProvider = "gitlab"
 	// ReleaseProviderGitHub selects GitHub as the release metadata source.
 	ReleaseProviderGitHub ReleaseProvider = "github"
 )
 
+// RetiredReleaseSourceVariables name the GitLab release source that this
+// program no longer supports. A build or a run that sets one refuses it
+// rather than ignoring a peer the operator still expects.
+var RetiredReleaseSourceVariables = []string{"AIGW_GITLAB_RELEASE_ORIGIN", "AIGW_GITLAB_RELEASE_REPOSITORY"}
+
 // ReleaseSource identifies one release namespace. It contains no credential.
-// Configured sources are equal peers; neither is subordinate to the other.
 type ReleaseSource struct {
 	Provider   ReleaseProvider
 	Origin     string
 	Repository string
 }
 
-func (u Updater) forgeSources() []ReleaseSource {
-	return []ReleaseSource{
-		u.GitLab.withEnvironment(ReleaseProviderGitLab),
-		u.GitHub.withEnvironment(ReleaseProviderGitHub),
+// forgeSources returns the release sources of one run. A retired GitLab
+// source named in the environment fails here instead of being ignored.
+func (u Updater) forgeSources() ([]ReleaseSource, error) {
+	for _, name := range RetiredReleaseSourceVariables {
+		if strings.TrimSpace(os.Getenv(name)) != "" {
+			return nil, fmt.Errorf("%s selects the retired GitLab release source; unset it", name)
+		}
 	}
+	return []ReleaseSource{u.GitHub.withEnvironment(ReleaseProviderGitHub)}, nil
 }
 
 func (s ReleaseSource) withEnvironment(provider ReleaseProvider) ReleaseSource {
@@ -92,7 +97,7 @@ func (unconfiguredSourceError) Is(target error) bool { return target == ErrRelea
 // Validate admits one release peer for embedded metadata and runtime selection.
 func (s ReleaseSource) Validate() error {
 	origin, repository := strings.TrimSpace(s.Origin), strings.TrimSpace(s.Repository)
-	if s.Provider != ReleaseProviderGitLab && s.Provider != ReleaseProviderGitHub {
+	if s.Provider != ReleaseProviderGitHub {
 		return fmt.Errorf("unsupported release provider %q", s.Provider)
 	}
 	if origin == "" || repository == "" {
@@ -105,7 +110,7 @@ func (s ReleaseSource) Validate() error {
 	if parsed.Scheme != "https" && !plainHTTPReleaseOriginAllowed(parsed.Hostname()) {
 		return fmt.Errorf("%s release origin must use HTTPS", s.Provider)
 	}
-	if s.Provider == ReleaseProviderGitHub && strings.Count(repository, "/") != 1 {
+	if strings.Count(repository, "/") != 1 {
 		return fmt.Errorf("GitHub release repository must be an owner/repository path")
 	}
 	if !fs.ValidPath(repository) || !strings.Contains(repository, "/") || (&url.URL{Path: repository}).EscapedPath() != repository {
@@ -124,10 +129,6 @@ func plainHTTPReleaseOriginAllowed(host string) bool {
 
 func (u Updater) latestTagFromSource(ctx context.Context, source ReleaseSource) (string, bool, error) {
 	switch source.Provider {
-	case ReleaseProviderGitLab:
-		u.GitLab = source
-		tag, err := u.latestTag(ctx)
-		return tag, isGlabUnavailable(err), err
 	case ReleaseProviderGitHub:
 		tag, err := u.latestTagFromGitHubRelease(ctx, source)
 		return tag, isSourceUnavailable(err), err
@@ -138,10 +139,6 @@ func (u Updater) latestTagFromSource(ctx context.Context, source ReleaseSource) 
 
 func (u Updater) downloadReleaseAssetsFromExactSource(ctx context.Context, source ReleaseSource, tag, directory string, assets ...string) (bool, error) {
 	switch source.Provider {
-	case ReleaseProviderGitLab:
-		u.GitLab = source
-		err := u.downloadReleaseAssets(ctx, tag, directory, assets...)
-		return isGlabUnavailable(err), err
 	case ReleaseProviderGitHub:
 		err := u.downloadReleaseAssetsFromGitHub(ctx, source, tag, directory, assets...)
 		return isSourceUnavailable(err), err
