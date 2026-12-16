@@ -97,9 +97,9 @@ commands: {
 		}
 	}
 	// The quality graph owns the gate's command; a matrix job runs it by name.
-	selectionMatrix: "mise exec --locked -- go run ./tools/ci gate selection-matrix"
-	version:   "mise exec --locked -- go run ./tools/release validate-version-tag"
-	artifacts: "mise exec --locked -- go run ./tools/release verify-artifacts build/artifacts/published"
+	selectionMatrix:   "mise exec --locked -- go run ./tools/ci gate selection-matrix"
+	version:           "mise exec --locked -- go run ./tools/release validate-version-tag"
+	artifacts:         "mise exec --locked -- go run ./tools/release verify-artifacts build/artifacts/published"
 	acceptedRefParity: "mise exec --locked -- go run ./tools/forge refs --remote \(lifecycle.checkoutRemote) --expect \"\(lifecycle.releaseBranch)=${{ github.sha }}\" --expect \"\(lifecycle.acceptedBranch)=${{ github.sha }}\""
 }
 
@@ -127,7 +127,7 @@ toolchainTools: {
 	// Native jobs run the portable quality tools beside syft and gh.
 	native: list.Concat([quality, ["github:anchore/syft", "gh"]])
 	// An artifact-only journey prepares only its own Forge's CLI.
-	nativeArtifact: ["go", "gh", "github:goreleaser/goreleaser"]
+	nativeArtifact:     ["go", "gh", "github:goreleaser/goreleaser"]
 	nativeClientSupply: ["node"]
 	secretService:      ["go", "github:goreleaser/goreleaser"]
 	darwin:             ["github:indygreg/apple-platform-rs"]
