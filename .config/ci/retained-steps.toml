@@ -61,4 +61,3 @@ owner = "CI pipeline model (.config/ci/pipeline.cue linuxSecretService.session)"
 reason = "The same private D-Bus session wraps the second native credential journey."
 platforms = ["linux"]
 evidence = "GitHub verify.yml native-linux job at d02033e0 ran this session step; the wrapped command now forwards --clients from native_clients, and since fef953e7 no longer passes the retired transport-carrier arguments"
-
