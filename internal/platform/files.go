@@ -316,6 +316,23 @@ func restoreLink(path string, preimage, postimage, current FileSnapshot) error {
 	if current.LinkTarget == "" && current.Exists {
 		return fileError(path, true, fmt.Errorf("a file stands at %s where the preimage had a link; refusing to overwrite newer state", path))
 	}
+	// The refusal comes before the link is made: a rollback that reports it
+	// leaves the path as it found it.
+	target := ""
+	if preimage.Exists {
+		resolved, err := linkFile(path, preimage)
+		if err != nil {
+			return fileError(path, false, err)
+		}
+		target = resolved
+		atTarget, err := CaptureFileSnapshot(target)
+		if err != nil {
+			return fileError(path, false, err)
+		}
+		if atTarget.Exists && !atTarget.Equal(preimage) && !atTarget.Equal(postimage) {
+			return fileError(path, true, fmt.Errorf("%s changed after the removal; refusing to overwrite newer state", target))
+		}
+	}
 	if current.LinkTarget == "" {
 		if err := os.Symlink(preimage.LinkTarget, path); err != nil {
 			return fileError(path, false, fmt.Errorf("restore the link %s: %w", path, err))
@@ -323,17 +340,6 @@ func restoreLink(path string, preimage, postimage, current FileSnapshot) error {
 	}
 	if !preimage.Exists {
 		return nil
-	}
-	target, err := linkFile(path, preimage)
-	if err != nil {
-		return fileError(path, false, err)
-	}
-	atTarget, err := CaptureFileSnapshot(target)
-	if err != nil {
-		return fileError(path, false, err)
-	}
-	if atTarget.Exists && !atTarget.Equal(preimage) && !atTarget.Equal(postimage) {
-		return fileError(path, true, fmt.Errorf("%s changed after the removal; refusing to overwrite newer state", target))
 	}
 	return fileError(path, false, WriteFileAtomicExactMode(target, preimage.Data, preimage.Mode))
 }
@@ -353,7 +359,8 @@ func linkFile(path string, preimage FileSnapshot) (string, error) {
 }
 
 // Equal compares existence, bytes, digest and permissions exactly. It does not
-// infer ownership, normalize configuration or ignore a changed permission mode.
+// infer ownership, normalize configuration or ignore a changed permission mode,
+// and it ignores LinkTarget and LinkFile: it answers what the bytes are.
 func (snapshot FileSnapshot) Equal(other FileSnapshot) bool {
 	return snapshot.Exists == other.Exists &&
 		snapshot.SHA256 == other.SHA256 &&

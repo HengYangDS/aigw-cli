@@ -33,8 +33,11 @@ restore, so the run reports a failure and leaves the state half-applied until th
 
 ## Impact
 
-- `internal/platform/files.go`: `FileSnapshot` gains the link target; `CaptureFileSnapshot` records it; the restore
-  recreates the link before writing the file it names; `Equal` keeps comparing existence, bytes, digest and mode.
+- `internal/platform/files.go`: `FileSnapshot` gains the link target and the file the links resolved to;
+  `CaptureFileSnapshot` records both; the restore recreates the link and writes the recorded file, refusing newer
+  state at the path and at that file; `Equal` keeps comparing existence, bytes, digest and mode.
+- `internal/adapter/hermes/projection.go`: the configuration's preimage is captured at the file the plan writes, so
+  a rollback restores the bytes of a linked configuration instead of refusing the link.
 - `internal/adapter/record.go`, `internal/adapter/registry.go`: `applyClient` returns its receipts beside its error,
   and `Registry.Apply` keeps a receipt that arrives with one.
 - Tests: a rollback after a removal through a link restores the link and its file; a rollback of a path that was a

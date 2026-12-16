@@ -39,6 +39,8 @@ type SelectionRecorder interface {
 	// plan, whose action is ActionRecord and whose effects name the record
 	// alone, for each file whose record changes.
 	PlanRecord(deps Dependencies, followed domain.Config) ([]ProjectionPlan, error)
+	// ApplyRecord may return a receipt beside an error, for the records that
+	// already landed; applyClient hands both on so the caller compensates.
 	ApplyRecord(ctx context.Context, deps Dependencies, followed domain.Config) (ProjectionReceipt, error)
 }
 

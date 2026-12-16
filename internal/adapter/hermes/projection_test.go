@@ -373,6 +373,45 @@ func TestPreparedProjectionAndRollbackProtectConcurrentEdits(t *testing.T) {
 	}
 }
 
+// Hermes's configuration path may be a symbolic link, and the plan writes the
+// file the link names. Its preimage has to be read at that file too, so a
+// rollback puts the user's bytes back instead of refusing against the link.
+func TestProjectionRestoresAConfigurationBehindALink(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join(root, "dotfiles", "config.yaml")
+	path := filepath.Join(root, "home", "config.yaml")
+	for _, folder := range []string{filepath.Dir(target), filepath.Dir(path)} {
+		if err := os.MkdirAll(folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	original := []byte("terminal: {backend: local}\n")
+	if err := os.WriteFile(target, original, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, path); err != nil {
+		t.Fatal(err)
+	}
+	desired := testDesired()
+	plan, err := prepare(path, &desired)
+	if err != nil {
+		t.Fatal(err)
+	}
+	receipt, err := plan.Apply()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := receipt.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	if current, err := os.ReadFile(target); err != nil || !bytes.Equal(current, original) {
+		t.Fatalf("the rollback left %q, %v; want the user's bytes back", current, err)
+	}
+	if info, err := os.Lstat(path); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("the rollback replaced the link: %v, %v", info, err)
+	}
+}
+
 func TestProjectionCompensatesConfigWhenStateWriteConflicts(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	original := []byte("# User preference\nterminal: {backend: local}\n")
