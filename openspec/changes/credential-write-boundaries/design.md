@@ -51,7 +51,7 @@ keeps its signature for the other callers.
 
 - Alternative: move the Token's undo into the transaction beside the entrypoint's. That would give one owner for both,
   but `commit` does not know which Tokens this command stored, and the selection path stores one before it computes
-  the desired configuration. Passing the undo down widens `commit` for two callers; the two-line guard does not.
+  the desired configuration. Passing the undo down widens `commit` for two callers; a guard in each `defer` does not.
 - The kept Token is the one this command stored, which may have replaced an older Token of the same provider. The
   older one is not put back: the command validated the new Token before storing it, and a client file that survived
   the failure was written for the command's configuration, not the one before it.
@@ -74,9 +74,10 @@ check for that user.
 
 ### The credential command refuses a terminal by observing its own output
 
-`invocation.Context` gains `OutputTerminal bool`, filled at the composition root as `terminal.Interactive(os.Stdout)`,
-which `App` already computes for colour. The command checks it before it reads the configuration or the Token, so a
-refusal reads nothing. The refusal is a `terminal.ProblemError` that names `aigw check <client> --depth local`.
+`invocation.Context` gains `OutputTerminal bool`. `App` fills it from its own output, `os.Stdout` in `NewDefault` beside
+`Out`, and `run` in `cmd/aigw` reads it again from the stdout that it sets as `Out`, so the field always describes the
+writer the command writes to. The command checks it after it admits the client and before it reads the
+configuration or the Token, so a refusal reads nothing. The refusal is a `terminal.ProblemError` that names `aigw check <client> --depth local`.
 
 - Alternative: test `runtime.Out` for an `*os.File` inside the command. That ties the command to the process's own
   stream and cannot be driven from a test without a pseudo-terminal; the context field is how the other
@@ -92,8 +93,12 @@ refusal reads nothing. The refusal is a `terminal.ProblemError` that names `aigw
   their native journeys, which would fail at once if that changed. Claude Desktop is not observed: if it gave the
   helper a terminal, its authentication would fail with the refusal's message, and the next Desktop acceptance would
   show it.
-- [A kept Token outlives the failure] → The error names it, and the next successful setup or selection replaces it;
-  the Token the command replaced is not put back, because the surviving client file names the new provider.
+- [A kept Token outlives the failure] → The error names its provider, and the next successful setup or selection
+  replaces it.
+- [The configuration's restore is reported as one outcome] → When the configuration file is restored but its backup
+  or checkpoint is not, `restored` is false and every stored Token stays, although a provider the file no longer names
+  has no reader. Mutations hold the configuration lock, so this needs a concurrent edit; the error still names each
+  kept Token, and `aigw provider remove` takes one back.
 
 ## Migration Plan
 

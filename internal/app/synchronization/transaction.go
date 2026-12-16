@@ -226,11 +226,10 @@ func keptTokens(err error, before domain.Config, providers []string) []string {
 // tokensKept is what a failed command reports about the Tokens of providers
 // that keptTokens kept.
 func tokensKept(providers []string) error {
-	subject := "the Token that this command stored for provider " + providers[0]
-	if len(providers) > 1 {
-		subject = "the Tokens that this command stored for providers " + strings.Join(providers, ", ")
+	if len(providers) == 1 {
+		return &platform.KeptError{Kept: "the Token that this command stored for provider " + providers[0] + " was kept", Reason: "a client file that AIGW could not restore may still read it"}
 	}
-	return &platform.KeptError{Kept: subject, Reason: "a client file that AIGW could not restore may still read it"}
+	return &platform.KeptError{Kept: "the Tokens that this command stored for providers " + strings.Join(providers, ", ") + " were kept", Reason: "a client file that AIGW could not restore may still read them"}
 }
 
 // projectionError preserves the verified configuration outcome without

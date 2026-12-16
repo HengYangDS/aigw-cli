@@ -7,7 +7,7 @@ it stored even when a client file could not be restored and still calls the cred
 authentication while the message says the credentials were rolled back. A client-depth check of Claude Code passes the
 caller's `ANTHROPIC_CUSTOM_HEADERS` to the selected provider, although the check exists to verify the files AIGW wrote
 and nothing else. The hidden credential command prints the Token to whatever stream it is given, a terminal included,
-although both clients that call it read through a pipe. The audit of 2026-12-16 found all three, and each still holds
+although the clients that call it read through a pipe (Claude Desktop's connection is not observed). The audit of 2026-12-16 found all three, and each still holds
 at dev `d0b47fd17`.
 
 ## What Changes

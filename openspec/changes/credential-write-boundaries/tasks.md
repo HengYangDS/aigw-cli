@@ -8,7 +8,9 @@
       the kept providers that `internal/terminal` states in the impact. Done when a test drives `Setup` and
       `selectModel` through a client adapter whose own undo fails and finds the Token kept with the note, removed when
       the restored configuration lacks the provider or the client file was restored, a two-provider setup keeping
-      only the configured provider's Token, and no note on a selection that stored no Token.
+      only the configured provider's Token or, when the configuration was not restored, both under a plural note, no
+      note on a selection that stored no Token, and `internal/secret` shows `ReplaceKeeping` keeping the backend
+      choice of a kept Token.
 
 ## 2. The check leaves custom headers out
 
