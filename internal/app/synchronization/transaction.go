@@ -187,13 +187,23 @@ func (s Synchronizer) applyProjection(
 		if rollbackErr := s.Config.RestoreSnapshot(configBefore, configAfter); rollbackErr != nil {
 			return nil, false, projectionError{cause: fmt.Errorf("synchronization failed: %w; rollback also failed: %w", err, rollbackErr)}
 		}
-		if !errors.Is(err, adapter.ErrProjectionRollbackFailed) {
+		if !keepsToken(err) {
 			err = errors.Join(err, undoCreatedEntrypoint(undoEntrypoint))
 		}
 		return nil, false, projectionError{cause: fmt.Errorf("synchronization failed; configuration was rolled back: %w", err), restored: true}
 	}
 	return receipt, changed, nil
 }
+
+// tokenKept says what a failed command did with the Token it stored when
+// keepsToken holds.
+const tokenKept = "the Token was kept, because a client file that could not be restored still reads it"
+
+// keepsToken reports whether a failed command keeps the Token it stored: a
+// client file that its adapter could not restore may still call the
+// credential entrypoint, which commit keeps for that reason, and the
+// entrypoint returns that Token.
+func keepsToken(err error) bool { return errors.Is(err, adapter.ErrProjectionRollbackFailed) }
 
 // projectionError preserves the verified configuration outcome without
 // claiming that every client or credential entrypoint was restored.

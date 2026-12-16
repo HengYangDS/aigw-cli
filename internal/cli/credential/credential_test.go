@@ -478,3 +478,33 @@ func TestCredentialHelperNamesTheFixOfAKeychainItemThatMacOSRefuses(t *testing.T
 		})
 	}
 }
+
+// A person who runs the credential command in a terminal gets a refusal that
+// names the inspection command, and no Token. The command reads neither the
+// configuration, which here does not exist, nor the credential store, which
+// would fail the test on a read, so a terminal never shows the value.
+func TestCredentialHelperRefusesAnInteractiveTerminal(t *testing.T) {
+	for _, client := range clients.Admission().IDs() {
+		t.Run(client, func(t *testing.T) {
+			runtime, buffer := helperRuntime(t, client, true)
+			args := helperArgs(t, runtime, client)
+			runtime.OutputTerminal = true
+			runtime.Config = store.NewStore(filepath.Join(t.TempDir(), "missing", "aigw.toml"), clients.Admission())
+			runtime.Secrets = unreadableSecrets{secret.NewMemoryStore()}
+			command := NewCommand(runtime)
+			err := command.RunE(command, args)
+			problem := terminal.ProblemFor(err)
+			if err == nil || buffer.Len() != 0 || problem.Title != "The credential command writes no Token to a terminal" ||
+				!strings.Contains(problem.Fix, "aigw check "+client+" --depth local") {
+				t.Fatalf("terminal output = %q, problem = %+v, error = %v", buffer.String(), problem, err)
+			}
+		})
+	}
+}
+
+// unreadableSecrets fails the test on a Token read.
+type unreadableSecrets struct{ secret.Store }
+
+func (unreadableSecrets) Get(string) (string, error) {
+	panic("the credential command read a Token on a terminal")
+}

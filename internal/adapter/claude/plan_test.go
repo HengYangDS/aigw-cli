@@ -45,7 +45,7 @@ func TestVerificationPlanConsumesTheSynchronizedSettings(t *testing.T) {
 // the user's environment.
 func TestVerificationPlanDropsAParentSessionsVariables(t *testing.T) {
 	settings, runtime := verificationSettings(t)
-	retained := []string{"PATH=/usr/bin", "HOME=/home/user", "HTTPS_PROXY=http://proxy.test", "LANG=C", "ANTHROPIC_CUSTOM_HEADERS=x: y", "CLAUDE_CONFIG_DIR=/home/user/.claude",
+	retained := []string{"PATH=/usr/bin", "HOME=/home/user", "HTTPS_PROXY=http://proxy.test", "LANG=C", "CLAUDE_CONFIG_DIR=/home/user/.claude",
 		"CLAUDE_CODE_CLIENT_CERT=/home/user/client.pem", "CLAUDE_CODE_CLIENT_KEY=/home/user/client-key.pem", "CLAUDE_CODE_CLIENT_KEY_PASSPHRASE=x",
 		"CLAUDE_CODE_PROXY_RESOLVES_HOSTS=1", "CLAUDE_CODE_GIT_BASH_PATH=/git/bin/bash", "CLAUDE_CODE_SHELL=/bin/zsh", "CLAUDE_CODE_SHELL_PREFIX=/usr/bin/time",
 		"CLAUDE_CODE_TMPDIR=/home/user/tmp", "CLAUDE_CODE_API_KEY_HELPER_TTL_MS=60000",
@@ -54,7 +54,8 @@ func TestVerificationPlanDropsAParentSessionsVariables(t *testing.T) {
 	parent := []string{"CLAUDECODE=1", "CLAUDE_CODE_ENTRYPOINT=cli", "CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST=1", "CLAUDE_CODE_HOST_AUTH_ENV_VAR=HOST_TOKEN",
 		"CLAUDE_CODE_CHILD_SESSION=1", "CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1", "CLAUDE_CODE_FUTURE_HOST_FLAG=1", "CLAUDE_CODE_USE_GATEWAY=1",
 		"claude_code_session_id=lower", "CLAUDE_AGENT_SDK_VERSION=1", "CLAUDE_EFFORT=high", "CLAUDE_PID=4242",
-		"ANTHROPIC_DEFAULT_OPUS_MODEL=opus", "ANTHROPIC_DEFAULT_SONNET_MODEL=sonnet", "ANTHROPIC_SMALL_FAST_MODEL=haiku"}
+		"ANTHROPIC_DEFAULT_OPUS_MODEL=opus", "ANTHROPIC_DEFAULT_SONNET_MODEL=sonnet", "ANTHROPIC_SMALL_FAST_MODEL=haiku",
+		"ANTHROPIC_CUSTOM_HEADERS=X-Org-Route: prod"}
 	plan, err := claude.VerificationPlan("claude", settings, "AIGW_OK", slices.Concat(parent, retained), runtime)
 	if err != nil {
 		t.Fatal(err)

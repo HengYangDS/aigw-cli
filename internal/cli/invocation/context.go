@@ -34,7 +34,9 @@ type Context struct {
 	Color       bool
 	Width       int
 	Interactive bool
-	Prompt      Prompter
+	// OutputTerminal reports whether Out is an interactive terminal.
+	OutputTerminal bool
+	Prompt         Prompter
 	// Followed is the invocation's report of the clients' own choices; nil
 	// reports none.
 	Followed *FollowedReport

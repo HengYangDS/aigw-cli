@@ -55,8 +55,8 @@ func failedCheck(name, label, problem, fix string, state domainreadiness.State) 
 
 // conflictingVariables are the environment variables that hand a client a
 // credential of their own, which would compete with the Token that AIGW gives
-// it.
-var conflictingVariables = []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY"}
+// it, or headers that it sends beside that Token to the provider.
+var conflictingVariables = []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_CUSTOM_HEADERS", "OPENAI_API_KEY"}
 
 // conflicting reports whether name is one of conflictingVariables as a client
 // reads it: another spelling hands a client nothing.
@@ -102,7 +102,7 @@ func environmentCheck(environment []string) localCheck {
 		verb = " are set"
 	}
 	return failedCheck("environment", "Environment",
-		names+verb+" in the environment, which a client may send instead of the Token that AIGW gives it",
+		names+verb+" in the environment, which a client may send instead of, or beside, the Token that AIGW gives it",
 		"Remove "+names+" from the environment that starts your clients.", domainreadiness.Invalid)
 }
 

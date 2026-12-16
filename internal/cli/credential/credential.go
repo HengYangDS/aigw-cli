@@ -26,6 +26,14 @@ func NewCommand(runtime invocation.Context) *cobra.Command {
 		Args:   cobra.ExactArgs(2),
 		RunE: func(_ *cobra.Command, args []string) error {
 			client := args[0]
+			// Clients read the Token through a pipe; a terminal is a person,
+			// whose screen and scrollback keep it. Refuse before any read.
+			if runtime.OutputTerminal {
+				return terminal.ProblemError("The credential command writes no Token to a terminal",
+					"Standard output is an interactive terminal; clients read this command through a pipe.",
+					"No configuration or Token was read.",
+					"Run `aigw check "+client+" --depth local` to inspect the credential.", nil)
+			}
 			spec, admitted := runtime.Clients.Admission().Spec(client)
 			if !admitted {
 				return fmt.Errorf("credential helper requires an admitted client: %s", runtime.Clients.Admission().Usage())
