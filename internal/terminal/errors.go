@@ -332,6 +332,9 @@ func problemIn(err error, at platform.PathContext) Problem {
 	for _, failure := range failedUndos(err) {
 		problem.Impact = strings.TrimSpace(problem.Impact + " " + capitalized(failure.Undo) + " failed: " + undoReason(failure.Err) + ".")
 	}
+	if kept, ok := errors.AsType[*platform.KeptError](err); ok {
+		problem.Impact = strings.TrimSpace(problem.Impact + " " + capitalized(kept.Error()) + ".")
+	}
 	return problem
 }
 

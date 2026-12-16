@@ -1,28 +1,27 @@
 # Tasks
 
-## 1. A Token stays while a client file still reads it
+## 1. A Token stays while a client file may still read it
 
 - [x] 1.1 In `internal/app/synchronization/setup.go` and `selection.go`, make each deferred Token rollback keep the
-      Token when the failure wraps `adapter.ErrProjectionRollbackFailed`, and join a recognizable note that it was
-      kept. Done when a test drives `Setup` and `selectModel` through a client adapter whose own rollback fails and
-      finds the Token still stored, the error carrying the note and not "credentials were rolled back", and an
-      existing test of an ordinary failure still finds the Token removed.
+      Token when the command stored one, the failure wraps `adapter.ErrProjectionRollbackFailed`, and the
+      configuration after the failure names the provider, and join a `platform.KeptError` that `internal/terminal`
+      states in the impact. Done when a test drives `Setup` and `selectModel` through a client adapter whose own undo
+      fails and finds the Token kept with the note, removed when the restored configuration lacks the provider or the
+      client file was restored, and no note on a selection that stored no Token.
 
 ## 2. The check leaves custom headers out
 
 - [x] 2.1 Remove `ANTHROPIC_CUSTOM_HEADERS` in `claude.WithoutParentSession` and say why in its comment. Done when
       `internal/adapter/claude/plan_test.go` lists the variable among those the plan drops, and the package tests
       pass.
-- [x] 2.2 Add the variable to `conflictingVariables` in `internal/cli/check/local.go` and widen the message to a
-      variable sent beside the Token. Done when `local_test.go` reports the variable by name with an empty value
-      ignored, and `check_test.go`'s expected problem text matches the new wording.
 
 ## 3. The credential command refuses a terminal
 
 - [x] 3.1 Add `OutputTerminal` to `invocation.Context`, filled from standard output at the composition root, and
       refuse in `aigw credential` before any read when it is set, naming `aigw check <client> --depth local`. Done when
       a test in `internal/cli/credential` with `OutputTerminal` set gets the refusal, an empty output buffer and no
-      configuration or Token read, and the existing helper tests still pass with it unset.
+      configuration or Token read, the existing helper tests still pass with it unset, and a test through `Execute`
+      shows the App's own `OutputTerminal` reaching the command.
 
 ## 4. Verification
 

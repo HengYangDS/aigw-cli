@@ -2,7 +2,9 @@ package synchronization
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"maps"
 	"slices"
 
 	"aigw-cli/internal/domain"
@@ -34,8 +36,8 @@ func (s Synchronizer) Setup(ctx context.Context, before, after domain.Config, to
 		if resultErr == nil || len(tokens) == 0 {
 			return
 		}
-		if keepsToken(resultErr) {
-			resultErr = fmt.Errorf("setup failed; %s: %w", tokenKept, resultErr)
+		if keepsTokens(resultErr, before, slices.Collect(maps.Keys(tokens))...) {
+			resultErr = errors.Join(fmt.Errorf("setup failed: %w", resultErr), errTokensKept)
 			return
 		}
 		if rollbackErr := rollback(); rollbackErr != nil {

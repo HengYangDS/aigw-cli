@@ -72,3 +72,15 @@ func TestAFailedUndoIsReportedWithTheClientFileFailure(t *testing.T) {
 		t.Fatalf("a typed problem's impact = %q", impact)
 	}
 }
+
+// A failure whose command kept the Token it stored says so after the
+// configuration's outcome, in place of a removal it did not do.
+func TestAKeptTokenIsReportedWithTheFailure(t *testing.T) {
+	kept := &platform.KeptError{Kept: "the Token that this command stored", Reason: "a client file that AIGW could not restore may still read it"}
+	projection := presentationProjectionError{restored: true, cause: errors.New("synchronization failed; configuration was rolled back")}
+	err := errors.Join(fmt.Errorf("client selection %w", projection), kept)
+	want := "Configuration was restored; native client or credential entrypoint state may still need inspection. The Token that this command stored was kept: a client file that AIGW could not restore may still read it."
+	if impact := ProblemFor(err).Impact; impact != want {
+		t.Fatalf("impact = %q\nwant %q", impact, want)
+	}
+}

@@ -15,6 +15,7 @@ import (
 
 	"aigw-cli/internal/app/synchronization"
 	"aigw-cli/internal/clients"
+	"aigw-cli/internal/terminal"
 )
 
 func TestNewDefaultBindsCredentialEntrypointToExecutableBytes(t *testing.T) {
@@ -75,6 +76,17 @@ func TestRootHelpAndCredentialErrorsDoNotResolveReaderIdentity(t *testing.T) {
 				t.Fatalf("CLI result = %v", err)
 			}
 		})
+	}
+}
+
+// The App's own reading of its standard output reaches the credential
+// command, which refuses to write a Token to a terminal.
+func TestCredentialRefusesTheAppsTerminalOutput(t *testing.T) {
+	out := &bytes.Buffer{}
+	app := &App{Clients: clients.Registry(), Out: out, Err: &bytes.Buffer{}, OutputTerminal: true}
+	err := Execute(app, []string{"credential", "codex", "gateway"})
+	if problem := terminal.ProblemFor(err); err == nil || out.Len() != 0 || problem.Title != "The credential command writes no Token to a terminal" {
+		t.Fatalf("output = %q, problem = %+v, error = %v", out.String(), problem, err)
 	}
 }
 

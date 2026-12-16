@@ -3,7 +3,6 @@ package synchronization
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -107,45 +106,70 @@ func versionedReaderPath(dataDir, source, installName string) (string, error) {
 }
 
 // A setup or a selection whose client file could not be restored keeps the
-// Token it stored, which that file still reads through the credential
-// entrypoint, and says so; once the client file is restored, the same
-// failure takes the Token back.
+// Token it stored, and says so, while the configuration that the credential
+// entrypoint reads still names its provider; a Token that no entrypoint can
+// return, or one whose client file was restored, is taken back.
 func TestAFailedClientRollbackKeepsTheStoredToken(t *testing.T) {
+	configured := testConfig(t, filepath.Join(t.TempDir(), "codex.toml"))
+	empty := domain.NewConfig(clients.Admission())
+	// elsewhere has the same provider with another model selected, so a
+	// selection of gpt-test changes the client file without a Token.
+	elsewhere := configured.Clone()
+	other := domain.NewModelRef("gateway", "gpt-other")
+	elsewhere.Models[other] = domain.Model{Label: "Other", Provider: "gateway", Family: "gpt-other", ID: "gpt-other", Protocols: map[domain.EndpointProtocol][]domain.Capability{domain.ProtocolResponses: {}}}
+	elsewhere.SetSelectedModel(codex.ID, other, "")
+	notRestored := errors.New("restore projection: newer edit")
 	for _, tc := range []struct {
-		name        string
-		rollbackErr error
-		kept        bool
+		name       string
+		commands   []string
+		before     domain.Config
+		clientErr  error
+		restoreErr error
+		kept       bool
 	}{
-		{name: "client file not restored", rollbackErr: errors.New("restore projection: newer edit"), kept: true},
-		{name: "client file restored"},
+		{name: "client file not restored, provider configured", commands: []string{"setup", "selection"}, before: configured, clientErr: notRestored, kept: true},
+		{name: "client file not restored, configuration not restored", commands: []string{"setup"}, before: empty, clientErr: notRestored, restoreErr: errors.New("newer configuration"), kept: true},
+		{name: "client file not restored, provider not configured", commands: []string{"setup"}, before: empty, clientErr: notRestored},
+		{name: "client file not restored, no Token stored", commands: []string{"selection without a Token"}, before: elsewhere, clientErr: notRestored},
+		{name: "client file restored", commands: []string{"setup", "selection"}, before: configured},
 	} {
-		for _, command := range []string{"setup", "selection"} {
+		for _, command := range tc.commands {
 			t.Run(tc.name+"/"+command, func(t *testing.T) {
-				err, token, getErr := failTokenCommand(t, command, tc.rollbackErr)
-				if err == nil || errors.Is(err, adapter.ErrProjectionRollbackFailed) != tc.kept {
-					t.Fatalf("the failure does not reach the client-file rollback it tests: %v", err)
+				got := failTokenCommand(t, command, tc.before, tc.clientErr, tc.restoreErr)
+				if got.err == nil || errors.Is(got.err, adapter.ErrProjectionRollbackFailed) != (tc.clientErr != nil) {
+					t.Fatalf("the failure does not reach the client-file rollback it tests: %v", got.err)
 				}
-				said := strings.Contains(err.Error(), tokenKept)
+				if _, statErr := os.Stat(got.reader); (statErr == nil) != (tc.clientErr != nil) {
+					t.Fatalf("credential entrypoint present = %t; want it only while a client file may read it", statErr == nil)
+				}
+				said := errors.Is(got.err, errTokensKept)
 				switch {
-				case tc.kept && (getErr != nil || token != "new-token"):
-					t.Fatalf("Token = %q, %v; want the stored Token kept", token, getErr)
-				case tc.kept && (!said || strings.Contains(err.Error(), "credentials were rolled back")):
-					t.Fatalf("error does not say that the Token was kept: %v", err)
-				case !tc.kept && getErr == nil:
-					t.Fatalf("Token %q survived a failure whose client file was restored", token)
+				case tc.kept && (got.getErr != nil || got.token != "new-token"):
+					t.Fatalf("Token = %q, %v; want the stored Token kept", got.token, got.getErr)
+				case tc.kept && (!said || strings.Contains(got.err.Error(), "credentials were rolled back")):
+					t.Fatalf("error does not say that the Token was kept: %v", got.err)
+				case !tc.kept && got.token == "new-token":
+					t.Fatalf("Token %q survived a failure that no client file can read it after", got.token)
 				case !tc.kept && said:
-					t.Fatalf("error claims a kept Token: %v", err)
+					t.Fatalf("error claims a kept Token: %v", got.err)
 				}
 			})
 		}
 	}
 }
 
-// failTokenCommand runs command, a setup or a selection that stores the
-// Token "new-token" for provider gateway, through a client adapter that
-// fails after writing its file and whose own undo of that file fails with
-// rollbackErr, and returns the command's error and the Token stored after it.
-func failTokenCommand(t *testing.T, command string, rollbackErr error) (error, string, error) {
+// failedTokenCommand is what failTokenCommand observed.
+type failedTokenCommand struct {
+	err, getErr   error
+	token, reader string
+}
+
+// failTokenCommand runs command, a setup or a selection from before that
+// stores the Token "new-token" for provider gateway, or a selection without
+// a Token, which the provider's stored Token "old-token" serves, through a client adapter
+// that fails after writing its file and whose own undo of that file fails
+// with clientErr, while restoring the configuration fails with restoreErr.
+func failTokenCommand(t *testing.T, command string, before domain.Config, clientErr, restoreErr error) failedTokenCommand {
 	t.Helper()
 	root := t.TempDir()
 	source, target := filepath.Join(root, "aigw"), filepath.Join(root, "codex.toml")
@@ -158,42 +182,47 @@ func failTokenCommand(t *testing.T, command string, rollbackErr error) (error, s
 	if err != nil {
 		t.Fatal(err)
 	}
-	registry, err := adapter.NewRegistry(failingAfterApply{removedEntrypointAdapter{target: target, reader: reader, rollbackErr: rollbackErr}})
+	registry, err := adapter.NewRegistry(failingAfterApply{removedEntrypointAdapter{target: target, reader: reader, rollbackErr: clientErr}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	configured := testConfig(t, target)
-	before := configured
-	if command == "setup" {
-		before = domain.NewConfig(clients.Admission())
-	}
-	store := &configStoreStub{}
+	store := &configStoreStub{restoreErr: restoreErr}
 	store.bindConfiguration(t, before)
 	secrets := secret.NewMemoryStore()
+	if command == "selection without a Token" {
+		if err := secrets.Set("gateway", "old-token"); err != nil {
+			t.Fatal(err)
+		}
+	}
 	syncer := Synchronizer{Stops: &Stops{}, Config: store, Registry: registry, Secrets: secrets, AIGWExecutable: source, ResolveCredentialPath: readerAt(reader), Discovery: setupDiscovery(nil)}
 	if command == "setup" {
-		_, err = syncer.Setup(t.Context(), before, configured, map[string]string{"gateway": "new-token"}, codex.ID)
+		_, err = syncer.Setup(t.Context(), before, testConfig(t, target), map[string]string{"gateway": "new-token"}, codex.ID)
 	} else {
-		_, _, _, err = selectModel(t.Context(), syncer, before, codex.ID, domain.NewModelRef("gateway", "gpt-test"), "new-token")
+		token := map[string]string{"selection": "new-token"}[command]
+		_, _, _, err = selectModel(t.Context(), syncer, before, codex.ID, domain.NewModelRef("gateway", "gpt-test"), token)
 	}
 	token, getErr := secrets.Get("gateway")
-	return err, token, getErr
+	return failedTokenCommand{err: err, getErr: getErr, token: token, reader: reader}
 }
 
-// failingAfterApply writes its client file and returns a receipt whose
-// rollback may fail, then fails the projection, as an adapter does when a
-// later step of its own transaction fails.
+// failingAfterApply writes its client file, then fails, and undoes that
+// write itself; an undo that fails leaves the compensation incomplete, as
+// selfCompensationAdapter does.
 type failingAfterApply struct{ removedEntrypointAdapter }
 
-func (clientAdapter failingAfterApply) Apply(ctx context.Context, deps adapter.Dependencies, before, after domain.Config) (adapter.ProjectionReceipt, error) {
-	receipt, err := clientAdapter.removedEntrypointAdapter.Apply(ctx, deps, before, after)
+func (clientAdapter failingAfterApply) Apply(context.Context, adapter.Dependencies, domain.Config, domain.Config) (adapter.ProjectionReceipt, error) {
+	previous, err := os.ReadFile(clientAdapter.target)
 	if err != nil {
 		return nil, err
 	}
-	if rollbackErr := receipt.Rollback(); rollbackErr != nil {
-		return nil, fmt.Errorf("%w: %w", adapter.ErrProjectionRollbackFailed, rollbackErr)
+	if err := os.WriteFile(clientAdapter.target, []byte("reader="+clientAdapter.reader), 0o600); err != nil {
+		return nil, err
 	}
-	return nil, errors.New("write projection state")
+	undoErr := clientAdapter.rollbackErr
+	if undoErr == nil {
+		undoErr = os.WriteFile(clientAdapter.target, previous, 0o600)
+	}
+	return nil, platform.CompensationFailed(errors.New("write projection state"), undoErr)
 }
 
 // Converge derives nothing: the fixture's client needs no configuration of
