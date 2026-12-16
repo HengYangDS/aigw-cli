@@ -11,6 +11,13 @@ signing, and GA status remain separate evidence.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** the GitLab release peer is retired. Release sources come only from GitHub, so `aigw self update`
+  and release construction refuse, naming it, when `AIGW_GITLAB_RELEASE_ORIGIN` or `AIGW_GITLAB_RELEASE_REPOSITORY`
+  is set, and `.ethos/release.toml` declares GitHub alone. The GitLab transport, credential, runner-admission and
+  tooling paths leave with it.
+
 ## [0.18.3] - 2026-12-15
 
 ### Changed
