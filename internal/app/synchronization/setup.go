@@ -34,6 +34,10 @@ func (s Synchronizer) Setup(ctx context.Context, before, after domain.Config, to
 		if resultErr == nil || len(tokens) == 0 {
 			return
 		}
+		if keepsToken(resultErr) {
+			resultErr = fmt.Errorf("setup failed; %s: %w", tokenKept, resultErr)
+			return
+		}
 		if rollbackErr := rollback(); rollbackErr != nil {
 			resultErr = fmt.Errorf("setup failed: %w; %w", resultErr, rollbackErr)
 			return

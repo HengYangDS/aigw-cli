@@ -64,11 +64,14 @@ type App struct {
 	Out                   io.Writer
 	Err                   io.Writer
 	Interactive           bool
-	Color                 bool
-	Runner                process.VerificationRunner
-	HTTP                  app.HTTPDoer
-	Prompt                invocation.Prompter
-	Discovery             discovery.Discoverer
+	// OutputTerminal reports whether standard output is an interactive
+	// terminal, which the credential command refuses to write a Token to.
+	OutputTerminal bool
+	Color          bool
+	Runner         process.VerificationRunner
+	HTTP           app.HTTPDoer
+	Prompt         invocation.Prompter
+	Discovery      discovery.Discoverer
 	// Clients is the composition root's adapter registry.
 	Clients adapter.Registry
 	Updater app.Updater
@@ -322,27 +325,28 @@ func NewDefault(clients adapter.Registry) (*App, error) {
 		return nil, err
 	}
 	app := &App{
-		GOOS:          runtime.GOOS,
-		DataDir:       paths.Data,
-		Version:       Version,
-		Executable:    executable,
-		InstallTarget: filepath.Join(paths.InstallDir, paths.InstallName),
-		Host:          host.Platform(),
-		Config:        store.NewStore(paths.Config, clients.Admission()),
-		Secrets:       secretStore,
-		Providers:     diagnosticCredentialStore,
-		Env:           os.Environ(),
-		In:            os.Stdin,
-		Out:           os.Stdout,
-		Err:           os.Stderr,
-		Interactive:   terminal.Interactive(os.Stdin),
-		Color:         terminal.ColorEnabled(env, terminal.Interactive(os.Stdout)),
-		Runner:        process.Runner{},
-		HTTP:          &http.Client{},
-		Prompt:        terminal.NewPrompter(os.Stdin, os.Stdout, terminal.Accessible(env)),
-		Discovery:     adapter.NewDiscoverer(clients, host),
-		Clients:       clients,
-		Updater:       program.Current(executable),
+		GOOS:           runtime.GOOS,
+		DataDir:        paths.Data,
+		Version:        Version,
+		Executable:     executable,
+		InstallTarget:  filepath.Join(paths.InstallDir, paths.InstallName),
+		Host:           host.Platform(),
+		Config:         store.NewStore(paths.Config, clients.Admission()),
+		Secrets:        secretStore,
+		Providers:      diagnosticCredentialStore,
+		Env:            os.Environ(),
+		In:             os.Stdin,
+		Out:            os.Stdout,
+		Err:            os.Stderr,
+		Interactive:    terminal.Interactive(os.Stdin),
+		OutputTerminal: terminal.Interactive(os.Stdout),
+		Color:          terminal.ColorEnabled(env, terminal.Interactive(os.Stdout)),
+		Runner:         process.Runner{},
+		HTTP:           &http.Client{},
+		Prompt:         terminal.NewPrompter(os.Stdin, os.Stdout, terminal.Accessible(env)),
+		Discovery:      adapter.NewDiscoverer(clients, host),
+		Clients:        clients,
+		Updater:        program.Current(executable),
 	}
 	app.UseExecutableIdentity(nil, paths.InstallName)
 	return app, nil
@@ -396,7 +400,7 @@ func (a *App) invocationContext() invocation.Context {
 		Env:                   a.Env,
 		Config:                a.Config, Secrets: secrets, Providers: providers, Out: a.outputWriter(),
 		In:    a.In,
-		Color: a.Color, Width: terminal.PresentationWidth(a.Out, environmentMap(a.Env)), Interactive: a.Interactive,
+		Color: a.Color, Width: terminal.PresentationWidth(a.Out, environmentMap(a.Env)), Interactive: a.Interactive, OutputTerminal: a.OutputTerminal,
 		Runner: a.Runner, HTTP: a.HTTP, Prompt: a.Prompt,
 		Discovery: a.Discovery, Clients: a.Clients, Updater: a.Updater,
 		Follows: a.follows, Followed: a.followed, Stops: a.stops, Adoptions: a.adoptions,

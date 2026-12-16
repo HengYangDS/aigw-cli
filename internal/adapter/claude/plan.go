@@ -46,8 +46,12 @@ var userVariables = []string{
 // client: its marker, its effort and process ID, every CLAUDE_CODE_* name but
 // the user's own, so that a host or session variable that a later release adds
 // stays out too, its CLAUDE_AGENT_SDK_* settings, and the model variables that
-// name its own models. The check verifies the settings file that AIGW wrote,
-// so the client must not take any of these from the process that runs it.
+// name its own models. It also removes ANTHROPIC_CUSTOM_HEADERS, whose
+// headers Claude Code sends with every request: a gateway's routing or
+// tenant header that the caller set is not a setting that AIGW wrote, and
+// would reach the selected provider. The check verifies the settings file
+// that AIGW wrote, so the client must not take any of these from the process
+// that runs it.
 // PATH, HOME, proxies, locale, the client's own configuration folder and
 // userVariables stay. Names compare in upper case, so a variable in another
 // case leaves too. The release journey starts Claude Code with the same rule.
@@ -58,7 +62,7 @@ func WithoutParentSession(env []string) []string {
 		if strings.HasPrefix(key, "CLAUDE_CODE_") {
 			return !slices.Contains(userVariables, key)
 		}
-		return key == "CLAUDECODE" || key == "CLAUDE_EFFORT" || key == "CLAUDE_PID" || key == "ANTHROPIC_SMALL_FAST_MODEL" ||
+		return key == "CLAUDECODE" || key == "CLAUDE_EFFORT" || key == "CLAUDE_PID" || key == "ANTHROPIC_SMALL_FAST_MODEL" || key == "ANTHROPIC_CUSTOM_HEADERS" ||
 			strings.HasPrefix(key, "CLAUDE_AGENT_SDK_") || strings.HasPrefix(key, "ANTHROPIC_DEFAULT_")
 	})
 }
