@@ -320,18 +320,11 @@ func restoreLink(path string, preimage, postimage, current FileSnapshot) error {
 	// leaves the path as it found it.
 	target := ""
 	if preimage.Exists {
-		resolved, err := linkFile(path, preimage)
+		written, err := writeLinkFile(path, preimage, postimage)
 		if err != nil {
-			return fileError(path, false, err)
+			return err
 		}
-		target = resolved
-		atTarget, err := CaptureFileSnapshot(target)
-		if err != nil {
-			return fileError(path, false, err)
-		}
-		if atTarget.Exists && !atTarget.Equal(preimage) && !atTarget.Equal(postimage) {
-			return fileError(path, true, fmt.Errorf("%s changed after the removal; refusing to overwrite newer state", target))
-		}
+		target = written
 	}
 	if current.LinkTarget == "" {
 		if err := os.Symlink(preimage.LinkTarget, path); err != nil {
@@ -341,7 +334,35 @@ func restoreLink(path string, preimage, postimage, current FileSnapshot) error {
 	if !preimage.Exists {
 		return nil
 	}
-	return fileError(path, false, WriteFileAtomicExactMode(target, preimage.Data, preimage.Mode))
+	// A link between the path and the file may have been pointed elsewhere
+	// since the capture: the recorded file is written, but the path no longer
+	// leads to it, so the rollback reports that instead of a restoration.
+	if landed, err := CanonicalPath(path); err != nil || landed != target {
+		return fileError(path, true, fmt.Errorf("the link at %s no longer leads to %s; the preimage is not restored where it is read", path, target))
+	}
+	return nil
+}
+
+// writeLinkFile writes the preimage's bytes at the file its links resolved to
+// and answers that file. Bytes that match neither the preimage nor the
+// postimage are refused as newer state, and the bytes come back before the
+// link: a write that fails then leaves the path as the removal left it.
+func writeLinkFile(path string, preimage, postimage FileSnapshot) (string, error) {
+	target, err := linkFile(path, preimage)
+	if err != nil {
+		return "", fileError(path, false, err)
+	}
+	atTarget, err := CaptureFileSnapshot(target)
+	if err != nil {
+		return "", fileError(path, false, err)
+	}
+	if atTarget.Exists && !atTarget.Equal(preimage) && !atTarget.Equal(postimage) {
+		return "", fileError(path, true, fmt.Errorf("%s changed after the removal; refusing to overwrite newer state", target))
+	}
+	if err := WriteFileAtomicExactMode(target, preimage.Data, preimage.Mode); err != nil {
+		return "", fileError(path, false, err)
+	}
+	return target, nil
 }
 
 // linkFile is the file that a preimage's link names: the path that the capture
