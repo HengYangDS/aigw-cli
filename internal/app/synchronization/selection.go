@@ -110,8 +110,8 @@ func (s Synchronizer) selectModel(ctx context.Context, before, after domain.Conf
 	defer func() {
 		switch {
 		case resultErr == nil || token == "":
-		case keepsTokens(resultErr, before, selected.ProviderID):
-			resultErr = errors.Join(resultErr, errTokensKept)
+		case len(keptTokens(resultErr, before, []string{selected.ProviderID})) > 0:
+			resultErr = errors.Join(resultErr, tokensKept([]string{selected.ProviderID}))
 		default:
 			resultErr = errors.Join(resultErr, platform.FailedUndo("removing the Token that this command stored for provider "+selected.ProviderID, rollback()))
 		}

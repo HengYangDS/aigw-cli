@@ -34,6 +34,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	app.Out = stdout
 	app.Err = stderr
+	// The credential command refuses a terminal; which one is the stdout given here.
+	file, isFile := stdout.(*os.File)
+	app.OutputTerminal = isFile && terminal.Interactive(file)
 	err = cli.Execute(app, args)
 	if err != nil {
 		return 1

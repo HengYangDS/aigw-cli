@@ -105,10 +105,12 @@ func versionedReaderPath(dataDir, source, installName string) (string, error) {
 	return program.EntrypointPath(dataDir, installName)
 }
 
-// A setup or a selection whose client file could not be restored keeps the
-// Token it stored, and says so, while the configuration that the credential
-// entrypoint reads still names its provider; a Token that no entrypoint can
-// return, or one whose client file was restored, is taken back.
+// A setup or a selection whose client file could not be restored keeps each
+// Token it stored, and names its provider, while the configuration that the
+// credential entrypoint reads still names that provider; a Token that no
+// entrypoint can return, or one whose client file was restored, is taken
+// back. The provider extra, which only the two-provider setup stores, is
+// never in the restored configuration, so its Token never stays.
 func TestAFailedClientRollbackKeepsTheStoredToken(t *testing.T) {
 	configured := testConfig(t, filepath.Join(t.TempDir(), "codex.toml"))
 	empty := domain.NewConfig(clients.Admission())
@@ -130,6 +132,7 @@ func TestAFailedClientRollbackKeepsTheStoredToken(t *testing.T) {
 		{name: "client file not restored, provider configured", commands: []string{"setup", "selection"}, before: configured, clientErr: notRestored, kept: true},
 		{name: "client file not restored, configuration not restored", commands: []string{"setup"}, before: empty, clientErr: notRestored, restoreErr: errors.New("newer configuration"), kept: true},
 		{name: "client file not restored, provider not configured", commands: []string{"setup"}, before: empty, clientErr: notRestored},
+		{name: "client file not restored, one of two providers configured", commands: []string{"setup of two providers"}, before: configured, clientErr: notRestored, kept: true},
 		{name: "client file not restored, no Token stored", commands: []string{"selection without a Token"}, before: elsewhere, clientErr: notRestored},
 		{name: "client file restored", commands: []string{"setup", "selection"}, before: configured},
 	} {
@@ -142,14 +145,18 @@ func TestAFailedClientRollbackKeepsTheStoredToken(t *testing.T) {
 				if _, statErr := os.Stat(got.reader); (statErr == nil) != (tc.clientErr != nil) {
 					t.Fatalf("credential entrypoint present = %t; want it only while a client file may read it", statErr == nil)
 				}
-				said := errors.Is(got.err, errTokensKept)
+				kept, said := errors.AsType[*platform.KeptError](got.err)
+				token, getErr := got.secrets.Get("gateway")
+				if extra, err := got.secrets.Get("extra"); err == nil {
+					t.Fatalf("Token %q of a provider that the restored configuration lacks survived", extra)
+				}
 				switch {
-				case tc.kept && (got.getErr != nil || got.token != "new-token"):
-					t.Fatalf("Token = %q, %v; want the stored Token kept", got.token, got.getErr)
-				case tc.kept && (!said || strings.Contains(got.err.Error(), "credentials were rolled back")):
-					t.Fatalf("error does not say that the Token was kept: %v", got.err)
-				case !tc.kept && got.token == "new-token":
-					t.Fatalf("Token %q survived a failure that no client file can read it after", got.token)
+				case tc.kept && (getErr != nil || token != "new-token"):
+					t.Fatalf("Token = %q, %v; want the stored Token kept", token, getErr)
+				case tc.kept && (!said || kept.Kept != "the Token that this command stored for provider gateway" || strings.Contains(got.err.Error(), "credentials were rolled back")):
+					t.Fatalf("error does not say that the Token of provider gateway was kept: %v", got.err)
+				case !tc.kept && token == "new-token":
+					t.Fatalf("Token %q survived a failure that no client file can read it after", token)
 				case !tc.kept && said:
 					t.Fatalf("error claims a kept Token: %v", got.err)
 				}
@@ -158,17 +165,20 @@ func TestAFailedClientRollbackKeepsTheStoredToken(t *testing.T) {
 	}
 }
 
-// failedTokenCommand is what failTokenCommand observed.
+// failedTokenCommand is what failTokenCommand observed: the command's error,
+// the store it wrote Tokens to, and the credential entrypoint's path.
 type failedTokenCommand struct {
-	err, getErr   error
-	token, reader string
+	err     error
+	secrets secret.Store
+	reader  string
 }
 
-// failTokenCommand runs command, a setup or a selection from before that
-// stores the Token "new-token" for provider gateway, or a selection without
-// a Token, which the provider's stored Token "old-token" serves, through a client adapter
-// that fails after writing its file and whose own undo of that file fails
-// with clientErr, while restoring the configuration fails with restoreErr.
+// failTokenCommand runs command from before through a client adapter that
+// fails after writing its file and whose own undo of that file fails with
+// clientErr, while restoring the configuration fails with restoreErr. A
+// setup or a selection stores the Token "new-token" for provider gateway; a
+// setup of two providers also stores one for provider extra, which it adds;
+// a selection without a Token is served by gateway's stored "old-token".
 func failTokenCommand(t *testing.T, command string, before domain.Config, clientErr, restoreErr error) failedTokenCommand {
 	t.Helper()
 	root := t.TempDir()
@@ -195,14 +205,18 @@ func failTokenCommand(t *testing.T, command string, before domain.Config, client
 		}
 	}
 	syncer := Synchronizer{Stops: &Stops{}, Config: store, Registry: registry, Secrets: secrets, AIGWExecutable: source, ResolveCredentialPath: readerAt(reader), Discovery: setupDiscovery(nil)}
-	if command == "setup" {
-		_, err = syncer.Setup(t.Context(), before, testConfig(t, target), map[string]string{"gateway": "new-token"}, codex.ID)
+	after, tokens := testConfig(t, target), map[string]string{"gateway": "new-token"}
+	if command == "setup of two providers" {
+		after.Providers["extra"] = domain.Provider{Label: "Extra", Endpoints: domain.Endpoints{Responses: "https://extra.test/v1"}}
+		tokens["extra"] = "extra-token"
+	}
+	if strings.HasPrefix(command, "setup") {
+		_, err = syncer.Setup(t.Context(), before, after, tokens, codex.ID)
 	} else {
 		token := map[string]string{"selection": "new-token"}[command]
 		_, _, _, err = selectModel(t.Context(), syncer, before, codex.ID, domain.NewModelRef("gateway", "gpt-test"), token)
 	}
-	token, getErr := secrets.Get("gateway")
-	return failedTokenCommand{err: err, getErr: getErr, token: token, reader: reader}
+	return failedTokenCommand{err: err, secrets: secrets, reader: reader}
 }
 
 // failingAfterApply writes its client file, then fails, and undoes that

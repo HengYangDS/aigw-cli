@@ -3,25 +3,28 @@
 ## 1. A Token stays while a client file may still read it
 
 - [x] 1.1 In `internal/app/synchronization/setup.go` and `selection.go`, make each deferred Token rollback keep the
-      Token when the command stored one, the failure wraps `adapter.ErrProjectionRollbackFailed`, and the
-      configuration after the failure names the provider, and join a `platform.KeptError` that `internal/terminal`
-      states in the impact. Done when a test drives `Setup` and `selectModel` through a client adapter whose own undo
-      fails and finds the Token kept with the note, removed when the restored configuration lacks the provider or the
-      client file was restored, and no note on a selection that stored no Token.
+      Token of each provider that the configuration after the failure names, when the failure wraps
+      `adapter.ErrProjectionRollbackFailed`, through `secret.ReplaceKeeping`, and join a `platform.KeptError` naming
+      the kept providers that `internal/terminal` states in the impact. Done when a test drives `Setup` and
+      `selectModel` through a client adapter whose own undo fails and finds the Token kept with the note, removed when
+      the restored configuration lacks the provider or the client file was restored, a two-provider setup keeping
+      only the configured provider's Token, and no note on a selection that stored no Token.
 
 ## 2. The check leaves custom headers out
 
-- [x] 2.1 Remove `ANTHROPIC_CUSTOM_HEADERS` in `claude.WithoutParentSession` and say why in its comment. Done when
-      `internal/adapter/claude/plan_test.go` lists the variable among those the plan drops, and the package tests
-      pass.
+- [x] 2.1 Remove `ANTHROPIC_CUSTOM_HEADERS` in `claude.WithoutParentSession` and say why in its comment, and name
+      the variable, never its value, in a failed session whose caller set it. Done when
+      `internal/adapter/claude/plan_test.go` lists the variable among those the plan drops, a failed `verifyRuntime`
+      with the variable set names it, and the package tests pass.
 
 ## 3. The credential command refuses a terminal
 
 - [x] 3.1 Add `OutputTerminal` to `invocation.Context`, filled from standard output at the composition root, and
       refuse in `aigw credential` before any read when it is set, naming `aigw check <client> --depth local`. Done when
       a test in `internal/cli/credential` with `OutputTerminal` set gets the refusal, an empty output buffer and no
-      configuration or Token read, the existing helper tests still pass with it unset, and a test through `Execute`
-      shows the App's own `OutputTerminal` reaching the command.
+      configuration or Token read (a store that fails to load), the existing helper tests still pass with it unset, a
+      test through `Execute` shows the App's own `OutputTerminal` reaching the command, and a test of `run` refuses
+      on a pseudo-terminal and not on a buffer.
 
 ## 4. Verification
 

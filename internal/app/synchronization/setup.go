@@ -26,7 +26,7 @@ func (s Synchronizer) Setup(ctx context.Context, before, after domain.Config, to
 	if err != nil {
 		return domain.Config{}, err
 	}
-	rollback, err := secret.Replace(s.Secrets, tokens)
+	rollback, err := secret.ReplaceKeeping(s.Secrets, tokens)
 	if err != nil {
 		return domain.Config{}, err
 	}
@@ -36,15 +36,19 @@ func (s Synchronizer) Setup(ctx context.Context, before, after domain.Config, to
 		if resultErr == nil || len(tokens) == 0 {
 			return
 		}
-		if keepsTokens(resultErr, before, slices.Collect(maps.Keys(tokens))...) {
-			resultErr = errors.Join(fmt.Errorf("setup failed: %w", resultErr), errTokensKept)
-			return
-		}
-		if rollbackErr := rollback(); rollbackErr != nil {
+		kept := keptTokens(resultErr, before, slices.Sorted(maps.Keys(tokens)))
+		switch rollbackErr := rollback(kept...); {
+		case rollbackErr != nil:
 			resultErr = fmt.Errorf("setup failed: %w; %w", resultErr, rollbackErr)
+		case len(kept) == 0:
+			resultErr = fmt.Errorf("setup failed; credentials were rolled back: %w", resultErr)
 			return
+		default:
+			resultErr = fmt.Errorf("setup failed: %w", resultErr)
 		}
-		resultErr = fmt.Errorf("setup failed; credentials were rolled back: %w", resultErr)
+		if len(kept) > 0 {
+			resultErr = errors.Join(resultErr, tokensKept(kept))
+		}
 	}()
 	if len(clients) > 0 {
 		after, _, err = s.DesiredClientConfiguration(after, clients...)

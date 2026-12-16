@@ -34,10 +34,14 @@ None.
   restored may still read it, and one that the credential command writes no Token to a terminal. The existing recovery
   and credential-command requirements are unchanged.
 - `client-adapters`: the parent-session requirement names the custom-header variable among those a check removes.
+- `model-selection` and `progressive-team-onboarding`: the selection and setup compensation requirements except the
+  Token that the projection-format requirement keeps.
 
 ## Impact
 
 - Code: `internal/app/synchronization/setup.go` and `selection.go` (the two deferred Token rollbacks),
+  `internal/secret/replacement.go` (a compensation that keeps named accounts), `cmd/aigw/main.go` (which output is
+  the terminal),
   `internal/adapter/claude/plan.go` (`WithoutParentSession`), `internal/cli/credential/credential.go` and the
   invocation context that tells it whether its output is a terminal, and `internal/terminal`, which states a kept
   Token in a failure's impact.

@@ -16,25 +16,43 @@ import (
 // Compensation is retryable and becomes inert after success. Store operations
 // still require the caller's mutation lock for cross-process serialization.
 func Replace(store Store, updates map[string]string) (func() error, error) {
+	compensate, err := ReplaceKeeping(store, updates)
+	if err != nil {
+		return nil, err
+	}
+	return func() error { return compensate() }, nil
+}
+
+// ReplaceKeeping is Replace whose compensation puts back every Token but
+// those of the accounts it is told to keep, and the backend selection only
+// when it keeps none, since a kept Token lives in that backend.
+func ReplaceKeeping(store Store, updates map[string]string) (func(keep ...string) error, error) {
 	if len(updates) == 0 {
-		return func() error { return nil }, nil
+		return func(...string) error { return nil }, nil
 	}
 	rollbackBackend, err := prepareBackendSelectionRollback(store)
 	if err != nil {
 		return nil, err
 	}
+	accounts := make([]string, 0, len(updates))
 	rollbacks := make([]func() error, 0, len(updates))
-	// restoreTokens puts back, newest first, the Tokens that this call stored.
-	restoreTokens := func() error {
+	// restoreTokens puts back, newest first, the Tokens that this call stored
+	// for every account but those in keep.
+	restoreTokens := func(keep ...string) error {
 		var failure error
-		for _, rollback := range slices.Backward(rollbacks) {
-			failure = errors.Join(failure, rollback())
+		for i, rollback := range slices.Backward(rollbacks) {
+			if !slices.Contains(keep, accounts[i]) {
+				failure = errors.Join(failure, rollback())
+			}
 		}
 		return failure
 	}
-	compensate := func() error {
-		if err := restoreTokens(); err != nil {
+	compensate := func(keep ...string) error {
+		if err := restoreTokens(keep...); err != nil {
 			return fmt.Errorf("credential rollback also failed: %w", err)
+		}
+		if len(keep) > 0 {
+			return nil
 		}
 		if err := rollbackBackend(); err != nil {
 			return fmt.Errorf("backend selection rollback also failed: %w", err)
@@ -54,7 +72,7 @@ func Replace(store Store, updates map[string]string) (func() error, error) {
 			}
 			return nil, errors.Join(failure, platform.FailedUndo("removing the credential backend choice that this command recorded", rollbackBackend()))
 		}
-		rollbacks = append(rollbacks, rollback)
+		accounts, rollbacks = append(accounts, account), append(rollbacks, rollback)
 	}
 	return compensate, nil
 }
