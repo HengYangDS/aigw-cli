@@ -13,17 +13,17 @@ runner-global state.
 
 Every hosted Git-aware job SHALL verify its checkout, revision, platform, and
 complete repository-locked executable closure. CUE SHALL select one mise
-bootstrap release for both Forges, and npm SHALL consume `package-lock.json`
+bootstrap release for the declared Forge, and npm SHALL consume `package-lock.json`
 with scripts disabled. Tool authentication SHALL remain independent of product
-Git peers. Each selected peer SHALL obtain its locked tool closure from
-independent upstreams or peer-controlled immutable assets while the sibling
-Forge platform is unavailable.
+Git peers. The declared peer SHALL obtain its locked tool closure from independent
+upstreams or peer-controlled immutable assets.
 
 #### Scenario: A peer installs its locked tool closure
 
-- **WHEN** a GitLab Linux job installs the locked tool closure
-- **THEN** it SHALL use its digest-pinned image and the shared install step
-- **AND** no particular mirror or unrelated peer SHALL be mandatory.
+- **WHEN** a hosted Linux job installs the locked tool closure
+- **THEN** it SHALL install it through the pinned bootstrap action and the
+  shared install step
+- **AND** no particular mirror SHALL be mandatory.
 
 #### Scenario: A hosted action initializes a repository
 
@@ -33,8 +33,8 @@ Forge platform is unavailable.
   from their locked distribution sources, without consulting another product
   peer for source, policy, or evidence
 - **AND** npm repository tools are installed from the committed transitive lock with install scripts disabled
-- **AND** GitLab Linux bootstrap is defined once and inherited by every consuming job
-- **AND** GitLab source verification uses only its declared source-tool closure
+- **AND** the hosted Linux bootstrap is defined once and inherited by every consuming job
+- **AND** hosted source verification uses only its declared source-tool closure
 - **AND** native acceptance can execute every tool in its declared command closure
 - **AND** no verification or provenance gate is weakened
 
@@ -43,126 +43,6 @@ Forge platform is unavailable.
 - **WHEN** no admitted runner can execute a required platform gate
 - **THEN** the pipeline fails or reports the unavailable gate within a bounded interval
 - **AND** does not remain pending indefinitely
-
-### Requirement: One CI graph projects to independent Forges
-
-The repository SHALL define its semantic CI graph once and deterministically
-project it to GitHub and GitLab. Each selected Forge SHALL run its own required
-macOS and Linux native jobs for the exact product commit. Projection
-differences SHALL be limited to provider syntax, runner selectors, and
-platform-specific shell commands. Neither Forge's result SHALL substitute for
-a required job on the other Forge.
-
-#### Scenario: A projection is regenerated
-
-- **WHEN** the canonical CI graph changes
-- **THEN** both Forge configurations are regenerated in one operation
-- **AND** validation rejects hand-edited semantic drift.
-
-#### Scenario: One Forge lacks a native runner
-
-- **WHEN** a selected Forge cannot execute a required native-platform job
-- **THEN** that job remains required and that Forge is not accepted as green
-- **AND** the other Forge may continue independently, but its result does not
-  satisfy the missing peer-local job.
-
-#### Scenario: A maintainer selects one platform for diagnosis
-
-- **WHEN** manual verification selects one native platform
-- **THEN** the selected peer MAY execute only that platform's native job
-- **AND** the partial result does not satisfy complete review, accepted-branch,
-  tag, or release readiness.
-
-#### Scenario: Transport inputs accompany source qualification
-
-- **WHEN** a native source job supplies only peer and repository locators
-- **THEN** it SHALL execute its source lifecycle once
-- **AND** transport locators SHALL NOT select a second release acceptance
-- **AND** explicit artifact, published-predecessor, client and performance scopes
-  SHALL remain independently selected and verified.
-
-#### Scenario: A maintainer selects native performance
-
-- **WHEN** either Forge's manual pipeline selects an exact signed candidate and
-  published predecessor for performance measurement
-- **THEN** the existing native executor SHALL select the release-owned
-  measurement scope with its complete platform tool closure
-- **AND** unselected jobs SHALL NOT add performance-only prerequisites
-- **AND** raw samples and diagnostics SHALL remain in the existing job artifacts
-  on success and failure
-- **AND** performance SHALL NOT substitute for required lifecycle evidence.
-
-#### Scenario: A fork requests review execution in the parent project
-
-- **WHEN** a GitLab merge request names a source project other than the project
-  executing the parent pipeline
-- **THEN** neither the workflow nor its review jobs admit that event onto the
-  project's native runners
-- **AND** a same-project developer review retains the required quality and
-  native checks
-- **AND** this fork guard does not establish isolation between same-project
-  developer jobs and protected jobs on persistent Shell runners.
-
-#### Scenario: Native review preserves manager and protected authority
-
-- **WHEN** a selected peer admits untrusted review code to a native executor
-- **THEN** OS-enforced identity, storage and execution separation SHALL prevent
-  that code from reading Runner-manager credentials or protected-job state, or
-  elevating into their owner's authority
-- **AND** actual job-context denied access and per-job cleanup before reuse SHALL
-  be qualified without reading secret values
-- **AND** distinct identities, cleared environments and successful source checks
-  alone SHALL NOT qualify containment
-- **AND** executor destruction MAY implement the boundary but SHALL NOT be the
-  required topology.
-
-#### Scenario: A maintainer omits the manual commit base
-
-- **WHEN** either Forge starts manual verification without an explicit commit base
-- **THEN** source quality checks the selected checkout and product provenance
-  verifies only the selected commit against its direct parent
-- **AND** an explicit commit base overrides that default to verify its full
-  introduced range
-- **AND** the manual result never substitutes for the required review, branch,
-  tag, or release event evidence.
-
-#### Scenario: Release assets are verified on a peer
-
-- **WHEN** a selected Forge verifies a published release's assets
-- **THEN** its release verification depends on its own quality, version, and
-  complete native matrix for the exact release object
-- **AND** no cross-peer download or result is an input.
-
-#### Scenario: GitLab verifies release assets after native jobs
-
-- **WHEN** GitLab downloads and verifies the complete released artifact matrix
-- **THEN** its OS-independent verifier runs on the Linux container selector,
-  not the persistent macOS Shell selector that also accepts review code
-- **AND** macOS native evidence remains required on its own job
-- **AND** this relocation does not by itself prove Shell runner isolation for
-  review, tag, or other protected work.
-
-#### Scenario: The sibling product peer is unavailable
-
-- **WHEN** a selected AIGW Git repository, Release, and API are unavailable
-- **THEN** the other selected peer SHALL run its required graph from its own
-  exact product object without fetching AIGW source, policy, evidence, or
-  assets from the unavailable peer
-- **AND** tool distribution hosted by the unavailable Forge platform SHALL
-  NOT be treated as independent or waived by disclosure.
-
-#### Scenario: Cold-cache CI survives a sibling platform outage
-
-- **WHEN** one selected Forge platform and its container and asset endpoints
-  are unavailable, the other peer has no restored tool cache, and a new product
-  SHA requires its complete CI graph
-- **THEN** the other peer SHALL reconstruct its locked tool closure without
-  that unavailable platform and execute its required macOS and Linux
-  jobs for that exact SHA
-- **AND** a warm cache, another peer's result, or a partial matrix SHALL NOT
-  substitute for this cold-cache evidence
-- **AND** a missing runner or tool SHALL leave that peer unverified, not green
-  by exception.
 
 ### Requirement: Every integration path produces exact-commit evidence
 
@@ -327,8 +207,8 @@ platform.
 
 #### Scenario: A native job receives manual inputs
 
-- **WHEN** a manual pipeline supplies candidate, baseline, input-package,
-  diagnostic or performance inputs to a native job
+- **WHEN** a manual pipeline supplies candidate, baseline, diagnostic or
+  performance inputs to a native job
 - **THEN** the CI tool SHALL map them to the same acceptance arguments on
   every platform
 - **AND** diagnostic or performance inputs outside a manual pipeline SHALL fail
@@ -348,7 +228,7 @@ platform.
 
 #### Scenario: A native job receives only artifact inputs
 
-- **WHEN** a GitLab native job selects existing artifacts without full quality
+- **WHEN** a native job selects existing artifacts without full quality
   or a lock refresh
 - **THEN** the Forge configuration SHALL select the artifact tool closure from
   the same inputs, without a shell condition
@@ -376,7 +256,7 @@ platform.
 Hosted acceptance SHALL bind its executed input to the exact selected product
 commit and tree. Historical observations SHALL retain their original identity
 and SHALL NOT become current acceptance merely because their commit is an
-ancestor. Independent peers receive the same local objects; tree-only
+ancestor. Each declared peer receives the same local objects; tree-only
 substitution, peer-specific identity rewriting and commit maps establish no
 equivalence.
 
@@ -388,9 +268,9 @@ equivalence.
 
 #### Scenario: Evidence records a commit from the peer Forge
 
-- **WHEN** evidence names a product commit observed on either peer
+- **WHEN** evidence names a product commit observed on a declared peer
 - **THEN** that identifier SHALL refer to the same locally constructed object
-- **AND** the job SHALL NOT use another peer's rebuilt object or a commit map
+- **AND** the job SHALL NOT use another source's rebuilt object or a commit map
   as a substitute for its selected source.
 
 #### Scenario: The recorded commit object is locally available
@@ -401,82 +281,22 @@ equivalence.
 
 ### Requirement: Independent Forge parity
 
-GitLab and GitHub SHALL be independent projections of one local Git object
-authority. For every newly published product branch and formal release, local
+Each declared Forge SHALL be an independent projection of one local Git
+object authority. For every newly published product branch and formal release, local
 Git and each selected peer SHALL expose the exact same commit OID, annotated tag
 object OID, peeled commit, and tree. Tree-only equality, provider-qualified tag
 namespaces, identity replay, and commit maps SHALL NOT be accepted as parity.
 
 #### Scenario: Equivalent provider projection
 
-- **WHEN** one signed local commit or annotated tag is published to both peers
-- **THEN** the complete object identity SHALL be exactly equal on local Git,
-  GitLab, and GitHub.
+- **WHEN** one signed local commit or annotated tag is published to the declared peer
+- **THEN** the complete object identity SHALL be exactly equal on local Git and that
+  peer.
 
 #### Scenario: Real source drift
 
 - **WHEN** a peer commit or tag has an equal tree but a different object OID
 - **THEN** synchronization SHALL fail as real product-object drift.
-
-### Requirement: Portable exact-version CI bootstrap
-
-GitLab Linux bootstrap SHALL use the exact Mise image version and digest
-projected by CUE and the repository-locked tool closure. Native distribution
-clients SHALL own bounded transport failure handling. Linux jobs SHALL inherit
-this owner rather than duplicate installation, substitute an image or installer,
-or weaken integrity policy.
-
-#### Scenario: The repository graph needs a Linux host capability
-
-- **WHEN** a locked tool, trust check, native compiler path, or race-enabled test
-  needs an operating-system capability absent from the selected Linux image
-- **THEN** the CUE-owned Linux toolchain SHALL declare and install the minimal
-  complete package set before invoking Mise or the repository graph
-- **AND** all GitLab Linux jobs SHALL inherit the same preparation without
-  job-local copies, alternate images, or unbounded retries
-- **AND** jobs that exercise CGO-dependent behavior SHALL explicitly enable CGO
-  through the same CUE projection.
-
-#### Scenario: Transient HTTP transport failure
-
-- **WHEN** an installer or asset transfer encounters a transient transport error
-- **THEN** the native distribution client may retry within its bounded policy
-- **AND** unresolved transport or integrity failure stops the job without
-  claiming bootstrap success or substituting an unverified tool
-- **AND** a retry retains the selected lock and integrity requirements.
-
-### Requirement: Release transport is independent of CI execution
-
-The existing release publisher SHALL accept local operator execution and CI
-execution through the same signed-artifact and source-verification path.
-GitLab authentication SHALL select exactly one access token or CI job token
-without manufacturing a job identity or exporting a signing private key.
-
-#### Scenario: A local operator publishes to GitLab
-
-- **WHEN** `GITLAB_TOKEN` is supplied and `CI_JOB_TOKEN` is absent
-- **THEN** the existing upload and publication commands SHALL use the native
-  access-token header for upload, metadata and same-origin asset readback
-- **AND** CI job-token execution SHALL retain its native job-token header
-- **AND** ambiguous or missing credentials SHALL fail before network access
-- **AND** redirects away from the selected authority SHALL strip credentials,
-  including when the redirect chain later returns to that authority
-- **AND** artifact trust, exact tagged source and complete asset verification
-  SHALL remain unchanged.
-
-#### Scenario: Published artifacts are qualified independently
-
-- **WHEN** the operator publishes one accepted, signed artifact matrix to
-  selected peers and requests post-publication verification
-- **THEN** each peer SHALL download only its own complete artifact set and run
-  the same read-only signature, inventory and tagged-provenance verifier
-- **AND** hosted verification SHALL require public trust and download access,
-  not a signing private key or a new artifact build
-- **AND** tag creation SHALL still run source and native-platform checks
-- **AND** missing trust, missing assets, checksum mismatch, invalid signatures
-  or mismatched source SHALL fail rather than trigger reconstruction
-- **AND** source CI, artifact verification and installed-product acceptance
-  SHALL retain distinct completion claims.
 
 ### Requirement: Diagnostic assertions read text, not terminal presentation
 
@@ -503,56 +323,124 @@ judgement wherever the renderer breaks a line.
 ### Requirement: Retained job evidence has one declared lifetime
 
 Every artifact that a hosted job retains SHALL declare its expiry as one number
-of days, which the CI model declares once and both Forge projections carry.
+of days, which the CI model declares once and the Forge projection carries.
 
 #### Scenario: A job retains evidence
 
-- **WHEN** a GitHub job uploads an artifact or a GitLab job declares artifacts
-- **THEN** the upload step SHALL carry the declared number as its retention,
-  and the artifact declaration SHALL carry it as its expiry
-- **AND** the projection test SHALL fail for an upload step or an artifact
-  declaration without it, or with another number.
+- **WHEN** a hosted job uploads an artifact
+- **THEN** the upload step SHALL carry the declared number as its retention
+- **AND** the projection test SHALL fail for an upload step without it, or
+  with another number.
 
 #### Scenario: The lifetime changes
 
 - **WHEN** the declared number of days changes
-- **THEN** one field of the CI model changes, and regeneration carries it into
-  both projections.
-
-### Requirement: Native review isolation proves denial of its protected resource
-
-A native review job given an exact protected resource SHALL report isolation
-only when its own identity cannot read that resource and holds no elevation
-grant. A resource behind a directory that denies the review identity traversal
-SHALL count as unreadable, and the report SHALL mark its identity as asserted
-by the operator, because the review identity cannot observe it.
-
-#### Scenario: The resource is visible but unreadable
-
-- **WHEN** the review identity can observe the resource as a regular file but
-  opening it is denied, and the noninteractive sudo listing shows no grant
-- **THEN** the job SHALL report a denied direct read and no elevation grant.
-
-#### Scenario: The resource sits behind a closed directory
-
-- **WHEN** observing the resource is denied by permission
-- **THEN** the job SHALL still require the absence of an elevation grant
-- **AND** it SHALL report a denied direct read at traversal with an
-  operator-asserted identity.
-
-#### Scenario: Isolation cannot be shown
-
-- **WHEN** the resource is readable, missing from a visible directory or not a
-  regular file, or sudo reports a grant or cannot prove its absence
-- **THEN** the job SHALL fail before product execution.
+- **THEN** one field of the CI model changes, and regeneration carries it into the
+  projection.
 
 ### Requirement: Artifact jobs prepare only their own Forge's CLI
 
-A native artifact job SHALL prepare the Forge CLI of its own peer and not the
-other peer's. Source and full-quality jobs MAY prepare both.
+A native artifact job SHALL prepare the declared Forge's CLI. Source and
+full-quality jobs MAY prepare it as well.
 
 #### Scenario: A GitHub artifact job prepares its tools
 
 - **WHEN** a GitHub artifact job prepares its tools
-- **THEN** it SHALL prepare gh and not glab
-- **AND** no GitHub workflow input SHALL select another source for glab.
+- **THEN** it SHALL prepare gh and not another Forge's CLI
+- **AND** no GitHub workflow input SHALL select another source for that CLI.
+
+### Requirement: One CI graph projects to the declared Forge
+
+The repository SHALL define its semantic CI graph once and deterministically
+project it to the declared Forge. Each selected Forge SHALL run its own required
+macOS and Linux native jobs for the exact product commit. Projection
+differences SHALL be limited to provider syntax, runner selectors, and
+platform-specific shell commands. No other result SHALL substitute for a
+required job.
+
+#### Scenario: A projection is regenerated
+
+- **WHEN** the canonical CI graph changes
+- **THEN** the Forge configuration is regenerated in one operation
+- **AND** validation rejects hand-edited semantic drift.
+
+#### Scenario: One Forge lacks a native runner
+
+- **WHEN** a selected Forge cannot execute a required native-platform job
+- **THEN** that job remains required and that Forge is not accepted as green
+- **AND** no other result satisfies the missing peer-local job.
+
+#### Scenario: A maintainer selects one platform for diagnosis
+
+- **WHEN** manual verification selects one native platform
+- **THEN** the selected peer MAY execute only that platform's native job
+- **AND** the partial result does not satisfy complete review, accepted-branch,
+  tag, or release readiness.
+
+#### Scenario: Transport inputs accompany source qualification
+
+- **WHEN** a native source job supplies only peer and repository locators
+- **THEN** it SHALL execute its source lifecycle once
+- **AND** transport locators SHALL NOT select a second release acceptance
+- **AND** explicit artifact, published-predecessor, client and performance scopes
+  SHALL remain independently selected and verified.
+
+#### Scenario: A maintainer selects native performance
+
+- **WHEN** the manual pipeline selects an exact signed candidate and
+  published predecessor for performance measurement
+- **THEN** the existing native executor SHALL select the release-owned
+  measurement scope with its complete platform tool closure
+- **AND** unselected jobs SHALL NOT add performance-only prerequisites
+- **AND** raw samples and diagnostics SHALL remain in the existing job artifacts
+  on success and failure
+- **AND** performance SHALL NOT substitute for required lifecycle evidence.
+
+#### Scenario: A maintainer omits the manual commit base
+
+- **WHEN** manual verification starts without an explicit commit base
+- **THEN** source quality checks the selected checkout and product provenance
+  verifies only the selected commit against its direct parent
+- **AND** an explicit commit base overrides that default to verify its full
+  introduced range
+- **AND** the manual result never substitutes for the required review, branch,
+  tag, or release event evidence.
+
+#### Scenario: Release assets are verified on a peer
+
+- **WHEN** a selected Forge verifies a published release's assets
+- **THEN** its release verification depends on its own quality, version, and
+  complete native matrix for the exact release object
+- **AND** no cross-peer download or result is an input.
+
+### Requirement: Release transport accepts operator and CI execution
+
+The existing release publisher SHALL accept local operator execution and CI
+execution through the same signed-artifact and source-verification path.
+GitHub authentication SHALL select exactly one credential without
+manufacturing a job identity or exporting a signing private key.
+
+#### Scenario: Published artifacts are qualified independently
+
+- **WHEN** the operator publishes one accepted, signed artifact matrix to
+  the declared peer and requests post-publication verification
+- **THEN** the peer SHALL download its complete artifact set and run
+  the same read-only signature, inventory and tagged-provenance verifier
+- **AND** hosted verification SHALL require public trust and download access,
+  not a signing private key or a new artifact build
+- **AND** tag creation SHALL still run source and native-platform checks
+- **AND** missing trust, missing assets, checksum mismatch, invalid signatures
+  or mismatched source SHALL fail rather than trigger reconstruction
+- **AND** source CI, artifact verification and installed-product acceptance
+  SHALL retain distinct completion claims.
+
+#### Scenario: A local operator publishes with one credential
+
+- **WHEN** the publisher runs locally with one declared GitHub credential
+- **THEN** the existing upload and publication commands SHALL use that
+  credential and no other
+- **AND** ambiguous or missing credentials SHALL fail before network access
+- **AND** redirects away from the selected authority SHALL strip credentials,
+  including when the redirect chain later returns to that authority
+- **AND** artifact trust, exact tagged source and complete asset verification
+  SHALL remain unchanged.

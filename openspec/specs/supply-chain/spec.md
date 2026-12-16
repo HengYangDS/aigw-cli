@@ -12,7 +12,7 @@ official clients, and the evidence that binds each to its lock.
 AIGW SHALL lock current stable Go, tool, Action, and release dependencies
 through one repository-owned authority for each ecosystem. Mise's `minimum_release_age` SHALL declare the one release age, in whole hours;
 every other source SHALL hold it; Renovate skips it for a security fix. The declared Go toolchain and resolver SHALL own
-transitive closure; local verification and both Forge projections SHALL consume
+transitive closure; local verification and the Forge projection SHALL consume
 those declarations rather than duplicate version literals or compatibility
 fallbacks.
 
@@ -33,13 +33,13 @@ fallbacks.
 #### Scenario: A declared stable dependency advances
 
 - **WHEN** the locked supply chain is refreshed
-- **THEN** local development, GitLab, and GitHub resolve the same declared versions
+- **THEN** local development and the declared Forge resolve the same declared versions
 - **AND** obsolete pins and compatibility fallbacks are removed.
 
 #### Scenario: A runner-owned tool advances with its declaration
 
 - **WHEN** a refreshed declaration moves a tool that a CI runner supplies, such
-  as the Mise executable on a shared runner host
+  as the Mise executable on a runner host
 - **THEN** the CUE authority SHALL pin that release's version and the digest of
   the executable that each runner will run
 - **AND** every job SHALL verify that executable before it consumes the new
@@ -59,7 +59,7 @@ fallbacks.
 - **WHEN** a native job reports that the admitted release of a tool is internally
   inconsistent, such as a tool finding its own release incomplete
 - **THEN** the declaration SHALL advance to the stable release that fixes it, or
-  return to the previous release, on every Forge projection and runner
+  return to the previous release, on the Forge projection and every runner
 - **AND** the tool's warning SHALL be absent from the next native jobs.
 
 #### Scenario: A security advisory names a locked tool
@@ -85,8 +85,8 @@ fallbacks.
 
 - **WHEN** the admitted native client releases advance past their pinned
   versions and the repository's minimum release age
-- **THEN** the CUE authority SHALL pin the exact new versions once, and both
-  Forge projections and every native host's client supply SHALL follow from it
+- **THEN** the CUE authority SHALL pin the exact new versions once, and the Forge
+  projection and every native host's client supply SHALL follow from it
 - **AND** the native client journey of each supplying host SHALL pass with the
   new versions before the forges integrate them.
 
@@ -361,43 +361,6 @@ release's age SHALL run from a time its publisher records for that release.
 - **AND** the repository's dependency checks SHALL fail while the policy looks
   either release up in a datasource that dates it by its day.
 
-### Requirement: Every native job runs the declared Mise release
-
-Local verification and every Forge job SHALL run the Mise release that the
-repository declares. A Mise release whose diagnostics the repository's tests
-assert SHALL become the CUE pin and the repository floor together, and every
-Mise executable that a job runs SHALL be verified by digest and version before
-that job consumes the declaration.
-
-#### Scenario: A Mise release changes an asserted diagnostic
-
-- **WHEN** a repository test asserts a diagnostic that only a newer Mise release
-  prints
-- **THEN** the CUE pin, the generated Forge projections and the repository Mise
-  floor SHALL name that release
-- **AND** the hosted native jobs SHALL pass with it before integration.
-
-#### Scenario: A runner owns its Mise
-
-- **WHEN** the declared Mise advances while a runner holds a Mise executable
-  of its own
-- **THEN** that executable SHALL be verified by digest and version before any
-  job of the new declaration runs
-- **AND** an executable that no job consumes SHALL be removed rather than kept
-  beside the current release.
-
-#### Scenario: Projects share a macOS runner host
-
-- **WHEN** the runners of several projects share a macOS ARM64 host whose shared
-  Mise no single project's declaration governs
-- **THEN** each of AIGW's GitLab jobs there SHALL verify the digest and version
-  of that shared executable before any locked tool runs, and SHALL print the
-  release it verified
-- **AND** the word `mise` SHALL run that verified executable for the rest of the
-  job, whatever the runner account's shell profile defines
-- **AND** a missing executable, another digest or another version SHALL fail the
-  job before the locked toolchain installs.
-
 ### Requirement: Each native host supplies its official clients
 
 Real-client acceptance on a native host SHALL first supply exactly the clients
@@ -496,3 +459,18 @@ path.
 - **WHEN** a governed repository declares no ETHOS tool
 - **THEN** `mise exec -- ethos` SHALL refuse rather than run an undeclared version
 - **AND** the repository SHALL name the Change that declares it, with an owner.
+
+### Requirement: Each native job runs the declared Mise release
+
+Local verification and every native job SHALL run the Mise release that the
+repository declares. A Mise release whose diagnostics the repository's tests
+assert SHALL become the CUE pin and the repository floor together, and the pinned
+setup action SHALL install exactly that release before any locked tool runs.
+
+#### Scenario: A Mise release changes an asserted diagnostic
+
+- **WHEN** a repository test asserts a diagnostic that only a newer Mise release
+  prints
+- **THEN** the CUE pin, the generated Forge projections and the repository Mise
+  floor SHALL name that release
+- **AND** the hosted native jobs SHALL pass with it before integration.
