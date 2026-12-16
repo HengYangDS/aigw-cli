@@ -401,3 +401,81 @@ func TestRestoreRefusesALinkLeftBySomeoneElse(t *testing.T) {
 		t.Fatalf("the rollback wrote the file of a foreign link: %v", err)
 	}
 }
+
+// A link between the path and the file is re-pointed after the removal. The
+// rollback writes the recorded file but cannot make the path lead to it
+// again, so it reports that instead of claiming the preimage is restored.
+func TestRestoreReportsARetargetedIntermediateLink(t *testing.T) {
+	root := t.TempDir()
+	middle := filepath.Join(root, "dotfiles", "linked.json")
+	final := filepath.Join(root, "dotfiles", "settings.json")
+	other := filepath.Join(root, "dotfiles", "other.json")
+	path := filepath.Join(root, "home", "settings.json")
+	for _, folder := range []string{filepath.Dir(final), filepath.Dir(path)} {
+		if err := os.MkdirAll(folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(final, []byte("before\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(final, middle); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(middle, path); err != nil {
+		t.Fatal(err)
+	}
+	preimage, err := CaptureFileSnapshot(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	postimage, err := RemoveFileFollowingIfUnchanged(path, preimage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(middle); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(other, []byte("theirs\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(other, middle); err != nil {
+		t.Fatal(err)
+	}
+	err = Restore(path, preimage, postimage).Err
+	if failed, ok := errors.AsType[*FileError](err); !ok || !failed.Changed || !strings.Contains(failed.Error(), "no longer leads to") {
+		t.Fatalf("restore = %v, want the retargeted link reported", err)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "theirs\n" {
+		t.Fatalf("the path reads %q, %v; want the file the middle link now names", data, err)
+	}
+}
+
+// A write through a link, and someone then replaced the link with a regular
+// file holding exactly what was written. The rollback refuses the file at the
+// path instead of writing through it.
+func TestRestoreRefusesAFileHoldingThePostimage(t *testing.T) {
+	path, _ := linkedFile(t, "before\n")
+	preimage, err := CaptureFileSnapshot(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	written := []byte("after\n")
+	postimage, err := WriteFileAtomicIfUnchanged(path, preimage, written, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, written, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err = Restore(path, preimage, postimage).Err
+	if failed, ok := errors.AsType[*FileError](err); !ok || !failed.Changed || !strings.Contains(failed.Error(), "a file stands at") {
+		t.Fatalf("restore = %v, want the file at the path refused", err)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "after\n" {
+		t.Fatalf("the rollback wrote through the file at the path: %q, %v", data, err)
+	}
+}

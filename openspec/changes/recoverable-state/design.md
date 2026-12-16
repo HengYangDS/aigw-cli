@@ -40,7 +40,9 @@ link and never learns that the path was one. `Equal` compares those four fields.
   rather than a wrong write.
 - **Refuse newer state at every step of the rollback.** A link at the path that names something other than the
   preimage's target, a regular file where the preimage had a link, and bytes at the resolved file that match neither
-  the preimage nor the removal's postimage are all reported as newer external state and left as they are.
+  the preimage nor the removal's postimage are all reported as newer external state and left as they are. A link
+  between the path and the file that someone re-points after the removal cannot be seen before the write, so the
+  rollback resolves the path again afterwards and reports that it no longer leads to the recorded file.
 - **Keep `Equal` as it is, and say what it ignores.** It answers whether the file's content changed, and both
   sides of the removal's comparison are the same file read two ways, so it compares existence, bytes, digest and
   mode and leaves `LinkTarget` and `LinkFile` out.
@@ -56,6 +58,9 @@ link and never learns that the path was one. `Equal` compares those four fields.
   rollback, and AIGW reports the refusal when the write happens.
 - An external edit to the file the link names, made after the removal, keeps its bytes: the rollback refuses to
   overwrite them and reports the refusal.
+- A link between the path and the file that someone re-points after the removal is found only after the recorded
+  file is written; the rollback reports that the path no longer leads to it, and the bytes stay at the file the
+  capture recorded.
 
 ## Migration Plan
 
