@@ -30,12 +30,12 @@ None.
 
 ### Modified Capabilities
 
-- `projection-format`: two added requirements, one that a Token stays while a client file that could not be
+- `secret-storage`: two added requirements, one that a Token stays while a client file that could not be
   restored may still read it, and one that the credential command writes no Token to a terminal. The existing recovery
   and credential-command requirements are unchanged.
 - `client-adapters`: the parent-session requirement names the custom-header variable among those a check removes.
 - `model-selection` and `progressive-team-onboarding`: the selection and setup compensation requirements except the
-  Token that the projection-format requirement keeps.
+  Token that the secret-storage requirement keeps.
 
 ## Impact
 

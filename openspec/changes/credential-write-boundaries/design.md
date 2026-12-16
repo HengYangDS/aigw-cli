@@ -85,6 +85,17 @@ configuration or the Token, so a refusal reads nothing. The refusal is a `termin
 - Alternative: write to the terminal but mask the value. The protocol has one output, the Token, so a masked value is
   only an error that looks like success to a person.
 
+### The two added requirements belong to `secret-storage`
+
+Both state what happens to a stored Token: when a failure keeps it, and where the credential command may write it.
+They first went to `projection-format`, whose own subject is the client files; archived there, that specification
+reached 536 non-blank lines against the 500-line ceiling, and the proof's static analysis refused it. In
+`secret-storage`, beside "Credential compensation is postimage-guarded", it holds 399. The reference to the
+credential command's endpoint rule names `projection-format`, which keeps that rule.
+
+- Alternative: shorten `projection-format` to make room. That rewrites accepted requirements that this Change does
+  not otherwise touch, and leaves the Token rules in a specification about files.
+
 ## Risks / Trade-offs
 
 - [A user relied on reading the Token by hand in a terminal] → The refusal names the inspection command; anyone who
