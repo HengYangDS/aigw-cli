@@ -94,8 +94,8 @@ platform.
 
 #### Scenario: A native job receives manual inputs
 
-- **WHEN** a manual pipeline supplies candidate, baseline, input-archive,
-  diagnostic or performance inputs to a native job
+- **WHEN** a manual pipeline supplies candidate, baseline, diagnostic or
+  performance inputs to a native job
 - **THEN** the CI tool SHALL map them to the same acceptance arguments on
   every platform
 - **AND** diagnostic or performance inputs outside a manual pipeline SHALL fail
