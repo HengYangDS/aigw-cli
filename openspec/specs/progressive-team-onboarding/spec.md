@@ -24,7 +24,9 @@ outside the transaction.
   selected client's configuration file are written, including after the
   configuration file is written
 - **THEN** compensation restores unchanged owned preimages and removes that
-  attempt's new resources wherever recovery succeeds
+  attempt's new resources wherever recovery succeeds, except a Token, and the
+  backend choice that holds it, that `secret-storage`'s "A Token stays while a
+  client file may still read it" keeps
 - **AND** any failed recovery or concurrent postimage conflict remains explicit
   without overwriting newer user state or claiming complete restoration.
 
