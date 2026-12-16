@@ -45,5 +45,5 @@ refuse before it reads the configuration or a Token, and SHALL name
 
 - **WHEN** a client starts the credential command with its standard output on
   a pipe or a file
-- **THEN** the command SHALL return the Token as
+- **THEN** the command SHALL return the Token as `projection-format`'s
   "Credential commands match a provider endpoint" states.
