@@ -154,10 +154,9 @@ checksums, extraction, or execution.
 
 #### Scenario: A release peer is temporarily unavailable
 
-- **WHEN** a configured peer fails during metadata or asset transport
-- **THEN** the updater SHALL apply the same unavailability classification for
-  GitLab and GitHub and continue with another admitted peer
-- **AND** if every peer is unavailable, the error SHALL retain every peer's cause
+- **WHEN** the declared peer fails during metadata or asset transport
+- **THEN** the updater SHALL classify the failure as unavailability
+- **AND** the error SHALL retain that peer's cause
 - **AND** authentication or integrity failures SHALL remain terminal.
 
 #### Scenario: Workspace cleanup fails
@@ -275,18 +274,22 @@ described through `aigw self install`, `aigw self update`, `aigw self rollback`,
 - **AND** after `aigw config rollback` completes, the active and retained
   programs SHALL be unchanged.
 
-### Requirement: Official archives embed only the public release source
+### Requirement: Official archives embed only the declared public release source
 
-An official build SHALL embed the public GitHub release origin and repository
-as its only release source. A GitLab release peer SHALL be named only at run
-time, through `AIGW_GITLAB_RELEASE_ORIGIN` and `AIGW_GITLAB_RELEASE_REPOSITORY`.
+An official build SHALL embed the public GitHub release origin and
+repository as its only release source. A release variable that names the
+retired GitLab peer SHALL be refused wherever a release source is
+resolved, and the error SHALL name the variable to unset.
 
-#### Scenario: A build environment names a GitLab release source
+#### Scenario: A build environment names a retired GitLab release source
 
-- **WHEN** release construction runs with either GitLab release variable set
+- **WHEN** release construction runs with `AIGW_GITLAB_RELEASE_ORIGIN` or
+  `AIGW_GITLAB_RELEASE_REPOSITORY` set
 - **THEN** it SHALL refuse before building and name the variable to unset.
 
-#### Scenario: An operator updates from a GitLab peer
+#### Scenario: An operator updates with a retired GitLab variable set
 
-- **WHEN** `aigw self update` runs with both GitLab release variables set
-- **THEN** it SHALL read that peer as well as the embedded GitHub source.
+- **WHEN** `aigw self update` runs with either retired variable set
+- **THEN** it SHALL refuse before network access and name the variable to
+  unset
+- **AND** the embedded GitHub source SHALL remain the only release source.

@@ -119,9 +119,10 @@ identity.
 
 #### Scenario: Selected peers expose identical release assets
 
-- **WHEN** GitLab and GitHub publish one accepted product release
-- **THEN** their immutable asset bytes and manifests SHALL agree
-- **AND** their supported-platform semantics SHALL be equivalent.
+- **WHEN** the declared peer publishes one accepted product release
+- **THEN** its immutable asset bytes and manifests SHALL agree with the accepted
+  local artifacts
+- **AND** the platforms it serves SHALL equal the local supported set.
 
 #### Scenario: The complete matrix is constructed
 
@@ -178,35 +179,6 @@ Archive completion SHALL NOT by itself establish distribution success.
 - **AND** every selected peer and package-manager projection SHALL preserve those bytes
 - **AND** published download and installed-product observations remain separate evidence.
 
-### Requirement: Complete Forge commit provenance
-
-Every published branch tip MUST identify the exact locally constructed product
-commit. The complete reachable product history MUST preserve its original
-author and committer identities and MUST verify with the explicit product trust
-input. A Forge protected context SHALL provide only its independent transport
-credential, remote coordinate, and hosted verification; it SHALL NOT construct,
-rewrite, or re-sign a product commit.
-
-#### Scenario: Reachable history contains invalid provenance
-
-- **WHEN** any reachable commit has a different author or committer from its
-  local product object, lacks a trusted signature, or is hidden behind a floor
-  or mailmap
-- **THEN** commit-provenance verification SHALL fail and publication SHALL stop.
-
-#### Scenario: The same product commit reaches two peers
-
-- **WHEN** GitLab and GitHub publish one accepted local revision
-- **THEN** both branch tips SHALL equal the local commit OID exactly
-- **AND** each peer MAY use different transport credentials without changing
-  the product object.
-
-#### Scenario: Stable inputs advance
-
-- **WHEN** a newer stable supported compiler, module, or CI action is selected
-- **THEN** its repository-owned authority SHALL record the exact version
-- **AND** all native and repository gates SHALL pass before publication.
-
 ### Requirement: Recoverable published-history repair
 
 An explicitly authorized repair of a divergent published ref MUST capture its
@@ -219,36 +191,13 @@ as a compare-and-swap lease, and the peer MUST be re-observed after the push.
 - **THEN** replacement SHALL stop without overwriting that ref
 - **AND** a fresh observation SHALL be required.
 
-### Requirement: Atomic published-history replacement
-
-An authorized cutover MUST project one exact local product object to every
-selected ref in a single atomic peer transaction. GitLab and GitHub SHALL be
-cut over and verified independently; neither peer SHALL be read as authority
-for the other.
-
-#### Scenario: A protected peer is cut over
-
-- **WHEN** exact old tips, the signed local object, and temporary destructive
-  authorization are all present
-- **THEN** remote `main` and `dev` SHALL move atomically to that exact object
-- **AND** force-push authorization SHALL be restored to disabled immediately
-  after re-observation.
-
-#### Scenario: Both Forge graphs have been replaced
-
-- **WHEN** both peers complete an explicitly authorized historical cutover
-- **THEN** each selected branch and formal release tag SHALL equal the same
-  local product objects exactly
-- **AND** completion SHALL additionally require exact-tip hosted CI, matching
-  asset digests, refreshed active evidence bindings, and the cutover receipts.
-
 ### Requirement: Local-first independent publication topology
 
-AIGW SHALL have one local product-object authority and zero, one, or two
-independent optional GitLab and GitHub publication peers. Each peer SHALL own
+AIGW SHALL have one local product-object authority and zero or one independent
+optional publication peer; this repository declares GitHub. The peer SHALL own
 only its remote transport, hosted CI, Release record, and assets. Publication
 MUST push the exact locally signed commit and annotated tag and MUST NOT query,
-rewrite, or depend on the other peer.
+rewrite, or depend on another peer.
 
 #### Scenario: No Forge is configured
 
@@ -258,10 +207,11 @@ rewrite, or depend on the other peer.
 
 #### Scenario: One Forge is unavailable
 
-- **WHEN** local verification and one declared peer remain available
-- **THEN** the available publication path SHALL remain independently operable
-- **AND** the unavailable peer SHALL be reported as incomplete rather than
-  weakening or blocking the local product lifecycle.
+- **WHEN** the declared peer cannot verify or publish
+- **THEN** local verification, signing, build and installation SHALL remain
+  independently operable
+- **AND** publication SHALL be reported as incomplete rather than weakening the
+  local product lifecycle.
 
 #### Scenario: Main is published
 
@@ -382,56 +332,6 @@ lifecycle residue.
 - **WHEN** native acceptance exercises update, rollback, forward recovery, or uninstall
 - **THEN** it SHALL invoke the public AIGW command for that transition
 - **AND** SHALL NOT substitute a package-level helper, platform-specific script state machine, Forge API, or external-gateway lifecycle.
-
-### Requirement: Release helpers preserve selected source identity
-
-Release metadata and artifact helpers SHALL use the selected source's origin
-and repository. Ambient client defaults SHALL NOT select a different host,
-protocol or API subfolder. Existing client credentials and unrelated settings
-SHALL remain unchanged.
-
-#### Scenario: GitLab configuration names another API endpoint
-
-- **WHEN** the selected GitLab release source differs from ambient host aliases
-  or stored API routing
-- **THEN** metadata capture and artifact streaming SHALL reach the selected
-  origin and its root API path
-- **AND** the unrelated endpoint SHALL receive no request.
-
-#### Scenario: GitHub CLI has an unrelated default host
-
-- **WHEN** an admitted GitHub release uses the authenticated CLI fallback
-- **THEN** metadata and downloads SHALL bind the selected source rather than
-  the ambient `GH_HOST` value.
-
-#### Scenario: Release coordinates have ambiguous URL meaning
-
-- **WHEN** an origin lacks a hostname or carries a path, query or fragment,
-  including an empty query or fragment marker
-- **THEN** update and build admission SHALL reject it before network or
-  helper execution
-- **AND** repository coordinates SHALL retain their unescaped namespace and
-  project meaning under native relative-path and URL encoding rules
-- **AND** missing namespaces, dot segments or encoded separators SHALL NOT
-  reach a Forge.
-
-#### Scenario: A release uses an explicit IPv6 authority
-
-- **WHEN** an HTTPS origin includes a bracketed IPv6 address, port and optional
-  root slash with valid repository coordinates
-- **THEN** admission SHALL preserve that source identity
-- **AND** build metadata and runtime selection SHALL consume the same
-  release-source address policy.
-
-#### Scenario: A release embeds an explicit private-network peer
-
-- **WHEN** a release configures an HTTP origin using a private, link-local or
-  loopback IP address, `localhost`, or a reserved `.test` host
-- **THEN** build metadata and runtime selection SHALL admit the same origin
-  and repository without substituting an ambient peer
-- **AND** public HTTP origins SHALL remain outside the admitted address set
-- **AND** signature verification and explicit-HTTPS Token fallback SHALL retain
-  their independent requirements; HTTP SHALL NOT imply transport confidentiality.
 
 ### Requirement: Release construction owns only its operation resources
 
@@ -610,6 +510,98 @@ qualification.
   diagnostics
 - **THEN** its checks SHALL have identities distinct from canonical required
   review and push checks, even when skipped jobs report success
-- **AND** release admission SHALL retain the exact tag push and canonical job set
-- **AND** GitLab SHALL retain its complete merge-request jobs and native
-  merge-request pipeline admission, independently of manual native results.
+- **AND** release admission SHALL retain the exact tag push and canonical job set.
+
+### Requirement: Published refs carry exact product provenance
+
+Every published branch tip MUST identify the exact locally constructed product
+commit. The complete reachable product history MUST preserve its original
+author and committer identities and MUST verify with the explicit product trust
+input. A Forge protected context SHALL provide only its independent transport
+credential, remote coordinate, and hosted verification; it SHALL NOT construct,
+rewrite, or re-sign a product commit.
+
+#### Scenario: Reachable history contains invalid provenance
+
+- **WHEN** any reachable commit has a different author or committer from its
+  local product object, lacks a trusted signature, or is hidden behind a floor
+  or mailmap
+- **THEN** commit-provenance verification SHALL fail and publication SHALL stop.
+
+#### Scenario: Stable inputs advance
+
+- **WHEN** a newer stable supported compiler, module, or CI action is selected
+- **THEN** its repository-owned authority SHALL record the exact version
+- **AND** all native and repository gates SHALL pass before publication.
+
+#### Scenario: The product commit reaches the declared peer
+
+- **WHEN** the declared peer publishes one accepted local revision
+- **THEN** its branch tip SHALL equal the local commit OID exactly
+- **AND** the peer MAY use its own transport credential without changing the
+  product object.
+
+### Requirement: Atomic published-history replacement on the declared peer
+
+An authorized cutover MUST project one exact local product object to every
+selected ref in a single atomic peer transaction. The declared peer SHALL be cut over and
+verified independently; it SHALL NOT be read as authority for the local
+object.
+
+#### Scenario: A protected peer is cut over
+
+- **WHEN** exact old tips, the signed local object, and temporary destructive
+  authorization are all present
+- **THEN** remote `main` and `dev` SHALL move atomically to that exact object
+- **AND** force-push authorization SHALL be restored to disabled immediately
+  after re-observation.
+
+#### Scenario: The declared Forge graph has been replaced
+
+- **WHEN** the declared peer completes an explicitly authorized historical cutover
+- **THEN** each selected branch and formal release tag SHALL equal the same
+  local product objects exactly
+- **AND** completion SHALL additionally require exact-tip hosted CI, matching
+  asset digests, refreshed active evidence bindings, and the cutover receipts.
+
+### Requirement: Release helpers preserve the selected Forge source identity
+
+Release metadata and artifact helpers SHALL use the selected source's origin
+and repository. Ambient client defaults SHALL NOT select a different host,
+protocol or API subfolder. Existing client credentials and unrelated settings
+SHALL remain unchanged.
+
+#### Scenario: GitHub CLI has an unrelated default host
+
+- **WHEN** an admitted GitHub release uses the authenticated CLI fallback
+- **THEN** metadata and downloads SHALL bind the selected source rather than
+  the ambient `GH_HOST` value.
+
+#### Scenario: Release coordinates have ambiguous URL meaning
+
+- **WHEN** an origin lacks a hostname or carries a path, query or fragment,
+  including an empty query or fragment marker
+- **THEN** update and build admission SHALL reject it before network or
+  helper execution
+- **AND** repository coordinates SHALL retain their unescaped namespace and
+  project meaning under native relative-path and URL encoding rules
+- **AND** missing namespaces, dot segments or encoded separators SHALL NOT
+  reach a Forge.
+
+#### Scenario: A release uses an explicit IPv6 authority
+
+- **WHEN** an HTTPS origin includes a bracketed IPv6 address, port and optional
+  root slash with valid repository coordinates
+- **THEN** admission SHALL preserve that source identity
+- **AND** build metadata and runtime selection SHALL consume the same
+  release-source address policy.
+
+#### Scenario: A release embeds an explicit private-network peer
+
+- **WHEN** a release configures an HTTP origin using a private, link-local or
+  loopback IP address, `localhost`, or a reserved `.test` host
+- **THEN** build metadata and runtime selection SHALL admit the same origin
+  and repository without substituting an ambient peer
+- **AND** public HTTP origins SHALL remain outside the admitted address set
+- **AND** signature verification and explicit-HTTPS Token fallback SHALL retain
+  their independent requirements; HTTP SHALL NOT imply transport confidentiality.
