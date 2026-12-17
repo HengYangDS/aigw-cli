@@ -457,6 +457,7 @@ func codexArtifactsForDesiredState(target TargetRef, configBefore platform.FileS
 		configMode = 0o600
 	}
 	configDesired := platform.NewFileSnapshot(configData, configMode)
+	configDesired.LinkTarget, configDesired.LinkFile = configBefore.LinkTarget, configBefore.LinkFile
 	if !configBefore.Equal(configDesired) {
 		artifacts = append(artifacts, codexPreparedArtifact{path: target.Path, before: configBefore, desired: configDesired, name: target.reportName(target.Path)})
 	}
@@ -467,6 +468,7 @@ func codexArtifactsForDesiredState(target TargetRef, configBefore platform.FileS
 			stateMode = stateBefore.Mode
 		}
 		stateDesired = platform.NewFileSnapshot(stateData, stateMode)
+		stateDesired.LinkTarget, stateDesired.LinkFile = stateBefore.LinkTarget, stateBefore.LinkFile
 	}
 	statePath := targetCodexStatePath(target)
 	if moved := movedRecordPath(target, statePath); stateDesired.Exists && moved != statePath {

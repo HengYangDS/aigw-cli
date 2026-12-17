@@ -297,7 +297,11 @@ func codexCatalogDesiredSnapshot(plan codexCatalogPlan, before platform.FileSnap
 		// The catalog carries the resolved account's model metadata, so its mode
 		// is part of what AIGW owns rather than a user preference: a mode that
 		// drifted wider converges back instead of being carried forward.
-		return platform.NewFileSnapshot(plan.data, 0o600), nil
+		desired := platform.NewFileSnapshot(plan.data, 0o600)
+		// A guarded write keeps a link that stands at the path, so the desired
+		// state carries the link's identity and a converged file compares equal.
+		desired.LinkTarget, desired.LinkFile = before.LinkTarget, before.LinkFile
+		return desired, nil
 	}
 	if owned {
 		return platform.FileSnapshot{}, nil

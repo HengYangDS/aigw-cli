@@ -483,3 +483,61 @@ func TestReconcileConfigsRollsBackConfigStateAndCatalogTogether(t *testing.T) {
 		t.Fatalf("sidecar survived the rollback: %v", statErr)
 	}
 }
+
+// A catalog and a state file that are symbolic links whose bytes and mode
+// still match the recorded projection stay converged, and a reconcile keeps
+// the link and its bytes.
+func TestReconcileConfigsKeepsConvergedLinks(t *testing.T) {
+	stubCodexBundledCatalog(t, ExecutableIdentity{Version: "1.0.0", SHA256: "aaaa"}, "gpt-5.6-sol", "gpt-5.5")
+	path := writeCodexTestConfig(t, "model_provider = \"native\"\nuser_setting = true\n")
+	target := HomeTarget(path)
+	target.Executable = filepath.Join(filepath.Dir(path), "codex")
+	runtimeConfig := catalogTestRuntime("openai.gpt-5.6-sol")
+	if _, err := ReconcileConfigs(nil, []TargetRef{target}, runtimeConfig, runtimeConfig, false); err != nil {
+		t.Fatal(err)
+	}
+	dotfiles := filepath.Join(t.TempDir(), "dotfiles")
+	if err := os.Mkdir(dotfiles, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"catalog", "state"} {
+		t.Run(name, func(t *testing.T) {
+			managed := codexCatalogPath(path)
+			if name == "state" {
+				managed = codexStatePath(path)
+			}
+			moved := filepath.Join(dotfiles, name)
+			if err := os.Rename(managed, moved); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(moved, managed); err != nil {
+				t.Skipf("this platform does not allow symlinks here: %v", err)
+			}
+			t.Cleanup(func() {
+				_ = os.Remove(managed)
+				_ = os.Rename(moved, managed)
+			})
+			before, err := os.ReadFile(moved)
+			if err != nil {
+				t.Fatal(err)
+			}
+			plans, err := planCodexReconciliationTransition([]TargetRef{target}, []TargetRef{target}, runtimeConfig, runtimeConfig, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(plans) != 1 || plans[0].Action != ProjectionActionAlreadyConverged || len(plans[0].Effects) != 1 {
+				t.Fatalf("linked %s is not converged: %+v", name, plans)
+			}
+			if _, err := ReconcileConfigs([]TargetRef{target}, []TargetRef{target}, runtimeConfig, runtimeConfig, false); err != nil {
+				t.Fatal(err)
+			}
+			info, err := os.Lstat(managed)
+			if err != nil || info.Mode()&os.ModeSymlink == 0 {
+				t.Fatalf("%s link after reconcile = %v, %v", name, info, err)
+			}
+			if after, err := os.ReadFile(moved); err != nil || !bytes.Equal(after, before) {
+				t.Fatalf("linked %s after reconcile = %q, %v", name, after, err)
+			}
+		})
+	}
+}

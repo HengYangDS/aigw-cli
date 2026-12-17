@@ -1,9 +1,12 @@
 package secret
 
 import (
+	"aigw-cli/internal/platform"
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -264,5 +267,32 @@ func TestScanEntrypointsReportsItsNamespaceOnFailure(t *testing.T) {
 	}
 	if _, err := os.Stat(f.first); err != nil {
 		t.Fatalf("a refused scan removed a reader: %v", err)
+	}
+}
+
+// A committed binary removal leaves the pair gone before its folder flush
+// failed; the now-empty reader folder still goes and the failure is reported.
+func TestPruneEntrypointsRemovesTheFolderAfterACommittedRemoval(t *testing.T) {
+	root := t.TempDir()
+	data := filepath.Join(root, "data")
+	reader, _ := installedReader(t, root, data, "committed")
+	original := removeFileIfUnchanged
+	t.Cleanup(func() { removeFileIfUnchanged = original })
+	removeFileIfUnchanged = func(path string, before platform.FileSnapshot) (platform.FileSnapshot, error) {
+		post, err := original(path, before)
+		if err == nil && path == reader {
+			return post, fmt.Errorf("flush folder: %w", platform.ErrCommitted)
+		}
+		return post, err
+	}
+	pruned, err := PruneEntrypoints(reader)
+	if !errors.Is(err, platform.ErrCommitted) {
+		t.Fatalf("PruneEntrypoints() error = %v, want a committed failure", err)
+	}
+	if len(pruned.Removed) != 0 {
+		t.Fatalf("prune reported removed %+v after a committed failure", pruned.Removed)
+	}
+	if _, statErr := os.Lstat(filepath.Dir(reader)); !os.IsNotExist(statErr) {
+		t.Fatalf("reader folder remains after a committed removal: %v", statErr)
 	}
 }
