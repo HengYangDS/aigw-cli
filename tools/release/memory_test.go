@@ -239,6 +239,17 @@ func TestNativeAttributionSummaryRetainsItsNonqualifyingScope(t *testing.T) {
 	if err != nil || os.WriteFile(journey.binary, readFile(t, program), 0o700) != nil {
 		t.Fatal("prepare measured diagnostic fixture")
 	}
+	// The journey's uninstall cleanup runs the installed program itself, so
+	// the proxy test binary cannot stay in its place.
+	t.Cleanup(func() {
+		installed, err := os.ReadFile(source)
+		if err == nil {
+			err = os.WriteFile(journey.binary, installed, 0o700)
+		}
+		if err != nil {
+			t.Errorf("restore installed program fixture: %v", err)
+		}
+	})
 	journey.setEnvironment("AIGW_TEST_PERFORMANCE_SOURCE", source)
 	t.Setenv("AIGW_PERFORMANCE_ATTRIBUTION", "0")
 	var rows []performance.Measurement
