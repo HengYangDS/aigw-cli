@@ -9,7 +9,7 @@ import (
 // stands and the guidance that it cannot: a command with a placeholder, a
 // command that asks a person for a value, or prose.
 func NextSteps(next string) (action, detail string) {
-	if strings.HasPrefix(next, "aigw ") && !strings.ContainsAny(next, "<>`;,") && !asksPerson(strings.Fields(next)[1:]) {
+	if strings.HasPrefix(next, "aigw ") && !strings.ContainsAny(next, "<>`;,$&|()*'\"\\\n\t") && !asksPerson(strings.Fields(next)[1:]) {
 		return next, ""
 	}
 	return "", next

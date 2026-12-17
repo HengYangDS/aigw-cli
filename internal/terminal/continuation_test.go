@@ -21,6 +21,10 @@ func TestNextStepsSeparatesRunnableCommands(t *testing.T) {
 		{"aigw provider rotate team --token-stdin", "aigw provider rotate team --token-stdin", ""},
 		{"aigw provider add team --endpoint responses=https://api.example.test/v1", "", "aigw provider add team --endpoint responses=https://api.example.test/v1"},
 		{"aigw provider show team", "aigw provider show team", ""},
+		// Shell-active characters are never runnable as written.
+		{"aigw use claude team/foo$(id)", "", "aigw use claude team/foo$(id)"},
+		{"aigw use claude team/foo'bar", "", "aigw use claude team/foo'bar"},
+		{"aigw use claude team/foo\nbar", "", "aigw use claude team/foo\nbar"},
 	} {
 		if action, detail := NextSteps(test.next); action != test.action || detail != test.detail {
 			t.Errorf("NextSteps(%q) = %q, %q; want %q, %q", test.next, action, detail, test.action, test.detail)

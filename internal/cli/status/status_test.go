@@ -88,6 +88,35 @@ func TestRunStatusCoversSelectionDiagnosticsAndReadyNextActions(t *testing.T) {
 	}
 }
 
+func TestStatusJSONGivesProseWhenRecommendedModelNeedsQuoting(t *testing.T) {
+	runtime, cfg, output := configuredReadinessRuntime(t)
+	inspectProjections(t, &runtime, everyProjectionReady)
+	if err := runtime.Secrets.Set("one", "token"); err != nil {
+		t.Fatal(err)
+	}
+	cfg.SetClientActivation(claude.ID, true, processtest.Program(t, "/opt/claude"), nil)
+	delete(cfg.Clients, codex.ID)
+	cfg.Models[domain.NewModelRef("one", "gpt$(id)")] = domain.Model{Provider: "one", Family: "gpt", ID: "gpt$(id)", Protocols: map[domain.EndpointProtocol][]domain.Capability{domain.ProtocolResponses: {}}}
+	cfg.Recommendations[codex.ID] = domain.ClientRecommendation{Primary: domain.ClientSelection{Model: domain.NewModelRef("one", "gpt$(id)")}}
+	if err := runtime.Config.Save(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := RunStatus(runtime, true); err != nil {
+		t.Fatal(err)
+	}
+	var result statusReport
+	if err := json.Unmarshal(output.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	const want = "aigw use codex <provider/model>"
+	if result.NextAction != "" || result.NextDetail != want {
+		t.Fatalf("status next step = %q, %q; want prose %q", result.NextAction, result.NextDetail, want)
+	}
+	if got := result.Clients[codex.ID]; got.NextAction != "" || got.NextDetail != want {
+		t.Fatalf("codex next step = %q, %q; want prose %q", got.NextAction, got.NextDetail, want)
+	}
+}
+
 func TestStatusHumanAndJSONShareMixedClientContinuation(t *testing.T) {
 	runtime, cfg, output := configuredReadinessRuntime(t)
 	if err := runtime.Secrets.Set("one", "available-token"); err != nil {

@@ -164,6 +164,19 @@ func TestNextActionAfterProviderConnectionKeepsRequiredProtocolExplicit(t *testi
 	}
 }
 
+func TestNextActionAfterProviderConnectionFallsBackWhenModelNeedsQuoting(t *testing.T) {
+	cfg := domain.NewConfig(builtinclients.Admission())
+	cfg.Providers["team"] = domain.Provider{Endpoints: domain.Endpoints{Anthropic: "https://team.test"}}
+	cfg.Models[domain.NewModelRef("team", "model$(id)")] = domain.Model{Provider: "team", Family: "model", ID: "model$(id)", Protocols: map[domain.EndpointProtocol][]domain.Capability{
+		domain.ProtocolAnthropic: {},
+	}}
+	cfg.Recommendations[claude.ID] = domain.ClientRecommendation{Primary: domain.ClientSelection{Model: domain.NewModelRef("team", "model$(id)")}}
+	want := "aigw use claude <provider/model>"
+	if got := NextActionAfterProviderConnection(cfg, "team"); got != want {
+		t.Fatalf("model that needs quoting = %q, want %q", got, want)
+	}
+}
+
 func TestAssessActivationListsUnselectedCompatibleEnvironmentProviders(t *testing.T) {
 	cfg := domain.NewConfig(builtinclients.Admission())
 	cfg.Providers["ucloud"] = domain.Provider{Endpoints: domain.Endpoints{Anthropic: "https://ucloud.test"}}
