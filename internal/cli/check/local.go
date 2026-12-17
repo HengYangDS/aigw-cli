@@ -174,7 +174,9 @@ func (c *checker) selectionFix(id string) string {
 		return "aigw setup"
 	}
 	if model, found := c.cfg.Models[c.cfg.RecommendedModel(id)]; found {
-		return "aigw use " + id + " " + model.Ref().String()
+		if action := platform.AIGWCommand("use", id, model.Ref().String()); action != "" {
+			return action
+		}
 	}
 	return "aigw use " + id + " <provider/model>"
 }

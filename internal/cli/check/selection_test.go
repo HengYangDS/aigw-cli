@@ -40,6 +40,11 @@ func TestCheckOfAClientWithoutAModel(t *testing.T) {
 			delete(cfg.Clients, codex.ID)
 			cfg.Recommendations[codex.ID] = domain.ClientRecommendation{Primary: domain.ClientSelection{Model: domain.NewModelRef("one", "gpt-test")}}
 		}, problem: "No model is selected", state: domainreadiness.Deferred, action: "aigw use codex one/gpt-test"},
+		{name: "a recommendation that needs shell quoting", prepare: func(cfg *domain.Config) {
+			delete(cfg.Clients, codex.ID)
+			cfg.Models[domain.NewModelRef("one", "gpt$(id)")] = domain.Model{Provider: "one", Family: "gpt", ID: "gpt$(id)", Protocols: map[domain.EndpointProtocol][]domain.Capability{domain.ProtocolResponses: {}}}
+			cfg.Recommendations[codex.ID] = domain.ClientRecommendation{Primary: domain.ClientSelection{Model: domain.NewModelRef("one", "gpt$(id)")}}
+		}, problem: "No model is selected", state: domainreadiness.Deferred, detail: "aigw use codex <provider/model>"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			runtime, cfg, out := configuredRuntime(t)

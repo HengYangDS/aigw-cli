@@ -10,6 +10,7 @@ import (
 	"aigw-cli/internal/adapter"
 	domainreadiness "aigw-cli/internal/app/readiness"
 	"aigw-cli/internal/domain"
+	"aigw-cli/internal/platform"
 	"aigw-cli/internal/secret"
 )
 
@@ -548,7 +549,10 @@ func NextActionAfterProviderConnection(cfg domain.Config, accountID string) stri
 		if binding.Model.IsZero() || model.Provider != accountID {
 			continue
 		}
-		action := "aigw use " + spec.ID + " " + binding.Model.String()
+		action := platform.AIGWCommand("use", spec.ID, binding.Model.String())
+		if action == "" {
+			return "aigw use " + spec.ID + " <provider/model>"
+		}
 		if len(model.Protocols) > 1 {
 			action += " --protocol " + binding.Protocol.Name()
 		}

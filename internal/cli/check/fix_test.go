@@ -7,7 +7,10 @@ import (
 	"testing"
 
 	"aigw-cli/internal/adapter/codex"
+	"aigw-cli/internal/app/diagnostics"
 	domainreadiness "aigw-cli/internal/app/readiness"
+	"aigw-cli/internal/domain"
+	"aigw-cli/internal/terminal"
 )
 
 // Each answer that a provider gives to the model request names the fix that
@@ -60,5 +63,23 @@ func TestCheckNamesTheFixOfEachProviderAnswer(t *testing.T) {
 				t.Fatalf("HTTP %d fix = %q, %q; want %q, %q", test.status, client.NextAction, client.NextDetail, test.action, test.detail)
 			}
 		})
+	}
+}
+
+// A model that needs shell quoting is named in prose, not in a command that
+// a shell would expand.
+func TestCheckModelUnresolvedFixNeedsNoQuoting(t *testing.T) {
+	for _, test := range []struct{ model, fix, action, detail string }{
+		{"one/gpt-test", "aigw model show one/gpt-test", "aigw model show one/gpt-test", ""},
+		{"one/gpt$(id)", "aigw model show <provider/model>", "", "aigw model show <provider/model>"},
+	} {
+		observed := diagnostics.Result{Kind: diagnostics.ModelUnresolved}
+		failure := (&checker{}).probeFailure(&result{runtime: domain.Runtime{ProviderID: "one"}, model: test.model}, depthModel, observed)
+		if failure.fix != test.fix {
+			t.Fatalf("model %q fix = %q, want %q", test.model, failure.fix, test.fix)
+		}
+		if action, detail := terminal.NextSteps(failure.fix); action != test.action || detail != test.detail {
+			t.Fatalf("model %q next step = %q, %q; want %q, %q", test.model, action, detail, test.action, test.detail)
+		}
 	}
 }

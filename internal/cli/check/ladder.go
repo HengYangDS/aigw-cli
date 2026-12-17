@@ -295,7 +295,10 @@ func (c *checker) probeFailure(r *result, d depth, observed diagnostics.Result) 
 	case diagnostics.EndpointMismatch:
 		f.fix = "aigw provider edit " + provider + " --endpoint " + r.runtime.Protocol.Name() + "=<url>"
 	case diagnostics.ModelUnresolved:
-		f.fix = "aigw model show " + r.model
+		f.fix = platform.AIGWCommand("model", "show", r.model)
+		if f.fix == "" {
+			f.fix = "aigw model show <provider/model>"
+		}
 	case diagnostics.ModelUnavailable:
 		f.fix = "aigw use " + r.spec.ID + " <provider/model>"
 		if observed.HTTPStatus >= http.StatusInternalServerError {
