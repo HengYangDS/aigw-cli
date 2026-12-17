@@ -34,8 +34,9 @@ stdout '^Next\n  aigw client list$'
 exec aigw client list
 
 # With Claude Code installed it saves the provider, the client and a model of
-# the catalog, then checks the client. Claude Desktop's presence depends on
-# the host, so Enter takes the first choice of whichever prompts appear.
+# the catalog, then checks the client at the endpoint depth, naming the model
+# check as the next step. Claude Desktop's presence depends on the host, so
+# Enter takes the first choice of whichever prompts appear.
 mkdir $WORK/guided-client
 env HOME=$WORK/guided-client XDG_CONFIG_HOME=$WORK/guided-client XDG_DATA_HOME=$WORK/guided-client
 envsubst guided.in guided-input.txt
@@ -45,7 +46,10 @@ stdout 'Setup saved'
 stdout 'Provider +Team Gateway \(team\), added'
 stdout 'Token +Accepted by the provider and stored'
 stdout 'Claude +team/spare-model on Anthropic Messages'
+stdout 'Saved; the check below proves Claude at the endpoint without an inference request'
 stdout 'Check'
+stdout 'team/spare-model · endpoint'
+stdout 'Next\n  aigw check claude'
 # It runs again: it offers the provider beside a new one, and keeps its Token.
 ttyin -stdin guided-again.txt
 exec aigw setup

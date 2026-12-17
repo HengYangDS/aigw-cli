@@ -139,6 +139,14 @@ func TestCheckOfANamedModelNamesItsRetry(t *testing.T) {
 	}
 	fixture.out.Reset()
 	fixture.ctx.HTTP = roundTripFunc(answer)
+	fixture.ctx.In = strings.NewReader("sk-once-0001\n")
+	if err := execute(fixture.ctx, claude.ID, "--model", "one/spare-test", "--token-stdin", "--depth", "endpoint", "--json"); err != nil {
+		t.Fatal(err)
+	}
+	if got := decode(t, fixture.out).client(t, claude.ID).NextAction; got != "aigw check claude --model one/spare-test --token-stdin" {
+		t.Fatalf("the next depth = %q", got)
+	}
+	fixture.out.Reset()
 	preferOwnModel(t, fixture.ctx)
 	if err := execute(fixture.ctx, claude.ID, "--model", "one/spare-test", "--json"); err != nil {
 		t.Fatal(err)

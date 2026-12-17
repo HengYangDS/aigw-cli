@@ -2,6 +2,7 @@ package setup
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"aigw-cli/internal/app"
 	"aigw-cli/internal/cli/invocation"
 	"aigw-cli/internal/domain"
+	"aigw-cli/internal/platform"
 	"aigw-cli/internal/secret"
 	"aigw-cli/internal/secret/probe"
 	"aigw-cli/internal/terminal"
@@ -246,14 +248,19 @@ func (g guidedSetup) installedClients(provider domain.Provider, discovered disco
 // read for an existing one, and stops before a model: no installed client
 // can use the provider.
 func (g guidedSetup) stopWithoutClient(ctx context.Context, provider guidedProvider) error {
+	restore := func() error { return nil }
 	if provider.token != "" {
-		if _, err := secret.Replace(g.runtime.Secrets, map[string]string{provider.ID: provider.token}); err != nil {
+		var err error
+		if restore, err = secret.Replace(g.runtime.Secrets, map[string]string{provider.ID: provider.token}); err != nil {
 			return err
 		}
 	}
 	if provider.added {
 		if err := g.runtime.Synchronizer().Commit(ctx, g.before, g.withProvider(provider), "setup"); err != nil {
-			return err
+			if provider.token == "" {
+				return err
+			}
+			return undoStoredToken(err, provider.ID, restore())
 		}
 	}
 	r := invocation.Renderer(g.runtime)
@@ -264,6 +271,16 @@ func (g guidedSetup) stopWithoutClient(ctx context.Context, provider guidedProvi
 	r.Success("Install a client, then run `aigw setup` again to choose it and a model")
 	r.Next("aigw client list")
 	return r.Err()
+}
+
+// undoStoredToken removes the Token that a failed commit leaves behind, as
+// `aigw provider add` does, and says that nothing was saved.
+func undoStoredToken(err error, provider string, undo error) error {
+	err = errors.Join(err, platform.FailedUndo("removing the Token that this command stored for provider "+provider, undo))
+	if undo == nil {
+		err = invocation.WithImpact(err, "Nothing was saved; the Token was deleted again.")
+	}
+	return err
 }
 
 // client asks for one of the installed clients, and takes the only one
@@ -389,7 +406,7 @@ func (g guidedSetup) renderSaved(provider guidedProvider, spec domain.ClientSpec
 		rows = append(rows, terminal.Field{State: terminal.OK, Label: "Client", Value: spec.Label + " was disabled and is now enabled"})
 	}
 	r.Rows(rows...)
-	r.Success("Saved; the check below tells whether " + spec.Label + " works")
+	r.Success("Saved; the check below proves " + spec.Label + " at the endpoint without an inference request")
 	return r.Err()
 }
 
@@ -416,14 +433,20 @@ func (g guidedSetup) providerFields(provider guidedProvider) []terminal.Field {
 	return []terminal.Field{{Label: "Provider", Value: provider.Label + " (" + provider.ID + "), " + strings.ToLower(added[:1]) + added[1:]}, token}
 }
 
-// check checks the client as `aigw check <client>` does, through the command
-// tree's check, whose output follows setup's. A tree without one names it.
+// check checks the client as `aigw check <client> --depth endpoint` does,
+// through the command tree's check, whose output follows setup's. The endpoint
+// depth sends one request without a model, so setup spends no inference quota,
+// and check names the model-depth check as the next step. A tree without one
+// names it.
 func (g guidedSetup) check(client string) error {
 	check, rest, err := g.cmd.Root().Find([]string{"check", client})
 	if err != nil || check == g.cmd.Root() || check.RunE == nil {
 		r := invocation.Renderer(g.runtime)
 		r.Next("aigw check " + client)
 		return r.Err()
+	}
+	if err := check.Flags().Set("depth", "endpoint"); err != nil {
+		return err
 	}
 	check.SetContext(g.cmd.Context())
 	return check.RunE(check, rest)

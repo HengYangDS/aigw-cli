@@ -30,6 +30,13 @@ signing, and GA status remain separate evidence.
 - `aigw check claude --depth client` starts Claude Code without the caller's `ANTHROPIC_CUSTOM_HEADERS`, so the
   caller's headers do not reach the selected provider; a failed check names the variable it left out, never its
   value.
+- Guided `aigw setup` checks the client at the endpoint depth, one authenticated request without a model, so it
+  spends no inference quota. A passed endpoint check, from setup or from `aigw check --depth endpoint`, names the
+  model-depth check as its next step.
+- When guided `aigw setup` stops before a model and saving the provider fails after it stored the Token, it removes
+  the Token again and states that nothing was saved.
+- `aigw self uninstall` counts a dangling symbolic link at the program path as the program file in its preview and
+  in its result, so both report `program_found` true and uninstalling removes the link.
 
 ## [0.18.3] - 2026-12-15
 

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"aigw-cli/internal/cli/invocation"
@@ -76,15 +77,11 @@ func newUninstallCommand(runtime invocation.Context) *cobra.Command {
 			return admitUninstallTarget(target)
 		}),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			_, targetErr := os.Stat(target)
-			absentTarget, refusal := platform.MissingAt(target, platform.FileExpected, targetErr)
-			if refusal != nil {
-				return fmt.Errorf("inspect installed AIGW executable: %w", refusal)
+			removable, err := program.PlanUninstall(target)
+			if err != nil {
+				return err
 			}
-			if targetErr != nil && !absentTarget {
-				return fmt.Errorf("inspect installed AIGW executable: %w", targetErr)
-			}
-			programFound := targetErr == nil
+			programFound := slices.Contains(removable, target)
 			_, statErr := os.Stat(runtime.Config.Path())
 			if absent, refusal := platform.MissingAt(runtime.Config.Path(), platform.FileExpected, statErr); refusal != nil {
 				return fmt.Errorf("inspect AIGW configuration: %w", refusal)
@@ -92,11 +89,7 @@ func newUninstallCommand(runtime invocation.Context) *cobra.Command {
 				return fmt.Errorf("inspect AIGW configuration: %w", statErr)
 			}
 			if dryRun {
-				removable, err := program.PlanUninstall(target)
-				if err != nil {
-					return err
-				}
-				return previewUninstall(cmd, runtime, target, removable, statErr == nil, jsonMode)
+				return previewUninstall(cmd, runtime, target, removable, programFound, statErr == nil, jsonMode)
 			}
 			withdrawn := []string{}
 			if statErr == nil {
@@ -151,9 +144,8 @@ func incompleteUninstall(runtime invocation.Context, target string, programFound
 // remove, what that would change, and the program file and rollback copy that
 // it would remove. Its apply command names the target, because another aigw
 // on PATH would otherwise remove itself.
-func previewUninstall(cmd *cobra.Command, runtime invocation.Context, target string, removed []string, configured, jsonMode bool) error {
-	document := uninstallDocument{DryRun: true, Path: target, WithdrawnClients: []string{}, Removed: removed}
-	document.ProgramFound = len(removed) > 0 && removed[0] == target
+func previewUninstall(cmd *cobra.Command, runtime invocation.Context, target string, removed []string, programFound, configured, jsonMode bool) error {
+	document := uninstallDocument{DryRun: true, Path: target, ProgramFound: programFound, WithdrawnClients: []string{}, Removed: removed}
 	if configured {
 		before, err := runtime.LoadConfiguration()
 		if err != nil {
