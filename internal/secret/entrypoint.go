@@ -234,6 +234,12 @@ func inspectEntrypoint(path string) (os.FileInfo, bool, error) {
 	return binary, false, nil
 }
 
+// These seams let the entrypoint tests inject a committed failure.
+var (
+	removeFileIfUnchanged         = platform.RemoveFileIfUnchanged
+	writeFileExactModeIfUnchanged = platform.WriteFileAtomicExactModeIfUnchanged
+)
+
 // install writes exactly the given source bytes, whose digest the caller
 // computed from those bytes, as the reader and its receipt, and verifies the
 // written reader once.
@@ -261,12 +267,19 @@ func (e executables) install(
 	}
 	post, err := write(target, platform.FileSnapshot{}, data, 0o700)
 	if err != nil {
+		if errors.Is(err, platform.ErrCommitted) {
+			_, removeErr := removeFileIfUnchanged(target, post)
+			return Entrypoint{}, nil, errors.Join(err, removeErr, cleanupDirectories())
+		}
 		return Entrypoint{}, nil, errors.Join(err, cleanupDirectories())
 	}
 	receiptPath := target + ".sha256"
 	receiptPost, err := write(receiptPath, platform.FileSnapshot{}, []byte(identity), 0o600)
 	if err != nil {
-		_, cleanupErr := platform.RemoveFileIfUnchanged(target, post)
+		if errors.Is(err, platform.ErrCommitted) {
+			return Entrypoint{}, nil, errors.Join(err, removeEntrypointPair(target, post, receiptPost), cleanupDirectories())
+		}
+		_, cleanupErr := removeFileIfUnchanged(target, post)
 		return Entrypoint{}, nil, errors.Join(err, cleanupErr, cleanupDirectories())
 	}
 	undo := func() error {
@@ -362,14 +375,19 @@ func removeEntrypointPair(target string, binary, receipt platform.FileSnapshot) 
 		return errors.New("credential executable changed; refusing to remove its identity record")
 	}
 	receiptPath := target + ".sha256"
-	if _, err := platform.RemoveFileIfUnchanged(receiptPath, receipt); err != nil {
-		return err
+	_, receiptErr := removeFileIfUnchanged(receiptPath, receipt)
+	if receiptErr != nil && !errors.Is(receiptErr, platform.ErrCommitted) {
+		return receiptErr
 	}
-	if _, err := platform.RemoveFileIfUnchanged(target, binary); err != nil {
-		_, restoreErr := platform.WriteFileAtomicExactModeIfUnchanged(receiptPath, platform.FileSnapshot{}, receipt.Data, receipt.Mode)
-		return errors.Join(err, restoreErr)
+	_, removeErr := removeFileIfUnchanged(target, binary)
+	if removeErr != nil {
+		if errors.Is(removeErr, platform.ErrCommitted) {
+			return errors.Join(receiptErr, removeErr)
+		}
+		_, restoreErr := writeFileExactModeIfUnchanged(receiptPath, platform.FileSnapshot{}, receipt.Data, receipt.Mode)
+		return errors.Join(receiptErr, removeErr, restoreErr)
 	}
-	return nil
+	return receiptErr
 }
 
 func validatePrivateDirectory(info os.FileInfo) error {

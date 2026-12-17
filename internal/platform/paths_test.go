@@ -137,3 +137,20 @@ func TestUserBinDirRefusesAnUnsupportedOS(t *testing.T) {
 		t.Fatal("unsupported operating system unexpectedly admitted")
 	}
 }
+
+func TestXdgBaseDirectoriesIgnoreARelativeValue(t *testing.T) {
+	env := map[string]string{"HOME": "/home/alex", "XDG_CONFIG_HOME": "relative/cfg", "XDG_DATA_HOME": "relative/data"}
+	if got, err := platform.ConfigPathFor("linux", env); err != nil || got != "/home/alex/.config/aigw/aigw.toml" {
+		t.Errorf("ConfigPathFor with a relative XDG_CONFIG_HOME = %q, %v", got, err)
+	}
+	if got, err := platform.DataDirFor("linux", env); err != nil || got != "/home/alex/.local/share/aigw" {
+		t.Errorf("DataDirFor with a relative XDG_DATA_HOME = %q, %v", got, err)
+	}
+	noHome := map[string]string{"XDG_CONFIG_HOME": "relative/cfg", "XDG_DATA_HOME": "relative/data"}
+	if _, err := platform.ConfigPathFor("linux", noHome); err == nil || err.Error() != "HOME and XDG_CONFIG_HOME are not set" {
+		t.Errorf("ConfigPathFor with a relative XDG_CONFIG_HOME and no HOME = %v", err)
+	}
+	if _, err := platform.DataDirFor("linux", noHome); err == nil || err.Error() != "HOME and XDG_DATA_HOME are not set" {
+		t.Errorf("DataDirFor with a relative XDG_DATA_HOME and no HOME = %v", err)
+	}
+}

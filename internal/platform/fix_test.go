@@ -177,3 +177,26 @@ func TestAReadDenialIsObservedNotInferred(t *testing.T) {
 		t.Fatal("a missing file is denied")
 	}
 }
+
+// A configuration link's relative target is resolved against the folder the
+// link actually stands in, through any link on that folder's path.
+func TestPathFixResolvesARelativeConfigurationLinkThroughItsFolder(t *testing.T) {
+	home := t.TempDir()
+	cfg := filepath.Join(home, "deep", "nested", "cfg")
+	if err := os.MkdirAll(cfg, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	aigw := filepath.Join(home, "aigw")
+	if err := os.Symlink(cfg, aigw); err != nil {
+		t.Skipf("symbolic links are unavailable: %v", err)
+	}
+	config := filepath.Join(aigw, "aigw.toml")
+	if err := os.Symlink(filepath.Join("..", "dotfiles", "aigw.toml"), config); err != nil {
+		t.Fatal(err)
+	}
+	failure := ClassifyPath(config, FileExpected, &fs.PathError{Op: "open", Path: config, Err: fs.ErrNotExist})
+	want := "Make ~/deep/nested/dotfiles/aigw.toml, which the link ~/aigw/aigw.toml leads to, available again; otherwise remove the link and run `aigw setup`. Then run the same command again."
+	if got := PathFix(failure, PathContext{Home: home, Configuration: config}); got != want {
+		t.Fatalf("PathFix = %q\nwant      %q", got, want)
+	}
+}

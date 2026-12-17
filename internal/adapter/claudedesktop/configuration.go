@@ -260,6 +260,12 @@ func encodeDocuments(projected projectedFiles, before snapshots) ([3][]byte, err
 	return result, nil
 }
 
+// These seams let the projection tests inject a committed failure.
+var (
+	writeFileIfUnchanged           = platform.WriteFileAtomicIfUnchanged
+	removeFileFollowingIfUnchanged = platform.RemoveFileFollowingIfUnchanged
+)
+
 // Apply commits the prepared projection and returns a guarded rollback receipt.
 func (plan Plan) Apply() (Receipt, error) {
 	receipt := Receipt{}
@@ -267,16 +273,18 @@ func (plan Plan) Apply() (Receipt, error) {
 		var post platform.FileSnapshot
 		var err error
 		if change.after.Exists {
-			var target string
-			if target, err = platform.WriteTarget(change.path); err != nil {
+			if _, err = platform.WriteTarget(change.path); err != nil {
 				err = &adapter.TargetError{Path: change.path, Desired: true, Err: err}
 			} else {
-				post, err = platform.WriteFileAtomicIfUnchanged(target, change.before, change.after.Data, change.after.Mode)
+				post, err = writeFileIfUnchanged(change.path, change.before, change.after.Data, change.after.Mode)
 			}
 		} else {
-			post, err = platform.RemoveFileFollowingIfUnchanged(change.path, change.before)
+			post, err = removeFileFollowingIfUnchanged(change.path, change.before)
 		}
 		if err != nil {
+			if errors.Is(err, platform.ErrCommitted) {
+				receipt.changes = append(receipt.changes, appliedChange{path: change.path, pre: change.before, post: post})
+			}
 			return Receipt{}, platform.FailedWrite(err, receipt.Restore())
 		}
 		receipt.changes = append(receipt.changes, appliedChange{path: change.path, pre: change.before, post: post})
@@ -502,7 +510,9 @@ func snapshot(data []byte, before platform.FileSnapshot) platform.FileSnapshot {
 	if before.Exists {
 		mode = before.Mode
 	}
-	return platform.NewFileSnapshot(data, mode)
+	after := platform.NewFileSnapshot(data, mode)
+	after.LinkTarget, after.LinkFile = before.LinkTarget, before.LinkFile
+	return after
 }
 
 func preserveEquivalentJSON(data []byte, before platform.FileSnapshot) []byte {

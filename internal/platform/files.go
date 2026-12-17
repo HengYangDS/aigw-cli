@@ -10,7 +10,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 )
 
 // FileSnapshot is the exact file state observed during transaction
@@ -137,14 +136,26 @@ func writeFileAtomicIfUnchanged(
 	if !current.Equal(expected) {
 		return FileSnapshot{}, fileError(path, true, fmt.Errorf("preimage changed for %s; refusing to overwrite newer state", path))
 	}
-	if err := write(path, data, defaultMode); err != nil {
+	target, err := WriteTarget(path)
+	if err != nil {
 		return FileSnapshot{}, fileError(path, false, err)
+	}
+	if current.LinkTarget != "" && target != current.LinkFile {
+		return FileSnapshot{}, fileError(path, true, fmt.Errorf("the link at %s now names %s; refusing to overwrite newer state", path, target))
 	}
 	mode := defaultMode
 	if preserveExistingMode && expected.Exists {
 		mode = expected.Mode
 	}
-	return NewFileSnapshot(data, mode.Perm()), nil
+	postimage := NewFileSnapshot(data, mode.Perm())
+	postimage.LinkTarget, postimage.LinkFile = current.LinkTarget, current.LinkFile
+	if err := write(target, data, defaultMode); err != nil {
+		if errors.Is(err, ErrCommitted) {
+			return postimage, fileError(path, false, err)
+		}
+		return FileSnapshot{}, fileError(path, false, err)
+	}
+	return postimage, nil
 }
 
 // NewFileSnapshot captures owned bytes, their digest and permission bits for an
@@ -199,32 +210,70 @@ func RemoveFileIfUnchanged(path string, expected FileSnapshot) (FileSnapshot, er
 // through the file that a symbolic link at path names, and then removes the
 // link itself when it is left leading nowhere: the content an owner wrote there
 // goes with its file, and the path is clear for the next write. A link that
-// already leads nowhere leaves nothing to remove, so the removal clears it and
-// reports absence; a link that a folder in the way blocks refuses the removal.
+// already led nowhere when the preimage recorded it leaves nothing to take, so
+// the removal clears it; a link that appeared or changed since is newer state
+// and is refused. A removal that reached disk and then failed to flush its
+// folder reports the state the path now holds, marked ErrCommitted.
 func RemoveFileFollowingIfUnchanged(path string, expected FileSnapshot) (FileSnapshot, error) {
-	if danglingAt(path) {
-		return FileSnapshot{}, fileError(path, false, removeDanglingLink(path))
-	}
-	target, err := WriteTarget(path)
+	current, err := CaptureFileSnapshot(path)
 	if err != nil {
 		return FileSnapshot{}, fileError(path, false, err)
 	}
-	snapshot, err := RemoveFileIfUnchanged(target, expected)
-	if err != nil {
-		return snapshot, err
+	if !current.Equal(expected) {
+		// A link whose file is already gone is removed when the preimage
+		// recorded that link: there is nothing left to compare or take.
+		if !current.Exists && current.LinkTarget != "" && current.LinkTarget == expected.LinkTarget {
+			return removeFollowingDangling(path, current)
+		}
+		return FileSnapshot{}, fileError(path, true, fmt.Errorf("preimage changed for %s; refusing to overwrite newer state", path))
 	}
-	return snapshot, fileError(path, false, removeDanglingLink(path))
+	if !current.Exists {
+		if current.LinkTarget == "" {
+			return FileSnapshot{}, nil
+		}
+		return removeFollowingDangling(path, current)
+	}
+	target, err := WriteTarget(path)
+	if err != nil {
+		return current, fileError(path, false, err)
+	}
+	if current.LinkTarget != "" && target != current.LinkFile {
+		return current, fileError(path, true, fmt.Errorf("the link at %s now names %s; refusing to overwrite newer state", path, target))
+	}
+	atTarget, err := CaptureFileSnapshot(target)
+	if err != nil {
+		return current, fileError(path, false, err)
+	}
+	if !atTarget.sameContent(current) {
+		return current, fileError(path, true, fmt.Errorf("preimage changed for %s; refusing to overwrite newer state", path))
+	}
+	if err := os.Remove(target); err != nil {
+		return current, fileError(path, false, fmt.Errorf("remove %s: %w", target, err))
+	}
+	flushErr := markCommitted(flushFolder(target))
+	var linkErr error
+	if current.LinkTarget != "" {
+		linkErr = removeDanglingLink(path)
+	}
+	postimage := FileSnapshot{}
+	if linkErr != nil && !errors.Is(linkErr, ErrCommitted) {
+		// The file is gone and the link is still there, leading nowhere.
+		postimage = FileSnapshot{LinkTarget: current.LinkTarget}
+	}
+	return postimage, fileError(path, false, errors.Join(flushErr, linkErr))
 }
 
-// danglingAt reports whether a symbolic link at path already leads nowhere: the
-// file it names is gone, so there is nothing to compare or take.
-func danglingAt(path string) bool {
-	info, err := os.Lstat(path)
-	if err != nil || info.Mode()&os.ModeSymlink == 0 {
-		return false
+// removeFollowingDangling removes a link whose file is already gone and reports
+// the absence the removal leaves. A flush that fails after the link was removed
+// is committed, with absence as the postimage.
+func removeFollowingDangling(path string, current FileSnapshot) (FileSnapshot, error) {
+	if err := removeDanglingLink(path); err != nil {
+		if errors.Is(err, ErrCommitted) {
+			return FileSnapshot{}, fileError(path, false, err)
+		}
+		return current, fileError(path, false, err)
 	}
-	_, err = os.Stat(path)
-	return errors.Is(err, fs.ErrNotExist)
+	return FileSnapshot{}, nil
 }
 
 // syncDirectory flushes a folder so that a change to its entries, such as a
@@ -246,43 +295,10 @@ var syncDirectory = func(dir string) error {
 // that an interruption left unfinished is recognised in its folder.
 const stagingPrefix = ".aigw-write-"
 
-// removeStagingFile removes one leftover staging file; a test replaces it to
-// force a failure.
-var removeStagingFile = os.Remove
-
 // flushFolder flushes the folder that holds path, naming path in a failure.
 func flushFolder(path string) error {
 	if err := syncDirectory(filepath.Dir(path)); err != nil {
 		return fmt.Errorf("flush folder of %s: %w", path, err)
-	}
-	return nil
-}
-
-// clearStagingFiles removes the regular files named like a replacement's
-// temporary file in dir. A link, a folder or any other name stays as it is.
-func clearStagingFiles(dir string) error {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return fmt.Errorf("list folder %s: %w", dir, err)
-	}
-	for _, entry := range entries {
-		if !strings.HasPrefix(entry.Name(), stagingPrefix) {
-			continue
-		}
-		info, err := entry.Info()
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return fmt.Errorf("inspect stray entry %s: %w", filepath.Join(dir, entry.Name()), err)
-		}
-		if !info.Mode().IsRegular() {
-			continue
-		}
-		path := filepath.Join(dir, entry.Name())
-		if err := removeStagingFile(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("remove leftover staging file %s: %w", path, err)
-		}
 	}
 	return nil
 }
@@ -307,7 +323,7 @@ func removeDanglingLink(path string) error {
 		}
 		return fmt.Errorf("remove %s: %w", path, err)
 	}
-	return flushFolder(path)
+	return markCommitted(flushFolder(path))
 }
 
 func removeFileIfUnchanged(path string, expected FileSnapshot, remove func(string) error) (FileSnapshot, error) {
@@ -324,7 +340,7 @@ func removeFileIfUnchanged(path string, expected FileSnapshot, remove func(strin
 	if err := remove(path); err != nil {
 		return FileSnapshot{}, fileError(path, false, fmt.Errorf("remove %s: %w", path, err))
 	}
-	return FileSnapshot{}, fileError(path, false, flushFolder(path))
+	return FileSnapshot{}, fileError(path, false, markCommitted(flushFolder(path)))
 }
 
 // RestoreFileAtomicIfPostimage restores a prepared preimage only while the
@@ -364,7 +380,7 @@ func restoreFileAtomicIfPostimage(path string, preimage, postimage FileSnapshot,
 	if err := remove(target); err != nil {
 		return fileError(path, false, fmt.Errorf("remove %s: %w", target, err))
 	}
-	return fileError(path, false, errors.Join(flushFolder(target), removeDanglingLink(path)))
+	return fileError(path, false, errors.Join(markCommitted(flushFolder(target)), removeDanglingLink(path)))
 }
 
 // restoreLink puts back the symbolic link that a removal took, and then the
@@ -394,7 +410,7 @@ func restoreLink(path string, preimage, postimage, current FileSnapshot) error {
 		if err := os.Symlink(preimage.LinkTarget, path); err != nil {
 			return fileError(path, false, fmt.Errorf("restore the link %s: %w", path, err))
 		}
-		if err := flushFolder(path); err != nil {
+		if err := markCommitted(flushFolder(path)); err != nil {
 			return fileError(path, false, err)
 		}
 	}
@@ -423,7 +439,7 @@ func writeLinkFile(path string, preimage, postimage FileSnapshot) (string, error
 	if err != nil {
 		return "", fileError(path, false, err)
 	}
-	if atTarget.Exists && !atTarget.Equal(preimage) && !atTarget.Equal(postimage) {
+	if atTarget.Exists && !atTarget.sameContent(preimage) && !atTarget.sameContent(postimage) {
 		return "", fileError(path, true, fmt.Errorf("%s changed after the removal; refusing to overwrite newer state", target))
 	}
 	if err := WriteFileAtomicExactMode(target, preimage.Data, preimage.Mode); err != nil {
@@ -446,10 +462,19 @@ func linkFile(path string, preimage FileSnapshot) (string, error) {
 	return CanonicalPath(named)
 }
 
-// Equal compares existence, bytes, digest and permissions exactly. It does not
-// infer ownership, normalize configuration or ignore a changed permission mode,
-// and it ignores LinkTarget and LinkFile: it answers what the bytes are.
+// Equal compares existence, bytes, digest, permissions and the symbolic link
+// at the path exactly. It does not infer ownership, normalize configuration or
+// ignore a changed permission mode: a link standing where a snapshot recorded a
+// file, or a link repointed elsewhere, is different state.
 func (snapshot FileSnapshot) Equal(other FileSnapshot) bool {
+	return snapshot.sameContent(other) &&
+		snapshot.LinkTarget == other.LinkTarget &&
+		snapshot.LinkFile == other.LinkFile
+}
+
+// sameContent compares what a path holds, ignoring the link that leads to it:
+// for comparing a snapshot of a link path with the file the link names.
+func (snapshot FileSnapshot) sameContent(other FileSnapshot) bool {
 	return snapshot.Exists == other.Exists &&
 		snapshot.SHA256 == other.SHA256 &&
 		snapshot.Mode == other.Mode &&
@@ -483,9 +508,6 @@ func writeFileAtomic(path string, data []byte, defaultMode os.FileMode, preserve
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return fmt.Errorf("create parent directory: %w", err)
-	}
-	if err := clearStagingFiles(filepath.Dir(path)); err != nil {
-		return err
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(path), stagingPrefix+"*")
 	if err != nil {
@@ -562,5 +584,5 @@ func commitTemporaryFile(tmp temporaryFile, path string, data []byte, mode os.Fi
 	if err := os.Rename(tmp.Name(), path); err != nil {
 		return fmt.Errorf("replace %s: %w", path, err)
 	}
-	return flushFolder(path)
+	return markCommitted(flushFolder(path))
 }

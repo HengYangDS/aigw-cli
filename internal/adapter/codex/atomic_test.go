@@ -330,3 +330,42 @@ func TestReconcileConfigsRollsBackCatalogWhenConfigWriteFails(t *testing.T) {
 		}
 	}
 }
+
+// A committed failure of a state write, whose file reached disk before its
+// folder flush failed, still rolls that file back with every earlier artifact.
+func TestReconcileConfigsRollsBackCommittedWriteFailure(t *testing.T) {
+	dir := t.TempDir()
+	first := filepath.Join(dir, "first.toml")
+	second := filepath.Join(dir, "second.toml")
+	firstBefore := []byte("model_provider = \"native\"\nfirst = true\n")
+	secondBefore := []byte("model_provider = \"native\"\nsecond = true\n")
+	for path, content := range map[string][]byte{first: firstBefore, second: secondBefore} {
+		if err := os.WriteFile(path, content, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	originalWrite := writeFileAtomicIfUnchanged
+	t.Cleanup(func() { writeFileAtomicIfUnchanged = originalWrite })
+	writes := 0
+	writeFileAtomicIfUnchanged = func(path string, expected platform.FileSnapshot, data []byte, mode os.FileMode) (platform.FileSnapshot, error) {
+		writes++
+		post, err := originalWrite(path, expected, data, mode)
+		if err == nil && writes == 4 { // second target state write, after the first target was fully committed
+			return post, fmt.Errorf("flush folder: %w", platform.ErrCommitted)
+		}
+		return post, err
+	}
+	_, err := ReconcileConfigs(nil, []TargetRef{HomeTarget(first), HomeTarget(second)}, atomicTestRuntime(), atomicTestRuntime(), false)
+	if !errors.Is(err, platform.ErrCommitted) {
+		t.Fatalf("ReconcileConfigs() error = %v, want a committed failure", err)
+	}
+	for path, want := range map[string][]byte{first: firstBefore, second: secondBefore} {
+		got, readErr := os.ReadFile(path)
+		if readErr != nil || string(got) != string(want) {
+			t.Fatalf("%s after committed rollback = %q, %v; want %q", path, got, readErr, want)
+		}
+		if _, statErr := os.Stat(codexStatePath(path)); !os.IsNotExist(statErr) {
+			t.Fatalf("state %s remains after committed rollback: %v", codexStatePath(path), statErr)
+		}
+	}
+}

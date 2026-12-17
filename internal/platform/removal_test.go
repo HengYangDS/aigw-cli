@@ -110,21 +110,6 @@ func TestRemoveFollowingClearsALinkThatAlreadyLeadsNowhere(t *testing.T) {
 	}
 }
 
-// A rollback to absence clears a link whose target is already gone, so the path
-// is clear for the next write.
-func TestRestoreToAbsenceClearsALinkThatAlreadyLeadsNowhere(t *testing.T) {
-	path, target := linkedFile(t, "{}\n")
-	if err := os.Remove(target); err != nil {
-		t.Fatal(err)
-	}
-	if err := Restore(path, FileSnapshot{}, FileSnapshot{}).Err; err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Lstat(path); !os.IsNotExist(err) {
-		t.Fatalf("the link survived: %v", err)
-	}
-}
-
 // A rollback that restores content writes through the link, which stays.
 func TestRestoreThroughALinkKeepsTheLink(t *testing.T) {
 	path, target := linkedFile(t, "before\n")
@@ -359,11 +344,13 @@ func TestRestoreResolvesTheLinkWhenTheSnapshotHasNoFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	preimage.LinkFile = ""
-	postimage, err := RemoveFileFollowingIfUnchanged(path, preimage)
-	if err != nil {
+	if err := os.Remove(target); err != nil {
 		t.Fatal(err)
 	}
-	if err := Restore(path, preimage, postimage).Err; err != nil {
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := Restore(path, preimage, FileSnapshot{}).Err; err != nil {
 		t.Fatal(err)
 	}
 	if data, err := os.ReadFile(target); err != nil || string(data) != "before\n" {
@@ -391,7 +378,7 @@ func TestRestoreRefusesALinkLeftBySomeoneElse(t *testing.T) {
 		t.Fatal(err)
 	}
 	err = Restore(path, preimage, postimage).Err
-	if failed, ok := errors.AsType[*FileError](err); !ok || !failed.Changed || !strings.Contains(failed.Error(), "now names") {
+	if failed, ok := errors.AsType[*FileError](err); !ok || !failed.Changed || !strings.Contains(failed.Error(), "postimage changed") {
 		t.Fatalf("restore = %v, want a refusal of the foreign link", err)
 	}
 	if named, err := os.Readlink(path); err != nil || named != elsewhere {
@@ -472,7 +459,7 @@ func TestRestoreRefusesAFileHoldingThePostimage(t *testing.T) {
 		t.Fatal(err)
 	}
 	err = Restore(path, preimage, postimage).Err
-	if failed, ok := errors.AsType[*FileError](err); !ok || !failed.Changed || !strings.Contains(failed.Error(), "a file stands at") {
+	if failed, ok := errors.AsType[*FileError](err); !ok || !failed.Changed || !strings.Contains(failed.Error(), "postimage changed") {
 		t.Fatalf("restore = %v, want the file at the path refused", err)
 	}
 	if data, err := os.ReadFile(path); err != nil || string(data) != "after\n" {

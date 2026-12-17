@@ -1,6 +1,7 @@
 package secret
 
 import (
+	"aigw-cli/internal/platform"
 	"bytes"
 	"crypto/sha256"
 	"errors"
@@ -8,8 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-
-	"aigw-cli/internal/platform"
 )
 
 func TestEntrypointCopiesOnceAndRollsBackOnlyItsOwnBytes(t *testing.T) {

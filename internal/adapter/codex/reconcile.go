@@ -220,6 +220,9 @@ func ReconcileConfigs(before, after []TargetRef, previous, runtime domain.Runtim
 		for _, artifact := range target.artifacts {
 			post, commitErr := commitCodexArtifact(artifact)
 			if commitErr != nil {
+				if errors.Is(commitErr, platform.ErrCommitted) {
+					committed = append(committed, committedCodexArtifact{prepared: artifact, post: post})
+				}
 				commitErr = artifact.namedFailure(commitErr)
 				restored := restoreCodexArtifacts(committed)
 				if restored.Err() != nil {

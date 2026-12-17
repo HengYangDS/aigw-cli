@@ -22,9 +22,16 @@ var resolveLinks = filepath.EvalSymlinks
 // it, classified at path as given: nothing walks past or creates a folder
 // through either one.
 func CanonicalPath(path string) (string, error) {
-	absolute, err := filepath.Abs(filepath.Clean(path))
-	if err != nil {
-		return "", fmt.Errorf("resolve the path: %w", err)
+	// The path is not cleaned before the links are resolved: the operating
+	// system resolves "link/.." through the link, and a lexical clean would
+	// drop it to the folder that holds the link instead.
+	absolute := path
+	if !filepath.IsAbs(absolute) {
+		working, err := os.Getwd()
+		if err != nil {
+			return "", fmt.Errorf("resolve the path: %w", err)
+		}
+		absolute = working + string(filepath.Separator) + absolute
 	}
 	missing := []string{}
 	for {
@@ -38,7 +45,7 @@ func CanonicalPath(path string) (string, error) {
 		// A path through a regular file resolves to nothing; the file system
 		// tells it from a missing one.
 		failure := ClassifyPath(absolute, FileExpected, err)
-		parent := filepath.Dir(absolute)
+		parent, name := splitLast(absolute)
 		switch {
 		case failure.Blocked(), failure.Absent() && parent == absolute:
 			// A root that does not resolve, such as a share that does not
@@ -49,9 +56,32 @@ func CanonicalPath(path string) (string, error) {
 		case !failure.Absent():
 			return "", fmt.Errorf("resolve symbolic links: %w", err)
 		}
-		missing = append(missing, filepath.Base(absolute))
+		missing = append(missing, name)
 		absolute = parent
 	}
+}
+
+// splitLast splits path into its parent and its last name without cleaning it,
+// so that a parent holding ".." keeps the link it follows: the operating
+// system resolves "link/.." through the link, which a lexical clean does not.
+func splitLast(path string) (parent, name string) {
+	volume := filepath.VolumeName(path)
+	rest := path[len(volume):]
+	for len(rest) > 1 && os.IsPathSeparator(rest[len(rest)-1]) {
+		rest = rest[:len(rest)-1]
+	}
+	index := len(rest) - 1
+	for index >= 0 && !os.IsPathSeparator(rest[index]) {
+		index--
+	}
+	if index < 0 {
+		return volume + rest, ""
+	}
+	parent = volume + rest[:index+1]
+	for len(parent) > len(volume)+1 && os.IsPathSeparator(parent[len(parent)-1]) {
+		parent = parent[:len(parent)-1]
+	}
+	return parent, rest[index+1:]
 }
 
 // WriteTarget is the file that a write at path replaces: path itself, or, when
@@ -61,7 +91,13 @@ func CanonicalPath(path string) (string, error) {
 // refuses it, classified at the path as given.
 func WriteTarget(path string) (string, error) {
 	info, err := os.Lstat(path)
-	if err != nil || info.Mode()&os.ModeSymlink == 0 {
+	if err != nil {
+		if failure := ClassifyPath(path, FileExpected, err); !failure.Absent() {
+			return "", failure
+		}
+		return path, nil
+	}
+	if info.Mode()&os.ModeSymlink == 0 {
 		return path, nil
 	}
 	return CanonicalPath(path)

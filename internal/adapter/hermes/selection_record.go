@@ -2,6 +2,7 @@ package hermes
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"aigw-cli/internal/adapter"
@@ -60,8 +61,11 @@ func (plan RecordPlan) Apply() (RecordReceipt, error) {
 	if !plan.ChangesState() {
 		return RecordReceipt{}, nil
 	}
-	after, err := platform.WriteFileAtomicIfUnchanged(plan.path, plan.before, plan.after, 0o600)
+	after, err := writeFileIfUnchanged(plan.path, plan.before, plan.after, 0o600)
 	if err != nil {
+		if errors.Is(err, platform.ErrCommitted) {
+			return RecordReceipt{path: plan.path, before: plan.before, after: after, changed: true}, err
+		}
 		return RecordReceipt{}, err
 	}
 	return RecordReceipt{path: plan.path, before: plan.before, after: after, changed: true}, nil
@@ -142,7 +146,8 @@ func (hermesAdapter) ApplyRecord(_ context.Context, _ adapter.Dependencies, foll
 	}
 	receipt, err := plan.Apply()
 	if err != nil {
-		return nil, fmt.Errorf("record the model chosen in Hermes in %s: %w", plan.path, err)
+		failure := fmt.Errorf("record the model chosen in Hermes in %s: %w", plan.path, err)
+		return nil, platform.FailedWrite(failure, receipt.Restore())
 	}
 	return receipt, nil
 }

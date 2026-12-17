@@ -3,6 +3,7 @@ package codex
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -225,6 +226,37 @@ func TestCodexRecordsMoveTogetherOrNotAtAll(t *testing.T) {
 	for path, file := range readOwnedFiles(t, targets) {
 		if !bytes.Equal(file.data, before[path].data) {
 			t.Fatalf("after the failure %s holds other bytes", path)
+		}
+	}
+}
+
+// A committed record write, whose file reached disk before its folder flush
+// failed, is rolled back with the earlier record.
+func TestCodexRecordsRestoreACommittedWrite(t *testing.T) {
+	followed, targets := followedCodexChoice(t, 2, "gpt-terra", 0, 1)
+	before := readOwnedFiles(t, targets)
+	originalWrite := writeFileAtomicIfUnchanged
+	t.Cleanup(func() { writeFileAtomicIfUnchanged = originalWrite })
+	writes := 0
+	writeFileAtomicIfUnchanged = func(path string, expected platform.FileSnapshot, data []byte, mode os.FileMode) (platform.FileSnapshot, error) {
+		writes++
+		post, err := originalWrite(path, expected, data, mode)
+		if err == nil && writes == 2 {
+			return post, fmt.Errorf("flush folder: %w", platform.ErrCommitted)
+		}
+		return post, err
+	}
+	if _, _, err := codexRegistry().Apply(t.Context(), recordingCodex(), followed, followed, ID); !errors.Is(err, platform.ErrCommitted) {
+		t.Fatalf("apply = %v, want a committed failure", err)
+	}
+	for _, target := range targets {
+		if recorded := recordedModel(t, target); recorded != "gpt-sol" {
+			t.Fatalf("after the committed failure the record of %s names %s", target, recorded)
+		}
+	}
+	for path, file := range readOwnedFiles(t, targets) {
+		if !bytes.Equal(file.data, before[path].data) {
+			t.Fatalf("after the committed failure %s holds other bytes", path)
 		}
 	}
 }

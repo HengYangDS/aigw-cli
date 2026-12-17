@@ -95,28 +95,29 @@ func (s Store) Commit(before Snapshot, cfg domain.Config) (Snapshot, error) {
 		return before, nil
 	}
 	after := before
-	configPath, err := platform.WriteTarget(s.path)
-	if err != nil {
-		return Snapshot{}, fmt.Errorf("write config: %w", err)
-	}
 	if before.Config.Exists {
-		backupPath, err := platform.WriteTarget(s.backupPath())
+		backup, err := writeConfigurationFileIfUnchanged(s.backupPath(), before.Backup, before.Config.Data, 0o600)
 		if err != nil {
-			return Snapshot{}, fmt.Errorf("back up current config: %w", err)
-		}
-		backup, err := writeConfigurationFileIfUnchanged(backupPath, before.Backup, before.Config.Data, 0o600)
-		if err != nil {
-			return Snapshot{}, fmt.Errorf("back up current config: %w", err)
+			if errors.Is(err, platform.ErrCommitted) {
+				after.Backup = backup
+			}
+			return Snapshot{}, errors.Join(fmt.Errorf("back up current config: %w", err), s.RestoreSnapshot(before, after))
 		}
 		after.Backup = backup
 	}
-	config, err := writeConfigurationFileIfUnchanged(configPath, before.Config, data, 0o600)
+	config, err := writeConfigurationFileIfUnchanged(s.path, before.Config, data, 0o600)
 	if err != nil {
+		if errors.Is(err, platform.ErrCommitted) {
+			after.Config = config
+		}
 		return Snapshot{}, errors.Join(fmt.Errorf("write config: %w", err), s.RestoreSnapshot(before, after))
 	}
 	after.Config = config
 	verified, err := removeConfigurationFileIfUnchanged(s.verifiedPath(), before.Verified)
 	if err != nil {
+		if errors.Is(err, platform.ErrCommitted) {
+			after.Verified = verified
+		}
 		return Snapshot{}, errors.Join(fmt.Errorf("invalidate verified checkpoint: %w", err), s.RestoreSnapshot(before, after))
 	}
 	after.Verified = verified
@@ -194,6 +195,9 @@ func (s Store) RestoreSnapshot(before, after Snapshot) error {
 // restoreSnapshotFile restores one file's preimage while it still holds the
 // commit's postimage, and names the file when the restore fails.
 func restoreSnapshotFile(label, path string, before, after platform.FileSnapshot) error {
+	if before.Equal(after) {
+		return nil
+	}
 	if outcome := platform.Restore(path, before, after); outcome.Err != nil {
 		return fmt.Errorf("restore %s snapshot: %w", label, outcome.Err)
 	}
