@@ -14,7 +14,7 @@
 
 ## 2. Spec
 
-- [ ] 2.1 The `file-writes` delta states the durability requirement and the staging-recovery requirement with their
+- [x] 2.1 The `file-writes` delta states the durability requirement and the staging-recovery requirement with their
   scenarios. Done: `openspec validate --strict` passes for the Change.
 
 ## 3. Gates
