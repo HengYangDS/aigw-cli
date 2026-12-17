@@ -36,9 +36,11 @@ derivation changes only the entries judged below.
   release; what changed is that Suhe.AI's catalog now lists `gpt-6.3-astra`
   and the `codex-gpt-6.3-astra` channel on the Responses protocol. It is the
   successor to GPT-6.2 Astra, which this provider held until the catalog
-  listed the newer model. The hold moves to `gpt-6.3-astra` with
-  `channels = { 'codex' = 'CDX' }`, as on DMXAPI, UCloud and AIHubMix, and
-  the `gpt-6.2-astra` family loses its last hold and leaves the file.
+  listed the newer model. The hold moves to `gpt-6.3-astra` on the Responses
+  protocol with `channels = { 'codex' = 'CDX' }` for its codex channel, as
+  Suhe.AI declares its other GPT holds; DMXAPI, UCloud and AIHubMix hold the
+  same family under their own channel maps. The `gpt-6.2-astra` family loses
+  its last hold and leaves the file.
 - **DeepSeek V4.1 Flash 1214 on DMXAPI.** DeepSeek's API changelog of
   2026-12-14, cited by the 2026-12-15 refresh, says the model was updated to
   DeepSeek-V4.1-Flash-1214. DMXAPI's catalog now lists that build beside
@@ -107,12 +109,10 @@ holds that the record no longer lists or that have not qualified.
 
 `go run ./tools/team build --check` before and after the build; `go run
 ./tools/team verify`; the repository's own `mise run check`, whose tests fail
-while one provider holds two families of one curated line. The three moved refs
-are qualified with `tools/team qualify`: the check resolves the model from the
+while one provider holds two families of one curated line. The moved refs are
+qualified with `tools/team qualify`: the check resolves the model from the
 installed configuration, so it runs the installed `aigw` with `HOME` pointing
-at a temporary home whose copy of the configuration carries the new team file;
-all three passed `codex`, and `dmxapi/deepseek-v4.1-flash-1214` also passed
-`hermes`.
+at a temporary home whose copy of the configuration carries the new team file.
 
 ## Risks / Trade-offs
 

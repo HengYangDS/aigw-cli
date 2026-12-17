@@ -133,10 +133,14 @@ func TestTeamManifestFrontierRefreshUsesQualifiedProviderProtocols(t *testing.T)
 			t.Errorf("qualified frontier Route %q = %+v, want %+v", id, route, expected)
 		}
 	}
-	for _, superseded := range []string{"aihubmix/gemini-3.8-flash", "dmxapi/gemini-3.8-flash", "ucloud/gemini-3.8-flash", "dmxapi/gemini-4-argon",
+	for _, superseded := range []string{"aihubmix/gemini-3.8-flash", "dmxapi/gemini-3.8-flash", "ucloud/gemini-3.8-flash",
 		"dmxapi/hy4-preview", "dmxapi/longcat-2.5-preview", "dmxapi/doubao-seed-2-1-pro-260628", "dmxapi/step-5-preview"} {
 		if _, retained := teamModel(t, manifest, superseded); retained {
 			t.Errorf("superseded Route %q remains in the shipped manifest", superseded)
 		}
+	}
+	// DMXAPI delisted plain Gemini 4 Argon on 2026-12-17; its SSVIP channel remains.
+	if _, retained := teamModel(t, manifest, "dmxapi/gemini-4-argon"); retained {
+		t.Error("delisted Route dmxapi/gemini-4-argon remains in the shipped manifest")
 	}
 }
