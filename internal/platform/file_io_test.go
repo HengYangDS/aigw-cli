@@ -184,3 +184,166 @@ func TestGuardedWriteSurfacesDeterministicWriteError(t *testing.T) {
 		t.Fatalf("writeFileAtomicIfUnchanged() error = %v, want write failure", err)
 	}
 }
+
+// failFolderFlush replaces the folder flush until the test ends, so each test
+// sees the operation report a flush that failed.
+func failFolderFlush(t *testing.T, err error) {
+	t.Helper()
+	original := syncDirectory
+	t.Cleanup(func() { syncDirectory = original })
+	syncDirectory = func(string) error { return err }
+}
+
+func TestFolderFlushFailureIsReportedAtTheTarget(t *testing.T) {
+	flushErr := errors.New("flush failure")
+	t.Run("replacement", func(t *testing.T) {
+		failFolderFlush(t, flushErr)
+		target := filepath.Join(t.TempDir(), "file")
+		err := WriteFileAtomic(target, []byte("new"), 0o600)
+		if !errors.Is(err, flushErr) || !strings.Contains(err.Error(), target) {
+			t.Fatalf("WriteFileAtomic() error = %v, want the flush failure naming %s", err, target)
+		}
+	})
+	t.Run("removal", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "file")
+		if err := os.WriteFile(path, []byte("prepared"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		prepared, err := CaptureFileSnapshot(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		failFolderFlush(t, flushErr)
+		_, err = RemoveFileIfUnchanged(path, prepared)
+		var fileErr *FileError
+		if !errors.Is(err, flushErr) || !errors.As(err, &fileErr) || fileErr.Path != path {
+			t.Fatalf("RemoveFileIfUnchanged() error = %v, want the flush failure at %s", err, path)
+		}
+	})
+	t.Run("dangling link", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "link")
+		if err := os.Symlink(filepath.Join(t.TempDir(), "gone"), path); err != nil {
+			t.Fatal(err)
+		}
+		failFolderFlush(t, flushErr)
+		_, err := RemoveFileFollowingIfUnchanged(path, FileSnapshot{})
+		var fileErr *FileError
+		if !errors.Is(err, flushErr) || !errors.As(err, &fileErr) || fileErr.Path != path {
+			t.Fatalf("RemoveFileFollowingIfUnchanged() error = %v, want the flush failure at %s", err, path)
+		}
+	})
+	t.Run("restored link", func(t *testing.T) {
+		// A link that already led nowhere restores without writing a file
+		// first, so only the flush after the restored link can fail here.
+		path, target := linkedFile(t, "prepared")
+		if err := os.Remove(target); err != nil {
+			t.Fatal(err)
+		}
+		preimage, err := CaptureFileSnapshot(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		postimage, err := RemoveFileFollowingIfUnchanged(path, preimage)
+		if err != nil {
+			t.Fatal(err)
+		}
+		failFolderFlush(t, flushErr)
+		err = RestoreFileAtomicIfPostimage(path, preimage, postimage)
+		var fileErr *FileError
+		if !errors.Is(err, flushErr) || !errors.As(err, &fileErr) || fileErr.Path != path {
+			t.Fatalf("RestoreFileAtomicIfPostimage() error = %v, want the flush failure at %s", err, path)
+		}
+		if info, err := os.Lstat(path); err != nil || info.Mode()&os.ModeSymlink == 0 {
+			t.Fatalf("the restored link is not at %s: %v, %v", path, info, err)
+		}
+	})
+	t.Run("removed postimage", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "file")
+		if err := os.WriteFile(path, []byte("written"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		postimage, err := CaptureFileSnapshot(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		failFolderFlush(t, flushErr)
+		err = RestoreFileAtomicIfPostimage(path, FileSnapshot{}, postimage)
+		var fileErr *FileError
+		if !errors.Is(err, flushErr) || !errors.As(err, &fileErr) || fileErr.Path != path {
+			t.Fatalf("RestoreFileAtomicIfPostimage() error = %v, want the flush failure at %s", err, path)
+		}
+	})
+}
+
+func TestReplacementFlushesTheFolderOfItsTarget(t *testing.T) {
+	original := syncDirectory
+	t.Cleanup(func() { syncDirectory = original })
+	var flushed []string
+	syncDirectory = func(dir string) error {
+		flushed = append(flushed, dir)
+		return original(dir)
+	}
+	target := filepath.Join(t.TempDir(), "file")
+	if err := WriteFileAtomic(target, []byte("new"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if len(flushed) != 1 || flushed[0] != filepath.Dir(target) {
+		t.Fatalf("flushed folders = %v, want [%s]", flushed, filepath.Dir(target))
+	}
+}
+
+func TestReplacementClearsOnlyLeftoverStagingFiles(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join(root, "target")
+	for name, write := range map[string]func(string) error{
+		".aigw-write-leftover": func(path string) error { return os.WriteFile(path, []byte("partial"), 0o600) },
+		"operator-file":        func(path string) error { return os.WriteFile(path, []byte("kept"), 0o600) },
+		".aigw-write-link":     func(path string) error { return os.Symlink(target, path) },
+		".aigw-write-folder":   func(path string) error { return os.Mkdir(path, 0o700) },
+	} {
+		if err := write(filepath.Join(root, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := WriteFileAtomic(target, []byte("replacement"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for name, wantType := range map[string]os.FileMode{"operator-file": 0, ".aigw-write-link": os.ModeSymlink, ".aigw-write-folder": os.ModeDir} {
+		info, err := os.Lstat(filepath.Join(root, name))
+		if err != nil {
+			t.Fatalf("%s did not stay: %v", name, err)
+		}
+		if info.Mode().Type() != wantType {
+			t.Fatalf("%s mode = %v, want %v", name, info.Mode(), wantType)
+		}
+	}
+	if _, err := os.Lstat(filepath.Join(root, ".aigw-write-leftover")); !os.IsNotExist(err) {
+		t.Fatalf("leftover staging file stayed: %v", err)
+	}
+	if data, err := os.ReadFile(target); err != nil || string(data) != "replacement" {
+		t.Fatalf("replacement = %q, %v", data, err)
+	}
+}
+
+func TestReplacementFailsWhenALeftoverStagingFileCannotBeRemoved(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join(root, "target")
+	leftover := filepath.Join(root, ".aigw-write-leftover")
+	if err := os.WriteFile(leftover, []byte("partial"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	removeErr := errors.New("remove failure")
+	original := removeStagingFile
+	t.Cleanup(func() { removeStagingFile = original })
+	removeStagingFile = func(string) error { return removeErr }
+	err := WriteFileAtomic(target, []byte("new"), 0o600)
+	if !errors.Is(err, removeErr) || !strings.Contains(err.Error(), leftover) {
+		t.Fatalf("WriteFileAtomic() error = %v, want the removal failure naming %s", err, leftover)
+	}
+	if _, err := os.Lstat(target); !os.IsNotExist(err) {
+		t.Fatalf("write continued after a refused staging removal: %v", err)
+	}
+	if _, err := os.Lstat(leftover); err != nil {
+		t.Fatalf("leftover staging file did not stay: %v", err)
+	}
+}
