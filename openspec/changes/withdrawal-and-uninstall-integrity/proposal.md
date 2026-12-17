@@ -51,7 +51,9 @@ None.
 - `client-adapters`: a withdrawal refuses a file that still holds AIGW's content while its record is missing, and a
   withdrawal without the first record restores no user value.
 - `model-selection`: "Disabling a client withdraws only what AIGW wrote" covers an uninstall with no configuration,
-  what the success line may claim, and the reader cleanup of a withdrawal that leaves no client enabled.
+  what the success line may claim, and the reader cleanup of a withdrawal that leaves no client enabled. One added
+  requirement, "A withdrawal without a selection knows the model it projected", records the projected model so an
+  uninstall without a configuration keeps the user's later `model`.
 - `credential-continuity`: "Upgrade evidence preserves each existing caller's credential" keeps readers while a
   client remains enabled and removes owned reader pairs once a withdrawal leaves none enabled.
 - `program-lifecycle`: "Program commands preview their effect" previews the unconfigured and reader-removal effects;

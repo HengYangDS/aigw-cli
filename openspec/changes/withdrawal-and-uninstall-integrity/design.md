@@ -232,6 +232,17 @@ release's records:
   `TestWithdrawalWithoutASelectionAcceptsAListedNativeChoice` covers the cases.
 - **A previous release's record leaves two limits.** The note is in Risks / Trade-offs; neither losses data.
 
+### The projected-model requirement belongs to `model-selection`
+
+"A withdrawal without a selection knows the model it projected" states how a projection records the model it
+selected and how a withdrawal without a configuration reads that record. It first went to `client-adapters`, beside
+the withdrawal refusal; archived there, that specification reached 502 non-blank lines against the 500-line ceiling,
+and the proof's static analysis refused it. In `model-selection`, beside "Disabling a client withdraws only what
+AIGW wrote", it holds 499. The two remaining added withdrawal requirements stay in `client-adapters`.
+
+- Alternative: shorten `client-adapters` to make room. That rewrites accepted requirements that this Change does
+  not otherwise touch, and leaves the model-projection record in a specification about adapters.
+
 ## Risks / Trade-offs
 
 - A release before this change records the model it projected in the owned-settings record, but projecting a later
