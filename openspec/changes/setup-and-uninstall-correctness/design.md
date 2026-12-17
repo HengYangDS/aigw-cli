@@ -58,16 +58,21 @@ that keeps `--model` and `--token-stdin` for a named model with a one-time Token
 - Alternative: setup renders its own `Next` after check passes. Rejected: when Claude Code's endpoint lists no models,
   check skips the endpoint depth and already prints a `Next` section, so setup would print a second one. Naming the
   deeper check in check keeps one owner for what proves more.
-- `renderSaved` says "Saved; the check below proves <client> at the endpoint without an inference request." The old
-  message said the check tells whether the client works, which an endpoint request does not show.
+- `renderSaved` says "Saved; the check below checks <client> at the endpoint without an inference request." The old
+  message said the check tells whether the client works, which an endpoint request does not show; "checks" stays true
+  when the endpoint depth is skipped.
 
 ### A failed provider commit removes the Token that the stop path stored
 
-`stopWithoutClient` keeps `restore, err := secret.Replace(...)`. When `provider.added` and the `Commit` fails, it
-calls `restore()`, joins `platform.FailedUndo("removing the Token that this command stored for provider <id>", ...)`,
-and, when the undo succeeded, adds the impact "Nothing was saved; the Token was deleted again." as `provider add` does.
-When the provider already exists, no commit happens and the asked Token stays, as today. No client file is written on
-this path, so the exception for a Token that a client file may still read does not apply.
+`stopWithoutClient` keeps `restore, err := secret.Replace(...)` and notes whether a Token existed before, as
+`provider add` does. When `provider.added` and the `Commit` fails, it calls `restore()` and builds a structured
+problem whose fix is `invocation.Retry(g.cmd, nil)` (`aigw setup`, which adds the provider and selects a model). When
+the undo succeeded, the impact is "Nothing was saved; the Token was deleted again." (or "the previous Token was put
+back"); when it failed, the title is "provider <id> was not added, and the Token stays stored" and the evidence names
+the undo failure, as `provider add`'s `saveFailure` does. `provider`'s `saveFailure` now uses the fix its callers pass
+in its all-undone branch too, instead of the generic `aigw check` fallback. When the provider already exists, no
+commit happens and the asked Token stays, as today. No client file is written on this path, so the exception for a
+Token that a client file may still read does not apply.
 
 - Alternative: route the stop path through `Synchronizer.Setup`. `Setup` always commits and reconciles changed
   clients; this path changes no client and stores a Token for an existing provider without any commit, which `Setup`
@@ -79,6 +84,14 @@ this path, so the exception for a Token that a client file may still read does n
 `programFound` from whether the returned list contains the target. The preview receives that value instead of
 recomputing `removed[0] == target`. `PlanUninstall` is the same function that produces the preview's removable list,
 so the preview, the run's JSON and the removal agree on whether the target is a program file.
+
+### Review answers
+
+A fresh review of `b767ed52b` raised no must-fix and three should-fix items, all answered in code: the failed stop
+above, the onboarding delta keeping the accepted requirement wording verbatim, and the dangling-link scenario naming
+the preview and the uninstall's JSON rather than text output. Two nice-to-haves are left out: a native client that
+already knows its local result still steps through `aigw check <client>` before the model check, and
+`incompleteUninstall`'s JSON has no dangling-link test.
 
 ## Risks / Trade-offs
 

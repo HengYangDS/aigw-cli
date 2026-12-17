@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strings"
 
-	"aigw-cli/internal/cli/invocation"
 	"aigw-cli/internal/terminal"
 )
 
@@ -57,7 +56,9 @@ func undoChanges(changes []credentialChange) undoOutcome {
 func saveFailure(err error, changes []credentialChange, title, fix string) error {
 	outcome := undoChanges(changes)
 	if len(outcome.kept) == 0 {
-		return invocation.WithImpact(err, "Nothing was saved"+clauses("; ", outcome.undone)+".")
+		problem := terminal.ProblemFor(err)
+		return terminal.ProblemError(problem.Title, problem.Evidence,
+			strings.TrimSpace(problem.Impact+" Nothing was saved"+clauses("; ", outcome.undone)+"."), fix, err)
 	}
 	return keptFailure("Saving the configuration failed: "+terminal.ProblemFor(err).Title+".", err, outcome, title, fix)
 }

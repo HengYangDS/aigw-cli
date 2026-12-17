@@ -39,7 +39,6 @@ program, its version and the configuration file that it would stage.
 
 - **WHEN** `aigw self uninstall` runs, with or without `--dry-run`, and its
   program path is a symbolic link that leads nowhere
-- **THEN** the preview and the uninstall SHALL both report the program file
-  present and name that path
-- **AND** uninstalling SHALL remove the link, and its JSON SHALL report
-  `program_found` as true.
+- **THEN** the preview SHALL name that path among the files it removes, and the
+  uninstall's JSON SHALL report `program_found` as true
+- **AND** uninstalling SHALL remove the link.
