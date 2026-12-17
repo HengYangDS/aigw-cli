@@ -34,6 +34,15 @@ result.
 - **AND** install, update, rollback, uninstall and observation use one rollback
   path rule rather than parallel naming implementations.
 
+#### Scenario: A rollback path needs a folder
+
+- **WHEN** install, update, rollback or uninstall receives a program path
+  without a `/` or `\` separator
+- **THEN** it SHALL refuse that path rather than place a rollback copy in the
+  working directory
+- **AND** observation SHALL make the path absolute before it derives the
+  rollback copy.
+
 ### Requirement: A local archive's identity is verified before a no-op result
 
 An archive that `aigw self update --archive` selects SHALL pass checksum and
@@ -233,7 +242,9 @@ program, its version and the configuration file that it would stage.
 - **WHEN** `aigw self uninstall --dry-run` runs
 - **THEN** it SHALL report the program file and the rollback copy that it would
   remove
-- **AND** both SHALL remain.
+- **AND** both SHALL remain
+- **AND** when the withdrawal would leave no client enabled, it SHALL name the
+  reader folder and the owned reader pairs it would remove.
 
 #### Scenario: A program rollback is previewed
 
@@ -250,11 +261,19 @@ program, its version and the configuration file that it would stage.
 
 #### Scenario: The program path is a dangling symbolic link
 
-- **WHEN** `aigw self uninstall` runs, with or without `--dry-run`, and its
-  program path is a symbolic link that leads nowhere
+- **WHEN** `aigw self uninstall` runs, with or without `--dry-run`, and the
+  running executable, its program path, is a symbolic link that leads nowhere
 - **THEN** the preview SHALL name that path among the files it removes, and the
   uninstall's JSON SHALL report `program_found` as true
 - **AND** uninstalling SHALL remove the link.
+
+#### Scenario: An uninstall without a configuration is previewed
+
+- **WHEN** `aigw self uninstall --dry-run` runs and no configuration exists
+- **THEN** it SHALL preview the withdrawal from each client file that AIGW can
+  locate without the configuration, the files the program removal would change,
+  and the readers it would remove
+- **AND** it SHALL change no file and create no configuration.
 
 ### Requirement: The self commands own the program lifecycle
 
