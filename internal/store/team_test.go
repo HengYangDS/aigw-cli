@@ -220,6 +220,9 @@ func TestTeamManifestUsesRequestedFamilies(t *testing.T) {
 	if _, present := teamModel(t, manifest, "suheai/gpt-6.2-astra"); present {
 		t.Error("suheai/gpt-6.2-astra remains after its successor arrived")
 	}
+	if route, ok := teamModel(t, manifest, "suheai/deepseek-v4.1-flash"); !ok || route.Family != "deepseek-v4.1-flash" {
+		t.Errorf("suheai/deepseek-v4.1-flash should be retained: %+v", route)
+	}
 }
 
 func TestTeamManifestGrokUpgradeKeepsAllThreeProviders(t *testing.T) {

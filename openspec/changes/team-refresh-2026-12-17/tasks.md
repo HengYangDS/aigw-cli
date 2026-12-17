@@ -23,7 +23,7 @@
       through the installed aigw against a temporary home carrying the new
       team file: `dmxapi/deepseek-v4.1-flash-1214` passed codex and hermes,
       `suheai/gpt-6.3-astra` and `suheai/codex-gpt-6.3-astra` passed codex.
-      team.toml 110 to 109 model entries, 36 to 35 families.
+      team.toml 110 to 109 model entries, 37 to 35 families.
 - [x] 1.4 Record the outcome in `CHANGELOG.md` under `[Unreleased]`. Done when
       the entry names what moved, what stayed, and why.
       Evidence: CHANGELOG [Unreleased] entry names the three changes and the
