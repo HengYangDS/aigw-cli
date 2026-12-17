@@ -45,8 +45,9 @@ an `os.Root` bound to the Token folder.
   callers, and a flush failure is a storage failure that a second write cannot repair.
 - **Staging recovery runs inside the replacement, after `MkdirAll` and before `CreateTemp`.** It lists the target's
   folder, removes each entry whose name starts with `.aigw-write-` and is a regular file by `Lstat` (a link or a
-  folder with that name is foreign and stays), and flushes the folder when it removed one. A removal error fails
-  the write, as `recoverCredentialStaging` fails the credential transaction. Every command that writes an owned
+  folder with that name is foreign and stays); the replacement's own flush after the rename makes that removal
+  durable when the write finishes. A removal error fails the write, as `recoverCredentialStaging` fails the
+  credential transaction. Every command that writes an owned
   file holds the configuration lock, so no other AIGW process has a live staging file there; a crash is the case
   this recovers.
 
