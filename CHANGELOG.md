@@ -13,6 +13,11 @@ signing, and GA status remain separate evidence.
 
 ### Changed
 
+- The shipped team file follows the vendors' December releases read on 2026-12-17: GPT-6.3 Astra replaces GPT-6.2
+  Astra on Suhe.AI, DeepSeek V4.1 Flash 1214 replaces the 1017 build on DMXAPI, and DMXAPI no longer lists plain
+  Gemini 4 Argon, so its SSVIP channel is the only DMXAPI entry for that line. The catalogs were re-read on
+  2026-12-17T07:03:56Z. A model below the vendor's most capable generally available line, a Turbo tier, and the
+  search, image, audio, video and free channels stay out. The released program does not change.
 - **Breaking:** the GitLab release peer is retired. Release sources come only from GitHub, so `aigw self update`
   and release construction refuse, naming it, when `AIGW_GITLAB_RELEASE_ORIGIN` or `AIGW_GITLAB_RELEASE_REPOSITORY`
   is set, and `.ethos/release.toml` declares GitHub alone. The GitLab transport, credential, runner-admission and

@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // FileSnapshot is the exact file state observed during transaction
@@ -226,6 +227,66 @@ func danglingAt(path string) bool {
 	return errors.Is(err, fs.ErrNotExist)
 }
 
+// syncDirectory flushes a folder so that a change to its entries, such as a
+// replacement, a removal or a new link, reaches storage. A test replaces it to
+// force a failure.
+var syncDirectory = func(dir string) error {
+	folder, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	err = folder.Sync()
+	if closeErr := folder.Close(); err == nil {
+		err = closeErr
+	}
+	return err
+}
+
+// stagingPrefix names the temporary files a replacement creates, so a write
+// that an interruption left unfinished is recognised in its folder.
+const stagingPrefix = ".aigw-write-"
+
+// removeStagingFile removes one leftover staging file; a test replaces it to
+// force a failure.
+var removeStagingFile = os.Remove
+
+// flushFolder flushes the folder that holds path, naming path in a failure.
+func flushFolder(path string) error {
+	if err := syncDirectory(filepath.Dir(path)); err != nil {
+		return fmt.Errorf("flush folder of %s: %w", path, err)
+	}
+	return nil
+}
+
+// clearStagingFiles removes the regular files named like a replacement's
+// temporary file in dir. A link, a folder or any other name stays as it is.
+func clearStagingFiles(dir string) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return fmt.Errorf("list folder %s: %w", dir, err)
+	}
+	for _, entry := range entries {
+		if !strings.HasPrefix(entry.Name(), stagingPrefix) {
+			continue
+		}
+		info, err := entry.Info()
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("inspect stray entry %s: %w", filepath.Join(dir, entry.Name()), err)
+		}
+		if !info.Mode().IsRegular() {
+			continue
+		}
+		path := filepath.Join(dir, entry.Name())
+		if err := removeStagingFile(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("remove leftover staging file %s: %w", path, err)
+		}
+	}
+	return nil
+}
+
 // removeDanglingLink removes path when it is a symbolic link that now leads
 // nowhere. The file that the link named is gone, so the link would refuse the
 // next write at the path; a link that still resolves is left as it is.
@@ -240,10 +301,13 @@ func removeDanglingLink(path string) error {
 	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
-	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := os.Remove(path); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
 		return fmt.Errorf("remove %s: %w", path, err)
 	}
-	return nil
+	return flushFolder(path)
 }
 
 func removeFileIfUnchanged(path string, expected FileSnapshot, remove func(string) error) (FileSnapshot, error) {
@@ -260,7 +324,7 @@ func removeFileIfUnchanged(path string, expected FileSnapshot, remove func(strin
 	if err := remove(path); err != nil {
 		return FileSnapshot{}, fileError(path, false, fmt.Errorf("remove %s: %w", path, err))
 	}
-	return FileSnapshot{}, nil
+	return FileSnapshot{}, fileError(path, false, flushFolder(path))
 }
 
 // RestoreFileAtomicIfPostimage restores a prepared preimage only while the
@@ -300,7 +364,7 @@ func restoreFileAtomicIfPostimage(path string, preimage, postimage FileSnapshot,
 	if err := remove(target); err != nil {
 		return fileError(path, false, fmt.Errorf("remove %s: %w", target, err))
 	}
-	return fileError(path, false, removeDanglingLink(path))
+	return fileError(path, false, errors.Join(flushFolder(target), removeDanglingLink(path)))
 }
 
 // restoreLink puts back the symbolic link that a removal took, and then the
@@ -329,6 +393,9 @@ func restoreLink(path string, preimage, postimage, current FileSnapshot) error {
 	if current.LinkTarget == "" {
 		if err := os.Symlink(preimage.LinkTarget, path); err != nil {
 			return fileError(path, false, fmt.Errorf("restore the link %s: %w", path, err))
+		}
+		if err := flushFolder(path); err != nil {
+			return fileError(path, false, err)
 		}
 	}
 	if !preimage.Exists {
@@ -417,7 +484,10 @@ func writeFileAtomic(path string, data []byte, defaultMode os.FileMode, preserve
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return fmt.Errorf("create parent directory: %w", err)
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".aigw-write-*")
+	if err := clearStagingFiles(filepath.Dir(path)); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), stagingPrefix+"*")
 	if err != nil {
 		return fmt.Errorf("create temporary file: %w", err)
 	}
@@ -492,5 +562,5 @@ func commitTemporaryFile(tmp temporaryFile, path string, data []byte, mode os.Fi
 	if err := os.Rename(tmp.Name(), path); err != nil {
 		return fmt.Errorf("replace %s: %w", path, err)
 	}
-	return nil
+	return flushFolder(path)
 }

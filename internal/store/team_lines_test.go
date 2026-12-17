@@ -89,8 +89,9 @@ func TestTeamManifestGPTProviderModelsFollowInferenceEvidence(t *testing.T) {
 		// DMXAPI's plain Terra passed the resumed tool turn on 2026-11-12; its CDX
 		// and SSVIP channels are separate wire identities.
 		"gpt-6.1-terra": {"aihubmix", "dmxapi", "ucloud"},
-		// GPT-6.3 Astra replaces GPT-6.2 Astra on dmxapi, ucloud and aihubmix on 2026-12-15.
-		"gpt-6.3-astra": {"aihubmix", "dmxapi", "ucloud"},
+		// GPT-6.3 Astra replaced GPT-6.2 Astra on dmxapi, ucloud and aihubmix on 2026-12-15,
+		// and on suheai on 2026-12-17.
+		"gpt-6.3-astra": {"aihubmix", "dmxapi", "suheai", "ucloud"},
 		// GPT-6 Luna passed all three Hermes turns on every provider on
 		// 2026-11-13.
 		"gpt-6-luna": {"aihubmix", "dmxapi", "ucloud"},
@@ -114,9 +115,9 @@ func TestTeamManifestFrontierRefreshUsesQualifiedProviderProtocols(t *testing.T)
 		wire     string
 		protocol domain.EndpointProtocol
 	}{
-		"aihubmix/gemini-4-argon": {"gemini-4-argon", "gemini-4-argon", domain.ProtocolResponses},
-		"dmxapi/gemini-4-argon":   {"gemini-4-argon", "gemini-4-argon", domain.ProtocolResponses},
-		"ucloud/gemini-4-argon":   {"gemini-4-argon", "gemini-4-argon", domain.ProtocolChat},
+		"aihubmix/gemini-4-argon":     {"gemini-4-argon", "gemini-4-argon", domain.ProtocolResponses},
+		"dmxapi/gemini-4-argon-ssvip": {"gemini-4-argon", "gemini-4-argon-ssvip", domain.ProtocolResponses},
+		"ucloud/gemini-4-argon":       {"gemini-4-argon", "gemini-4-argon", domain.ProtocolChat},
 		// AIHubMix's Responses relay returned empty output on Hydrogen's resumed
 		// tool turn on 2026-11-13, while its Chat Completions passed all three turns.
 		"dmxapi/gemini-4-hydrogen":   {"gemini-4-hydrogen", "gemini-4-hydrogen", domain.ProtocolResponses},
@@ -137,5 +138,9 @@ func TestTeamManifestFrontierRefreshUsesQualifiedProviderProtocols(t *testing.T)
 		if _, retained := teamModel(t, manifest, superseded); retained {
 			t.Errorf("superseded Route %q remains in the shipped manifest", superseded)
 		}
+	}
+	// DMXAPI delisted plain Gemini 4 Argon on 2026-12-17; its SSVIP channel remains.
+	if _, retained := teamModel(t, manifest, "dmxapi/gemini-4-argon"); retained {
+		t.Error("delisted Route dmxapi/gemini-4-argon remains in the shipped manifest")
 	}
 }

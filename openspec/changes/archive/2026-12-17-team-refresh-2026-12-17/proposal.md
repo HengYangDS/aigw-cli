@@ -1,0 +1,43 @@
+# Team File Refresh, 2026-12-17
+
+## Why
+
+`manifests/team-observation.toml` records each provider's authenticated
+catalog at 2026-12-15T02:30:46Z, and `manifests/team.toml` was built from
+it on 2026-12-15. Two days later the owner reports that new models have been
+released and asks for the shipped team file to be evaluated and updated in
+full. The requirement "The shipped team file keeps one general family per
+other vendor" asks each curated line to hold its newest generally available
+model that qualifies on that provider.
+
+## What Changes
+
+- Re-observe the four declared providers' authenticated catalogs with
+  `tools/team observe`, replacing `manifests/team-observation.toml`'s record
+  and its `observed` time.
+- Judge every curated line against the vendor's own release notes: a line
+  moves only where the vendor states a newer model is generally available, and
+  only on providers whose catalog lists it.
+- Move `manifests/curation.toml`'s declared families where that judgement
+  moves a line, then derive `manifests/team.toml` with `tools/team build`.
+- Record the outcome in `CHANGELOG.md` under `[Unreleased]`, naming what moved
+  and what stayed with its reason.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+None, unless the observation shows that the accepted requirement above is not
+met by the current curation; then the delta names the scenario it restores.
+This Change expects to restore nothing.
+
+## Impact
+
+The shipped team file's content changes for anyone who applies it. The
+released program's behavior does not change: `manifests/team.toml` is data the
+product reads, not code it executes. Providers without a stored Token cannot
+be observed; that provider's record stays as it was, and the design says so.

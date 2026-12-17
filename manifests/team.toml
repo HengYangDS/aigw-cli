@@ -119,18 +119,13 @@ family = 'gpt-6-luna'
 protocols = { responses = [] }
 
 [[providers.models]]
-id = 'deepseek-v4.1-flash-1017'
-family = 'deepseek-v4.1-flash-1017'
+id = 'deepseek-v4.1-flash-1214'
+family = 'deepseek-v4.1-flash-1214'
 protocols = { responses = [] }
 
 [[providers.models]]
 id = 'doubao-seed-2-1-pro-260915'
 family = 'doubao-seed-2-1-pro-260915'
-protocols = { responses = [] }
-
-[[providers.models]]
-id = 'gemini-4-argon'
-family = 'gemini-4-argon'
 protocols = { responses = [] }
 
 [[providers.models]]
@@ -540,14 +535,14 @@ family = 'claude-haiku-5-5'
 protocols = { anthropic = [] }
 
 [[providers.models]]
-id = 'gpt-6.2-astra'
-family = 'gpt-6.2-astra'
+id = 'gpt-6.3-astra'
+family = 'gpt-6.3-astra'
 protocols = { responses = [] }
 
 [[providers.models]]
-id = 'codex-gpt-6.2-astra'
-family = 'gpt-6.2-astra'
-label = 'Suhe.AI · GPT-6.2 Astra · CDX'
+id = 'codex-gpt-6.3-astra'
+family = 'gpt-6.3-astra'
+label = 'Suhe.AI · GPT-6.3 Astra · CDX'
 protocols = { responses = [] }
 
 [[providers.models]]
@@ -634,11 +629,6 @@ label = 'GPT-6.3 Astra'
 auxiliary = 'gpt-6-luna'
 
 [[families]]
-id = 'gpt-6.2-astra'
-label = 'GPT-6.2 Astra'
-auxiliary = 'gpt-6-luna'
-
-[[families]]
 id = 'gpt-6.2-sol'
 label = 'GPT-6.2 Sol'
 auxiliary = 'gpt-6-luna'
@@ -663,10 +653,6 @@ label = 'Cohere Command A'
 [[families]]
 id = 'daisyrose-27b'
 label = 'RadixArk DaisyRose 27B'
-
-[[families]]
-id = 'deepseek-v4.1-flash-1017'
-label = 'DeepSeek V4.1 Flash 1017'
 
 [[families]]
 id = 'deepseek-v4.1-flash-1214'
