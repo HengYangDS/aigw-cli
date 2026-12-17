@@ -217,7 +217,7 @@ func incompleteUninstall(runtime invocation.Context, run uninstallRun, jsonMode 
 	if run.readersFailure != nil {
 		impact += " Retired credential readers could not all be removed: " + run.readersFailure.Err.Error() + "."
 	}
-	fix := "Inspect the program file and the retained files; once you can change them, run `aigw self uninstall --path <path>` from another verified AIGW program."
+	fix := "Inspect the program file and the retained files; once you can change them, run `aigw self uninstall` again from this program, or remove the retained files by hand."
 	problem := terminal.ProblemError(title, "AIGW could not remove every selected portable program file.", impact, fix, err)
 	if !jsonMode {
 		return problem
@@ -385,16 +385,21 @@ func renderUninstallReaders(render *terminal.Renderer, readers *credentialReader
 }
 
 // uninstallReadersProblem titles a run whose client withdrawal committed but
-// whose retired readers could not all be removed.
+// whose retired readers could not all be removed, and names the folder when
+// the scan reached it.
 func uninstallReadersProblem(readers *credentialReadersDocument, failure *synchronization.RetiredReadersError) (string, string) {
-	return "Retired credential readers were kept", failure.NextAction()
+	next := failure.NextAction()
+	if readers != nil && readers.Folder != "" {
+		next = "The credential reader folder is " + readers.Folder + ". " + next
+	}
+	return "Retired credential readers were kept", next
 }
 
 // uninstallReadersError reports the kept readers beside the removed program,
 // naming what happened to the client settings as the success line does.
 func uninstallReadersError(readers *credentialReadersDocument, failure *synchronization.RetiredReadersError, changed bool) error {
-	folder := ""
-	if readers != nil {
+	folder := "the credential reader folder"
+	if readers != nil && readers.Folder != "" {
 		folder = readers.Folder
 	}
 	impact := "No AIGW client settings were found; the kept entries remain in " + folder + "."

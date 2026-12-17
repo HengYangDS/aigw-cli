@@ -256,6 +256,60 @@ func TestUninstallReportsKeptReadersBesideRemovedProgram(t *testing.T) {
 	}
 }
 
+// TestUninstallReportsTheReaderFolderWhenScanRefuses keeps the folder that a
+// scan or prune failure reports: an unreadable namespace is still named in the
+// impact, the JSON document and the next step.
+func TestUninstallReportsTheReaderFolderWhenScanRefuses(t *testing.T) {
+	root := t.TempDir()
+	dataDir := filepath.Join(root, "data")
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	invoker := filepath.Join(root, "invoker", "aigw")
+	writeProgram(t, invoker, "current")
+	reader, err := versionedReaderPath(dataDir, invoker, "aigw")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ensureReader(invoker, reader); err != nil {
+		t.Fatal(err)
+	}
+	namespace := filepath.Dir(filepath.Dir(reader))
+	if err := os.Chmod(namespace, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(namespace, 0o700) })
+	out := new(bytes.Buffer)
+	command := newUninstallCommand(invocation.Context{Clients: clients.Registry(), Stops: &synchronization.Stops{},
+		Executable: invoker, ResolveCredentialPath: func() (string, error) { return reader, nil },
+		Readers: &synchronization.CredentialReaders{}, Out: out,
+		Config: store.NewStore(filepath.Join(root, "aigw.toml"), clients.Admission()),
+	})
+	command.SetArgs([]string{"--json"})
+	err = command.Execute()
+	if err == nil || !strings.Contains(err.Error(), "Retired credential readers were kept") {
+		t.Fatalf("uninstall error = %v", err)
+	}
+	if impact := terminal.ProblemFor(err).Impact; impact != "No AIGW client settings were found; the kept entries remain in "+namespace+"." {
+		t.Fatalf("reader prune failure impact = %q", impact)
+	}
+	var document struct {
+		NextDetail        string `json:"next_detail"`
+		CredentialReaders *struct {
+			Folder string `json:"folder"`
+		} `json:"credential_readers"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &document); err != nil {
+		t.Fatalf("document %q: %v", out.String(), err)
+	}
+	if document.CredentialReaders == nil || document.CredentialReaders.Folder != namespace || !strings.Contains(document.NextDetail, namespace) {
+		t.Fatalf("document does not name the reader folder %s: %s", namespace, out.String())
+	}
+	if _, err := os.Stat(reader); err != nil {
+		t.Fatalf("the refused scan removed the reader: %v", err)
+	}
+}
+
 // TestUninstallReportsRemovedClientSettingsBesideKeptReaders withdraws
 // Claude Code's projected settings from a configured home while an owned
 // reader pair is locked: the success line says the client settings were

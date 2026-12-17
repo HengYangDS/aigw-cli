@@ -378,7 +378,9 @@ func (plan *Plan) prepareDesired(root *yaml.Node, desired Desired, state ownersh
 // file whose owned settings differ from the record is admitted when only its
 // selection moved: for an explicit selection, to anything but an edited
 // address or mode, since the selection is replaced; otherwise only to the
-// listed model that shown names, the choice that the transition starts from.
+// listed model that shown names, the choice that the transition starts from,
+// or, for a withdrawal without a configuration, any listed model of an owned
+// entry.
 func (plan *Plan) readOwnership(root *yaml.Node, desired *Desired, shown *Selection, explicit bool) (ownership, []byte, error) {
 	if !plan.stateBefore.Exists {
 		return initialOwnership(root, desired, plan.configBefore.Exists)
@@ -391,7 +393,7 @@ func (plan *Plan) readOwnership(root *yaml.Node, desired *Desired, shown *Select
 	if err != nil {
 		return state, nil, err
 	}
-	if platform.SHA256(current) != state.ManagedDigest && !selectionDriftAdmitted(root, state, shown, explicit) {
+	if platform.SHA256(current) != state.ManagedDigest && !selectionDriftAdmitted(root, state, shown, explicit, desired == nil) {
 		return state, nil, errExternalEdit
 	}
 	return state, current, nil
@@ -400,8 +402,10 @@ func (plan *Plan) readOwnership(root *yaml.Node, desired *Desired, shown *Select
 // selectionDriftAdmitted reports whether a file whose owned settings differ
 // from the record may be planned over: only its selection moved, and either
 // an explicit selection replaces it, unless its address or mode was edited,
-// or it shows the listed model that the transition starts from.
-func selectionDriftAdmitted(root *yaml.Node, state ownership, shown *Selection, explicit bool) bool {
+// or it shows the listed model that the transition starts from. A withdrawal
+// without a configuration has no selection to start from, and accepts any
+// listed model of an owned entry as Hermes' own choice.
+func selectionDriftAdmitted(root *yaml.Node, state ownership, shown *Selection, explicit, withdrawal bool) bool {
 	if !onlySelectionDiffers(root, state) {
 		return false
 	}
@@ -409,7 +413,10 @@ func selectionDriftAdmitted(root *yaml.Node, state ownership, shown *Selection, 
 	if explicit {
 		return kind != kindEdited
 	}
-	return kind == kindListed && shown != nil && shown.selects(root)
+	if shown == nil {
+		return withdrawal && kind == kindListed
+	}
+	return kind == kindListed && shown.selects(root)
 }
 
 func initialOwnership(root *yaml.Node, desired *Desired, filePresent bool) (ownership, []byte, error) {

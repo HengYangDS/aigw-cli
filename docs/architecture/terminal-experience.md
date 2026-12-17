@@ -214,8 +214,9 @@ Program update and rollback distinguish completed replacement from failed
 temporary cleanup; the replacement remains active even when cleanup fails.
 Portable uninstall commits client withdrawal before removing program files.
 If removal fails, that withdrawal remains committed. Without configuration,
-no withdrawal is claimed. Resolve file access and retry from another verified
-AIGW executable if the selected command has already been removed.
+no withdrawal is claimed. Resolve file access and run `aigw self uninstall`
+again from the same program, or remove the retained files by hand if that
+program has already been removed.
 
 No recovery command edits conversation history, client-private databases,
 Desktop-only settings, or an external compatibility service.
