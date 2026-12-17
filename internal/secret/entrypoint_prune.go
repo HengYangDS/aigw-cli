@@ -209,6 +209,9 @@ func removeRetiredReader(path string) error {
 		return err
 	}
 	if err := removeEntrypointPair(path, binary, receipt); err != nil {
+		// A committed removal took the files before its folder flush failed;
+		// the folder it leaves empty still goes.
+		_ = os.Remove(filepath.Dir(path))
 		return err
 	}
 	if err := os.Remove(filepath.Dir(path)); err != nil && !errors.Is(err, os.ErrNotExist) {
