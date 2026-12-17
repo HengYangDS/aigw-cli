@@ -428,29 +428,45 @@ SHALL NOT substitute for existing-caller continuity.
 
 - **WHEN** a successful write of client configuration files disables or
   replaces the last client that reads a provider Token through the default
-  reader
+  reader while another client remains enabled
 - **THEN** synchronization and any withdrawal of a client's selection SHALL
-  retain the existing credential executable because the current configuration
-  cannot prove that cached or rollback callers have stopped invoking it
+  retain the existing credential executable, because an enabled client's
+  session or a rollback may still invoke it
 - **AND** another default consumer, an explicit command, or an incomplete
   rollback of client configuration files SHALL retain the exact executable it
   may still invoke
-- **AND** a dry-run SHALL NOT propose automatic deletion based only on the
-  current configured consumer count.
+- **AND** a dry-run SHALL propose removing owned readers only when the
+  resulting configuration leaves no client enabled.
+
+#### Scenario: The last enabled client is withdrawn
+
+- **WHEN** a committed client configuration write, or an uninstall withdrawal
+  that commits, leaves no client enabled
+- **THEN** AIGW SHALL remove each owned versioned reader pair, its executable
+  and `.sha256` receipt, and the `credential` folder when it is empty
+- **AND** the result SHALL report the folder, the number of reader pairs and
+  bytes removed, and every entry kept
+- **AND** a removal failure SHALL be reported beside the committed withdrawal
+  without rolling it back
+- **AND** a later projection of an enabled client SHALL install the running
+  program's reader again.
 
 #### Scenario: Explicit portable uninstall preserves versioned readers
 
 - **WHEN** an operator runs `aigw self uninstall` on a portable installation
 - **THEN** AIGW SHALL withdraw its managed entries from client configuration
-  files and remove the selected installation executable and its single
-  rollback copy, even if the command runs from a different AIGW binary
-- **AND** every existing versioned credential executable and receipt SHALL
-  remain byte-for-byte unchanged because a cached caller or another
-  installation may still use the same content-addressed reader
+  files and remove the running installation executable and its single
+  rollback copy
+- **AND** a `--path` that is not the running executable SHALL be refused
+  before any withdrawal or removal
+- **AND** a refused withdrawal SHALL leave every versioned credential executable
+  and receipt byte-for-byte unchanged
 - **AND** retaining reader bytes SHALL NOT authorize a client selection
   withdrawn from the selected configuration
+- **AND** after the withdrawal commits with no client enabled, AIGW SHALL remove
+  its owned reader pairs as the scenario above states
 - **AND** uninstall SHALL NOT create a reader or receipt that was absent before
-  the operation or delete older versioned copies
+  the operation or delete unknown or foreign content by name or age
 - **AND** a failed removal SHALL report committed client state with incomplete
   cleanup, not a rolled-back transition or silent success.
 
@@ -466,10 +482,13 @@ SHALL NOT substitute for existing-caller continuity.
 
 #### Scenario: A retired owned credential executable has no consumer
 
-- **WHEN** no configured client, retained caller, rollback target or explicit
-  external reference can invoke an owned older executable
-- **THEN** only the operator who proves that absence MAY remove that exact
-  executable and its owned identity evidence, because AIGW cannot observe cached
-  callers
-- **AND** AIGW SHALL NOT remove a versioned reader itself, and SHALL preserve
-  unknown or foreign content rather than deleting by name prefix or age.
+- **WHEN** no client is enabled in the committed configuration
+- **THEN** AIGW SHALL remove the owned versioned reader pairs whose directories
+  are content-addressed digests, whose receipts name the digest, and whose
+  files carry owner-only modes, because the committed configuration refuses
+  every caller before it reads a Token
+- **AND** AIGW SHALL leave every other entry in the `credential` folder in
+  place and report it with its path and size, rather than deleting by name
+  prefix or age
+- **AND** while any client remains enabled, or before a withdrawal commits,
+  AIGW SHALL NOT remove a versioned reader itself.

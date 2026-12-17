@@ -330,6 +330,16 @@ missing argument or flag, or the command's help, never an unrelated command.
 - **AND** `aigw model edit <provider/model> --label ""` SHALL still clear the
   model's label.
 
+#### Scenario: Self uninstall names another program
+
+- **WHEN** `aigw self uninstall --path <path>`, with or without `--dry-run`,
+  names a path that is not the running executable
+- **THEN** it SHALL refuse before withdrawing any client, reading the
+  configuration or removing any file, naming the running executable that
+  uninstalls itself
+- **AND** a symbolic or hard link that names the running executable SHALL be
+  admitted.
+
 ### Requirement: Every failure names one fix
 
 Every failure SHALL say what happened as its Problem and give one Fix: an exact
