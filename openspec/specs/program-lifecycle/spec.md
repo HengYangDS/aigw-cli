@@ -248,6 +248,14 @@ program, its version and the configuration file that it would stage.
   program path or its rollback copy's path holds a directory
 - **THEN** it SHALL refuse before it withdraws any client or removes any file.
 
+#### Scenario: The program path is a dangling symbolic link
+
+- **WHEN** `aigw self uninstall` runs, with or without `--dry-run`, and its
+  program path is a symbolic link that leads nowhere
+- **THEN** the preview SHALL name that path among the files it removes, and the
+  uninstall's JSON SHALL report `program_found` as true
+- **AND** uninstalling SHALL remove the link.
+
 ### Requirement: The self commands own the program lifecycle
 
 AIGW's own program SHALL be installed, updated, rolled back, removed and
