@@ -48,5 +48,11 @@
 
 ## 5. Review
 
-- [ ] 5.1 An independent reviewer reads the whole range before the archive and its findings are answered in
-  code or in `design.md`. Done: record the review evidence here.
+- [x] 5.1 An independent reviewer reads the whole range before the archive and its findings are answered in
+  code or in `design.md`. Done: `ocr` (provider `ucloud-gpt`, model `gpt-6.3-astra`) reviewed
+  `45cfdd7e3..335f0401f` and reported 7 findings — unclean `..` paths classified lexically, a relative link
+  target joined lexically, a partial link removal reported uncommitted, an unguarded link file write, a Hermes
+  restore stopping at a committed config restore, a link not put back after a committed flush failure, and the
+  Claude Desktop rollback — answered in e6da3bb74; a fresh agent reader's findings — the partial link removal
+  (already fixed in e6da3bb74), Codex desired snapshots omitting link identity and a prune leaving an emptied
+  reader folder — are answered in 489815add.
