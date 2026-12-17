@@ -31,7 +31,7 @@ func TestAddReportsTheTokenThatAFailedSaveLeavesStored(t *testing.T) {
 	f.runtime.Interactive = true
 	f.runtime.Prompt = &prompter{values: []string{"sk-fresh-0001"}, before: f.changeConfiguration(t)}
 	p := problem(f.run("", "add", "fresh", "--endpoint", "anthropic=https://fresh.test"))
-	if p.Impact != "Nothing was saved; the Token was deleted again." || f.token("fresh") != "" {
+	if p.Impact != "Nothing was saved; the Token was deleted again." || p.Fix != "aigw provider add fresh --endpoint anthropic=https://fresh.test" || f.token("fresh") != "" {
 		t.Fatalf("an undone addition = %+v", p)
 	}
 	// A previous Token, which no provider used, is put back.

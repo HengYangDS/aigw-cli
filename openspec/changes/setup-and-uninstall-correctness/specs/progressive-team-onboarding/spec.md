@@ -3,12 +3,11 @@
 ### Requirement: Guided setup reaches a working state and can run again
 
 `aigw setup` without `--from` SHALL guide a person through adding or choosing a
-provider, an installed client and a model from that provider's live catalog, or
-a typed model ID when it lists none, and SHALL then check that client at the
-`endpoint` depth, which sends no inference request. It SHALL run again on an
-existing configuration and change only what the person chooses. Without a
-terminal, or with `--json` or `--dry-run`, it SHALL refuse and name
-`aigw setup --from <file>`.
+provider, choosing an installed client and choosing a model from that provider's
+live catalog, or typing a model ID when it lists none, and SHALL then check that
+client at the `endpoint` depth. It SHALL run again on an existing configuration
+and change only what the person chooses. Without a terminal, or with `--json`
+or `--dry-run`, it SHALL refuse and name `aigw setup --from <file>`.
 
 #### Scenario: Guided setup runs on a new machine
 
@@ -22,6 +21,7 @@ terminal, or with `--json` or `--dry-run`, it SHALL refuse and name
 #### Scenario: Guided setup spends no inference quota
 
 - **WHEN** guided setup saves a provider, client and model and checks the client
+  without skipping the endpoint depth
 - **THEN** the check it runs SHALL send one authenticated request without a
   model and no inference request
 - **AND** the check SHALL name `aigw check <client>` as its next step, the

@@ -189,8 +189,8 @@ func (c *checker) sessionCheck(r result) string {
 	return c.deeperCheck(r.spec.ID, depthClient)
 }
 
-// deeperCheck is the check of one client to d, which proves what a skipped
-// depth could not, or nothing when this check already goes that deep.
+// deeperCheck is the check of one client to d, which proves what this check
+// did not, or nothing when this check already goes that deep.
 func (c *checker) deeperCheck(id string, d depth) string {
 	if c.plan.requested.runs(d) {
 		return ""

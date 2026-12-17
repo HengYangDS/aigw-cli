@@ -12,7 +12,6 @@ import (
 	"aigw-cli/internal/app"
 	"aigw-cli/internal/cli/invocation"
 	"aigw-cli/internal/domain"
-	"aigw-cli/internal/platform"
 	"aigw-cli/internal/secret"
 	"aigw-cli/internal/secret/probe"
 	"aigw-cli/internal/terminal"
@@ -249,8 +248,10 @@ func (g guidedSetup) installedClients(provider domain.Provider, discovered disco
 // can use the provider.
 func (g guidedSetup) stopWithoutClient(ctx context.Context, provider guidedProvider) error {
 	restore := func() error { return nil }
+	replaced := false
 	if provider.token != "" {
 		var err error
+		replaced, _ = g.runtime.Secrets.Exists(provider.ID)
 		if restore, err = secret.Replace(g.runtime.Secrets, map[string]string{provider.ID: provider.token}); err != nil {
 			return err
 		}
@@ -260,7 +261,7 @@ func (g guidedSetup) stopWithoutClient(ctx context.Context, provider guidedProvi
 			if provider.token == "" {
 				return err
 			}
-			return undoStoredToken(err, provider.ID, restore())
+			return g.undoStoredToken(err, provider, replaced, restore())
 		}
 	}
 	r := invocation.Renderer(g.runtime)
@@ -274,13 +275,25 @@ func (g guidedSetup) stopWithoutClient(ctx context.Context, provider guidedProvi
 }
 
 // undoStoredToken removes the Token that a failed commit leaves behind, as
-// `aigw provider add` does, and says that nothing was saved.
-func undoStoredToken(err error, provider string, undo error) error {
-	err = errors.Join(err, platform.FailedUndo("removing the Token that this command stored for provider "+provider, undo))
-	if undo == nil {
-		err = invocation.WithImpact(err, "Nothing was saved; the Token was deleted again.")
+// `aigw provider add` does, and says what became of it. Running `aigw setup`
+// again, which adds the provider and selects a model, is the fix.
+func (g guidedSetup) undoStoredToken(err error, provider guidedProvider, replaced bool, undo error) error {
+	problem := terminal.ProblemFor(err)
+	fix := invocation.Retry(g.cmd, nil)
+	undone := "the Token was deleted again"
+	if replaced {
+		undone = "the previous Token was put back"
 	}
-	return err
+	if undo == nil {
+		return terminal.ProblemError(problem.Title, problem.Evidence,
+			strings.TrimSpace(problem.Impact+" Nothing was saved; "+undone+"."), fix, err)
+	}
+	evidence := strings.Join(slices.DeleteFunc([]string{
+		"Saving the configuration failed: " + problem.Title + ".",
+		problem.Impact,
+		"The Token stays stored: " + terminal.ProblemFor(undo).Title + ".",
+	}, func(part string) bool { return part == "" }), " ")
+	return terminal.ProblemError("provider "+provider.ID+" was not added, and the Token stays stored", evidence, "", fix, errors.Join(err, undo))
 }
 
 // client asks for one of the installed clients, and takes the only one
@@ -406,7 +419,7 @@ func (g guidedSetup) renderSaved(provider guidedProvider, spec domain.ClientSpec
 		rows = append(rows, terminal.Field{State: terminal.OK, Label: "Client", Value: spec.Label + " was disabled and is now enabled"})
 	}
 	r.Rows(rows...)
-	r.Success("Saved; the check below proves " + spec.Label + " at the endpoint without an inference request")
+	r.Success("Saved; the check below checks " + spec.Label + " at the endpoint without an inference request")
 	return r.Err()
 }
 

@@ -184,7 +184,7 @@ func TestGuidedSetupSavesAProviderClientAndCatalogModelThenChecksTheClient(t *te
 		t.Fatalf("the Token = %q, %v", token, err)
 	}
 	if !slices.Equal(home.checked, []string{claude.ID}) || home.depth != "endpoint" || !strings.Contains(home.out.String(), "Claude               team/team-model on Anthropic Messages") ||
-		!strings.Contains(home.out.String(), "Saved; the check below proves Claude at the endpoint without an inference request") {
+		!strings.Contains(home.out.String(), "Saved; the check below checks Claude at the endpoint without an inference request") {
 		t.Fatalf("checked %q at depth %q:\n%s", home.checked, home.depth, home.out)
 	}
 	// The catalog's models are offered in order, with a typed ID last.
@@ -489,7 +489,39 @@ func TestGuidedSetupRemovesTheTokenWhenSavingTheProviderFails(t *testing.T) {
 	if present, _ := home.secrets.Exists("team"); present {
 		t.Fatal("a failed save kept the Token")
 	}
-	if problem := terminal.ProblemFor(err); problem.Impact != "Nothing was saved; the Token was deleted again." {
-		t.Fatalf("the failure's impact = %q", problem.Impact)
+	if problem := terminal.ProblemFor(err); problem.Impact != "Nothing was saved; the Token was deleted again." || problem.Fix != "aigw setup" {
+		t.Fatalf("the failure = %+v", problem)
 	}
 }
+
+// A Token that a failed save cannot take back out stays stored, and the
+// failure says so, with guided setup again as its fix.
+func TestGuidedSetupReportsTheTokenThatStaysStoredWhenSavingFails(t *testing.T) {
+	home := newGuidedHome(t)
+	home.runtime.Secrets = undeletableSecrets{home.secrets}
+	prompt := newTeamAnswers()
+	prompt.after = func(label string) {
+		if label != "Paste the Team Gateway Token: " {
+			return
+		}
+		cfg := domain.NewConfig(clients.Admission())
+		cfg.Providers["other"] = domain.Provider{Label: "Other", Endpoints: domain.Endpoints{Anthropic: "https://other.test"}}
+		if err := home.runtime.Config.Save(cfg); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := terminal.ProblemFor(home.run(t, prompt))
+	if p.Title != "provider team was not added, and the Token stays stored" || p.Impact != "" || p.Fix != "aigw setup" ||
+		!strings.HasPrefix(p.Evidence, "Saving the configuration failed: configuration preimage changed") ||
+		!strings.Contains(p.Evidence, "The Token stays stored: ") {
+		t.Fatalf("the failure = %+v", p)
+	}
+	if present, _ := home.secrets.Exists("team"); !present {
+		t.Fatal("the Token was removed")
+	}
+}
+
+// undeletableSecrets stores Tokens but refuses to delete them.
+type undeletableSecrets struct{ secret.Store }
+
+func (undeletableSecrets) Delete(string) error { return errors.New("backend is read-only") }

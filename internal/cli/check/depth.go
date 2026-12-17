@@ -141,8 +141,9 @@ type result struct {
 	// notices are the client's own warnings and errors that name no
 	// configuration AIGW writes, which the check reports without failing.
 	notices []*clientverification.Notice
-	// deeper is the check that proves what a depth that this one skipped
-	// could not, which only a client session proves.
+	// deeper is the check that proves what this check did not: a client
+	// session after a skipped local step, or the model depth after the
+	// endpoint passes.
 	deeper string
 	// token is the provider's Token that the endpoint depth read, which a
 	// client's report must not show. No output carries it.
