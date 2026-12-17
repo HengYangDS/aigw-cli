@@ -294,7 +294,11 @@ func (u Updater) updateFromResolvedPeers(ctx context.Context, releases []resolve
 	}
 	// The replaced program becomes the rollback copy, so a directory at its
 	// path stops the update before anything downloads.
-	if err := refuseRollbackDirectory(RollbackPath(u.Executable)); err != nil {
+	rollback, err := RollbackPath(u.Executable)
+	if err != nil {
+		return Transition{}, err
+	}
+	if err := refuseRollbackDirectory(rollback); err != nil {
 		return Transition{}, err
 	}
 	asset := (artifact.Target{OS: u.GOOS, Arch: u.GOARCH}).ArchiveName(normalizeVersion(selected.Tag))

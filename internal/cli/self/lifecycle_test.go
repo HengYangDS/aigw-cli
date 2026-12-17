@@ -279,7 +279,7 @@ func TestRollbackPreviewNamesTheRetainedProgram(t *testing.T) {
 	if problem := terminal.ProblemFor(runSelf(runtime, "rollback", "--dry-run")); problem.Title != "No previous program to roll back to" || problem.Fix != "aigw self status" {
 		t.Fatalf("a preview without a retained program = %+v", problem)
 	}
-	writeProgram(t, program.RollbackPath(runtime.Executable), "previous")
+	writeProgram(t, mustRollbackPath(t, runtime.Executable), "previous")
 	if err := runSelf(runtime, "rollback", "--dry-run", "--json"); err != nil || !strings.Contains(out.String(), `"version_unread": "its build information cannot be read"`) ||
 		!strings.Contains(out.String(), `"configuration": `) {
 		t.Fatalf("preview = %v\n%s", err, out)
@@ -357,7 +357,7 @@ func TestInstallAndUninstallPreviewAndRefuse(t *testing.T) {
 	if _, err := os.Stat(runtime.Executable); err != nil {
 		t.Fatalf("a preview removed the program: %v", err)
 	}
-	if problem := terminal.ProblemFor(runSelf(runtime, "uninstall", "--path", folder)); !strings.Contains(problem.Fix, "naming the program file inside "+folder) {
+	if problem := terminal.ProblemFor(runSelf(runtime, "uninstall", "--path", folder)); problem.Title != "Uninstall removes only the running program" || !strings.Contains(problem.Fix, runtime.Executable) {
 		t.Fatalf("a folder as the uninstall target = %+v", problem)
 	}
 }
@@ -406,7 +406,10 @@ func TestLifecycleRefusalsNameTheirOwnFix(t *testing.T) {
 // program says that there is none.
 func TestUninstallThatCannotRemoveTheProgramSaysWhatChanged(t *testing.T) {
 	runtime, out := lifecycleRuntime(t, nil)
-	if err := runSelf(runtime, "uninstall", "--path", filepath.Join(t.TempDir(), "aigw"), "--dry-run"); err != nil || !strings.Contains(out.String(), "No program file at") {
+	if err := os.Remove(runtime.Executable); err != nil {
+		t.Fatal(err)
+	}
+	if err := runSelf(runtime, "uninstall", "--dry-run"); err != nil || !strings.Contains(out.String(), "No program file at") {
 		t.Fatalf("an absent program's preview = %v\n%s", err, out)
 	}
 	if os.Geteuid() == 0 {
@@ -426,12 +429,7 @@ func TestUninstallThatCannotRemoveTheProgramSaysWhatChanged(t *testing.T) {
 		t.Cleanup(func() { _ = os.Chmod(folder, 0o700) })
 		err := runSelf(runtime, "uninstall", "--json")
 		want := "Portable program removal is incomplete"
-		if configured {
-			want = `"problem": "Client settings were removed; program removal is incomplete"`
-		} else {
-			out.WriteString(terminal.ProblemFor(err).Title)
-		}
-		if err == nil || !strings.Contains(out.String(), want) {
+		if err == nil || !strings.Contains(out.String(), want) || strings.Contains(out.String(), "Client settings were removed") {
 			t.Fatalf("configured %v: %v\n%s", configured, err, out)
 		}
 	}
@@ -457,6 +455,9 @@ func TestInstallAndUninstallReportTheirResultAsJSON(t *testing.T) {
 	if problem := terminal.ProblemFor(runSelf(runtime, "install", "--path", spaced)); !strings.Contains(problem.Fix, "naming the program file "+filepath.Join(spaced, "aigw")) {
 		t.Fatalf("a folder that needs quoting = %+v", problem)
 	}
+	// Uninstall removes the program running it; the installed copy is this
+	// program, so running from it admits its own path.
+	runtime.Executable = copied
 	out.Reset()
 	if err := runSelf(runtime, "uninstall", "--path", copied, "--json"); err != nil || !strings.Contains(out.String(), `"program_found": true`) {
 		t.Fatalf("uninstall = %v\n%s", err, out)
@@ -474,4 +475,13 @@ func TestInstallFailureNamesTheProgramFileOfAFolder(t *testing.T) {
 	if !strings.Contains(problem.Fix, filepath.Join(folder, "aigw")) {
 		t.Fatalf("a folder that the installation refused = %+v", problem)
 	}
+}
+
+func mustRollbackPath(t testing.TB, executable string) string {
+	t.Helper()
+	path, err := program.RollbackPath(executable)
+	if err != nil {
+		t.Fatalf("RollbackPath(%q): %v", executable, err)
+	}
+	return path
 }

@@ -107,22 +107,25 @@ env PATH=$BIN
 exitcode 1 aigw self rollback --dry-run --json
 stdout '"error": "No previous program to roll back to"'
 
-# uninstall removes a copy and its rollback copy; a preview keeps both.
+# Uninstall removes only the program running it: a copy that another program
+# installed is refused, with or without a preview, and nothing changes.
 exec aigw self install --path $WORK/remove/aigw$exe
 snapshot $WORK/remove remove-before.txt
-exec aigw self uninstall --path $WORK/remove/aigw$exe --dry-run --json
+exec aigw self uninstall --dry-run --json
 stdout '"dry_run": true'
 snapshot $WORK/remove remove-after.txt
 cmp remove-after.txt remove-before.txt
-exec aigw self uninstall --path $WORK/remove/aigw$exe --json
-stdout '"program_found": true'
-! exists $WORK/remove/aigw$exe
-exec aigw self uninstall --path $WORK/bin/aigw$exe
-stdout 'Removed AIGW''s client settings, the program and its rollback copy'
+exitcode 1 aigw self uninstall --path $WORK/remove/aigw$exe --dry-run --json
+stdout '"error": "Uninstall removes only the running program"'
+exitcode 1 aigw self uninstall --path $WORK/remove/aigw$exe --json
+stdout '"error": "Uninstall removes only the running program"'
+snapshot $WORK/remove remove-refused.txt
+cmp remove-before.txt remove-refused.txt
+# A folder named as the path is not the running program either; the fix names
+# the running program to omit --path for.
 exitcode 1 aigw self uninstall --path $WORK --json
 cp stdout uninstall-folder.json
-exec aigw self uninstall --path $WORK${/}aigw$exe
-fixloop -input -did 'uninstalled the program file inside the folder' uninstall-folder.json aigw self uninstall --path $WORK --json
+fixloop -input -did 'omitted --path' uninstall-folder.json aigw self uninstall --path $WORK --json
 
 -- old-program.txt --
 another program

@@ -37,6 +37,18 @@ signing, and GA status remain separate evidence.
   the Token again and states that nothing was saved.
 - `aigw self uninstall` counts a dangling symbolic link at the program path as the program file in its preview and
   in its result, so both report `program_found` true and uninstalling removes the link.
+- A withdrawal from Claude Desktop, Codex or Hermes refuses, naming the file and the missing ownership record, when
+  the client file still holds AIGW's settings without its record instead of reporting that there was nothing to
+  remove; Claude Code's refusal names every managed environment key to remove by hand. A Claude Code withdrawal
+  without its record keeps the user's own `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL`.
+- `aigw self uninstall` withdraws AIGW's settings from client files even when `aigw.toml` is absent, refuses before
+  removing the program when a client file cannot be withdrawn, and reports only the clients whose files it changed.
+- `aigw self uninstall --path` refuses a path that is not the program running the command before it changes any
+  client file. A symbolic or hard link to the running program is admitted, and only the link is removed. A program
+  path with no folder is refused instead of writing the rollback copy in the working directory.
+- Disabling the last enabled client, and uninstalling without a configuration, remove AIGW's versioned credential
+  readers and receipts under the credential data folder; foreign or incomplete entries stay and are named.
+  `aigw self uninstall` reports the folder, the readers and bytes removed, and the entries kept.
 
 ## [0.18.3] - 2026-12-15
 

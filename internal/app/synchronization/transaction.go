@@ -131,7 +131,7 @@ func (s Synchronizer) commit(ctx context.Context, before, after domain.Config, s
 	s.Adoptions.settle(before, after, false)
 	if len(s.reconciled(projection)) == 0 {
 		s.Follows.settle(s.keeps(followed, before, after))
-		return result, nil
+		return result, s.settleRetiredReaders(after)
 	}
 	receipt, projectionChanged, err := s.applyProjection(ctx, before, after, configBefore, configAfter, undoEntrypoint, projection)
 	if err != nil {
@@ -160,7 +160,7 @@ func (s Synchronizer) commit(ctx context.Context, before, after domain.Config, s
 	}
 	result.projection = projectionChanged
 	s.Follows.settle(s.keeps(followed, before, after))
-	return result, nil
+	return result, s.settleRetiredReaders(after)
 }
 
 // finalizeCredentialEntrypoint confirms, after projection, the reader that this

@@ -40,7 +40,7 @@ func TestInstallationObservationSeparatesCommandAndPayload(t *testing.T) {
 	if result.CommandPath != command || result.Payload.Path != resolved {
 		t.Fatalf("command and payload were conflated: %+v", result)
 	}
-	if err := os.Symlink(filepath.Join(root, "missing"), RollbackPath(command)); err != nil {
+	if err := os.Symlink(filepath.Join(root, "missing"), mustRollbackPath(t, command)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := InspectInstallation(command, "test"); err == nil || !strings.Contains(err.Error(), "retained portable program") {
@@ -61,7 +61,7 @@ func TestUpdatePreservesDownloadAndWorkspaceCleanupFailures(t *testing.T) {
 	t.Setenv("TMPDIR", root)
 	failure := errors.New("interrupted asset download")
 	u := Updater{
-		GOOS: "darwin", GOARCH: "arm64",
+		GOOS: "darwin", GOARCH: "arm64", Executable: filepath.Join(root, "aigw"),
 		HTTPClient: &http.Client{Transport: githubRoundTripFunc(func(*http.Request) (*http.Response, error) {
 			entries, err := os.ReadDir(root)
 			if err != nil || len(entries) != 1 {
@@ -108,7 +108,7 @@ func TestProgramTransitionsReportActivationWhenReplacementCleanupFails(t *testin
 		t.Run(mode, func(t *testing.T) {
 			root := t.TempDir()
 			executable := filepath.Join(root, "aigw")
-			for path, data := range map[string]string{executable: "current", RollbackPath(executable): "previous"} {
+			for path, data := range map[string]string{executable: "current", mustRollbackPath(t, executable): "previous"} {
 				if err := os.WriteFile(path, []byte(data), 0o700); err != nil {
 					t.Fatal(err)
 				}
@@ -165,7 +165,7 @@ func TestRollbackPropagatesRestoreWriteFailure(t *testing.T) {
 	if err := os.WriteFile(executable, []byte("current"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(RollbackPath(executable), []byte("previous"), 0o755); err != nil {
+	if err := os.WriteFile(mustRollbackPath(t, executable), []byte("previous"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	makeImmutable(t, executable)
@@ -181,7 +181,7 @@ func TestRollbackPropagatesBackupReplacementFailure(t *testing.T) {
 	if err := os.WriteFile(executable, []byte("current"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	backup := RollbackPath(executable)
+	backup := mustRollbackPath(t, executable)
 	if err := os.WriteFile(backup, []byte("previous"), 0o755); err != nil {
 		t.Fatal(err)
 	}

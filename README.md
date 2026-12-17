@@ -380,9 +380,10 @@ credential-command link fails until its client is set up again. Later upgrades
 keep each versioned credential command callable. See the
 [credential succession decision](docs/decisions/dr-0011-single-portable-token-backend.md#consequences-and-boundary).
 
-`aigw self uninstall` removes AIGW's settings from the client files, then the
-portable executable and its predecessor. It retains versioned credential
-reader files for cached or shared callers; a client whose settings are removed
+`aigw self uninstall` removes AIGW's settings from the client files, whether or
+not `aigw.toml` exists, then the portable executable running the command and its
+predecessor. Once no client is enabled it removes AIGW's versioned credential
+readers and reports any entry it kept; a client whose settings are removed
 cannot read its Token merely because the executable remains. Providers,
 models, client selections, Tokens, configuration backup, and user-authored
 client state remain.

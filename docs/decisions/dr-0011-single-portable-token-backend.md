@@ -11,8 +11,9 @@ relations:
 # DR-0011: Select One Portable Token Backend
 
 - Date: 2026-08-23
-- Last amended: 2026-11-25
+- Last amended: 2026-12-17
 - Amended by: the OpenSpec Change `drop-windows-and-intel-macos` on 2026-11-25; AIGW no longer supports Windows, so this record's Windows statements stay as written and no longer govern
+- Amended by: [DR-0015](dr-0015-remove-versioned-credential-readers.md) on 2026-12-17; versioned readers are removed once no client is enabled, so the retention statements below no longer govern
 
 ## Context
 

@@ -152,3 +152,54 @@ func TestAFileWithARepeatedProviderTableIsRefused(t *testing.T) {
 		t.Fatalf("inspection of the file = %v", err)
 	}
 }
+
+// A withdrawal without AIGW's record refuses a configuration that still
+// holds AIGW's provider table or a line it marks as managed, naming the
+// record, and leaves the file as it was. A configuration without AIGW's
+// content withdraws as unchanged.
+func TestAWithdrawalRefusesUnrecordedAIGWContent(t *testing.T) {
+	recorded := projectedCodexTarget(t)
+	complete, err := os.ReadFile(recorded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := map[string]string{
+		"AIGW's projection without its record": string(complete),
+		"a managed line without its record":    "model = \"gpt-5.6-terra\" # managed by AIGW\n",
+	}
+	for name, original := range cases {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "home", "config.toml")
+			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			writeCodexFixture(t, path, original)
+			_, err := ReconcileConfigs([]TargetRef{HomeTarget(path)}, nil, atomicTestRuntime(), atomicTestRuntime(), false)
+			problem := terminal.ProblemFor(err)
+			if !strings.Contains(problem.Title, "config.toml.aigw-state.json") {
+				t.Fatalf("the refusal = %+v", problem)
+			}
+			if after, _ := os.ReadFile(path); string(after) != original {
+				t.Fatalf("the refusal changed the file:\n%s", after)
+			}
+			if _, err := os.Stat(codexStatePath(path)); !os.IsNotExist(err) {
+				t.Fatalf("the refusal wrote a record: %v", err)
+			}
+		})
+	}
+	t.Run("no AIGW content", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "home", "config.toml")
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		original := "model = \"gpt-native\"\n[model_providers.mine]\nname = \"Mine\"\n"
+		writeCodexFixture(t, path, original)
+		receipt, err := ReconcileConfigs([]TargetRef{HomeTarget(path)}, nil, atomicTestRuntime(), atomicTestRuntime(), false)
+		if err != nil || len(receipt.committed) != 0 {
+			t.Fatalf("the withdrawal = %d writes, %v", len(receipt.committed), err)
+		}
+		if after, _ := os.ReadFile(path); string(after) != original {
+			t.Fatalf("the withdrawal changed the file:\n%s", after)
+		}
+	})
+}

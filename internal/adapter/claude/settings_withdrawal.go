@@ -25,13 +25,13 @@ func (change settingsChange) withdrawal(document settingsDocument, previousModel
 			return settingsChange{}, outsideEdit("managed Claude settings changed outside AIGW; refusing to remove user edits")
 		}
 		original = state.Original
+		// The first record's values go back first, and the record of owned
+		// settings then decides each of its settings against the settings as
+		// the user has them, with no value to write.
+		restoreOriginalSettings(document, original)
 	} else if err := refuseUnrecordedWithdrawal(change.path, document); err != nil {
 		return settingsChange{}, err
 	}
-	// The first record's values go back first, and the record of owned
-	// settings then decides each of its settings against the settings as the
-	// user has them, with no value to write.
-	restoreOriginalSettings(document, original)
 	change, err := change.planOwnedSettings(document, domain.Runtime{})
 	if err != nil {
 		return settingsChange{}, err

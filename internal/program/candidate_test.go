@@ -72,7 +72,7 @@ func TestUpdateCandidateSameVersionRequiresVerifiedProgramIdentity(t *testing.T)
 				digest = strings.Repeat("0", 64)
 			}
 			executable := filepath.Join(directory, "aigw")
-			previous := RollbackPath(executable)
+			previous := mustRollbackPath(t, executable)
 			for path, content := range map[string][]byte{
 				executable: []byte("current"), previous: []byte("retained"),
 				archivePath: archive, checksumsPath: []byte(digest + "  " + archiveName + "\n"),
@@ -134,7 +134,7 @@ func TestUpdateCandidateRejectsChecksumFailureBeforeExtraction(t *testing.T) {
 	if err := os.WriteFile(checksumsPath, []byte(strings.Repeat("0", 64)+"  "+archiveName+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	u := Updater{GOOS: "darwin", GOARCH: "arm64"}
+	u := Updater{GOOS: "darwin", GOARCH: "arm64", Executable: filepath.Join(directory, "aigw")}
 	_, err := u.UpdateCandidate(context.Background(), "v1.0.0", CandidateArchive{ArchivePath: archivePath, ChecksumsPath: checksumsPath})
 	if err == nil || !strings.Contains(err.Error(), "checksum") {
 		t.Fatalf("error = %v", err)
@@ -196,7 +196,7 @@ func TestUpdateCandidateKeepsCurrentAndRollbackUntilProgramIsVerified(t *testing
 		t.Run(test.name, func(t *testing.T) {
 			directory := t.TempDir()
 			executable := filepath.Join(directory, "aigw")
-			previous := RollbackPath(executable)
+			previous := mustRollbackPath(t, executable)
 			for path, content := range map[string]string{executable: "current", previous: "retained"} {
 				if err := os.WriteFile(path, []byte(content), 0o755); err != nil {
 					t.Fatal(err)

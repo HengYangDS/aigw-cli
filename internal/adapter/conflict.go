@@ -109,6 +109,21 @@ func UnreadableRecord(record string, cause error) *ConflictError {
 	)
 }
 
+// UnrecordedWithdrawal refuses to withdraw from a client file that still
+// holds AIGW's own content while AIGW's ownership record of the file is
+// missing. Only the record holds what the file held before AIGW wrote it and
+// which settings are AIGW's, so without it a withdrawal would leave AIGW's
+// content in place or remove the user's. content names what remains, and
+// remedy says how to remove it by hand.
+func UnrecordedWithdrawal(product, file, record, content, remedy string) *ConflictError {
+	fileName, recordName := filepath.Base(file), filepath.Base(record)
+	return NewConflictError(
+		product+" file "+fileName+" still holds AIGW's "+content+", but AIGW's record of it, "+recordName+", is missing; refusing to withdraw settings that may not be AIGW's",
+		Rerun("Restore "+recordName+" in its folder from a copy of it, then run the same command again; or "+remedy),
+		nil,
+	)
+}
+
 // Error names what AIGW refused and that it kept the file.
 func (e *ConflictError) Error() string { return e.message }
 

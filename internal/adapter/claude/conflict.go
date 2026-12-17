@@ -44,12 +44,9 @@ func refuseUnrecordedWithdrawal(path string, document settingsDocument) error {
 	if json.Unmarshal(document["apiKeyHelper"], &helper) != nil || !strings.Contains(helper, " credential "+ID+" ") {
 		return nil
 	}
-	record := filepath.Base(path + adapter.StateSuffix)
-	return adapter.NewConflictError(
-		"AIGW's record "+record+" is missing, so AIGW cannot tell its settings in "+filepath.Base(path)+" from yours; its apiKeyHelper stays, with ANTHROPIC_BASE_URL, model and modelOverrides",
-		adapter.Rerun("Restore "+record+" in its folder from a copy of it, then run the same command again; or remove apiKeyHelper, and ANTHROPIC_BASE_URL, model and modelOverrides if AIGW set them, from "+filepath.Base(path)+" yourself"),
-		nil,
-	)
+	keys := "apiKeyHelper, ANTHROPIC_BASE_URL, ANTHROPIC_AUTH_TOKEN, ANTHROPIC_API_KEY, ANTHROPIC_MODEL, model and modelOverrides"
+	return adapter.UnrecordedWithdrawal("Claude Code", path, path+adapter.StateSuffix, keys,
+		"remove "+keys+" if AIGW set them, from "+filepath.Base(path)+" yourself")
 }
 
 // foreignCredential refuses settings that hold a credential before AIGW owns

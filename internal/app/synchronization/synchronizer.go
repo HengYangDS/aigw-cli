@@ -108,6 +108,99 @@ type Synchronizer struct {
 	// Adoptions receives the programs that convergence adopted and a
 	// transition, or its preview, writes, for the invocation's report.
 	Adoptions *Adoptions
+	// Readers receives the retired versioned readers that a transition
+	// removed, or its preview would remove, once no client is enabled, for
+	// the invocation's report.
+	Readers *CredentialReaders
+}
+
+// CredentialReaders records what removing retired versioned readers found or
+// did for the invocation's report: a transition's result or its preview's,
+// with the failure of a removal that did not finish. The zero value is ready.
+type CredentialReaders struct {
+	result  secret.EntrypointPrune
+	preview bool
+	err     error
+	ran     bool
+}
+
+func (readers *CredentialReaders) record(result secret.EntrypointPrune, preview bool, err error) {
+	if readers == nil {
+		return
+	}
+	readers.result, readers.preview, readers.err, readers.ran = result, preview, err, true
+}
+
+// Result returns the retired reader prune of the invocation's last
+// transition, or of its preview, with whether it was a preview and its
+// failure; ok is false when no transition scanned or pruned readers.
+func (readers *CredentialReaders) Result() (result secret.EntrypointPrune, preview bool, err error, ok bool) {
+	if readers == nil || !readers.ran {
+		return secret.EntrypointPrune{}, false, nil, false
+	}
+	return readers.result, readers.preview, readers.err, true
+}
+
+// RetiredReadersError reports that a committed transition left no client
+// enabled and the removal of the retired readers did not finish: the
+// configuration and client files remain as committed.
+type RetiredReadersError struct {
+	Err error
+}
+
+// Error reports the committed change and the readers that could not be removed.
+func (e *RetiredReadersError) Error() string {
+	return "the client configuration change was committed, but retired credential readers could not all be removed: " + e.Err.Error()
+}
+
+// Unwrap returns the removal failure behind the error.
+func (e *RetiredReadersError) Unwrap() error { return e.Err }
+
+// NextAction is the step that removes the kept entries.
+func (e *RetiredReadersError) NextAction() string {
+	return "Inspect the credential reader folder and remove the kept entries by hand, or run the same command again."
+}
+
+// pruneRetiredReaders scans or removes the owned versioned readers beside the
+// invocation's reader identity, records the result for the command, and
+// returns the failure, if any.
+func (s Synchronizer) pruneRetiredReaders(preview bool) error {
+	if s.ResolveCredentialPath == nil {
+		return nil
+	}
+	path, err := s.CredentialEntrypointPath()
+	var result secret.EntrypointPrune
+	if err == nil {
+		if preview {
+			result, err = secret.ScanEntrypoints(path)
+		} else {
+			result, err = secret.PruneEntrypoints(path)
+		}
+	}
+	s.Readers.record(result, preview, err)
+	return err
+}
+
+// settleRetiredReaders removes the retired readers once a committed
+// transition leaves no client enabled, reporting a failure beside the
+// committed change rather than rolling it back.
+func (s Synchronizer) settleRetiredReaders(after domain.Config) error {
+	if len(after.EnabledClientIDs()) > 0 {
+		return nil
+	}
+	if err := s.pruneRetiredReaders(false); err != nil {
+		return &RetiredReadersError{Err: err}
+	}
+	return nil
+}
+
+// previewRetiredReaders reports the retired readers that a transition to
+// after would remove when it leaves no client enabled.
+func (s Synchronizer) previewRetiredReaders(after domain.Config) error {
+	if len(after.EnabledClientIDs()) > 0 {
+		return nil
+	}
+	return s.pruneRetiredReaders(true)
 }
 
 // DesiredClientConfiguration discovers the requested clients and derives the
@@ -166,6 +259,98 @@ func (s Synchronizer) Withdraw(cfg *domain.Config, clientIDs ...string) error {
 		}
 	}
 	return nil
+}
+
+// unconfiguredWithdrawal derives the configurations of an uninstall that
+// finds no aigw.toml: every client whose adapter can name its default or
+// discovered files is enabled at them in before, and after withdraws them
+// all. clients names those clients.
+func (s Synchronizer) unconfiguredWithdrawal() (before, after domain.Config, clients []string, err error) {
+	dependencies, err := s.clientDependencies(nil)
+	if err != nil {
+		return domain.Config{}, domain.Config{}, nil, err
+	}
+	before = domain.NewConfig(s.registry().Admission())
+	for _, clientID := range s.registry().IDs() {
+		targets, err := s.registry().DefaultTargets(dependencies, clientID)
+		if err != nil {
+			return domain.Config{}, domain.Config{}, nil, err
+		}
+		if len(targets) == 0 {
+			continue
+		}
+		before.SetClientActivation(clientID, true, "", targets)
+		clients = append(clients, clientID)
+	}
+	after = before.Clone()
+	if err := s.Withdraw(&after, clients...); err != nil {
+		return domain.Config{}, domain.Config{}, nil, err
+	}
+	return before, after, clients, nil
+}
+
+// PreviewUnconfiguredWithdrawal reports what UnconfiguredWithdrawal would
+// change when no aigw.toml exists: the files of each client that AIGW can
+// locate without the configuration. It writes nothing.
+func (s Synchronizer) PreviewUnconfiguredWithdrawal() (Projection, error) {
+	before, after, clients, err := s.unconfiguredWithdrawal()
+	if err != nil {
+		return Projection{}, &PreflightError{Err: err}
+	}
+	if len(clients) == 0 {
+		if err := s.previewRetiredReaders(after); err != nil {
+			return Projection{}, err
+		}
+		return Projection{}, nil
+	}
+	dependencies, err := s.clientDependencies(nil)
+	if err != nil {
+		return Projection{}, &PreflightError{Err: err}
+	}
+	plans, err := s.registry().Plan(dependencies, before, after, clients...)
+	if err != nil {
+		return Projection{}, &PreflightError{Err: err}
+	}
+	if err := s.previewRetiredReaders(after); err != nil {
+		return Projection{}, err
+	}
+	return Projection{Targets: plans}, nil
+}
+
+// UnconfiguredWithdrawal withdraws AIGW from every client whose default or
+// discovered files AIGW's records describe, when no aigw.toml exists, and
+// returns the clients whose files changed.
+func (s Synchronizer) UnconfiguredWithdrawal(ctx context.Context) ([]string, error) {
+	before, after, clients, err := s.unconfiguredWithdrawal()
+	if err != nil {
+		return nil, &PreflightError{Err: err}
+	}
+	if len(clients) == 0 {
+		return []string{}, s.settleRetiredReaders(after)
+	}
+	dependencies, err := s.clientDependencies(nil)
+	if err != nil {
+		return nil, &PreflightError{Err: err}
+	}
+	plans, err := s.registry().Plan(dependencies, before, after, clients...)
+	if err != nil {
+		return nil, &PreflightError{Err: err}
+	}
+	changed := make([]string, 0, len(clients))
+	for _, clientID := range clients {
+		if slices.ContainsFunc(plans, func(plan adapter.ProjectionPlan) bool {
+			return plan.Client == clientID && plan.ChangesState
+		}) {
+			changed = append(changed, clientID)
+		}
+	}
+	if len(changed) == 0 {
+		return changed, s.settleRetiredReaders(after)
+	}
+	if _, _, err := s.registry().Apply(ctx, dependencies, before, after, clients...); err != nil {
+		return nil, err
+	}
+	return changed, s.settleRetiredReaders(after)
 }
 
 // registry is the composition root's adapter registry. A synchronizer

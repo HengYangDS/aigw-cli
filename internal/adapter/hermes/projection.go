@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -192,12 +193,20 @@ func PrepareTransition(path string, desired *Desired, shown *Selection, explicit
 	if plan.stateBefore.Exists && !plan.configBefore.Exists {
 		return Plan{}, missingWithRecord(path)
 	}
-	if desired == nil && !plan.stateBefore.Exists && !plan.ownedBefore.Exists {
+	if desired == nil && !plan.stateBefore.Exists && !plan.ownedBefore.Exists && !plan.configBefore.Exists {
 		return plan, nil
 	}
 	root, err := parse(plan.configBefore.Data)
 	if err != nil {
 		return Plan{}, err
+	}
+	if desired == nil && !plan.stateBefore.Exists {
+		if err := refuseUnrecordedProviders(file, root); err != nil {
+			return Plan{}, err
+		}
+		if !plan.ownedBefore.Exists {
+			return plan, nil
+		}
 	}
 	owned, err := adapter.ReadOwnedSettings(file, plan.ownedBefore)
 	if err != nil {
@@ -231,6 +240,35 @@ func PrepareTransition(path string, desired *Desired, shown *Selection, explicit
 // the auxiliary slots are decided: the projected one, or the file as it was
 // read when the file already shows AIGW's selection and entries, so that only
 // the slots may change it.
+// refuseUnrecordedProviders refuses a withdrawal from a Hermes configuration
+// that still holds AIGW's provider entries while AIGW's ownership record is
+// missing. An entry is AIGW's when its ID is aigw or begins aigw-, or when
+// its key_cmd invokes AIGW's credential command.
+func refuseUnrecordedProviders(path string, root *yaml.Node) error {
+	providers := field(root, "providers")
+	if providers == nil || providers.Kind != yaml.MappingNode {
+		return nil
+	}
+	var found []string
+	for index := 0; index < len(providers.Content); index += 2 {
+		id := providers.Content[index].Value
+		command := field(providers.Content[index+1], providerFieldKeyCommand)
+		managed := id == legacyProviderID || strings.HasPrefix(id, legacyProviderID+"-")
+		if !managed && command != nil && command.Kind == yaml.ScalarNode {
+			managed = strings.Contains(command.Value, " credential "+ID+" ")
+		}
+		if managed {
+			found = append(found, id)
+		}
+	}
+	if len(found) == 0 {
+		return nil
+	}
+	return adapter.UnrecordedWithdrawal("Hermes", path, path+adapter.StateSuffix,
+		"provider entries "+strings.Join(found, ", "),
+		"remove those providers, the model line AIGW set and the auxiliary slots from "+filepath.Base(path)+" yourself")
+}
+
 func (plan *Plan) prepareOwnership(root *yaml.Node, desired *Desired, shown *Selection, explicit bool) (*yaml.Node, error) {
 	state, before, err := plan.readOwnership(root, desired, shown, explicit)
 	if err != nil {

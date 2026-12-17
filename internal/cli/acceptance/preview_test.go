@@ -254,7 +254,7 @@ func TestUpdatePreviewInstallsNothing(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &document); err != nil {
 		t.Fatal(err)
 	}
-	want := program.RollbackPath(app.Executable)
+	want := mustRollbackPath(t, app.Executable)
 	if !document.DryRun || document.State != program.TransitionAvailable || document.Version != "0.2.0" || document.CurrentVersion != app.Version ||
 		document.Path != app.Executable || document.Rollback != want || document.NextAction != "" || !strings.Contains(document.NextDetail, "with this same program") {
 		t.Fatalf("update preview document = %s", out.String())
@@ -311,7 +311,7 @@ func TestUpdatePreviewInTextFromACandidateAndOnFailure(t *testing.T) {
 		!strings.Contains(out.String(), "Fix\n  aigw self status") || strings.Contains(out.String(), "<archive>") {
 		t.Fatalf("failed candidate preview = %v\n%s", err, out.String())
 	}
-	if _, err := os.Stat(program.RollbackPath(app.Executable)); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(mustRollbackPath(t, app.Executable)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("an update preview wrote the rollback copy: %v", err)
 	}
 }
@@ -331,7 +331,8 @@ func TestProgramPreviewsWriteNothing(t *testing.T) {
 	}
 	installed := filepath.Join(t.TempDir(), "aigw")
 	writeFile(t, installed, []byte("installed"), 0o700)
-	writeFile(t, program.RollbackPath(installed), []byte("previous"), 0o700)
+	writeFile(t, mustRollbackPath(t, installed), []byte("previous"), 0o700)
+	app.Executable = installed
 	out.Reset()
 	if err := cli.Execute(app, []string{"self", "uninstall", "--path", installed, "--dry-run", "--json"}); err != nil {
 		t.Fatalf("uninstall preview failed: %v\n%s", err, out.String())
@@ -342,7 +343,7 @@ func TestProgramPreviewsWriteNothing(t *testing.T) {
 	if err := json.Unmarshal(out.Bytes(), &document); err != nil || len(document.Removed) != 2 {
 		t.Fatalf("uninstall preview document = %s, %v", out.String(), err)
 	}
-	for _, path := range []string{installed, program.RollbackPath(installed)} {
+	for _, path := range []string{installed, mustRollbackPath(t, installed)} {
 		if _, err := os.Stat(path); err != nil {
 			t.Fatalf("uninstall preview removed %s: %v", path, err)
 		}
@@ -431,4 +432,13 @@ func TestRemovedSpellingsAreUnknownFlags(t *testing.T) {
 			}
 		})
 	}
+}
+
+func mustRollbackPath(t testing.TB, executable string) string {
+	t.Helper()
+	path, err := program.RollbackPath(executable)
+	if err != nil {
+		t.Fatalf("RollbackPath(%q): %v", executable, err)
+	}
+	return path
 }

@@ -163,6 +163,9 @@ func Prepare(paths Paths, desired *Desired) (Plan, error) {
 		return Plan{}, err
 	}
 	if desired == nil && !before.state.Exists {
+		if err := refuseUnrecordedProfile(paths, before, metadata); err != nil {
+			return Plan{}, err
+		}
 		return Plan{Action: ActionUnchanged}, nil
 	}
 	state, err := prepareState(paths, before, standard, thirdParty, metadata, desired == nil)

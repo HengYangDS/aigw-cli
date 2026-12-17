@@ -48,6 +48,10 @@ func planInstall(source, target string) (InstallPlan, []byte, []byte, error) {
 	if sourcePath == targetPath {
 		return InstallPlan{}, nil, nil, samePathError{}
 	}
+	rollback, err := RollbackPath(targetPath)
+	if err != nil {
+		return InstallPlan{}, nil, nil, err
+	}
 	data, err := os.ReadFile(sourcePath)
 	if err != nil {
 		return InstallPlan{}, nil, nil, fmt.Errorf("read portable AIGW executable: %w", err)
@@ -66,7 +70,7 @@ func planInstall(source, target string) (InstallPlan, []byte, []byte, error) {
 	case bytes.Equal(data, previous):
 		plan.Unchanged = true
 	default:
-		plan.Rollback = RollbackPath(targetPath)
+		plan.Rollback = rollback
 		if err := refuseRollbackDirectory(plan.Rollback); err != nil {
 			return InstallPlan{}, nil, nil, err
 		}
@@ -118,8 +122,12 @@ func PlanUninstall(target string) ([]string, error) {
 // exist, refusing either one whose path runs through a regular file, even
 // when the operating system reports it as a missing path.
 func presentProgramFiles(target string) ([]string, error) {
+	rollback, err := RollbackPath(target)
+	if err != nil {
+		return nil, err
+	}
 	present := []string{}
-	for _, path := range []string{target, RollbackPath(target)} {
+	for _, path := range []string{target, rollback} {
 		_, err := lstatProgramFile(path)
 		if err == nil {
 			present = append(present, path)
@@ -141,7 +149,11 @@ func RefuseDirectories(target string) error {
 	if info, err := os.Lstat(target); err == nil && info.IsDir() {
 		return &TargetDirectoryError{Path: target}
 	}
-	return refuseRollbackDirectory(RollbackPath(target))
+	rollback, err := RollbackPath(target)
+	if err != nil {
+		return err
+	}
+	return refuseRollbackDirectory(rollback)
 }
 
 // samePathError is an installation of the running program onto its own file.
@@ -209,7 +221,11 @@ func Uninstall(target string) error {
 	if err := admitUninstall(target); err != nil {
 		return err
 	}
-	for _, path := range []string{target, RollbackPath(target)} {
+	rollback, err := RollbackPath(target)
+	if err != nil {
+		return err
+	}
+	for _, path := range []string{target, rollback} {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("remove portable AIGW file %s: %w", path, err)
 		}

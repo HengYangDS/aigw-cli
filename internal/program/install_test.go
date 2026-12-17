@@ -68,7 +68,7 @@ func TestReplacementPreservesForeignRollbackDirectory(t *testing.T) {
 	if err := os.WriteFile(executable, []byte("current"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	backup := RollbackPath(executable)
+	backup := mustRollbackPath(t, executable)
 	if err := os.Mkdir(backup, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func TestRollbackRejectsEmptyExecutable(t *testing.T) {
 func TestRollbackRejectsUnrunnablePredecessorWithoutReplacingPrograms(t *testing.T) {
 	root := t.TempDir()
 	current := filepath.Join(root, "aigw")
-	previous := RollbackPath(current)
+	previous := mustRollbackPath(t, current)
 	for path, value := range map[string]string{current: "current-program", previous: "not an executable"} {
 		if err := os.WriteFile(path, []byte(value), 0o700); err != nil {
 			t.Fatal(err)
@@ -164,7 +164,7 @@ func TestRollbackConfigurationVerdictsPreservePrograms(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			root := t.TempDir()
 			current := filepath.Join(root, "aigw")
-			for path, value := range map[string]string{current: "current", RollbackPath(current): "previous"} {
+			for path, value := range map[string]string{current: "current", mustRollbackPath(t, current): "previous"} {
 				if err := os.WriteFile(path, []byte(value), 0o700); err != nil {
 					t.Fatal(err)
 				}
@@ -193,7 +193,7 @@ func TestRollbackConfigurationVerdictsPreservePrograms(t *testing.T) {
 			if test.compatible {
 				wantCurrent, wantPrevious = wantPrevious, wantCurrent
 			}
-			for path, want := range map[string]string{current: wantCurrent, RollbackPath(current): wantPrevious} {
+			for path, want := range map[string]string{current: wantCurrent, mustRollbackPath(t, current): wantPrevious} {
 				if data, err := os.ReadFile(path); err != nil || string(data) != want {
 					t.Fatalf("program %s = %q, %v; want %q", path, data, err, want)
 				}
@@ -259,7 +259,7 @@ func TestRollbackVerificationReadsExactBytesWithoutHostCredentials(t *testing.T)
 func TestRollbackReportsAFailedActivationAndKeepsTheRetainedProgram(t *testing.T) {
 	root := t.TempDir()
 	current := filepath.Join(root, "aigw")
-	for path, value := range map[string]string{current: "current", RollbackPath(current): "previous"} {
+	for path, value := range map[string]string{current: "current", mustRollbackPath(t, current): "previous"} {
 		if err := os.WriteFile(path, []byte(value), 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -274,7 +274,7 @@ func TestRollbackReportsAFailedActivationAndKeepsTheRetainedProgram(t *testing.T
 	if err == nil || !strings.Contains(err.Error(), "restore previous AIGW executable") || result.State != "" {
 		t.Fatalf("rollback = %+v, %v", result, err)
 	}
-	if data, err := os.ReadFile(RollbackPath(current)); err != nil || string(data) != "previous" {
+	if data, err := os.ReadFile(mustRollbackPath(t, current)); err != nil || string(data) != "previous" {
 		t.Fatalf("retained program = %q, %v", data, err)
 	}
 }
@@ -282,7 +282,7 @@ func TestRollbackReportsAFailedActivationAndKeepsTheRetainedProgram(t *testing.T
 func TestRollbackRejectsMissingCurrentExecutable(t *testing.T) {
 	directory := t.TempDir()
 	executable := filepath.Join(directory, "missing")
-	if err := os.WriteFile(RollbackPath(executable), []byte("previous-program"), 0o755); err != nil {
+	if err := os.WriteFile(mustRollbackPath(t, executable), []byte("previous-program"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	u := Updater{Executable: executable}
@@ -299,7 +299,7 @@ func TestRollbackRejectsUnreadableBackup(t *testing.T) {
 	}
 	// A directory at the backup path makes os.ReadFile fail with an error
 	// other than os.ErrNotExist.
-	if err := os.Mkdir(RollbackPath(executable), 0o700); err != nil {
+	if err := os.Mkdir(mustRollbackPath(t, executable), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	u := Updater{Executable: executable}
@@ -322,15 +322,24 @@ func tarGzForTest(t *testing.T, name string, data []byte) []byte {
 }
 
 func TestRollbackPathVariants(t *testing.T) {
-	if got := RollbackPath("/opt/aigw/aigw"); got != "/opt/aigw/.aigw.previous" {
+	if got := mustRollbackPath(t, "/opt/aigw/aigw"); got != "/opt/aigw/.aigw.previous" {
 		t.Fatalf("rollbackPath = %q", got)
 	}
-	if got := RollbackPath("/opt//aigw/aigw"); got != "/opt//aigw/.aigw.previous" {
+	if got := mustRollbackPath(t, "/opt//aigw/aigw"); got != "/opt//aigw/.aigw.previous" {
 		t.Fatalf("rollbackPath = %q", got)
 	}
-	if got := RollbackPath("aigw"); got != ".aigw.previous" {
-		t.Fatalf("rollbackPath = %q", got)
+	if _, err := RollbackPath("aigw"); err == nil || !strings.Contains(err.Error(), "has no folder") {
+		t.Fatalf("a path without a folder = %v", err)
 	}
+}
+
+func mustRollbackPath(t testing.TB, executable string) string {
+	t.Helper()
+	path, err := RollbackPath(executable)
+	if err != nil {
+		t.Fatalf("RollbackPath(%q): %v", executable, err)
+	}
+	return path
 }
 
 func TestReplacePortableBinaryPropagatesPreserveFailure(t *testing.T) {

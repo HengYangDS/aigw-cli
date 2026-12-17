@@ -127,8 +127,10 @@ SHALL NOT substitute for existing-caller continuity.
 
 - **WHEN** an operator runs `aigw self uninstall` on a portable installation
 - **THEN** AIGW SHALL withdraw its managed entries from client configuration
-  files and remove the selected installation executable and its single
-  rollback copy, even if the command runs from a different AIGW binary
+  files and remove the running installation executable and its single
+  rollback copy
+- **AND** a `--path` that is not the running executable SHALL be refused
+  before any withdrawal or removal
 - **AND** a refused withdrawal SHALL leave every versioned credential executable
   and receipt byte-for-byte unchanged
 - **AND** retaining reader bytes SHALL NOT authorize a client selection

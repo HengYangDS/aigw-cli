@@ -63,7 +63,7 @@ cmp after.txt before.txt
 exec aigw client disable claude
 snapshot $HOME disabled.txt
 exec aigw client enable claude --program $BIN/claude$exe --dry-run
-normalize stdout enable-preview.out
+normalize stdout enable-preview.out '\$HOME[^\n]*credential[^\n]*'
 cmp enable-preview.out enable-preview.txt
 snapshot $HOME still-disabled.txt
 cmp still-disabled.txt disabled.txt
@@ -250,6 +250,9 @@ AIGW  Client preview
 ────────────────────────────────────────
   Client               Claude
   Planned state        enabled
+
+Credential entrypoint
+  Install <varies>
 
 Client files
   $HOME/.claude/settings.json  project

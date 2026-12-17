@@ -127,6 +127,10 @@ func (u Updater) replacePortableBinary(ctx context.Context, binary []byte) (acti
 	if strings.TrimSpace(u.Executable) == "" {
 		return false, errors.New("AIGW executable path is empty")
 	}
+	previous, err := RollbackPath(u.Executable)
+	if err != nil {
+		return false, err
+	}
 	information, err := os.Stat(u.Executable)
 	if err != nil {
 		return false, fmt.Errorf("inspect current AIGW executable: %w", err)
@@ -143,7 +147,7 @@ func (u Updater) replacePortableBinary(ctx context.Context, binary []byte) (acti
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-	if err := commitProgramReplacement(candidate, u.Executable, RollbackPath(u.Executable), robustio.Rename); err != nil {
+	if err := commitProgramReplacement(candidate, u.Executable, previous, robustio.Rename); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -176,7 +180,10 @@ func (u Updater) Rollback(ctx context.Context, config []byte) (Transition, error
 	if strings.TrimSpace(u.Executable) == "" {
 		return Transition{}, errors.New("AIGW executable path is empty")
 	}
-	backup := RollbackPath(u.Executable)
+	backup, err := RollbackPath(u.Executable)
+	if err != nil {
+		return Transition{}, err
+	}
 	previous, err := os.ReadFile(backup)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -202,7 +209,25 @@ func (u Updater) Rollback(ctx context.Context, config []byte) (Transition, error
 }
 
 // RollbackPath derives the sibling backup path for executable, keeping the
-// operator's spelling of its folder.
-func RollbackPath(executable string) string {
-	return executable[:strings.LastIndex(executable, "/")+1] + ".aigw.previous"
+// operator's spelling of its folder. A path without a folder has no sibling
+// folder, so it refuses rather than place the copy in the working directory.
+func RollbackPath(executable string) (string, error) {
+	index := strings.LastIndexAny(executable, `/\`)
+	if index < 0 {
+		return "", noFolderError{path: executable}
+	}
+	return executable[:index+1] + ".aigw.previous", nil
+}
+
+// noFolderError is a program path without a folder, beside which AIGW cannot
+// place its rollback copy.
+type noFolderError struct{ path string }
+
+func (e noFolderError) Error() string {
+	return fmt.Sprintf("program path %s has no folder; name the program file with its folder, such as ./%s", e.path, e.path)
+}
+
+// NextAction is the step after which the command succeeds.
+func (e noFolderError) NextAction() string {
+	return "Name the program file with its folder, such as ./" + e.path + ", then run the same command again."
 }

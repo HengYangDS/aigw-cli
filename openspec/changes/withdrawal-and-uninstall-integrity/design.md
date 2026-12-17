@@ -56,8 +56,8 @@ test that fails without it.
 
 `adapter.UnrecordedWithdrawal(product, file, record, content, remedy string)` returns a `*ConflictError` whose
 message names the client, the file's base name, the content found and the missing record's base name, and whose fix
-is `ThenRun("Restore <record> in its folder from a copy of it")`, followed by the adapter's own remedy for removing
-AIGW's content by hand. Each adapter decides what counts as AIGW's content and checks it before returning its
+is `Rerun("Restore <record> in its folder from a copy of it, then run the same command again; or <remedy>")`, with
+the adapter's own remedy for removing AIGW's content by hand. Each adapter decides what counts as AIGW's content and checks it before returning its
 unchanged plan:
 
 - Claude Code keeps its predicate (`apiKeyHelper` contains ` credential claude `) and gains only the corrected
@@ -98,9 +98,9 @@ prove it wrote, and the unchanged plan is returned.
 absent it builds an in-memory `before` configuration from the admission (`domain.NewConfig(admission)`) with every
 admitted client enabled and bound to its default or discovered target, sets `after` to the same configuration with
 `Withdraw(&after)` removing every client, and applies and plans through the same adapter contract that a commit
-uses, without writing the configuration snapshot. A new `Synchronizer.WithdrawUnconfigured(before, after, deps)`
-or equivalent on the synchronizer runs the registry's plan and apply over those configurations; the preview
-(`--dry-run`) uses the same construction through the preview path, so preview and run agree.
+uses, without writing the configuration snapshot. `Synchronizer.UnconfiguredWithdrawal(ctx)`
+builds the pair and runs the registry's plan and apply over those configurations; `PreviewUnconfiguredWithdrawal()`
+runs the same plan without applying, so the preview (`--dry-run`) and the run agree.
 
 - Alternative: reuse `commit` with a store that discards the snapshot. Rejected: the transaction also plans started
   clients, validates the configuration and records follows/stops; an unconfigured withdrawal has no configuration to
@@ -143,11 +143,12 @@ with extra files or wrong modes, is left and returned as kept (its path and size
 the namespace folder only when it is empty. The result carries the namespace path, removed reader count and bytes,
 and kept entries.
 
-`Synchronizer.commit` calls it after a successful commit whose resulting configuration has no enabled client, and
-records the result on a pointer field of the synchronizer that the command reads (the same pattern as `Follows` and
-`Stops`), so `aigw client disable` of the last enabled client and `aigw self uninstall` share one call site. The
-unconfigured uninstall path calls it directly after its withdrawal succeeds. A prune failure is joined to the
-command's result rather than rolling back the committed withdrawal.
+`Synchronizer.commit` calls `settleRetiredReaders` after a successful commit whose resulting configuration has no
+enabled client, and `previewRetiredReaders` scans for a preview; both record into `Synchronizer.Readers`
+(`*CredentialReaders`), which the command reads through `Result()` (the same pattern as `Follows` and `Stops`), so
+`aigw client disable` of the last enabled client and `aigw self uninstall` share one call site. The unconfigured
+uninstall path calls `settleRetiredReaders` directly after its withdrawal succeeds. A prune failure is returned as
+`*RetiredReadersError` beside the committed withdrawal rather than rolling it back.
 
 - Alternative (the audit's second suggestion): prune the previous digest after `self update`. Rejected for the
   reason in Non-Goals: a running session of an enabled client still calls the previous reader, and the credential

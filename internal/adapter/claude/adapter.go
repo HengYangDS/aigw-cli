@@ -140,6 +140,15 @@ func (claudeAdapter) Withdraw(cfg *domain.Config) {
 	delete(cfg.Clients, ID)
 }
 
+// DefaultTargets returns Claude Code's settings file on the observed host.
+func (claudeAdapter) DefaultTargets(deps adapter.Dependencies) ([]string, error) {
+	path, err := SettingsPath(deps.Host)
+	if err != nil || path == "" {
+		return nil, err
+	}
+	return []string{path}, nil
+}
+
 // projectionRequired reports whether either side of a transition enables
 // Claude Code, so that its settings are written or withdrawn. Whether its
 // program is there is the registry's to decide (see Registry.PlanStopping).

@@ -144,6 +144,9 @@ func project(planner Synchronizer, before, after domain.Config, reconcile bool, 
 	planner.Follows.settle(planner.keeps(settled.followed, before, settled.after))
 	planner.Stops.record(projection, true)
 	planner.Adoptions.settle(before, settled.after, true)
+	if err := planner.previewRetiredReaders(settled.after); err != nil {
+		return Projection{}, err
+	}
 	projection.Configuration = settled.saves
 	return projection, nil
 }

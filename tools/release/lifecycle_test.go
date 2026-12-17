@@ -155,7 +155,7 @@ func runNativeReleaseLifecycle(t *testing.T, root, baseline, newVersion, endpoin
 	journey.requireSyncPreservesUserSettings("user-dark", "user-dark-after-upgrade")
 	requireUserFiles()
 
-	journey.uninstallWithAndRequireInstallationRemoved(newArtifact)
+	journey.uninstallWithAndRequireInstallationRemoved()
 	journey.requireNoModelOverrides()
 	journey.requireUserTheme("user-dark-after-upgrade")
 	if got := readFile(t, codexConfig); string(got) != originalCodex {

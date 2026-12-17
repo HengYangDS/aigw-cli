@@ -49,7 +49,11 @@ func TestNativeRollbackConfigurationAdmission(t *testing.T) {
 		t.Fatalf("unsupported configuration did not fail predecessor export: %v", exportErr)
 	}
 	want := map[string]platform.FileSnapshot{}
-	for _, path := range []string{journey.binary, program.RollbackPath(journey.binary), journey.config, journey.config + ".bak"} {
+	rollback, err := program.RollbackPath(journey.binary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{journey.binary, rollback, journey.config, journey.config + ".bak"} {
 		snapshot, err := platform.CaptureFileSnapshot(path)
 		if err != nil {
 			t.Fatal(err)

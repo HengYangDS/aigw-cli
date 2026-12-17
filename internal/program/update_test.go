@@ -207,7 +207,7 @@ func TestUpdateRejectsUnwritableWorkspace(t *testing.T) {
 	// makes the workspace creation fail deterministically.
 	missing := filepath.Join(t.TempDir(), "does-not-exist")
 	t.Setenv("TMPDIR", missing)
-	u := Updater{Runner: &recordingRunner{}}
+	u := Updater{Runner: &recordingRunner{}, Executable: filepath.Join(t.TempDir(), "aigw")}
 	releases := []resolvedRelease{{Source: ReleaseSource{Provider: ReleaseProviderGitHub}, Tag: "v1.0.0"}}
 	if _, err := u.updateFromResolvedPeers(t.Context(), releases, "0.1.0"); err == nil || !strings.Contains(err.Error(), "create update workspace") {
 		t.Fatalf("error = %v", err)
@@ -223,7 +223,7 @@ func TestUpdateOwnsDownloadWorkspace(t *testing.T) {
 			}
 			executable := filepath.Join(installation, "aigw")
 			for path, content := range map[string]string{
-				executable: "current", RollbackPath(executable): "previous",
+				executable: "current", mustRollbackPath(t, executable): "previous",
 				filepath.Join(temporary, "foreign"): "preserved",
 			} {
 				if err := os.WriteFile(path, []byte(content), 0o700); err != nil {
@@ -264,7 +264,7 @@ func TestUpdateOwnsDownloadWorkspace(t *testing.T) {
 				current, previous = "candidate", "current"
 			}
 			for path, want := range map[string]string{
-				executable: current, RollbackPath(executable): previous,
+				executable: current, mustRollbackPath(t, executable): previous,
 				filepath.Join(temporary, "foreign"): "preserved",
 			} {
 				got, err := os.ReadFile(path)
@@ -288,7 +288,7 @@ func TestUpdateRefusesARollbackDirectoryBeforeDownloading(t *testing.T) {
 	if err := os.WriteFile(executable, []byte("current"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Mkdir(RollbackPath(executable), 0o700); err != nil {
+	if err := os.Mkdir(mustRollbackPath(t, executable), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	var requests atomic.Int32
@@ -407,7 +407,7 @@ func TestUpdateRejectsUnauthenticatedReleaseBeforeExecution(t *testing.T) {
 				t.Setenv(variable, temporary)
 			}
 			executable := filepath.Join(installation, "aigw")
-			for path, contents := range map[string]string{executable: "current", RollbackPath(executable): "previous"} {
+			for path, contents := range map[string]string{executable: "current", mustRollbackPath(t, executable): "previous"} {
 				if err := os.WriteFile(path, []byte(contents), 0o700); err != nil {
 					t.Fatal(err)
 				}
@@ -438,7 +438,7 @@ func TestUpdateRejectsUnauthenticatedReleaseBeforeExecution(t *testing.T) {
 			if len(runner.plans) != 0 {
 				t.Errorf("unauthenticated release reached executable validation: %v", runner.plans)
 			}
-			for path, want := range map[string]string{executable: "current", RollbackPath(executable): "previous"} {
+			for path, want := range map[string]string{executable: "current", mustRollbackPath(t, executable): "previous"} {
 				got, err := os.ReadFile(path)
 				if err != nil || string(got) != want {
 					t.Errorf("unauthenticated release changed %s: %q, %v; want %q", path, got, err, want)

@@ -11,13 +11,12 @@ import (
 	"aigw-cli/internal/app/synchronization"
 	"aigw-cli/internal/cli/invocation"
 	"aigw-cli/internal/clients"
-	"aigw-cli/internal/program"
 )
 
 func TestInstallationCommandReportsHumanStateAndOutputFailures(t *testing.T) {
 	root := t.TempDir()
 	executable := filepath.Join(root, "aigw")
-	for path, content := range map[string]string{executable: "current", program.RollbackPath(executable): "previous"} {
+	for path, content := range map[string]string{executable: "current", mustRollbackPath(t, executable): "previous"} {
 		if err := os.WriteFile(path, []byte(content), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -31,7 +30,7 @@ func TestInstallationCommandReportsHumanStateAndOutputFailures(t *testing.T) {
 		}
 		want := "No retained predecessor"
 		if retained {
-			resolved, err := filepath.EvalSymlinks(program.RollbackPath(executable))
+			resolved, err := filepath.EvalSymlinks(mustRollbackPath(t, executable))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -41,7 +40,7 @@ func TestInstallationCommandReportsHumanStateAndOutputFailures(t *testing.T) {
 			t.Fatalf("human installation output = %s", out)
 		}
 		if retained {
-			if err := os.Remove(program.RollbackPath(executable)); err != nil {
+			if err := os.Remove(mustRollbackPath(t, executable)); err != nil {
 				t.Fatal(err)
 			}
 		}

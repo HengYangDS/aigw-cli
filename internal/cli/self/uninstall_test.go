@@ -2,6 +2,7 @@ package self
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -40,8 +41,7 @@ func TestUninstallCommandDefaultsToRunningExecutableAndReportsFailure(t *testing
 	if _, err := os.Stat(target); !os.IsNotExist(err) {
 		t.Fatalf("target remains: %v", err)
 	}
-	if !strings.Contains(out.String(), "the stored Tokens were kept") ||
-		!strings.Contains(out.String(), "credential readers were kept") {
+	if !strings.Contains(out.String(), "the stored Tokens were kept") || strings.Contains(out.String(), "credential reader") {
 		t.Fatalf("output = %q", out.String())
 	}
 	command = newUninstallCommand(invocation.Context{Clients: clients.Registry(), Stops: &synchronization.Stops{}, Executable: ""})
@@ -117,110 +117,135 @@ func TestUninstallCommandHandlesConfigurationAndWithdrawalFailures(t *testing.T)
 	})
 }
 
-func TestUninstallPreservesEveryVersionedReader(t *testing.T) {
+// TestUninstallRemovesOwnedReadersAndKeepsForeignEntries withdraws every
+// client without a configuration, which enables none, and so removes the owned
+// versioned reader pairs beside the running program's reader while a foreign
+// entry in the same credential folder stays and is named.
+func TestUninstallRemovesOwnedReadersAndKeepsForeignEntries(t *testing.T) {
 	root := t.TempDir()
 	dataDir := filepath.Join(root, "data")
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	invoker := filepath.Join(root, "invoker", "aigw")
-	target := filepath.Join(root, "installed", "aigw")
-	for path, content := range map[string]string{invoker: "invoker", target: "installed"} {
-		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte(content), 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := os.WriteFile(target, []byte("previous target version"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	predecessorReader, err := versionedReaderPath(dataDir, target, "aigw")
+	writeProgram(t, invoker, "previous")
+	predecessorReader, err := versionedReaderPath(dataDir, invoker, "aigw")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ensureReader(target, predecessorReader); err != nil {
+	if _, err := ensureReader(invoker, predecessorReader); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(target, []byte("installed"), 0o700); err != nil {
+	if err := os.WriteFile(invoker, []byte("current"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	invokerReader, err := versionedReaderPath(dataDir, invoker, "aigw")
+	currentReader, err := versionedReaderPath(dataDir, invoker, "aigw")
 	if err != nil {
 		t.Fatal(err)
 	}
-	targetReader, err := versionedReaderPath(dataDir, target, "aigw")
-	if err != nil {
+	if _, err := ensureReader(invoker, currentReader); err != nil {
 		t.Fatal(err)
 	}
-	for source, reader := range map[string]string{invoker: invokerReader, target: targetReader} {
-		if _, err := ensureReader(source, reader); err != nil {
-			t.Fatal(err)
-		}
+	namespace := filepath.Dir(filepath.Dir(currentReader))
+	foreign := filepath.Join(namespace, "notes.txt")
+	if err := os.WriteFile(foreign, []byte("foreign"), 0o600); err != nil {
+		t.Fatal(err)
 	}
+	readers := &synchronization.CredentialReaders{}
+	out := new(bytes.Buffer)
 	command := newUninstallCommand(invocation.Context{Clients: clients.Registry(), Stops: &synchronization.Stops{},
-		Executable: invoker, ResolveCredentialPath: func() (string, error) { return invokerReader, nil },
+		Executable: invoker, ResolveCredentialPath: func() (string, error) { return currentReader, nil },
+		Readers: readers, Out: out,
 		Config: store.NewStore(filepath.Join(root, "aigw.toml"), clients.Admission()),
 	})
-	command.SetArgs([]string{"--path", target})
+	command.SetArgs(nil)
 	if err := command.Execute(); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{target} {
+	if _, err := os.Lstat(invoker); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("uninstall retained the running program: %v", err)
+	}
+	for _, path := range []string{currentReader, currentReader + ".sha256", predecessorReader, predecessorReader + ".sha256",
+		filepath.Dir(currentReader), filepath.Dir(predecessorReader)} {
 		if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
-			t.Fatalf("uninstall retained target-owned path %s: %v", path, err)
+			t.Fatalf("uninstall retained owned reader path %s: %v", path, err)
 		}
 	}
-	for _, path := range []string{invoker, invokerReader, invokerReader + ".sha256", targetReader, targetReader + ".sha256", predecessorReader, predecessorReader + ".sha256"} {
-		if _, err := os.Lstat(path); err != nil {
-			t.Fatalf("uninstall removed a retained reader or installation %s: %v", path, err)
-		}
+	if data, err := os.ReadFile(foreign); err != nil || string(data) != "foreign" {
+		t.Fatalf("uninstall changed a foreign entry: %q, %v", data, err)
+	}
+	if !strings.Contains(out.String(), "Removed 2 versioned credential readers") || !strings.Contains(out.String(), "from "+namespace) ||
+		!strings.Contains(out.String(), "Kept "+foreign) {
+		t.Fatalf("output does not report the reader prune:\n%s", out.String())
+	}
+	result, preview, pruneErr, ok := readers.Result()
+	if !ok || preview || pruneErr != nil || len(result.Removed) != 2 || len(result.Kept) != 1 || result.Kept[0].Path != foreign {
+		t.Fatalf("recorded prune = %+v, preview=%v, err=%v, ok=%v", result, preview, pruneErr, ok)
 	}
 }
 
-func TestUninstallPreservesReaderSharedByIdenticalInstallations(t *testing.T) {
+// TestUninstallReportsKeptReadersBesideRemovedProgram keeps an owned reader
+// pair that cannot be removed: the withdrawal stays committed and the program
+// is removed, and the result reports the kept entry and fails.
+func TestUninstallReportsKeptReadersBesideRemovedProgram(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("folder permissions do not bind root")
+	}
 	root := t.TempDir()
 	dataDir := filepath.Join(root, "data")
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	invoker := filepath.Join(root, "invoker", "aigw")
-	target := filepath.Join(root, "installed", "aigw")
-	for _, path := range []string{invoker, target} {
-		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte("identical AIGW bytes"), 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	invokerReader, err := versionedReaderPath(dataDir, invoker, "aigw")
+	writeProgram(t, invoker, "current")
+	reader, err := versionedReaderPath(dataDir, invoker, "aigw")
 	if err != nil {
 		t.Fatal(err)
 	}
-	targetReader, err := versionedReaderPath(dataDir, target, "aigw")
-	if err != nil || targetReader != invokerReader {
-		t.Fatalf("identical installations did not share one reader: %v", err)
-	}
-	if _, err := ensureReader(invoker, invokerReader); err != nil {
+	if _, err := ensureReader(invoker, reader); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Chmod(filepath.Dir(reader), 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(filepath.Dir(reader), 0o700) })
+	out := new(bytes.Buffer)
 	command := newUninstallCommand(invocation.Context{Clients: clients.Registry(), Stops: &synchronization.Stops{},
-		Executable: invoker, ResolveCredentialPath: func() (string, error) { return invokerReader, nil },
+		Executable: invoker, ResolveCredentialPath: func() (string, error) { return reader, nil },
+		Readers: &synchronization.CredentialReaders{}, Out: out,
 		Config: store.NewStore(filepath.Join(root, "aigw.toml"), clients.Admission()),
 	})
-	command.SetArgs([]string{"--path", target})
-	if err := command.Execute(); err != nil {
-		t.Fatal(err)
+	command.SetArgs([]string{"--json"})
+	err = command.Execute()
+	if err == nil || !strings.Contains(err.Error(), "Retired credential readers were kept") {
+		t.Fatalf("uninstall error = %v", err)
 	}
-	if _, err := os.Stat(target); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("uninstall retained selected installation: %v", err)
+	var document struct {
+		OK                bool `json:"ok"`
+		ProgramFound      bool `json:"program_found"`
+		CredentialReaders *struct {
+			Folder  string   `json:"folder"`
+			Removed []string `json:"removed"`
+			Kept    []struct {
+				Path string `json:"path"`
+				Size int64  `json:"size"`
+			} `json:"kept"`
+		} `json:"credential_readers"`
 	}
-	for _, path := range []string{invoker, invokerReader, invokerReader + ".sha256"} {
-		if _, err := os.Stat(path); err != nil {
-			t.Fatalf("uninstall removed a reader still shared by another installation: %v", err)
-		}
+	if err := json.Unmarshal(out.Bytes(), &document); err != nil {
+		t.Fatalf("document %q: %v", out.String(), err)
+	}
+	if document.OK || !document.ProgramFound || document.CredentialReaders == nil ||
+		document.CredentialReaders.Folder != filepath.Dir(filepath.Dir(reader)) ||
+		len(document.CredentialReaders.Removed) != 0 || len(document.CredentialReaders.Kept) != 1 ||
+		document.CredentialReaders.Kept[0].Path != filepath.Dir(reader) || document.CredentialReaders.Kept[0].Size == 0 {
+		t.Fatalf("document = %s", out.String())
+	}
+	if _, err := os.Lstat(invoker); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("a reader prune failure kept the program: %v", err)
+	}
+	if _, err := os.Stat(reader); err != nil {
+		t.Fatalf("the kept reader is gone: %v", err)
 	}
 }
 

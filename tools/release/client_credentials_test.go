@@ -159,7 +159,7 @@ func TestRetainedCredentialSurvivesInstalledExecutableUnlink(t *testing.T) {
 	}
 }
 
-func TestSyncPreservesRetainedEntrypointAfterInterruptedLastClientWithdrawal(t *testing.T) {
+func TestSyncRemovesRetiredEntrypointAfterInterruptedLastClientWithdrawal(t *testing.T) {
 	root, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
 		t.Fatal(err)
@@ -205,8 +205,8 @@ func TestSyncPreservesRetainedEntrypointAfterInterruptedLastClientWithdrawal(t *
 	}
 	journey.run("sync")
 	for _, path := range []string{helper, helper + ".sha256"} {
-		if _, err := os.Lstat(path); err != nil {
-			t.Fatalf("sync removed a possible cached command %s: %v", path, err)
+		if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("sync kept a retired credential reader %s: %v", path, err)
 		}
 	}
 	if err := configStore.Save(before); err != nil {
@@ -216,7 +216,7 @@ func TestSyncPreservesRetainedEntrypointAfterInterruptedLastClientWithdrawal(t *
 	journey.requireCredential(retained, "native-journey-token")
 }
 
-func TestClientDisablePreservesRetainedEntrypointAcrossReenable(t *testing.T) {
+func TestClientDisableRemovesRetiredEntrypointAcrossReenable(t *testing.T) {
 	root, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
 		t.Fatal(err)
@@ -239,8 +239,8 @@ func TestClientDisablePreservesRetainedEntrypointAcrossReenable(t *testing.T) {
 	retained := journey.retainedCredential(claude.ID)
 	journey.run("client", "disable", claude.ID)
 	for _, path := range []string{helper, helper + ".sha256"} {
-		if _, err := os.Lstat(path); err != nil {
-			t.Fatalf("disable removed a possible cached command %s: %v", path, err)
+		if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("disable kept a retired credential reader %s: %v", path, err)
 		}
 	}
 	journey.run("client", "enable", claude.ID, "--program", declared)

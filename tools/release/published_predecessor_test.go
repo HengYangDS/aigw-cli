@@ -505,7 +505,7 @@ func (state *publishedNativeJourney) rollbackAndRecover(t *testing.T, predecesso
 
 func (state *publishedNativeJourney) finish(t *testing.T) {
 	journey := state.journey
-	candidate, session, sessionBytes := state.candidate, state.session, state.sessionBytes
+	session, sessionBytes := state.session, state.sessionBytes
 	if !bytes.Equal(readFile(t, session), sessionBytes) {
 		t.Fatal("published predecessor lifecycle changed user session history")
 	}
@@ -516,7 +516,7 @@ func (state *publishedNativeJourney) finish(t *testing.T) {
 	if !strings.Contains(string(settings["theme"]), "user-dark") {
 		t.Fatal("published predecessor lifecycle changed user settings")
 	}
-	journey.uninstallWithAndRequireInstallationRemoved(candidate)
+	journey.uninstallWithAndRequireInstallationRemoved()
 	if !bytes.Equal(readFile(t, session), sessionBytes) {
 		t.Fatal("published predecessor uninstall changed user session history")
 	}
