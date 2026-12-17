@@ -49,3 +49,21 @@ an `os.Root` bound to the Token folder.
   the write, as `recoverCredentialStaging` fails the credential transaction. Every command that writes an owned
   file holds the configuration lock, so no other AIGW process has a live staging file there; a crash is the case
   this recovers.
+
+## Risks / Trade-offs
+
+- On darwin every replacement, removal and restore adds one `F_FULLFSYNC` of the folder, about 240 such calls per
+  second on a host (measured 2026-11-29 for the file barrier). A command that writes many files pays one folder
+  flush for each; that is the cost of the durability the credential store already pays with `syncRoot`.
+- A failed folder flush leaves the replacement, removal or restored link in place and reports the failure. Callers
+  that compensate on error, such as the guarded transaction paths, undo their own change; callers without
+  compensation, such as a projection write, report the failure and the next run observes the new state.
+- A folder that cannot be opened or flushed fails the write where the same write succeeded before. The folder is
+  the one AIGW just created the temporary file in, so it is normally readable.
+- Staging recovery removes any regular file named `.aigw-write-*` in the target's folder, including one a person
+  created by hand with that name. The prefix is reserved for AIGW's temporary files; a link or a folder of that
+  name is left as it is.
+
+## Migration Plan
+
+None. The folder flush and the staging recovery act within one run and keep no persisted state.
