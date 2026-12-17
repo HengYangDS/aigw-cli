@@ -60,3 +60,40 @@ owned readers as `credential-continuity` requires.
 - **WHEN** the withdrawal in `aigw self uninstall` refuses
 - **THEN** the uninstall SHALL stop before removing any program file and SHALL
   report the refusal naming its file.
+
+## ADDED Requirements
+
+### Requirement: A withdrawal without a selection knows the model it projected
+
+Claude Code's withdrawal without a selected model, as `aigw self uninstall`
+without a configuration runs it, SHALL accept a top-level `model` the user
+changed after projection only when AIGW's record of owned settings holds the
+model the projection recorded with its digest and substituting it for the
+current model reproduces the managed digest. Otherwise the withdrawal SHALL
+refuse the setting as changed outside AIGW.
+
+#### Scenario: Projection records the model it projected
+
+- **WHEN** AIGW projects Claude Code with a selected model
+- **THEN** the record of owned settings SHALL hold that model with the digest
+  of its encoded JSON value
+- **AND** a projection with no model SHALL remove that entry.
+
+#### Scenario: Uninstall keeps the user's later model preference
+
+- **GIVEN** AIGW projected Claude Code with a selected model and recorded it in
+  the record of owned settings
+- **AND** the user later changed Claude Code's top-level `model`
+- **WHEN** Claude Code is withdrawn without a configuration
+- **THEN** the withdrawal SHALL remove AIGW's content and keep the user's `model`
+- **AND** the record of owned settings SHALL be removed when no entry remains.
+
+#### Scenario: A missing or altered recorded model refuses a changed model
+
+- **GIVEN** the record of owned settings holds no projected model, or its digest
+  does not match the model it records
+- **AND** the user changed Claude Code's top-level `model` after projection
+- **WHEN** Claude Code is withdrawn without a configuration
+- **THEN** the withdrawal SHALL refuse, naming the managed Claude settings
+  changed outside AIGW
+- **AND** the settings file SHALL stay unchanged.
