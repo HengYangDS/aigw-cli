@@ -7,6 +7,7 @@ import (
 
 	"aigw-cli/internal/cli/invocation"
 	"aigw-cli/internal/domain"
+	"aigw-cli/internal/platform"
 	"aigw-cli/internal/terminal"
 
 	"github.com/spf13/cobra"
@@ -125,9 +126,13 @@ func runEdit(cmd *cobra.Command, runtime invocation.Context, args []string, opti
 	if len(pinned) > 0 {
 		rows = append(rows, terminal.Field{Label: "Recommendations", Value: "Kept on their current protocols for " + clientLabels(runtime.Clients.Admission(), pinned)})
 	}
+	next := platform.AIGWCommand("model", "show", ref.String())
+	if next == "" {
+		next = "aigw model show <provider/model>"
+	}
 	return change{
 		before: before, after: cfg, subject: "model edit", version: editSchemaVersion, title: "Model edited", rows: rows,
-		next:     "aigw model show " + ref.String(),
+		next:     next,
 		document: changeDocument{modelItem: item, FamilyCreated: created, PinnedRecommendations: pinned},
 	}.apply(cmd, runtime, args, options.dryRun, options.jsonMode)
 }
@@ -162,12 +167,16 @@ func keepSelectedProtocols(cfg domain.Config, ref domain.ModelRef, protocols []d
 			remaining, unlisted = gained, " --unlisted"
 		}
 		fix := fmt.Sprintf("aigw use %s <provider/model>", client)
-		switch len(remaining) {
-		case 0:
-		case 1:
-			fix = fmt.Sprintf("aigw use %s %s --protocol %s%s", client, ref, remaining[0], unlisted)
-		default:
-			fix = fmt.Sprintf("aigw use %s %s --protocol <%s>%s", client, ref, strings.Join(remaining, "|"), unlisted)
+		if len(remaining) > 0 {
+			fix = platform.AIGWCommand("use", client, ref.String())
+			if fix == "" {
+				fix = fmt.Sprintf("aigw use %s <provider/model>", client)
+			}
+			if len(remaining) == 1 {
+				fix += " --protocol " + remaining[0] + unlisted
+			} else {
+				fix += " --protocol <" + strings.Join(remaining, "|") + ">" + unlisted
+			}
 		}
 		return terminal.ProblemError(
 			fmt.Sprintf("%s uses %s on %s, which this edit would remove", spec.Label, ref, domain.ProtocolLabel(selected.Protocol)),

@@ -229,8 +229,12 @@ func askProtocol(runtime invocation.Context, spec domain.ClientSpec, ref domain.
 		choices = append(choices, terminal.Choice{Value: protocol.Name(), Label: domain.ProtocolLabel(protocol)})
 	}
 	if !runtime.Interactive {
+		action := platform.AIGWCommand("use", spec.ID, ref.String())
+		if action == "" {
+			action = "aigw use " + spec.ID + " <provider/model>"
+		}
 		return "", terminal.ProblemError(fmt.Sprintf("%s can use %s on %s, so the protocol must be chosen", spec.Label, ref, protocolLabels(protocols)),
-			"", "", fmt.Sprintf("aigw use %s %s --protocol %s", spec.ID, ref, protocolChoice(protocols)), nil)
+			"", "", action+" --protocol "+protocolChoice(protocols), nil)
 	}
 	picked, err := runtime.Prompt.Select("Select the protocol for "+ref.String()+": ", choices)
 	if err != nil {

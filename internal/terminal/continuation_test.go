@@ -31,3 +31,30 @@ func TestNextStepsSeparatesRunnableCommands(t *testing.T) {
 		}
 	}
 }
+
+// Every character that a shell would interpret outside a plain word keeps the
+// step in next_detail, and the punctuation that shells pass through stays
+// runnable.
+func TestNextStepsRefusesShellActiveCharacters(t *testing.T) {
+	for _, tail := range []string{
+		"<", ">", "`", ";", ",", "$", "&", "|", "(", ")", "*", "'", "\"", "\\",
+		"[", "]", "{", "}", "!", "?", "#", "\r", "\n", "\t", "=~", ":~",
+	} {
+		next := "aigw use claude team/foo" + tail + "bar"
+		if action, detail := NextSteps(next); action != "" || detail != next {
+			t.Errorf("NextSteps(%q) = %q, %q; want the prose detail", next, action, detail)
+		}
+	}
+	for _, tail := range []string{"", "=1", ":2", "@3", "+4", "%5", "-6", "~7"} {
+		next := "aigw model show team/model" + tail
+		if action, detail := NextSteps(next); action != next || detail != "" {
+			t.Errorf("NextSteps(%q) = %q, %q; want the command", next, action, detail)
+		}
+	}
+	// A command is words separated by single spaces.
+	for _, next := range []string{"aigw  check", " aigw check", "aigw check "} {
+		if action, detail := NextSteps(next); action != "" || detail != next {
+			t.Errorf("NextSteps(%q) = %q, %q; want the prose detail", next, action, detail)
+		}
+	}
+}

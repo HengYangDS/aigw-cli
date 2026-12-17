@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"aigw-cli/internal/domain"
+	"aigw-cli/internal/terminal"
 )
 
 func TestEditReplacesEachSetItIsGiven(t *testing.T) {
@@ -326,5 +327,32 @@ func TestModelFlagsThatTakeOneValueRefuseASecond(t *testing.T) {
 	// One empty --label still clears the label.
 	if err := f.run("edit", "team/team-model", "--label", "", "--json"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A model ID with a shell-active character stays valid configuration, and the
+// steps that name it use the prose placeholder instead of a command that a
+// shell would change.
+func TestEditNamesAModelThatNeedsQuotingInProse(t *testing.T) {
+	f := newFixture(t)
+	cfg := f.load(t)
+	ref := domain.NewModelRef("mixed", "Chat-Only$(id)")
+	cfg.Models[ref] = domain.Model{Provider: "mixed", Family: "chat-only", ID: "Chat-Only$(id)", Protocols: map[domain.EndpointProtocol][]domain.Capability{domain.ProtocolChat: {}, domain.ProtocolAnthropic: {}}}
+	cfg.SetSelectedModel("hermes", ref, domain.ProtocolChat)
+	if err := f.runtime.Config.Save(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.run("edit", "mixed/Chat-Only$(id)", "--label", "Renamed", "--json"); err != nil {
+		t.Fatal(err)
+	}
+	if doc := f.document(t); doc.NextAction != "" || doc.NextDetail != "aigw model show <provider/model>" {
+		t.Fatalf("edit continuation = %q, %q", doc.NextAction, doc.NextDetail)
+	}
+	p := problem(f.run("edit", "mixed/Chat-Only$(id)", "--protocol", "anthropic"))
+	if p.Fix != "aigw use hermes <provider/model> --protocol anthropic" {
+		t.Fatalf("a fix that names a model needing quoting = %q", p.Fix)
+	}
+	if action, detail := terminal.NextSteps(p.Fix); action != "" || detail != p.Fix {
+		t.Fatalf("the fix's next step = %q, %q", action, detail)
 	}
 }
