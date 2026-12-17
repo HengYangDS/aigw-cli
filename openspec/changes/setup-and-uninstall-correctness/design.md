@@ -92,6 +92,9 @@ above, the onboarding delta keeping the accepted requirement wording verbatim, a
 the preview and the uninstall's JSON rather than text output. Two nice-to-haves are left out: a native client that
 already knows its local result still steps through `aigw check <client>` before the model check, and
 `incompleteUninstall`'s JSON has no dangling-link test.
+A second look at `cf7ca3686` said ship and noted that the previous-Token claim read an existing but empty slot as a
+previous Token; `stopWithoutClient` now takes it from `secret.ObserveToken(...).Usable()` right before `secret.Replace`,
+as `secret.Replace`'s own undo decides.
 
 ## Risks / Trade-offs
 

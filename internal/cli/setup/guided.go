@@ -251,7 +251,7 @@ func (g guidedSetup) stopWithoutClient(ctx context.Context, provider guidedProvi
 	replaced := false
 	if provider.token != "" {
 		var err error
-		replaced, _ = g.runtime.Secrets.Exists(provider.ID)
+		replaced = secret.ObserveToken(g.runtime.Secrets, provider.ID).Usable()
 		if restore, err = secret.Replace(g.runtime.Secrets, map[string]string{provider.ID: provider.token}); err != nil {
 			return err
 		}
