@@ -127,6 +127,12 @@ func TestPruneEntrypointsRemovesOwnedPairsAndKeepsForeignEntries(t *testing.T) {
 	if _, err := os.Stat(f.first); err != nil {
 		t.Fatalf("scan changed the reader: %v", err)
 	}
+	extra := filepath.Join(f.namespace, hex.EncodeToString(bytes.Repeat([]byte{1}, sha256.Size)))
+	if want := int64(len("x") + len("y") + len(filepath.Base(extra)) + 1); !slices.ContainsFunc(scanned.Kept, func(entry KeptEntrypoint) bool {
+		return entry.Path == extra && entry.Size == want
+	}) {
+		t.Fatalf("scan kept %+v; want the folder %s with its regular files' %d bytes", scanned.Kept, extra, want)
+	}
 
 	wantBytes := f.ownedBytes(t)
 	pruned, err := PruneEntrypoints(f.second)
@@ -218,5 +224,24 @@ func TestPruneEntrypointsKeepsPairWhoseRemovalFails(t *testing.T) {
 	}
 	if _, statErr := os.Lstat(reader); statErr != nil {
 		t.Fatalf("failed removal lost the reader: %v", statErr)
+	}
+}
+
+// removeRetiredReader reads the pair anew before it removes anything: a pair
+// whose files no longer satisfy the ownership rules stays in place.
+func TestRemoveRetiredReaderRefusesAChangedPair(t *testing.T) {
+	root := t.TempDir()
+	data := filepath.Join(root, "data")
+	reader, _ := installedReader(t, root, data, "changed")
+	if err := os.Chmod(reader, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := removeRetiredReader(reader); err == nil {
+		t.Fatal("removed a reader whose mode changed")
+	}
+	for _, path := range []string{reader, reader + ".sha256", filepath.Dir(reader)} {
+		if _, err := os.Lstat(path); err != nil {
+			t.Fatalf("the refusal removed %s: %v", path, err)
+		}
 	}
 }

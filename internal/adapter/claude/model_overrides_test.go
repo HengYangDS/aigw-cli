@@ -113,8 +113,8 @@ func TestSettingsProjectTheProvidersModelOverrides(t *testing.T) {
 		if got, present := writtenOverrides(t, path); !present || !maps.Equal(got, map[string]string{"claude-opus-4-8": "my-opus"}) {
 			t.Fatalf("a selection without a map changed the user's modelOverrides: %v (present %t)", got, present)
 		}
-		if _, err := os.Stat(adapter.OwnedSettingsPath(path)); !os.IsNotExist(err) {
-			t.Fatalf("a key AIGW did not write has an entry: %v", err)
+		if _, present := readOwnedKeysFile(t, path)["modelOverrides"]; present {
+			t.Fatal("a key AIGW did not write has an entry")
 		}
 	})
 }
