@@ -88,6 +88,8 @@ func (c *checker) remote(ctx context.Context, r *result) {
 	switch {
 	case endpoint.Kind == diagnostics.Healthy:
 		r.reached = depthEndpoint
+		// A check that stops here names the model depth as the next proof.
+		r.deeper = c.deeperCheck(r.spec.ID, depthModel)
 	case endpoint.Kind == diagnostics.EndpointMismatch && endpoint.HTTPStatus == http.StatusNotFound && r.spec.ModelDiscoveryOptional:
 		// The model depth proves the Token on such an endpoint.
 		r.skipDepth(depthEndpoint, "The endpoint lists no models, so a request without a model cannot prove the Token")

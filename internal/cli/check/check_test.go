@@ -173,6 +173,33 @@ func TestCheckLeavesTheTokenToTheModelDepthWithoutAModelList(t *testing.T) {
 	}
 }
 
+// A pass at the endpoint depth names the model-depth check as the next step,
+// and leaves the model depth that may use quota to the person.
+func TestCheckNamesTheModelDepthAfterAnEndpointPass(t *testing.T) {
+	runtime, cfg, out := configuredRuntime(t)
+	enable(t, runtime, &cfg, claude.ID)
+	provider := &recorder{respond: answer}
+	runtime.HTTP = provider
+	if err := execute(runtime, "--depth", "endpoint", "--json"); err != nil {
+		t.Fatalf("check: %v\n%s", err, out)
+	}
+	doc := decode(t, out)
+	client := doc.client(t, claude.ID)
+	if client.Depth != depthEndpoint || client.NextAction != "aigw check claude" || doc.NextAction != "aigw check claude" ||
+		!slices.Equal(provider.requests, []string{"GET claude.example.test/v1/models"}) {
+		t.Fatalf("an endpoint-depth pass = %+v; requests %q", client, provider.requests)
+	}
+	out.Reset()
+	if err := execute(runtime, "--depth", "endpoint"); err != nil {
+		t.Fatalf("check: %v\n%s", err, out)
+	}
+	for _, want := range []string{"one/claude-test · endpoint", "Deeper check: aigw check claude", "Next\n  aigw check claude"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("the endpoint-depth output lacks %q:\n%s", want, out)
+		}
+	}
+}
+
 // preferOwnModel changes only the model of Claude Code's settings, as Claude
 // Code does when the person picks another model in it.
 func preferOwnModel(t *testing.T, runtime invocation.Context) {

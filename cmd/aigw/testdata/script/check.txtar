@@ -271,7 +271,8 @@ sk-once-token-0002
           "detail": "Match the selection"
         }
       ],
-      "auxiliary_detail": "family team-model declares no auxiliary family"
+      "auxiliary_detail": "family team-model declares no auxiliary family",
+      "next_action": "aigw check claude --model team/spare-model --token-stdin"
     }
   ],
   "checks": [
@@ -298,7 +299,8 @@ sk-once-token-0002
     "persistence": "explicit",
     "recovery_action": ""
   },
-  "enabled_clients": 1
+  "enabled_clients": 1,
+  "next_action": "aigw check claude --model team/spare-model --token-stdin"
 }
 -- help.txt --
 AIGW  aigw check
@@ -454,9 +456,13 @@ Clients
   ✓ Claude             team/team-model · endpoint
                        Claude uses a loopback endpoint; AIGW does not manage the endpoint runtime
                        Auxiliary model: None · family team-model declares no auxiliary family
+                       Deeper check: aigw check claude
 
 Result
   ✓ No checked client failed
+
+Next
+  aigw check claude
 -- model.txt --
 AIGW  Check
 ────────────────────────────────────────

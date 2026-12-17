@@ -46,7 +46,7 @@ func TestUninstallCommandDefaultsToRunningExecutableAndReportsFailure(t *testing
 	}
 	command = newUninstallCommand(invocation.Context{Clients: clients.Registry(), Stops: &synchronization.Stops{}, Executable: ""})
 	command.SetArgs(nil)
-	if err := command.Execute(); err == nil || !strings.Contains(errors.Unwrap(err).Error(), "target is empty") {
+	if err := command.Execute(); err == nil || !strings.Contains(err.Error(), "target is empty") {
 		t.Fatalf("empty target error = %v", err)
 	}
 }
@@ -244,4 +244,36 @@ func versionedReaderPath(dataDir, source, installName string) (string, error) {
 		return "", err
 	}
 	return program.EntrypointPath(dataDir, installName)
+}
+
+// A dangling symbolic link at the program path is the program file that
+// uninstalling removes, and the preview and the result both report it present.
+func TestUninstallReportsADanglingSymbolicLinkAsTheProgram(t *testing.T) {
+	runtime, out := lifecycleRuntime(t, nil)
+	link := runtime.Executable
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(t.TempDir(), "missing"), link); err != nil {
+		t.Fatal(err)
+	}
+	if err := runSelf(runtime, "uninstall", "--dry-run", "--json"); err != nil {
+		t.Fatalf("uninstall preview: %v\n%s", err, out)
+	}
+	if !strings.Contains(out.String(), `"program_found": true`) || !strings.Contains(out.String(), `"removed": [`) {
+		t.Fatalf("preview = %s", out)
+	}
+	if _, err := os.Lstat(link); err != nil {
+		t.Fatalf("preview removed the link: %v", err)
+	}
+	out.Reset()
+	if err := runSelf(runtime, "uninstall", "--json"); err != nil {
+		t.Fatalf("uninstall: %v\n%s", err, out)
+	}
+	if !strings.Contains(out.String(), `"program_found": true`) {
+		t.Fatalf("uninstall = %s", out)
+	}
+	if _, err := os.Lstat(link); !os.IsNotExist(err) {
+		t.Fatalf("the link remains: %v", err)
+	}
 }

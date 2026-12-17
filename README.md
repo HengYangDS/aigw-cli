@@ -87,7 +87,9 @@ still runs 0.6.1 cannot read a version 8 team file, so everyone upgrades first.
 
 Interactive setup adds a provider or chooses an existing one, then asks for an
 installed client and a model from the provider's catalog, saves them, and
-checks the client. It is safe to run again:
+checks the client at the endpoint depth, which sends no inference request; the
+check names `aigw check <client>` for the model depth that may use quota. It is
+safe to run again:
 
 ```bash
 aigw setup

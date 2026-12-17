@@ -42,6 +42,9 @@ type guidedPrompt struct {
 	asked     []string
 	choices   [][]terminal.Choice
 	fail      string
+	// after runs with the label of each prompt that an answer ends, as
+	// another command changing the configuration while the person types.
+	after func(label string)
 }
 
 func (p *guidedPrompt) answer(label string, answers *[]string) (string, error) {
@@ -54,6 +57,9 @@ func (p *guidedPrompt) answer(label string, answers *[]string) (string, error) {
 	}
 	answer := (*answers)[0]
 	*answers = (*answers)[1:]
+	if p.after != nil {
+		p.after(label)
+	}
 	return answer, nil
 }
 
@@ -99,6 +105,7 @@ type guidedHome struct {
 	out     *bytes.Buffer
 	secrets secret.Store
 	checked []string
+	depth   string
 	status  int
 	models  string
 }
@@ -135,10 +142,14 @@ func (home *guidedHome) run(t *testing.T, prompt *guidedPrompt, args ...string) 
 	t.Helper()
 	home.runtime.Prompt = prompt
 	root := &cobra.Command{Use: "aigw", SilenceErrors: true, SilenceUsage: true}
-	root.AddCommand(NewCommand(home.runtime), &cobra.Command{Use: "check", RunE: func(_ *cobra.Command, args []string) error {
+	var check *cobra.Command
+	check = &cobra.Command{Use: "check", RunE: func(_ *cobra.Command, args []string) error {
 		home.checked = append(home.checked, args...)
+		home.depth, _ = check.Flags().GetString("depth")
 		return nil
-	}})
+	}}
+	check.Flags().String("depth", "", "How far to check")
+	root.AddCommand(NewCommand(home.runtime), check)
 	root.SetArgs(append([]string{"setup"}, args...))
 	return root.Execute()
 }
@@ -172,8 +183,9 @@ func TestGuidedSetupSavesAProviderClientAndCatalogModelThenChecksTheClient(t *te
 	if token, err := home.secrets.Get("team"); err != nil || token != "sk-team" {
 		t.Fatalf("the Token = %q, %v", token, err)
 	}
-	if !slices.Equal(home.checked, []string{claude.ID}) || !strings.Contains(home.out.String(), "Claude               team/team-model on Anthropic Messages") {
-		t.Fatalf("checked %q:\n%s", home.checked, home.out)
+	if !slices.Equal(home.checked, []string{claude.ID}) || home.depth != "endpoint" || !strings.Contains(home.out.String(), "Claude               team/team-model on Anthropic Messages") ||
+		!strings.Contains(home.out.String(), "Saved; the check below proves Claude at the endpoint without an inference request") {
+		t.Fatalf("checked %q at depth %q:\n%s", home.checked, home.depth, home.out)
 	}
 	// The catalog's models are offered in order, with a typed ID last.
 	if models := home.lastChoices(prompt); !slices.Equal(models, []string{"spare-model", "team-model", typeModelID}) {
@@ -451,5 +463,33 @@ func TestGuidedSetupEnablesTheDisabledClientItConfigures(t *testing.T) {
 	}
 	if !strings.Contains(home.out.String(), "now enabled") {
 		t.Fatalf("setup did not report the enabling:\n%s", home.out)
+	}
+}
+
+// When saving the provider fails after setup stored its Token, the Token is
+// removed again and the failure says that nothing was saved.
+func TestGuidedSetupRemovesTheTokenWhenSavingTheProviderFails(t *testing.T) {
+	home := newGuidedHome(t)
+	prompt := newTeamAnswers()
+	// Another command changes the configuration while the Token is typed.
+	prompt.after = func(label string) {
+		if label != "Paste the Team Gateway Token: " {
+			return
+		}
+		cfg := domain.NewConfig(clients.Admission())
+		cfg.Providers["other"] = domain.Provider{Label: "Other", Endpoints: domain.Endpoints{Anthropic: "https://other.test"}}
+		if err := home.runtime.Config.Save(cfg); err != nil {
+			t.Fatal(err)
+		}
+	}
+	err := home.run(t, prompt)
+	if err == nil || !strings.Contains(err.Error(), "configuration preimage changed") {
+		t.Fatalf("guided setup = %v\n%s", err, home.out)
+	}
+	if present, _ := home.secrets.Exists("team"); present {
+		t.Fatal("a failed save kept the Token")
+	}
+	if problem := terminal.ProblemFor(err); problem.Impact != "Nothing was saved; the Token was deleted again." {
+		t.Fatalf("the failure's impact = %q", problem.Impact)
 	}
 }
