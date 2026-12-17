@@ -60,7 +60,8 @@ whenever the configuration loads, whatever the clients' readiness.
 every depth up to the requested one in the order `local`, `endpoint`, `model`
 and `client`, with `model` as the default. Every checked client SHALL get a row
 naming the deepest depth it reached and claiming nothing beyond it, and a
-client SHALL stop at its first failed depth while the other clients continue.
+client SHALL stop at its first failed depth while the other clients continue. A
+pass at `endpoint` SHALL name the `model`-depth check as the next step.
 
 #### Scenario: Each depth proves only its own evidence
 
@@ -74,6 +75,14 @@ client SHALL stop at its first failed depth while the other clients continue.
 - **AND** a present Token, matching client files or an endpoint answer SHALL
   NOT alone show that a real client can authenticate or infer, so `status`
   MAY report such a client ready without claiming either.
+
+#### Scenario: The endpoint depth passes
+
+- **WHEN** `aigw check <client> --depth endpoint` runs and the provider answers
+  the request without a model
+- **THEN** the client SHALL report the `endpoint` depth and name
+  `aigw check <client>` as its next step
+- **AND** the `model` depth SHALL NOT have run, in text or in JSON.
 
 #### Scenario: The default depth
 
