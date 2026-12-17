@@ -40,7 +40,10 @@ func InspectInstallation(executable, version string) (Installation, error) {
 		return Installation{}, fmt.Errorf("observe current portable program: %w", err)
 	}
 	result := Installation{SchemaVersion: 1, Version: version, CommandPath: command, Payload: payload}
-	previous := RollbackPath(command)
+	previous, err := RollbackPath(command)
+	if err != nil {
+		return Installation{}, err
+	}
 	if _, err := os.Lstat(previous); err != nil {
 		if absent, refusal := platform.MissingAt(previous, platform.FileExpected, err); refusal != nil {
 			return Installation{}, fmt.Errorf("observe retained portable program: %w", refusal)

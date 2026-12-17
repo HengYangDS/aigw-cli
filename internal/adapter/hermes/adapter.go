@@ -29,6 +29,18 @@ const HomeSurface surfaceidentity.ID = "hermes-home-default"
 
 const hermesSurface = string(HomeSurface)
 
+// DefaultTargets returns the configuration of Hermes' home from discovery.
+func (hermesAdapter) DefaultTargets(deps adapter.Dependencies) ([]string, error) {
+	if deps.Discovery == nil {
+		return nil, nil
+	}
+	surface, found := deps.Discovery.Discover(ID).Surface(hermesSurface)
+	if !found || surface.ConfigPath == "" {
+		return nil, nil
+	}
+	return []string{surface.ConfigPath}, nil
+}
+
 func (hermesAdapter) Spec() domain.ClientSpec {
 	return domain.ClientSpec{
 		ID:    ID,

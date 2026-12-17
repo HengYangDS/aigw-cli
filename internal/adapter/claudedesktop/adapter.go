@@ -308,6 +308,19 @@ func claudeDesktopLackingToolSearch(cfg domain.Config, selected domain.Runtime) 
 	return lacking
 }
 
+// DefaultTargets returns Claude Desktop's configuration library from
+// discovery, when the client is present there.
+func (claudeDesktopAdapter) DefaultTargets(deps adapter.Dependencies) ([]string, error) {
+	if deps.Discovery == nil {
+		return nil, nil
+	}
+	target := claudeDesktopTarget(nil, deps.Discovery.Discover(ID))
+	if target == "" {
+		return nil, nil
+	}
+	return []string{target}, nil
+}
+
 func claudeDesktopTarget(current []string, discovered discovery.Result) string {
 	if len(current) == 1 {
 		return current[0]

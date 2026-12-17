@@ -12,8 +12,9 @@ import (
 
 // With Claude Code's record deleted, disabling Claude Code said that it
 // succeeded and left AIGW's helper and endpoint in the settings. It now
-// refuses, says what stays, and leaves every file as it was; with the record
-// restored as it says, the same command withdraws AIGW's settings.
+// refuses, names what the file still holds and the record that is missing, and
+// leaves every file as it was; with the record restored as it says, the same
+// command withdraws AIGW's settings.
 func TestDisablingClaudeCodeWithoutItsRecordSaysWhatStays(t *testing.T) {
 	t.Parallel()
 	client := projectedClients[claude.ID](t)
@@ -33,7 +34,9 @@ func TestDisablingClaudeCodeWithoutItsRecordSaysWhatStays(t *testing.T) {
 	if err := json.Unmarshal(client.output.Bytes(), &failure); err != nil {
 		t.Fatalf("%v\n%s", err, client.output)
 	}
-	if !bytes.Contains([]byte(failure.Error), []byte("apiKeyHelper stays")) || !bytes.Contains([]byte(failure.NextDetail), []byte("Restore settings.json.aigw-state.json")) {
+	if !bytes.Contains([]byte(failure.Error), []byte("still holds AIGW's apiKeyHelper")) ||
+		!bytes.Contains([]byte(failure.Error), []byte("settings.json.aigw-state.json, is missing")) ||
+		!bytes.Contains([]byte(failure.NextDetail), []byte("Restore settings.json.aigw-state.json in its folder from a copy of it")) {
 		t.Fatalf("the refusal = %+v", failure)
 	}
 	if after := readFile(t, client.file); !bytes.Equal(after, before) {

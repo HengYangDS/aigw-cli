@@ -30,7 +30,7 @@ func TestRollbackRetryCapabilityRefusalPreservesPrograms(t *testing.T) {
 	}
 	root := t.TempDir()
 	current := filepath.Join(root, "aigw")
-	for path, content := range map[string]string{current: "current", RollbackPath(current): "retained"} {
+	for path, content := range map[string]string{current: "current", mustRollbackPath(t, current): "retained"} {
 		if err := os.WriteFile(path, []byte(content), 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -45,7 +45,7 @@ func TestRollbackRetryCapabilityRefusalPreservesPrograms(t *testing.T) {
 	if !errors.Is(err, ErrRollbackConfiguration) || !errors.Is(err, exit) {
 		t.Fatalf("reader's policy refusal lost its semantic category: %v", err)
 	}
-	for path, want := range map[string]string{current: "current", RollbackPath(current): "retained"} {
+	for path, want := range map[string]string{current: "current", mustRollbackPath(t, current): "retained"} {
 		if data, err := os.ReadFile(path); err != nil || string(data) != want {
 			t.Fatalf("refused rollback changed %s: %v", path, err)
 		}

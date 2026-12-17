@@ -69,6 +69,10 @@ type Dependencies struct {
 	// clients that declared none, for the invocation's report; nil records
 	// nothing.
 	Adoptions *synchronization.Adoptions
+	// Readers collects the retired credential readers that this invocation
+	// removed, or its preview would remove, for the invocation's report; nil
+	// records nothing.
+	Readers *synchronization.CredentialReaders
 }
 
 // LoadConfiguration reads the configuration that every command works from:
@@ -125,5 +129,6 @@ func (d Dependencies) Synchronizer() synchronization.Synchronizer {
 		Follows:               d.Follows,
 		Stops:                 d.Stops,
 		Adoptions:             d.Adoptions,
+		Readers:               d.Readers,
 	}
 }

@@ -181,7 +181,7 @@ func (j *journeyFixture) requireUnownedClientConfiguration(path, sentinel, opera
 
 func (j *journeyFixture) requireDeferredWithdrawal(clientID, userPath, userSentinel string) {
 	j.testing.Helper()
-	j.uninstallWithAndRequireInstallationRemoved(j.source)
+	j.uninstallWithAndRequireInstallationRemoved()
 	if _, err := os.Stat(verifiedSnapshot(j.config)); !os.IsNotExist(err) {
 		j.testing.Fatalf("uninstall retained verified checkpoint: %v", err)
 	}

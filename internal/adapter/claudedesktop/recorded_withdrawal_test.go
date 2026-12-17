@@ -84,3 +84,46 @@ func TestAWithdrawalWithoutTheProfileRefusesAChangedSetting(t *testing.T) {
 		t.Fatalf("the withdrawal = %v", err)
 	}
 }
+
+// A withdrawal without AIGW's record refuses when AIGW's profile or its entry
+// in _meta.json remains, naming the file and the record, and changes no file.
+// A folder that holds none of AIGW's content withdraws as unchanged.
+func TestAWithdrawalWithoutTheRecordRefusesAProfileThatRemains(t *testing.T) {
+	paths, _ := desktopFixture(t)
+	before := map[string][]byte{}
+	for _, path := range []string{paths.Profile, paths.StandardConfig, paths.ThirdPartyConfig, paths.Metadata} {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before[path] = data
+	}
+	if err := os.Remove(paths.State); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Prepare(paths, nil)
+	problem := terminal.ProblemFor(err)
+	if !strings.Contains(problem.Title, filepath.Base(paths.Profile)) || !strings.Contains(problem.Title, filepath.Base(paths.State)) {
+		t.Fatalf("the refusal = %+v", problem)
+	}
+	if !strings.Contains(problem.Fix, filepath.Base(paths.State)) {
+		t.Fatalf("the fix = %q", problem.Fix)
+	}
+	for path, want := range before {
+		if got, _ := os.ReadFile(path); string(got) != string(want) {
+			t.Fatalf("the refusal changed %s", path)
+		}
+	}
+	if _, err := os.Stat(paths.State); !os.IsNotExist(err) {
+		t.Fatalf("the refusal wrote the record: %v", err)
+	}
+}
+
+// A folder that holds no AIGW profile or entry withdraws as unchanged.
+func TestAWithdrawalWithoutTheRecordLeavesANewFolderUnchanged(t *testing.T) {
+	paths := PathsForLibrary(filepath.Join(t.TempDir(), "Claude-3p", "configLibrary"))
+	plan, err := Prepare(paths, nil)
+	if err != nil || plan.Action != ActionUnchanged {
+		t.Fatalf("the withdrawal = %#v, %v", plan, err)
+	}
+}

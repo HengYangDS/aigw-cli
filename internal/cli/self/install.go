@@ -110,7 +110,10 @@ func previewInstall(cmd *cobra.Command, runtime invocation.Context, target strin
 	// RollbackPath do, so that a script compares it with the --path it gave.
 	rollback := ""
 	if plan.Rollback != "" {
-		rollback = program.RollbackPath(target)
+		rollback, err = program.RollbackPath(target)
+		if err != nil {
+			return installFailure(cmd, runtime, target, err)
+		}
 	}
 	// The write creates a missing folder, so the preview says that it will.
 	creates := ""

@@ -14,7 +14,7 @@ import (
 func TestInstallationObservationFollowsReplacementAndRollback(t *testing.T) {
 	root := t.TempDir()
 	program := filepath.Join(root, "renamed-program")
-	previous := RollbackPath(program)
+	previous := mustRollbackPath(t, program)
 	for path, content := range map[string]string{program: "current", previous: "previous"} {
 		if err := os.WriteFile(path, []byte(content), 0o755); err != nil {
 			t.Fatal(err)
@@ -66,7 +66,7 @@ func TestInstallationObservationReportsFileBoundaries(t *testing.T) {
 				if err := os.WriteFile(program, []byte("program"), 0o755); err != nil {
 					t.Fatal(err)
 				}
-				if err := os.Mkdir(RollbackPath(program), 0o700); err != nil {
+				if err := os.Mkdir(mustRollbackPath(t, program), 0o700); err != nil {
 					t.Fatal(err)
 				}
 				want = "retained portable program"

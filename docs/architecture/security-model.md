@@ -77,17 +77,22 @@ Token slots; it is not another store or helper. The paired SHA-256 receipt
 detects byte drift, not release provenance or native-store authorization.
 Creation participates in projection compensation.
 
-Ordinary sync and client withdrawal retain an existing copy:
-absence from current configuration does not prove cached or rollback callers
-have stopped using it. Explicit portable uninstall withdraws projections and
-removes the selected installation executable and its rollback copy, even when
-invoked from a different AIGW binary. It leaves versioned readers and receipts
-unchanged: a content-addressed reader may also serve another installation or
-cached caller. It does not reauthorize a withdrawn client; a cached
-command using the withdrawn configuration must fail closed. Exact reader
-cleanup requires proof that no configured, cached, explicit, rollback, or
-other-installation caller remains; neither uninstall nor a prefix or age match
-supplies that proof. AIGW therefore never removes a versioned reader itself.
+A versioned reader stays while any enabled client projects it. Once a
+successful synchronization or an uninstall leaves no client enabled, AIGW
+removes the reader pairs it owns under the `credential` data folder: each
+digest folder whose reader and receipt match AIGW's contents and modes. A
+foreign or incomplete entry is kept and named, as is any entry whose removal
+fails. A cached caller that still invokes a removed reader fails closed rather
+than reaching a withdrawn configuration, and a reader that another
+installation still uses stays as a kept entry until the operator removes it.
+
+Explicit portable uninstall withdraws projections from every client file that
+still holds AIGW's content, whether or not `aigw.toml` exists, and refuses the
+uninstall before removing the program when a client file cannot be withdrawn.
+It removes only the program running the command and its rollback copy; a
+`--path` naming any other file is refused before any withdrawal, while a
+symbolic or hard link to the running program is admitted and only the link is
+removed.
 
 An already-running client that cached the old package-manager path is not
 migrated by rewriting settings: after an upgrade from 0.3.5 or earlier it fails
@@ -252,7 +257,10 @@ and redirect failures are terminal.
 ## Uninstall
 
 Uninstall first withdraws AIGW-owned client projections, including marked
-configuration blocks, sidecars, generated catalogs, and credential helpers.
-It then removes the selected program and its rollback copy. Providers, models,
-client selections, Tokens, explicit configuration backup, client conversations, and
-neighboring user-authored settings remain intact.
+configuration blocks, sidecars, generated catalogs, and credential helpers,
+whether or not `aigw.toml` exists. When no client stays enabled, it then removes
+AIGW's versioned credential reader pairs beneath the credential data folder and
+reports the entries it kept. It removes the program running the command and its
+rollback copy. Providers, models, client selections, Tokens, explicit
+configuration backup, client conversations, and neighboring user-authored
+settings remain intact.

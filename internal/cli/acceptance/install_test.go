@@ -2,7 +2,6 @@ package cli_test
 
 import (
 	"aigw-cli/internal/adapter/codex"
-	"aigw-cli/internal/program"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
@@ -84,6 +83,8 @@ func TestPortableInstallAndUninstallCommandsOwnOnlyProgramFiles(t *testing.T) {
 	if !strings.Contains(out.String(), "aigw setup") {
 		t.Fatalf("install output = %q", out.String())
 	}
+	// The installed program runs the uninstall of its own path.
+	app.Executable = app.InstallTarget
 	out.Reset()
 	if err := cli.Execute(app, []string{"self", "uninstall", "--path", app.InstallTarget}); err != nil {
 		t.Fatal(err)
@@ -91,7 +92,7 @@ func TestPortableInstallAndUninstallCommandsOwnOnlyProgramFiles(t *testing.T) {
 	if _, err := os.Stat(app.InstallTarget); !os.IsNotExist(err) {
 		t.Fatalf("installed program remains: %v", err)
 	}
-	if !strings.Contains(out.String(), "The configuration and the stored Tokens were kept") {
+	if !strings.Contains(out.String(), "No AIGW configuration existed; the stored Tokens were kept") {
 		t.Fatalf("uninstall output = %q", out.String())
 	}
 }
@@ -152,7 +153,7 @@ func TestUninstallRefusesARollbackDirectoryBeforeWithdrawal(t *testing.T) {
 			app, out, _, _, _ := testApp(t, "")
 			writeFile(t, app.Executable, []byte("program"), 0o700)
 			configureUninstallClients(t, app, filepath.Join(t.TempDir(), "config.toml"))
-			foreign := filepath.Join(program.RollbackPath(app.Executable), "foreign-child")
+			foreign := filepath.Join(mustRollbackPath(t, app.Executable), "foreign-child")
 			writeFile(t, foreign, []byte("preserve"), 0o600)
 			out.Reset()
 			if err := cli.Execute(app, args); err == nil || !strings.Contains(err.Error(), "rollback copy path") {
@@ -253,9 +254,11 @@ func TestPortableUninstallPreservesExternalCredentialCommand(t *testing.T) {
 	if _, err := os.Stat(app.Executable); !os.IsNotExist(err) {
 		t.Fatalf("uninstall retained its executable: %v", err)
 	}
-	for _, path := range []string{reader, reader + ".sha256"} {
-		if _, err := os.Stat(path); err != nil {
-			t.Fatalf("uninstall removed a possibly cached reader %s: %v", path, err)
+	// With no client enabled, the owned reader pair can succeed for no
+	// caller and is removed.
+	for _, path := range []string{reader, reader + ".sha256", filepath.Dir(reader)} {
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			t.Fatalf("uninstall retained an owned reader path %s: %v", path, err)
 		}
 	}
 	if token, err := secretStore.Get("team"); err != nil || token != "token" {

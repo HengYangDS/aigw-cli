@@ -252,7 +252,7 @@ func (p nativeClientJourneyPlan) run(t *testing.T, client string) {
 	journey.environment = environmentWithout(journey.environment, secret.EnvironmentKey(route.Provider))
 	journey.run("provider", "remove", route.Provider)
 	journey.requireExternalCredentialClient(client, executable, renamedAccount, completions.Load)
-	journey.uninstallWithAndRequireInstallationRemoved(p.candidate)
+	journey.uninstallWithAndRequireInstallationRemoved()
 	journey.requireNativePreferences(client)
 	if err := before(); err != nil {
 		t.Fatal(err)

@@ -89,6 +89,9 @@ type App struct {
 	// adopted, and adopted its report of them.
 	adoptions *synchronization.Adoptions
 	adopted   *invocation.AdoptionReport
+	// readers is the running invocation's record of the retired credential
+	// readers its transitions removed, or their previews would remove.
+	readers *synchronization.CredentialReaders
 }
 
 func (a *App) outputWriter() io.Writer {
@@ -109,12 +112,12 @@ func (a *App) Renderer() *terminal.Renderer {
 // document carries them, and its human output names each once. The returned
 // function ends them.
 func (a *App) beginReports() func() {
-	a.follows, a.stops, a.adoptions = &synchronization.Follows{}, &synchronization.Stops{}, &synchronization.Adoptions{}
+	a.follows, a.stops, a.adoptions, a.readers = &synchronization.Follows{}, &synchronization.Stops{}, &synchronization.Adoptions{}, &synchronization.CredentialReaders{}
 	a.followed = invocation.NewFollowedReport(a.follows)
 	a.stopped = invocation.NewStopReport(a.stops, a.Clients.Admission())
 	a.adopted = invocation.NewAdoptionReport(a.adoptions, a.Clients.Admission())
 	return func() {
-		a.follows, a.followed, a.stops, a.stopped, a.adoptions, a.adopted = nil, nil, nil, nil, nil, nil
+		a.follows, a.followed, a.stops, a.stopped, a.adoptions, a.adopted, a.readers = nil, nil, nil, nil, nil, nil, nil
 	}
 }
 
@@ -404,7 +407,7 @@ func (a *App) invocationContext() invocation.Context {
 		Color: a.Color, Width: terminal.PresentationWidth(a.Out, environmentMap(a.Env)), Interactive: a.Interactive, OutputTerminal: a.OutputTerminal,
 		Runner: a.Runner, HTTP: a.HTTP, Prompt: a.Prompt,
 		Discovery: a.Discovery, Clients: a.Clients, Updater: a.Updater,
-		Follows: a.follows, Followed: a.followed, Stops: a.stops, Adoptions: a.adoptions,
+		Follows: a.follows, Followed: a.followed, Stops: a.stops, Adoptions: a.adoptions, Readers: a.readers,
 	}
 }
 

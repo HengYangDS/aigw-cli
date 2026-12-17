@@ -85,6 +85,6 @@ func (p nativeClientJourneyPlan) runCodexRelativeCatalog(t *testing.T) {
 			t.Fatalf("%v: requests=%d reference=%q; the user's catalog must stay as written", args, completions.Load()-before, document.Catalog)
 		}
 	}
-	journey.uninstallWithAndRequireInstallationRemoved(p.candidate)
+	journey.uninstallWithAndRequireInstallationRemoved()
 	t.Logf("Codex verification reached the user's relative catalog on both paths; requests=%d", completions.Load())
 }

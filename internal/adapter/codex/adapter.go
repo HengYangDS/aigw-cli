@@ -267,6 +267,15 @@ func (codexAdapter) Withdraw(cfg *domain.Config) {
 	delete(cfg.Clients, ID)
 }
 
+// DefaultTargets returns the Codex homes that AIGW may project without further
+// operator admission.
+func (codexAdapter) DefaultTargets(deps adapter.Dependencies) ([]string, error) {
+	if deps.Discovery == nil {
+		return nil, nil
+	}
+	return AutoManagedTargets(deps.Discovery.Discover(ID)), nil
+}
+
 func convergedTargets(discovered discovery.Result, current []string) []string {
 	targets := make([]string, 0, len(current)+len(discovered.Surfaces))
 	// A path that names a file already listed adds nothing.

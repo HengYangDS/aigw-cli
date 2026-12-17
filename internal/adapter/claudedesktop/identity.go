@@ -42,6 +42,29 @@ func prepareState(paths Paths, before snapshots, standard, thirdParty, metadata 
 	}, nil
 }
 
+// refuseUnrecordedProfile refuses a withdrawal from the AIGW profile or its
+// configuration entry when AIGW's ownership record of it is missing. Without
+// the record AIGW cannot restore what the shared settings held before it
+// wrote them or prove which entry is its own.
+func refuseUnrecordedProfile(paths Paths, before snapshots, metadata document) error {
+	profile, entry := filepath.Base(paths.Profile), hasProfileEntry(metadata, profileID)
+	switch {
+	case before.profile.Exists && entry:
+		return adapter.UnrecordedWithdrawal("Claude Desktop", paths.Profile, paths.State,
+			"AIGW profile and its appliedId entry in _meta.json",
+			"delete "+profile+" in its folder and remove AIGW's entry and appliedId from _meta.json")
+	case before.profile.Exists:
+		return adapter.UnrecordedWithdrawal("Claude Desktop", paths.Profile, paths.State,
+			"AIGW profile",
+			"delete "+profile+" in its folder")
+	case entry:
+		return adapter.UnrecordedWithdrawal("Claude Desktop", paths.Metadata, paths.State,
+			"AIGW entry for "+profile+" and appliedId",
+			"remove AIGW's entry and appliedId from _meta.json")
+	}
+	return nil
+}
+
 // recordedWithoutProfile reads a record whose profile file is gone. A
 // withdrawal restores from the record alone, because the record holds every
 // value that withdrawal puts back and the deleted profile holds nothing of the

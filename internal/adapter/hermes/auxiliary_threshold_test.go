@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"aigw-cli/internal/adapter"
@@ -207,11 +208,10 @@ func TestVerificationCarriesTheSlots(t *testing.T) {
 	}
 }
 
-// Risk "The previous release withdraws Hermes after a rollback": without
-// Hermes' ownership record, only the record of owned settings says what is
-// AIGW's. A withdrawal returns the slots that it records, removes the record,
-// and leaves every other setting of the file, AIGW's earlier entries
-// included, as the file holds it.
+// Risk "The previous release withdraws Hermes after a rollback": the previous
+// release withdrew its providers and its ownership record, and only the record
+// of owned settings says what is AIGW's. A withdrawal returns the slots that
+// it records, removes the record, and leaves the rest of the file as it is.
 func TestAWithdrawalWithOnlyTheOwnedRecordReturnsTheSlots(t *testing.T) {
 	original := canonical(t, auxiliaryFile)
 	path := writeHermes(t, original)
@@ -220,6 +220,10 @@ func TestAWithdrawalWithOnlyTheOwnedRecordReturnsTheSlots(t *testing.T) {
 	if err := os.Remove(path + adapter.StateSuffix); err != nil {
 		t.Fatal(err)
 	}
+	editRoot(t, path, func(root *yaml.Node) {
+		setField(field(root, "providers"), auxiliaryEntry, nil)
+		setField(root, "model", nil)
+	})
 	projected := projectedFile(t, path)
 	applied(t, path, nil)
 	after := projectedFile(t, path)
@@ -237,5 +241,76 @@ func TestAWithdrawalWithOnlyTheOwnedRecordReturnsTheSlots(t *testing.T) {
 	}
 	if _, err := os.Stat(adapter.OwnedSettingsPath(path)); !os.IsNotExist(err) {
 		t.Fatalf("the withdrawal left the record of owned settings: %v", err)
+	}
+}
+
+// A withdrawal without Hermes' ownership record refuses a configuration that
+// still holds AIGW's provider entries: an aigw or aigw-... ID, or a key_cmd
+// that invokes AIGW's credential command. The file stays unchanged.
+func TestAWithdrawalWithoutTheRecordRefusesRemainingProviders(t *testing.T) {
+	original := canonical(t, auxiliaryFile)
+	desired := auxiliaryDesired(domain.DefaultContextWindow, domain.DefaultContextWindow)
+	cases := map[string]func(root *yaml.Node){
+		"aigw- provider": func(root *yaml.Node) {},
+		"aigw provider": func(root *yaml.Node) {
+			providers := field(root, "providers")
+			setField(providers, auxiliaryEntry, nil)
+			provider := mapping()
+			setString(provider, providerFieldKeyCommand, "aigw credential hermes projection-test")
+			setField(providers, legacyProviderID, provider)
+		},
+		"credential command under another ID": func(root *yaml.Node) {
+			providers := field(root, "providers")
+			setField(providers, auxiliaryEntry, nil)
+			provider := mapping()
+			setString(provider, providerFieldKeyCommand, "'/usr/local/bin/aigw' credential hermes projection-test")
+			setField(providers, "gateway", provider)
+		},
+	}
+	for name, edit := range cases {
+		t.Run(name, func(t *testing.T) {
+			path := writeHermes(t, original)
+			applied(t, path, &desired)
+			if err := os.Remove(path + adapter.StateSuffix); err != nil {
+				t.Fatal(err)
+			}
+			editRoot(t, path, edit)
+			before, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = prepare(path, nil)
+			if status, refused := adapter.ConflictStatus(err); !refused || !strings.Contains(status.Issue, "config.yaml.aigw-state.json") {
+				t.Fatalf("the withdrawal = %v", err)
+			}
+			if after, _ := os.ReadFile(path); !bytes.Equal(after, before) {
+				t.Fatalf("the refusal changed the file:\n%s", after)
+			}
+		})
+	}
+}
+
+// A file without AIGW's provider entries withdraws as unchanged when no
+// record remains.
+func TestAWithdrawalWithoutTheRecordLeavesAFileWithoutAIGWContentUnchanged(t *testing.T) {
+	original := canonical(t, auxiliaryFile)
+	path := writeHermes(t, original)
+	editRoot(t, path, func(root *yaml.Node) {
+		providers := mapping()
+		provider := mapping()
+		setString(provider, providerFieldBaseURL, "https://mine.test/v1")
+		setField(providers, "mine", provider)
+		setField(root, "providers", providers)
+	})
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := prepare(path, nil)
+	if err != nil || plan.Action != "unchanged" {
+		t.Fatalf("the withdrawal = %#v, %v", plan, err)
+	}
+	if after, _ := os.ReadFile(path); !bytes.Equal(after, before) {
+		t.Fatalf("the withdrawal changed the file:\n%s", after)
 	}
 }

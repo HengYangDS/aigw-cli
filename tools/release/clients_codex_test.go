@@ -120,7 +120,7 @@ func (p nativeClientJourneyPlan) runCodexGeneralModels(t *testing.T) {
 		})
 	}
 	journey.testing = t
-	journey.uninstallWithAndRequireInstallationRemoved(p.candidate)
+	journey.uninstallWithAndRequireInstallationRemoved()
 }
 
 func requireNativeCodexModelOutcome(t *testing.T, executable string, route domain.Model, stdout, stderr []byte, runErr error, token string) bool {
@@ -232,7 +232,7 @@ func (p nativeClientJourneyPlan) runCodexToolLoop(t *testing.T) {
 	if got, err := os.ReadFile(output); err != nil || strings.TrimSpace(string(got)) != "AIGW_OK" {
 		t.Fatalf("Codex final tool-loop response = %q, %v", got, err)
 	}
-	journey.uninstallWithAndRequireInstallationRemoved(p.candidate)
+	journey.uninstallWithAndRequireInstallationRemoved()
 	t.Logf("Codex tool loop completed; native model metadata remains unqualified; stderr:\n%s", domain.Redact(string(stderr), token))
 }
 

@@ -92,7 +92,11 @@ func newRollbackCommand(runtime invocation.Context) *cobra.Command {
 // running it, because a preview runs no other program, and the current
 // configuration, which the rollback's check gives it.
 func previewRollback(runtime invocation.Context, jsonMode bool) error {
-	retained := program.RollbackPath(runtime.Executable)
+	retained, err := program.RollbackPath(runtime.Executable)
+	if err != nil {
+		return programProblem("Program rollback preview did not complete", "AIGW could not name the retained program beside the running program.",
+			"Nothing changed.", "aigw self status", err)
+	}
 	if _, err := os.Lstat(retained); err != nil {
 		if failure := platform.ClassifyPath(retained, platform.FileExpected, err); !failure.Absent() {
 			return failure

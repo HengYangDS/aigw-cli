@@ -130,7 +130,7 @@ func TestPreviewRefusesWhatTheUpdateRefuses(t *testing.T) {
 	t.Run("rollback directory", func(t *testing.T) {
 		server, _ := previewServer(t, map[string]string{"/repos/team/aigw/releases/latest": `{"tag_name":"v0.3.0"}`})
 		updater := previewUpdater(t, server)
-		if err := os.Mkdir(RollbackPath(updater.Executable), 0o700); err != nil {
+		if err := os.Mkdir(mustRollbackPath(t, updater.Executable), 0o700); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := updater.Preview(context.Background(), "0.2.0"); err == nil || !strings.Contains(err.Error(), "rollback copy path") {

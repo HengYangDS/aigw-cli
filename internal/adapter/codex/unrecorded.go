@@ -3,6 +3,7 @@ package codex
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"aigw-cli/internal/adapter"
@@ -18,20 +19,30 @@ import (
 // copy proves the table; AIGW's table taken out lets a first projection begin
 // again.
 func refuseUnrecordedProvider(config, state platform.FileSnapshot, configPath, statePath string) error {
-	if !config.Exists || state.Exists {
+	if !config.Exists || state.Exists || !hasAIGWContent(config.Data) {
 		return nil
 	}
 	provider := modelProviderAIGW
-	ranges, err := codexProviderRanges(string(config.Data), provider)
-	if err != nil || len(ranges) == 0 {
-		return nil
-	}
 	record := filepath.Base(statePath)
 	return adapter.NewConflictError(
 		fmt.Sprintf("Codex config already has a [model_providers.%s] table, but AIGW's record of it, %s, is missing; refusing to adopt it or write a second one", provider, record),
 		adapter.ThenRun(fmt.Sprintf("Restore %s in its folder from a copy of it, or take the [model_providers.%s] table and the lines marked \"# managed by AIGW\" out of %s", record, provider, filepath.Base(configPath))),
 		nil,
 	)
+}
+
+// hasAIGWContent reports whether a Codex configuration holds content that
+// AIGW wrote: the provider table it projects, or a line it marks as managed.
+func hasAIGWContent(config []byte) bool {
+	var document map[string]any
+	if err := toml.Unmarshal(config, &document); err == nil {
+		if providers, ok := document["model_providers"].(map[string]any); ok {
+			if _, present := providers[modelProviderAIGW]; present {
+				return true
+			}
+		}
+	}
+	return slices.ContainsFunc(strings.Split(string(config), "\n"), managedLine)
 }
 
 // requireParsableCodexConfig refuses rendered Codex settings that the TOML

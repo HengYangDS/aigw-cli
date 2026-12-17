@@ -201,7 +201,11 @@ func (j *journeyFixture) captureState() journeyState {
 		j.testing.Fatal(err)
 	}
 	state := journeyState{configuration: configuration, files: make(map[string]platform.FileSnapshot)}
-	for index, path := range []string{j.binary, program.RollbackPath(j.binary)} {
+	rollback, err := program.RollbackPath(j.binary)
+	if err != nil {
+		j.testing.Fatal(err)
+	}
+	for index, path := range []string{j.binary, rollback} {
 		if state.programs[index], err = platform.CaptureFileSnapshot(path); err != nil {
 			j.testing.Fatal(err)
 		}

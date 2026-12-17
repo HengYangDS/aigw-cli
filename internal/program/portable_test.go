@@ -157,7 +157,7 @@ func TestInstallAndUninstallReportOwnedFileFailures(t *testing.T) {
 	}
 	original := writeFileAtomic
 	writeFileAtomic = func(path string, data []byte, mode os.FileMode) error {
-		if path == RollbackPath(target) {
+		if path == mustRollbackPath(t, target) {
 			return errors.New("backup failed")
 		}
 		return original(path, data, mode)
@@ -185,7 +185,7 @@ func TestPlansAndChangesRefuseARollbackDirectoryAlike(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, "source")
 	target := filepath.Join(root, "aigw")
-	foreign := filepath.Join(RollbackPath(target), "foreign")
+	foreign := filepath.Join(mustRollbackPath(t, target), "foreign")
 	for path, content := range map[string]string{source: "current", target: "previous", foreign: "preserve"} {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			t.Fatal(err)
@@ -202,7 +202,7 @@ func TestPlansAndChangesRefuseARollbackDirectoryAlike(t *testing.T) {
 	} {
 		// The refusal names the rollback copy's file, never the private
 		// directory that holds the program.
-		if err := change(); err == nil || !strings.Contains(err.Error(), "rollback copy path "+filepath.Base(RollbackPath(target))+" beside the program is a directory") ||
+		if err := change(); err == nil || !strings.Contains(err.Error(), "rollback copy path "+filepath.Base(mustRollbackPath(t, target))+" beside the program is a directory") ||
 			strings.Contains(err.Error(), filepath.Dir(target)) {
 			t.Fatalf("%s = %v", name, err)
 		}

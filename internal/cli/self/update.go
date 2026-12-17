@@ -148,7 +148,12 @@ func previewUpdate(cmd *cobra.Command, runtime invocation.Context, jsonMode bool
 	// and applies with this program, which the path names.
 	next := "aigw sync"
 	if result.State == program.TransitionAvailable {
-		document.Rollback = program.RollbackPath(runtime.Executable)
+		rollback, err := program.RollbackPath(runtime.Executable)
+		if err != nil {
+			return programProblem("Update preview did not complete", "AIGW could not name the rollback copy beside the running program.",
+				"No file, rollback copy or Keychain item changed.", "aigw self status", err)
+		}
+		document.Rollback = rollback
 		next = invocation.ApplyWithThisProgram
 	}
 	document.NextAction, document.NextDetail = terminal.NextSteps(next)

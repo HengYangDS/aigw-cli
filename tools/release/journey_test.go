@@ -428,19 +428,19 @@ func (j *journeyFixture) requireClaudeProjection() {
 
 func (j *journeyFixture) uninstallAndRequireInstallationRemoved() {
 	j.testing.Helper()
-	j.uninstallWithAndRequireInstallationRemoved(j.source)
+	j.uninstallWithAndRequireInstallationRemoved()
 	j.requireNoClaudeProjection()
 	if _, err := os.Stat(verifiedSnapshot(j.config)); !os.IsNotExist(err) {
 		j.testing.Fatalf("uninstall retained verified checkpoint: %v", err)
 	}
 }
 
-func (j *journeyFixture) uninstallWithAndRequireInstallationRemoved(binary string) {
+func (j *journeyFixture) uninstallWithAndRequireInstallationRemoved() {
 	j.testing.Helper()
 	reader := j.captureCredentialReader()
-	j.runWithContext(context.WithoutCancel(j.testing.Context()), binary, "", "self", "uninstall", "--path", j.binary)
+	j.runWithContext(context.WithoutCancel(j.testing.Context()), j.binary, "", "self", "uninstall")
 	j.requireInstallationRemoved()
-	reader.requireUnchanged(j.testing)
+	reader.requireRemoved(j.testing)
 }
 
 func (j *journeyFixture) requireInstallationRemoved() {

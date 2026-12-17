@@ -7,9 +7,12 @@ import (
 	"slices"
 	"strings"
 
+	"aigw-cli/internal/adapter"
+	"aigw-cli/internal/app/synchronization"
 	"aigw-cli/internal/cli/invocation"
 	"aigw-cli/internal/platform"
 	"aigw-cli/internal/program"
+	"aigw-cli/internal/secret"
 	"aigw-cli/internal/terminal"
 
 	"github.com/spf13/cobra"
@@ -32,16 +35,41 @@ type uninstallDocument struct {
 	// Preview what removing the client settings would change.
 	Removed []string `json:"removed,omitempty"`
 	invocation.Preview
-	Problem    string `json:"problem,omitempty"`
-	NextAction string `json:"next_action,omitempty"`
-	NextDetail string `json:"next_detail,omitempty"`
+	// CredentialReaders is the versioned readers removed once no client was
+	// enabled, or in a preview the readers and folder it would remove.
+	CredentialReaders *credentialReadersDocument `json:"credential_readers,omitempty"`
+	Problem           string                     `json:"problem,omitempty"`
+	NextAction        string                     `json:"next_action,omitempty"`
+	NextDetail        string                     `json:"next_detail,omitempty"`
 }
 
-// admitUninstallTarget refuses a program that Homebrew owns, and a directory
-// at the program's path or at its rollback copy's path, before any client
-// changes. The fix for a directory names no file: uninstalling removes the
-// client settings even when no program is at the path, so it cannot guess.
-func admitUninstallTarget(target string) error {
+// credentialReadersDocument is the versioned credential readers that
+// uninstalling removed, or in a preview would remove, with the folder they
+// are in and every entry that was kept.
+type credentialReadersDocument struct {
+	Folder  string                  `json:"folder"`
+	Removed []secret.ReaderPair     `json:"removed"`
+	Kept    []secret.KeptEntrypoint `json:"kept,omitempty"`
+}
+
+// admitUninstallTarget refuses a program that is not the running executable,
+// a program that Homebrew owns, and a directory at the program's path or at
+// its rollback copy's path, before any client changes. A symbolic or hard link
+// that names the running executable is admitted, because the operator may run
+// the program through a link. The fix for a directory names no file:
+// uninstalling removes the client settings even when no program is at the
+// path, so it cannot guess.
+func admitUninstallTarget(target, running string) error {
+	if strings.TrimSpace(target) == "" {
+		return errors.New("portable uninstall target is empty")
+	}
+	if !platform.SameFile(target, running) {
+		return terminal.ProblemError(
+			"Uninstall removes only the running program",
+			"The path "+target+" is not the program running this command, "+running+".",
+			terminal.UnchangedImpact,
+			"Omit --path to uninstall the running program, "+running+", or name that path.", nil)
+	}
 	if err := program.RequirePortableOwnership(target); err != nil {
 		if !errors.Is(err, program.ErrHomebrewManaged) {
 			return err
@@ -74,7 +102,7 @@ func newUninstallCommand(runtime invocation.Context) *cobra.Command {
 			if strings.TrimSpace(target) == "" {
 				target = runtime.Executable
 			}
-			return admitUninstallTarget(target)
+			return admitUninstallTarget(target, runtime.Executable)
 		}),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			removable, err := program.PlanUninstall(target)
@@ -88,28 +116,62 @@ func newUninstallCommand(runtime invocation.Context) *cobra.Command {
 			} else if !absent && statErr != nil {
 				return fmt.Errorf("inspect AIGW configuration: %w", statErr)
 			}
+			configured := statErr == nil
 			if dryRun {
-				return previewUninstall(cmd, runtime, target, removable, programFound, statErr == nil, jsonMode)
+				return previewUninstall(cmd, runtime, target, removable, programFound, configured, jsonMode)
 			}
-			withdrawn := []string{}
-			if statErr == nil {
-				var err error
-				if withdrawn, err = withdrawEveryClient(cmd, runtime); err != nil {
+			var withdrawn []string
+			if configured {
+				withdrawn, err = withdrawEveryClient(cmd, runtime)
+			} else {
+				withdrawn, err = withdrawUnconfiguredClients(cmd, runtime)
+			}
+			var readersFailure *synchronization.RetiredReadersError
+			if err != nil {
+				readersFailure, _ = errors.AsType[*synchronization.RetiredReadersError](err)
+				if readersFailure == nil {
 					return err
 				}
 			}
-			if err := program.Uninstall(target); err != nil {
-				return incompleteUninstall(runtime, target, programFound, withdrawn, statErr == nil, jsonMode, err)
+			run := uninstallRun{target: target, programFound: programFound, withdrawn: withdrawn, configured: configured, readersFailure: readersFailure}
+			changed := len(withdrawn) > 0
+			if configured {
+				written, _, _ := runtime.Stops.Written()
+				changed = len(written) > 0
 			}
+			if err := program.Uninstall(target); err != nil {
+				return incompleteUninstall(runtime, run, jsonMode, err)
+			}
+			readers := uninstallReaders(runtime)
 			if jsonMode {
-				return terminal.WriteDocument(runtime.Out, uninstallSchemaVersion, true,
-					uninstallDocument{Path: target, ProgramFound: programFound, WithdrawnClients: withdrawn})
+				document := uninstallDocument{Path: target, ProgramFound: programFound, WithdrawnClients: withdrawn, CredentialReaders: readers}
+				if readersFailure != nil {
+					document.Problem, document.NextDetail = uninstallReadersProblem(readers, readersFailure)
+				}
+				if err := terminal.WriteDocument(runtime.Out, uninstallSchemaVersion, readersFailure == nil, document); err != nil {
+					return err
+				}
+				if readersFailure != nil {
+					return terminal.Presented(uninstallReadersError(readers, readersFailure))
+				}
+				return nil
 			}
 			render := invocation.Renderer(runtime)
 			render.ProductTitle("Portable uninstall")
-			render.Success("Removed AIGW's client settings, the program and its rollback copy")
-			render.Text("The configuration and the stored Tokens were kept.")
-			render.Text("Versioned credential readers were kept for running clients and other installations.")
+			if changed {
+				render.Success("Removed AIGW's client settings, the program and its rollback copy")
+			} else {
+				render.Success("No AIGW client settings were found; removed the program and its rollback copy")
+			}
+			if configured {
+				render.Text("The configuration and the stored Tokens were kept.")
+			} else {
+				render.Text("No AIGW configuration existed; the stored Tokens were kept.")
+			}
+			renderUninstallReaders(render, readers)
+			if readersFailure != nil {
+				return uninstallReadersError(readers, readersFailure)
+			}
 			return nil
 		},
 	}
@@ -119,25 +181,80 @@ func newUninstallCommand(runtime invocation.Context) *cobra.Command {
 	return command
 }
 
+// uninstallRun is what an uninstall did before it tried to remove the program:
+// the target and whether it was found, the clients whose settings it withdrew
+// or would withdraw, whether a configuration existed, and any retired-reader
+// failure beside a committed withdrawal.
+type uninstallRun struct {
+	target         string
+	programFound   bool
+	withdrawn      []string
+	configured     bool
+	readersFailure *synchronization.RetiredReadersError
+}
+
 // incompleteUninstall reports a program that uninstalling could not remove,
-// after it removed the client settings when a configuration named them.
-func incompleteUninstall(runtime invocation.Context, target string, programFound bool, withdrawn []string, configured, jsonMode bool, err error) error {
+// after it withdrew the client settings that it found, and names what the run
+// changed.
+func incompleteUninstall(runtime invocation.Context, run uninstallRun, jsonMode bool, err error) error {
+	changed := len(run.withdrawn) > 0
+	if run.configured {
+		written, _, _ := runtime.Stops.Written()
+		changed = len(written) > 0
+	}
 	title := "Portable program removal is incomplete"
-	impact := "No AIGW configuration existed, so no client file changed. Tokens and versioned credential readers are kept."
-	if configured {
+	impact := "No AIGW configuration existed and no AIGW client settings were found, so no client file changed. Stored Tokens are kept."
+	switch {
+	case changed && run.configured:
 		title = "Client settings were removed; program removal is incomplete"
-		impact = "AIGW's client settings are removed; the configuration, Tokens and versioned credential readers are kept."
+		impact = "AIGW's client settings are removed; the configuration and Tokens are kept."
+	case changed:
+		title = "Client settings were removed; program removal is incomplete"
+		impact = "AIGW's client settings are removed; no AIGW configuration existed. Stored Tokens are kept."
+	case run.configured:
+		impact = "No AIGW client settings were found, so no client file changed. The configuration and Tokens are kept."
+	}
+	if run.readersFailure != nil {
+		impact += " Retired credential readers could not all be removed: " + run.readersFailure.Err.Error() + "."
 	}
 	fix := "Inspect the program file and the retained files; once you can change them, run `aigw self uninstall --path <path>` from another verified AIGW program."
 	problem := terminal.ProblemError(title, "AIGW could not remove every selected portable program file.", impact, fix, err)
-	if !jsonMode || !configured {
+	if !jsonMode {
 		return problem
 	}
-	document := uninstallDocument{Path: target, ProgramFound: programFound, WithdrawnClients: withdrawn, Problem: title, NextDetail: fix}
+	document := uninstallDocument{Path: run.target, ProgramFound: run.programFound, WithdrawnClients: run.withdrawn,
+		CredentialReaders: uninstallReaders(runtime), Problem: title, NextDetail: fix}
 	if err := terminal.WriteDocument(runtime.Out, uninstallSchemaVersion, false, document); err != nil {
 		return err
 	}
 	return terminal.Presented(problem)
+}
+
+// previewUninstallWithdrawal plans what uninstalling would withdraw from the
+// client files: the configured clients from aigw.toml, or every client file
+// that AIGW can locate when no configuration exists.
+func previewUninstallWithdrawal(runtime invocation.Context, configured bool) (invocation.Preview, []string, error) {
+	synchronizer := runtime.Synchronizer()
+	if !configured {
+		projection, err := synchronizer.PreviewUnconfiguredWithdrawal()
+		if err != nil {
+			return invocation.Preview{}, nil, adapter.BeforeConfiguration(err)
+		}
+		return invocation.Planned(runtime, projection), changedClients(projection.Targets), nil
+	}
+	before, err := runtime.LoadConfiguration()
+	if err != nil {
+		return invocation.Preview{}, nil, err
+	}
+	after := before.Clone()
+	if err := synchronizer.Withdraw(&after); err != nil {
+		return invocation.Preview{}, nil, err
+	}
+	preview, err := invocation.PreviewProjection(runtime, before, after)
+	if err != nil {
+		return invocation.Preview{}, nil, err
+	}
+	return preview, before.EnabledClientIDs(), nil
 }
 
 // previewUninstall reports the clients whose AIGW settings uninstalling would
@@ -146,20 +263,12 @@ func incompleteUninstall(runtime invocation.Context, target string, programFound
 // on PATH would otherwise remove itself.
 func previewUninstall(cmd *cobra.Command, runtime invocation.Context, target string, removed []string, programFound, configured, jsonMode bool) error {
 	document := uninstallDocument{DryRun: true, Path: target, ProgramFound: programFound, WithdrawnClients: []string{}, Removed: removed}
-	if configured {
-		before, err := runtime.LoadConfiguration()
-		if err != nil {
-			return err
-		}
-		after := before.Clone()
-		if err := runtime.Synchronizer().Withdraw(&after); err != nil {
-			return err
-		}
-		if document.Preview, err = invocation.PreviewProjection(runtime, before, after); err != nil {
-			return err
-		}
-		document.WithdrawnClients = before.EnabledClientIDs()
+	preview, withdrawn, err := previewUninstallWithdrawal(runtime, configured)
+	if err != nil {
+		return err
 	}
+	document.Preview, document.WithdrawnClients = preview, withdrawn
+	document.CredentialReaders = uninstallReaders(runtime)
 	if !cmd.Flags().Changed("path") {
 		if err := cmd.Flags().Set("path", target); err != nil {
 			return err
@@ -180,6 +289,16 @@ func previewUninstall(cmd *cobra.Command, runtime invocation.Context, target str
 		rows = append(rows, terminal.Field{State: terminal.Info, Label: "Program", Value: "No program file at " + target})
 	}
 	r.Rows(rows...)
+	if readers := document.CredentialReaders; readers != nil && (len(readers.Removed) > 0 || len(readers.Kept) > 0) {
+		readerRows := []terminal.Field{{Label: "Reader folder", Value: readers.Folder}}
+		for _, pair := range readers.Removed {
+			readerRows = append(readerRows, terminal.Field{Label: "Remove reader", Value: pair.Path})
+		}
+		for _, kept := range readers.Kept {
+			readerRows = append(readerRows, terminal.Field{State: terminal.Info, Label: "Kept", Value: kept.Path})
+		}
+		r.Rows(readerRows...)
+	}
 	invocation.RenderPreview(r, document.Preview, apply)
 	return nil
 }
@@ -199,7 +318,87 @@ func withdrawEveryClient(cmd *cobra.Command, runtime invocation.Context) ([]stri
 		return nil, err
 	}
 	if err := synchronizer.CommitProjection(cmd.Context(), before, after, "uninstall"); err != nil {
-		return nil, err
+		return before.EnabledClientIDs(), err
 	}
 	return before.EnabledClientIDs(), nil
+}
+
+// withdrawUnconfiguredClients withdraws AIGW from every client file that AIGW
+// can locate without a configuration, and returns the clients whose files it
+// changed. A refused client file gives the fix that holds without aigw.toml.
+func withdrawUnconfiguredClients(cmd *cobra.Command, runtime invocation.Context) ([]string, error) {
+	changed, err := runtime.Synchronizer().UnconfiguredWithdrawal(cmd.Context())
+	if err != nil {
+		return changed, adapter.BeforeConfiguration(err)
+	}
+	return changed, nil
+}
+
+// changedClients returns, in admission order, the clients whose files the plans
+// change.
+func changedClients(plans []adapter.ProjectionPlan) []string {
+	changed := make([]string, 0)
+	for _, plan := range plans {
+		if plan.ChangesState && !slices.Contains(changed, plan.Client) {
+			changed = append(changed, plan.Client)
+		}
+	}
+	return changed
+}
+
+// uninstallReaders returns the versioned credential readers that the run's
+// withdrawal removed, or in a preview would remove, when the run scanned them.
+func uninstallReaders(runtime invocation.Context) *credentialReadersDocument {
+	result, _, _, ok := runtime.Readers.Result()
+	if !ok {
+		return nil
+	}
+	removed := result.Removed
+	if removed == nil {
+		removed = []secret.ReaderPair{}
+	}
+	return &credentialReadersDocument{Folder: result.Namespace, Removed: removed, Kept: result.Kept}
+}
+
+// renderUninstallReaders names the reader folder and what the withdrawal did
+// there: the readers and bytes removed, the kept entries, or that none were
+// found.
+func renderUninstallReaders(render *terminal.Renderer, readers *credentialReadersDocument) {
+	if readers == nil {
+		return
+	}
+	switch {
+	case len(readers.Removed) == 0 && len(readers.Kept) == 0:
+		render.Text("No versioned credential readers were found in " + readers.Folder + ".")
+	case len(readers.Removed) == 0:
+		render.Text("No owned versioned credential readers were removed from " + readers.Folder + ".")
+	default:
+		total := int64(0)
+		for _, pair := range readers.Removed {
+			total += pair.Bytes
+		}
+		render.Text(fmt.Sprintf("Removed %d versioned credential readers (%d bytes) from %s.", len(readers.Removed), total, readers.Folder))
+	}
+	for _, kept := range readers.Kept {
+		render.Text(fmt.Sprintf("Kept %s (%d bytes).", kept.Path, kept.Size))
+	}
+}
+
+// uninstallReadersProblem titles a run whose client withdrawal committed but
+// whose retired readers could not all be removed.
+func uninstallReadersProblem(readers *credentialReadersDocument, failure *synchronization.RetiredReadersError) (string, string) {
+	return "Retired credential readers were kept", failure.NextAction()
+}
+
+// uninstallReadersError reports the kept readers beside the committed
+// withdrawal and removed program.
+func uninstallReadersError(readers *credentialReadersDocument, failure *synchronization.RetiredReadersError) error {
+	folder := ""
+	if readers != nil {
+		folder = readers.Folder
+	}
+	evidence := "AIGW could not remove every owned versioned credential reader in " + folder + ": " + failure.Err.Error()
+	return terminal.ProblemError("Retired credential readers were kept", evidence,
+		"The client settings were removed; the kept entries remain in "+folder+".",
+		failure.NextAction(), failure)
 }

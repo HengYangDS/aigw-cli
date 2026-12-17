@@ -177,6 +177,14 @@ type TargetValidator interface {
 	ValidateTarget(discovered discovery.Result, path string) error
 }
 
+// DefaultTargeter is implemented by an adapter that can name the client files
+// it withdraws from when no configuration names them: the files its client
+// keeps at its default or discovered location. An empty list means the adapter
+// cannot name them on this host.
+type DefaultTargeter interface {
+	DefaultTargets(deps Dependencies) ([]string, error)
+}
+
 // HostValidator is implemented by an adapter whose native paths every AIGW
 // process derives: it refuses a host on which they cannot be derived, and AIGW
 // then does not start.
@@ -514,6 +522,21 @@ func (registry Registry) Follow(deps Dependencies, cfg *domain.Config, clientID 
 		return RecordedSelection{}, RecordedSelection{}, false, err
 	}
 	return Recorded(client.Spec(), before), Recorded(client.Spec(), after), true, nil
+}
+
+// DefaultTargets returns the client files that the client's adapter can
+// withdraw from without a configuration. A client whose adapter cannot name
+// them has none.
+func (registry Registry) DefaultTargets(deps Dependencies, clientID string) ([]string, error) {
+	client, err := registry.adapter(clientID)
+	if err != nil {
+		return nil, err
+	}
+	targeter, ok := client.(DefaultTargeter)
+	if !ok {
+		return nil, nil
+	}
+	return targeter.DefaultTargets(deps)
 }
 
 // ValidatesTargets reports whether the client's adapter validates explicit

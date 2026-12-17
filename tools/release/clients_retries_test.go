@@ -161,7 +161,7 @@ func (p nativeClientJourneyPlan) runCodexConnectionRetries(t *testing.T) {
 	if bytes.Contains(readFile(t, path), []byte("max_retries")) {
 		t.Fatal("native reset retained retry fields")
 	}
-	journey.uninstallWithAndRequireInstallationRemoved(p.candidate)
+	journey.uninstallWithAndRequireInstallationRemoved()
 }
 
 // requireRetryRollbackAdmission installs the candidate with the baseline
@@ -177,7 +177,10 @@ func (p nativeClientJourneyPlan) runCodexConnectionRetries(t *testing.T) {
 func (j *journeyFixture) requireRetryRollbackAdmission(baseline, candidate string) {
 	t := j.testing
 	t.Helper()
-	retained := program.RollbackPath(j.binary)
+	retained, err := program.RollbackPath(j.binary)
+	if err != nil {
+		t.Fatal(err)
+	}
 	previous, active := readFile(t, baseline), readFile(t, candidate)
 	if bytes.Equal(previous, active) {
 		t.Fatal("the baseline and the candidate are one program, so no rollback can swap them")

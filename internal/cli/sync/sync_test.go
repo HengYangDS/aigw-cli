@@ -32,8 +32,15 @@ func TestDryRunPreservesUnusedChangedCredentialEntrypointWithoutWriting(t *testi
 	store, _ := configuredRepairStore(t)
 	root := t.TempDir()
 	source := filepath.Join(root, "aigw")
-	helper := filepath.Join(root, "data", "credential", "aigw")
 	if err := os.WriteFile(source, []byte("AIGW fixture"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	program, err := secret.ReadProgram(nil, source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	helper, err := program.EntrypointPath(filepath.Join(root, "data"), "aigw")
+	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := ensureReader(source, helper); err != nil {

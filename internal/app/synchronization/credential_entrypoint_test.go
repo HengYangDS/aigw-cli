@@ -301,10 +301,9 @@ func TestProjectionPreflightRejectsInvalidTargetBeforeEntrypointCreation(t *test
 	}
 }
 
-func TestDisablingLastTokenClientRetainsUnprovenCachedEntrypoint(t *testing.T) {
+func TestDisablingLastTokenClientRemovesOwnedVersionedReader(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, "aigw")
-	helper := filepath.Join(root, "data", "credential", "aigw")
 	target := filepath.Join(root, "codex.toml")
 	if err := os.WriteFile(source, []byte("AIGW executable fixture"), 0o700); err != nil {
 		t.Fatal(err)
@@ -312,27 +311,39 @@ func TestDisablingLastTokenClientRetainsUnprovenCachedEntrypoint(t *testing.T) {
 	if err := os.WriteFile(target, []byte("model_provider = \"native\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	helper, err := versionedReaderPath(filepath.Join(root, "data"), source, "aigw")
+	if err != nil {
+		t.Fatal(err)
+	}
 	configStore := store.NewStore(filepath.Join(root, "aigw.toml"), clients.Admission())
 	before := testConfig(t, target)
 	if err := configStore.Save(before); err != nil {
 		t.Fatal(err)
 	}
-	syncer := Synchronizer{Stops: &Stops{}, Registry: builtinClients, Config: configStore, Discovery: targetDiscovery(target), AIGWExecutable: source, ResolveCredentialPath: readerAt(helper)}
+	readers := &CredentialReaders{}
+	syncer := Synchronizer{Stops: &Stops{}, Registry: builtinClients, Config: configStore, Discovery: targetDiscovery(target), AIGWExecutable: source, ResolveCredentialPath: readerAt(helper), Readers: readers}
 	if err := syncer.CommitProjection(t.Context(), before, before, "setup"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Lstat(helper); err != nil {
 		t.Fatalf("setup did not create credential entrypoint: %v", err)
 	}
+	if _, _, _, ok := readers.Result(); ok {
+		t.Fatal("a commit that left a client enabled scanned the readers")
+	}
 	after := before.Clone()
 	after.SetClientActivation(codex.ID, false, "", nil)
 	if err := syncer.CommitProjection(t.Context(), before, after, "disable", codex.ID); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{helper, helper + ".sha256"} {
-		if _, err := os.Lstat(path); err != nil {
-			t.Fatalf("last configured consumer disabled, cached entrypoint lost at %s: %v", path, err)
+	for _, path := range []string{helper, helper + ".sha256", filepath.Dir(helper), filepath.Dir(filepath.Dir(helper))} {
+		if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("last configured consumer disabled, owned reader path %s remains: %v", path, err)
 		}
+	}
+	result, preview, pruneErr, ok := readers.Result()
+	if !ok || preview || pruneErr != nil || len(result.Removed) != 1 || result.Removed[0].Path != helper || len(result.Kept) != 0 {
+		t.Fatalf("recorded prune = %+v, preview=%v, err=%v, ok=%v", result, preview, pruneErr, ok)
 	}
 	stored, err := configStore.Load()
 	if err != nil || stored.Clients[codex.ID].Enabled {
@@ -415,10 +426,9 @@ func TestDisablingDefaultClientRetainsEntrypointForExplicitSelfReference(t *test
 	}
 }
 
-func TestWithdrawingLastClientPreservesChangedCachedEntrypoint(t *testing.T) {
+func TestWithdrawingLastClientKeepsUnprovenReaderEntry(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, "aigw")
-	helper := filepath.Join(root, "data", "credential", "aigw")
 	target := filepath.Join(root, "codex.toml")
 	original := []byte("model_provider = \"native\"\n")
 	if err := os.WriteFile(source, []byte("AIGW executable fixture"), 0o700); err != nil {
@@ -427,12 +437,17 @@ func TestWithdrawingLastClientPreservesChangedCachedEntrypoint(t *testing.T) {
 	if err := os.WriteFile(target, original, 0o600); err != nil {
 		t.Fatal(err)
 	}
+	helper, err := versionedReaderPath(filepath.Join(root, "data"), source, "aigw")
+	if err != nil {
+		t.Fatal(err)
+	}
 	configStore := store.NewStore(filepath.Join(root, "aigw.toml"), clients.Admission())
 	before := testConfig(t, target)
 	if err := configStore.Save(before); err != nil {
 		t.Fatal(err)
 	}
-	syncer := Synchronizer{Stops: &Stops{}, Registry: builtinClients, Config: configStore, Discovery: targetDiscovery(target), AIGWExecutable: source, ResolveCredentialPath: readerAt(helper)}
+	readers := &CredentialReaders{}
+	syncer := Synchronizer{Stops: &Stops{}, Registry: builtinClients, Config: configStore, Discovery: targetDiscovery(target), AIGWExecutable: source, ResolveCredentialPath: readerAt(helper), Readers: readers}
 	if err := syncer.CommitProjection(t.Context(), before, before, "setup"); err != nil {
 		t.Fatal(err)
 	}
@@ -442,7 +457,7 @@ func TestWithdrawingLastClientPreservesChangedCachedEntrypoint(t *testing.T) {
 	after := before.Clone()
 	after.SetClientActivation(codex.ID, false, "", nil)
 	if err := syncer.CommitProjection(t.Context(), before, after, "disable", codex.ID); err != nil {
-		t.Fatalf("withdrawal should not inspect an unneeded cached entrypoint: %v", err)
+		t.Fatalf("a drifted reader entry is kept, not a commit failure: %v", err)
 	}
 	stored, loadErr := configStore.Load()
 	if loadErr != nil || stored.Clients[codex.ID].Enabled {
@@ -451,8 +466,12 @@ func TestWithdrawingLastClientPreservesChangedCachedEntrypoint(t *testing.T) {
 	if got, readErr := os.ReadFile(target); readErr != nil || !bytes.Equal(got, original) {
 		t.Fatalf("client projection was not withdrawn: %q, %v", got, readErr)
 	}
-	if _, statErr := os.Lstat(helper); statErr != nil {
-		t.Fatalf("changed cached entrypoint was removed: %v", statErr)
+	result, _, pruneErr, ok := readers.Result()
+	if !ok || pruneErr != nil || len(result.Removed) != 0 || len(result.Kept) != 1 || result.Kept[0].Path != filepath.Dir(helper) {
+		t.Fatalf("recorded prune = %+v, err=%v, ok=%v", result, pruneErr, ok)
+	}
+	if got, readErr := os.ReadFile(helper + ".sha256"); readErr != nil || string(got) != "changed receipt\n" {
+		t.Fatalf("kept entry changed: %q, %v", got, readErr)
 	}
 }
 

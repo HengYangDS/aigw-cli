@@ -389,3 +389,183 @@ func validatePrivateFile(info os.FileInfo, mode os.FileMode) error {
 	}
 	return validateOwner(info, "credential entrypoint path")
 }
+
+// ReaderPair is one owned versioned credential reader in the credential
+// namespace: the path of its reader file and the bytes of the reader file and
+// its receipt.
+type ReaderPair struct {
+	Path  string `json:"path"`
+	Bytes int64  `json:"bytes"`
+}
+
+// KeptEntrypoint is one entry in the credential namespace that a prune leaves
+// in place, with the entry's own size.
+type KeptEntrypoint struct {
+	Path string `json:"path"`
+	Size int64  `json:"size"`
+}
+
+// EntrypointPrune reports what scanning or pruning the credential namespace
+// beside the current reader found: the folder, the owned reader pairs that
+// were removed or would be removed, and every other entry kept.
+type EntrypointPrune struct {
+	Namespace string
+	Removed   []ReaderPair
+	Kept      []KeptEntrypoint
+}
+
+// Bytes returns the total bytes of the removed reader pairs.
+func (p EntrypointPrune) Bytes() int64 {
+	var total int64
+	for _, pair := range p.Removed {
+		total += pair.Bytes
+	}
+	return total
+}
+
+// ScanEntrypoints reports the owned versioned reader pairs in the credential
+// namespace that current names, and every other entry there, without changing
+// anything. An absent namespace has nothing to scan.
+func ScanEntrypoints(current string) (EntrypointPrune, error) {
+	namespace, name, ok := versionedEntrypointIdentity(current)
+	if !ok {
+		return EntrypointPrune{}, errors.New("credential reader path is not versioned")
+	}
+	result := EntrypointPrune{Namespace: namespace}
+	info, err := os.Lstat(namespace)
+	if errors.Is(err, os.ErrNotExist) {
+		return result, nil
+	}
+	if err != nil {
+		return EntrypointPrune{}, fmt.Errorf("inspect credential folder: %w", err)
+	}
+	if err := validatePrivateDirectory(info); err != nil {
+		return EntrypointPrune{}, fmt.Errorf("credential folder %s: %w", namespace, err)
+	}
+	entries, err := os.ReadDir(namespace)
+	if err != nil {
+		return EntrypointPrune{}, fmt.Errorf("read credential folder: %w", err)
+	}
+	for _, entry := range entries {
+		path := filepath.Join(namespace, entry.Name())
+		if pair, owned := ownedReaderPair(namespace, name, entry); owned {
+			result.Removed = append(result.Removed, pair)
+			continue
+		}
+		entryInfo, err := entry.Info()
+		if err != nil {
+			return EntrypointPrune{}, fmt.Errorf("inspect credential folder entry %s: %w", path, err)
+		}
+		result.Kept = append(result.Kept, KeptEntrypoint{Path: path, Size: entryInfo.Size()})
+	}
+	return result, nil
+}
+
+// ownedReaderPair reports whether entry is an owned versioned reader pair: a
+// directory named by a lower-case SHA-256 digest holding only the reader file
+// named as the current reader and its receipt, both owner-only regular files
+// whose contents match the digest.
+func ownedReaderPair(namespace, name string, entry os.DirEntry) (ReaderPair, bool) {
+	if !entry.IsDir() {
+		return ReaderPair{}, false
+	}
+	digest := entry.Name()
+	decoded, err := hex.DecodeString(digest)
+	if err != nil || len(decoded) != sha256.Size || hex.EncodeToString(decoded) != digest {
+		return ReaderPair{}, false
+	}
+	directory := filepath.Join(namespace, digest)
+	entries, err := os.ReadDir(directory)
+	if err != nil || len(entries) != 2 {
+		return ReaderPair{}, false
+	}
+	var readerSize, receiptSize int64
+	foundReader, foundReceipt := false, false
+	for _, file := range entries {
+		info, err := os.Lstat(filepath.Join(directory, file.Name()))
+		if err != nil {
+			return ReaderPair{}, false
+		}
+		switch file.Name() {
+		case name:
+			if err := validatePrivateFile(info, 0o700); err != nil {
+				return ReaderPair{}, false
+			}
+			readerSize, foundReader = info.Size(), true
+		case name + ".sha256":
+			if err := validatePrivateFile(info, 0o600); err != nil {
+				return ReaderPair{}, false
+			}
+			receiptSize, foundReceipt = info.Size(), true
+		default:
+			return ReaderPair{}, false
+		}
+	}
+	if !foundReader || !foundReceipt {
+		return ReaderPair{}, false
+	}
+	receipt, err := os.ReadFile(filepath.Join(directory, name+".sha256"))
+	if err != nil || string(receipt) != digest+"\n" {
+		return ReaderPair{}, false
+	}
+	observed, err := (executables{}).observe(filepath.Join(directory, name), false)
+	if err != nil || hex.EncodeToString(observed.digest[:]) != digest {
+		return ReaderPair{}, false
+	}
+	return ReaderPair{Path: filepath.Join(directory, name), Bytes: readerSize + receiptSize}, true
+}
+
+// PruneEntrypoints removes the owned versioned reader pairs in the credential
+// namespace that current names, then the folder when it is empty. Every other
+// entry is left in place and returned as kept. A pair that cannot be removed is
+// kept and its failure returned beside the rest of the result.
+func PruneEntrypoints(current string) (EntrypointPrune, error) {
+	scanned, err := ScanEntrypoints(current)
+	if err != nil {
+		return EntrypointPrune{}, err
+	}
+	result := EntrypointPrune{Namespace: scanned.Namespace, Kept: scanned.Kept}
+	var failures []error
+	for _, pair := range scanned.Removed {
+		if err := removeRetiredReader(pair.Path); err != nil {
+			result.Kept = append(result.Kept, KeptEntrypoint{Path: filepath.Dir(pair.Path), Size: pair.Bytes})
+			failures = append(failures, fmt.Errorf("remove retired credential reader %s: %w", pair.Path, err))
+			continue
+		}
+		result.Removed = append(result.Removed, pair)
+	}
+	if len(failures) > 0 {
+		return result, errors.Join(failures...)
+	}
+	entries, err := os.ReadDir(result.Namespace)
+	if errors.Is(err, os.ErrNotExist) {
+		return result, nil
+	}
+	if err != nil {
+		return result, fmt.Errorf("inspect credential folder: %w", err)
+	}
+	if len(entries) == 0 {
+		if err := os.Remove(result.Namespace); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return result, fmt.Errorf("remove credential folder: %w", err)
+		}
+	}
+	return result, nil
+}
+
+func removeRetiredReader(path string) error {
+	binary, err := platform.CaptureFileSnapshot(path)
+	if err != nil {
+		return err
+	}
+	receipt, err := platform.CaptureFileSnapshot(path + ".sha256")
+	if err != nil {
+		return err
+	}
+	if err := removeEntrypointPair(path, binary, receipt); err != nil {
+		return err
+	}
+	if err := os.Remove(filepath.Dir(path)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}

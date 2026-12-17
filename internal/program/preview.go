@@ -78,7 +78,11 @@ func (u Updater) previewReplacement(result Transition, err error) (Transition, e
 	if err != nil || result.State != TransitionAvailable {
 		return result, err
 	}
-	if err := refuseRollbackDirectory(RollbackPath(u.Executable)); err != nil {
+	rollback, err := RollbackPath(u.Executable)
+	if err != nil {
+		return Transition{}, err
+	}
+	if err := refuseRollbackDirectory(rollback); err != nil {
 		return Transition{}, err
 	}
 	return result, nil
