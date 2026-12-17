@@ -38,10 +38,13 @@ is enabled:
   no client enabled, and after an unconfigured uninstall withdraws every
   client, AIGW scans the `credential` namespace under its platform data
   directory.
-- Only a reader pair that AIGW owns is removed: a reader and its SHA-256
-  receipt whose bytes match the paired receipt and whose folder is
-  owner-private with the exact recorded modes. The digest folder is removed
-  once empty, and the namespace folder when it is empty too.
+- Only a reader pair that AIGW owns is removed: in an owner-private namespace
+  folder, a real digest folder named by the reader's lower-case SHA-256 digest
+  holding exactly the reader and its receipt, each a regular file owned by the
+  user with link count one and the recorded mode (0700 for the reader, 0600
+  for the receipt), whose bytes match the digest and whose receipt names it.
+  The digest folder is removed once empty, and the namespace folder when it is
+  empty too.
 - Any other entry (a foreign file or folder, an incomplete pair whose receipt
   is absent or does not match, or a pair whose modes changed) is kept and
   reported by path. A pair whose removal fails is also kept and reported, and

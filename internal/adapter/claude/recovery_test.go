@@ -207,6 +207,71 @@ func TestSettingsWithdrawalPreservesLaterModelPreference(t *testing.T) {
 	}
 }
 
+// A withdrawal with no earlier selection, as in an unconfigured uninstall,
+// recognizes a model the user changed after the projection from the model the
+// record holds that AIGW projected. A record written before the projected
+// model was kept in it still refuses the changed model.
+func TestSettingsWithdrawalWithoutSelectionRecognizesLaterModelPreference(t *testing.T) {
+	for _, test := range []struct {
+		name      string
+		model     string
+		omitModel bool
+	}{
+		{name: "remove model"},
+		{name: "preserve model", model: `"user-model"`},
+		{name: "record without projected model", model: `"user-model"`, omitModel: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "settings.json")
+			if err := os.WriteFile(path, []byte(`{"model":"original","theme":"dark"}`), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			runtime := domain.Runtime{Model: domain.NewModelRef("gateway", "claude-team"), ProviderID: "gateway", Endpoint: "https://gateway.test", UpstreamModel: "claude-team"}
+			if _, err := ReconcileSettings(path, false, runtime, testExecutable(), ""); err != nil {
+				t.Fatal(err)
+			}
+			if _, present := readOwnedKeysFile(t, path)[ownedKeyProjectedModel]; !present {
+				t.Fatal("the projection recorded no projected model")
+			}
+			document := readSettingsFile(t, path)
+			want := settingsDocument{"theme": json.RawMessage(`"dark"`)}
+			delete(document, "model")
+			if test.model != "" {
+				document["model"] = json.RawMessage(test.model)
+				want["model"] = json.RawMessage(test.model)
+			}
+			if err := os.WriteFile(path, settingsJSON(t, document), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if test.omitModel {
+				record := readOwnedKeysFile(t, path)
+				delete(record, ownedKeyProjectedModel)
+				if err := os.WriteFile(adapter.OwnedSettingsPath(path), adapter.EncodeOwnedSettings(record), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			_, err := ReconcileSettings(path, true, domain.Runtime{}, "", "")
+			if test.omitModel {
+				if err == nil || !strings.Contains(err.Error(), "changed outside AIGW") {
+					t.Fatalf("withdrawal without a recorded projected model = %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := readSettingsFile(t, path); !reflect.DeepEqual(got, want) {
+				t.Fatalf("withdrawal lost the user's model or retained owned fields: %s", settingsJSON(t, got))
+			}
+			for _, file := range []string{path + adapter.StateSuffix, adapter.OwnedSettingsPath(path)} {
+				if _, err := os.Stat(file); !os.IsNotExist(err) {
+					t.Fatalf("%s remains after the withdrawal: %v", filepath.Base(file), err)
+				}
+			}
+		})
+	}
+}
+
 func TestSettingsModelRecoveryRequiresUnchangedConnectionOwnership(t *testing.T) {
 	for _, field := range []string{"apiKeyHelper", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "ANTHROPIC_MODEL"} {
 		t.Run(field, func(t *testing.T) {

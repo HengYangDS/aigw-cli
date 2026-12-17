@@ -399,7 +399,10 @@ func sameCodexTOMLValues(current, projected []byte) bool {
 
 func prepareCodexRestoreTransition(target TargetRef, configSnapshot, stateSnapshot, catalogSnapshot platform.FileSnapshot, previous domain.Runtime, replaceRootSelections bool) (codexPreparedTarget, error) {
 	if !stateSnapshot.Exists {
-		if err := refuseUnrecordedProvider(configSnapshot, stateSnapshot, target.Path, targetCodexStatePath(target)); err != nil {
+		if err := refuseUnrecordedWithdrawal(configSnapshot, stateSnapshot, target.Path, targetCodexStatePath(target)); err != nil {
+			return codexPreparedTarget{}, err
+		}
+		if err := requireParsableCodexConfig(string(configSnapshot.Data)); err != nil {
 			return codexPreparedTarget{}, err
 		}
 		return codexPreparedTarget{plan: ProjectionPlan{Target: target.Path, Action: ProjectionActionAlreadyRestored, SurfaceID: target.SurfaceID}}, nil

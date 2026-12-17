@@ -18,6 +18,7 @@ import (
 	"aigw-cli/internal/domain"
 	"aigw-cli/internal/secret"
 	"aigw-cli/internal/store"
+	"aigw-cli/internal/terminal"
 )
 
 // hostAt observes home as the user's home directory, so Claude Code's settings
@@ -178,6 +179,9 @@ func TestUninstallRemovesOwnedReadersAndKeepsForeignEntries(t *testing.T) {
 		!strings.Contains(out.String(), "Kept "+foreign) {
 		t.Fatalf("output does not report the reader prune:\n%s", out.String())
 	}
+	if !strings.Contains(out.String(), "No AIGW client settings were found; removed the program and its rollback copy") {
+		t.Fatalf("success line does not say that no AIGW client settings were found:\n%s", out.String())
+	}
 	result, preview, pruneErr, ok := readers.Result()
 	if !ok || preview || pruneErr != nil || len(result.Removed) != 2 || len(result.Kept) != 1 || result.Kept[0].Path != foreign {
 		t.Fatalf("recorded prune = %+v, preview=%v, err=%v, ok=%v", result, preview, pruneErr, ok)
@@ -220,6 +224,9 @@ func TestUninstallReportsKeptReadersBesideRemovedProgram(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "Retired credential readers were kept") {
 		t.Fatalf("uninstall error = %v", err)
 	}
+	if impact := terminal.ProblemFor(err).Impact; impact != "No AIGW client settings were found; the kept entries remain in "+filepath.Dir(filepath.Dir(reader))+"." {
+		t.Fatalf("reader prune failure impact = %q", impact)
+	}
 	var document struct {
 		OK                bool `json:"ok"`
 		ProgramFound      bool `json:"program_found"`
@@ -246,6 +253,83 @@ func TestUninstallReportsKeptReadersBesideRemovedProgram(t *testing.T) {
 	}
 	if _, err := os.Stat(reader); err != nil {
 		t.Fatalf("the kept reader is gone: %v", err)
+	}
+}
+
+// TestUninstallReportsRemovedClientSettingsBesideKeptReaders withdraws
+// Claude Code's projected settings from a configured home while an owned
+// reader pair is locked: the success line says the client settings were
+// removed, and the reader failure's impact says so too.
+func TestUninstallReportsRemovedClientSettingsBesideKeptReaders(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("folder permissions do not bind root")
+	}
+	root := t.TempDir()
+	home := filepath.Join(root, "home")
+	settings := filepath.Join(home, ".claude", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(settings), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(settings, []byte(`{"theme":"dark"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	executable := filepath.Join(root, "bin", "aigw")
+	writeProgram(t, executable, "current")
+	cfg := domain.NewConfig(clients.Admission())
+	cfg.Providers["gateway"] = domain.Provider{Label: "Gateway", Endpoints: domain.Endpoints{Anthropic: "https://gateway.test"}}
+	cfg.Models[domain.NewModelRef("gateway", "claude-test")] = domain.Model{Label: "Claude", Provider: "gateway", Family: "claude-test", ID: "claude-test", Protocols: map[domain.EndpointProtocol][]domain.Capability{domain.ProtocolAnthropic: {}}}
+	cfg.SetSelectedModel(claude.ID, domain.NewModelRef("gateway", "claude-test"), "")
+	cfg.SetClientActivation(claude.ID, true, executable, nil)
+	selected, err := cfg.ResolveRuntime(claude.ID, domain.ModelRef{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := claude.ReconcileSettings(settings, false, selected, executable, ""); err != nil {
+		t.Fatal(err)
+	}
+	configStore := store.NewStore(filepath.Join(root, "configuration.toml"), clients.Admission())
+	if err := configStore.Save(cfg); err != nil {
+		t.Fatal(err)
+	}
+	reader, err := versionedReaderPath(filepath.Join(root, "data"), executable, "aigw")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ensureReader(executable, reader); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filepath.Dir(reader), 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(filepath.Dir(reader), 0o700) })
+	out := new(bytes.Buffer)
+	command := newUninstallCommand(invocation.Context{Clients: clients.Registry(), Stops: &synchronization.Stops{},
+		Executable: executable, Host: hostAt(home),
+		ResolveCredentialPath: func() (string, error) { return reader, nil },
+		Readers:               &synchronization.CredentialReaders{}, Out: out,
+		Config: configStore,
+	})
+	command.SetArgs(nil)
+	err = command.Execute()
+	if err == nil || !strings.Contains(err.Error(), "Retired credential readers were kept") {
+		t.Fatalf("uninstall error = %v\n%s", err, out)
+	}
+	if !strings.Contains(out.String(), "Removed AIGW's client settings, the program and its rollback copy") {
+		t.Fatalf("success line does not say that the client settings were removed:\n%s", out.String())
+	}
+	if impact := terminal.ProblemFor(err).Impact; impact != "The client settings were removed; the kept entries remain in "+filepath.Dir(filepath.Dir(reader))+"." {
+		t.Fatalf("reader prune failure impact = %q", impact)
+	}
+	restoredData, err := os.ReadFile(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var restored map[string]any
+	if err := json.Unmarshal(restoredData, &restored); err != nil {
+		t.Fatal(err)
+	}
+	if len(restored) != 1 || restored["theme"] != "dark" {
+		t.Fatalf("Claude settings after withdrawal = %v; want only the user's theme", restored)
 	}
 }
 

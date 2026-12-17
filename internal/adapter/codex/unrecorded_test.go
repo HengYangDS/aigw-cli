@@ -155,20 +155,24 @@ func TestAFileWithARepeatedProviderTableIsRefused(t *testing.T) {
 
 // A withdrawal without AIGW's record refuses a configuration that still
 // holds AIGW's provider table or a line it marks as managed, naming the
-// record, and leaves the file as it was. A configuration without AIGW's
-// content withdraws as unchanged.
+// file, the content found and the record, and leaves the file as it was. A
+// configuration that does not parse is refused too: by the missing record
+// when it shows AIGW's content, by the parse error otherwise. A configuration
+// without AIGW's content withdraws as unchanged.
 func TestAWithdrawalRefusesUnrecordedAIGWContent(t *testing.T) {
 	recorded := projectedCodexTarget(t)
 	complete, err := os.ReadFile(recorded)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cases := map[string]string{
-		"AIGW's projection without its record": string(complete),
-		"a managed line without its record":    "model = \"gpt-5.6-terra\" # managed by AIGW\n",
+	cases := map[string]struct{ original, content string }{
+		"AIGW's projection without its record": {string(complete), "provider table [model_providers.aigw] and a line marked \"# managed by AIGW\""},
+		"a managed line without its record":    {"model = \"gpt-5.6-terra\" # managed by AIGW\n", "line marked \"# managed by AIGW\""},
+		"an unparsable file with AIGW's table": {"model = \"x\"\n[model_providers.aigw]\nbase_url = [\n", "provider table [model_providers.aigw]"},
 	}
-	for name, original := range cases {
+	for name, test := range cases {
 		t.Run(name, func(t *testing.T) {
+			original := test.original
 			path := filepath.Join(t.TempDir(), "home", "config.toml")
 			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 				t.Fatal(err)
@@ -176,7 +180,9 @@ func TestAWithdrawalRefusesUnrecordedAIGWContent(t *testing.T) {
 			writeCodexFixture(t, path, original)
 			_, err := ReconcileConfigs([]TargetRef{HomeTarget(path)}, nil, atomicTestRuntime(), atomicTestRuntime(), false)
 			problem := terminal.ProblemFor(err)
-			if !strings.Contains(problem.Title, "config.toml.aigw-state.json") {
+			wantTitle := "Codex file config.toml still holds AIGW's " + test.content + ", but AIGW's record of it, config.toml.aigw-state.json, is missing"
+			if !strings.Contains(problem.Title, wantTitle) ||
+				problem.Fix != "Restore config.toml.aigw-state.json in its folder from a copy of it, then run the same command again; or take the [model_providers.aigw] table and the lines marked \"# managed by AIGW\" out of config.toml yourself" {
 				t.Fatalf("the refusal = %+v", problem)
 			}
 			if after, _ := os.ReadFile(path); string(after) != original {
@@ -187,6 +193,21 @@ func TestAWithdrawalRefusesUnrecordedAIGWContent(t *testing.T) {
 			}
 		})
 	}
+	t.Run("an unparsable file without AIGW content", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "home", "config.toml")
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		original := "model = [\n"
+		writeCodexFixture(t, path, original)
+		_, err := ReconcileConfigs([]TargetRef{HomeTarget(path)}, nil, atomicTestRuntime(), atomicTestRuntime(), false)
+		if err == nil || !strings.Contains(err.Error(), "does not parse as TOML") {
+			t.Fatalf("the refusal = %v", err)
+		}
+		if after, _ := os.ReadFile(path); string(after) != original {
+			t.Fatalf("the refusal changed the file:\n%s", after)
+		}
+	})
 	t.Run("no AIGW content", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "home", "config.toml")
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {

@@ -2,6 +2,7 @@ package synchronization
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -214,6 +215,79 @@ func (f *unconfiguredFixture) refuseUnrecorded(t *testing.T) {
 	}
 	if _, err := os.Lstat(f.configuration); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("refused withdrawal created a configuration: %v", err)
+	}
+}
+
+// TestUnconfiguredWithdrawalRecognizesAUserClaudeModelChange withdraws
+// Claude Code's settings when aigw.toml is gone and the user changed the
+// model after AIGW projected it: the record's projected model identifies
+// what AIGW wrote, so the user's model stays.
+func TestUnconfiguredWithdrawalRecognizesAUserClaudeModelChange(t *testing.T) {
+	root := t.TempDir()
+	settings := filepath.Join(root, ".claude", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(settings), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(settings, []byte(`{"theme":"dark"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := domain.NewConfig(clients.Admission())
+	cfg.Providers["gateway"] = domain.Provider{Label: "Gateway", Endpoints: domain.Endpoints{Anthropic: "https://gateway.test"}}
+	cfg.Models[domain.NewModelRef("gateway", "claude-team")] = domain.Model{Label: "Claude", Provider: "gateway", Family: "claude-team", ID: "claude-team", Protocols: map[domain.EndpointProtocol][]domain.Capability{domain.ProtocolAnthropic: {}}}
+	cfg.SetSelectedModel(claude.ID, domain.NewModelRef("gateway", "claude-team"), "")
+	cfg.SetClientActivation(claude.ID, true, processtest.Program(t, "/opt/client"), nil)
+	configuration := filepath.Join(root, "aigw.toml")
+	configStore := store.NewStore(configuration, clients.Admission())
+	if err := configStore.Save(cfg); err != nil {
+		t.Fatal(err)
+	}
+	syncer := Synchronizer{Stops: &Stops{}, Registry: builtinClients, Config: configStore, Discovery: staticDiscovery{}, Host: hostAt(root), AIGWExecutable: filepath.Join(root, "aigw")}
+	if err := syncer.CommitProjection(t.Context(), cfg, cfg, "setup"); err != nil {
+		t.Fatal(err)
+	}
+	var projected map[string]any
+	if err := json.Unmarshal(mustReadFile(t, settings), &projected); err != nil {
+		t.Fatal(err)
+	}
+	if projected["model"] != "claude-team" {
+		t.Fatalf("setup did not project the selected model: %v", projected)
+	}
+	projected["model"] = "user-model"
+	edited, err := json.Marshal(projected)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(settings, edited, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(configuration); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := syncer.PreviewUnconfiguredWithdrawal(); err != nil {
+		t.Fatalf("preview of a Claude withdrawal after a user model change: %v", err)
+	}
+	if !bytes.Equal(mustReadFile(t, settings), edited) {
+		t.Fatal("preview changed Claude settings")
+	}
+	changed, err := syncer.UnconfiguredWithdrawal(t.Context())
+	if err != nil {
+		t.Fatalf("Claude withdrawal after a user model change: %v", err)
+	}
+	if len(changed) != 1 || changed[0] != claude.ID {
+		t.Fatalf("withdrawn clients = %v; want [%s]", changed, claude.ID)
+	}
+	var restored map[string]any
+	if err := json.Unmarshal(mustReadFile(t, settings), &restored); err != nil {
+		t.Fatal(err)
+	}
+	if restored["model"] != "user-model" || restored["theme"] != "dark" {
+		t.Fatalf("Claude settings after withdrawal = %v; want the user's model and theme", restored)
+	}
+	if _, present := restored["apiKeyHelper"]; present {
+		t.Fatalf("Claude settings after withdrawal kept AIGW's helper: %v", restored)
+	}
+	if _, err := os.Lstat(settings + adapter.StateSuffix); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("withdrawal kept Claude's record: %v", err)
 	}
 }
 

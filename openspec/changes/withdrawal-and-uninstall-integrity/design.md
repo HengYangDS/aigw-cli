@@ -86,11 +86,26 @@ A file that cannot be parsed is refused by the parse error the withdrawal alread
 In `claude.settingsChange.withdrawal`, `restoreOriginalSettings(document, original)` runs only inside the
 `change.stateBefore.Exists` branch. The no-record branch keeps the `refuseUnrecordedWithdrawal` check and then plans
 only `planOwnedSettings`, which removes or restores each entry that the record of owned settings
-(`<file>.aigw-owned.json`) names, using its own recorded original. Without either record there is nothing AIGW can
+(`<file>.aigw-owned-keys.json`) names, using its own recorded original. Without either record there is nothing AIGW can
 prove it wrote, and the unchanged plan is returned.
 
 - Alternative: keep the restore call with a guard inside `restoreOriginalSettings`. Rejected: the function's job is
   to apply a record; the caller knows whether a record exists.
+
+### A withdrawal without a selection knows the model it projected
+
+`self uninstall` without a configuration withdraws with an empty `domain.Runtime`, so Claude Code's withdrawal
+receives no selected model. Projection records the projected model in the owned-settings record
+(`<file>.aigw-owned-keys.json`) under the reserved entry `aigw.projectedModel`, holding the model and the digest
+of its JSON encoding, and removes the entry when the projection has no model. A withdrawal whose selected model is
+empty and whose first record exists reads that entry when its digest matches and accepts a top-level `model` that
+the user changed after projection by the substitution `acceptModelPreference` already makes; a record without a
+valid entry, or any other change, still refuses.
+
+- Alternative: add the projected model to `.aigw-state.json`. Rejected: the previous published release decodes
+  that record strictly, so a new field would make its synchronization refuse after a rollback, and
+  `owned_keys_contract_test.go` pins the shape. The owned-settings record's reader keeps an entry it does not
+  know, which the previous release already does.
 
 ### Uninstall withdraws without a configuration, and claims only what it did
 
@@ -136,12 +151,14 @@ still resolves beside its absolute folder.
 
 `secret.PruneEntrypoints(current)` takes the running program's versioned reader path (from
 `ResolveCredentialPath`) and operates on its `credential` namespace folder. It removes only what AIGW can recognise
-as an owned pair: a directory whose name is 64 lowercase hex digits, holding exactly the reader file (named as the
-current reader) and its `.sha256` receipt, both regular files with owner-only modes and the receipt naming the
-digest, inside a namespace folder that is owner-only and owned by the user. Any other entry, including a directory
-with extra files or wrong modes, is left and returned as kept (its path and size). After removing pairs it removes
-the namespace folder only when it is empty. The result carries the namespace path, removed reader count and bytes,
-and kept entries.
+as an owned pair: inside an owner-private namespace folder, a real folder named by 64 lowercase hex digits that
+holds exactly the reader file (named as the current reader) and its `.sha256` receipt, each a regular file owned by
+the user with link count one and the recorded mode (0700 for the reader, 0600 for the receipt), whose bytes match
+the digest and whose receipt names it. Before removing anything, `removeRetiredReader` reads the pair anew by the
+same rules and removes nothing when it changed. Any other entry, including a folder with extra files or wrong
+modes, is left and returned as kept (its path and the bytes of the regular files it holds). After removing pairs it
+removes the namespace folder only when it is empty. The result carries the namespace path, removed reader count
+and bytes, and kept entries.
 
 `Synchronizer.commit` calls `settleRetiredReaders` after a successful commit whose resulting configuration has no
 enabled client, and `previewRetiredReaders` scans for a preview; both record into `Synchronizer.Readers`
@@ -165,7 +182,34 @@ for scripts.
 
 ### Review answers
 
-To be filled after the independent review.
+An independent review of the range returned four items to change and five smaller notes. Each item's change is in
+the code and pinned by a test, unless the answer says otherwise.
+
+- **A, blocking — an unconfigured withdrawal refused a model the user changed.** Uninstall without a configuration
+  withdrew with an empty runtime, so Claude Code's withdrawal received no previous model. `.aigw-state.json` keeps
+  its shape because the previous release reads it strictly; the projected model is recorded in the owned-settings
+  record instead, as described in "A withdrawal without a selection knows the model it projected", and
+  `TestSettingsWithdrawalWithoutSelectionRecognizesLaterModelPreference` and
+  `TestUnconfiguredWithdrawalRecognizesAUserClaudeModelChange` cover the accepted, preserved and refused cases.
+- **B, blocking — an unparsable Codex configuration without a record was reported already restored.** The restore
+  transition now checks the TOML parse before its unchanged plan, so the file is refused instead.
+- **C — the unrecorded-conflict title.** Codex's withdrawal uses `adapter.UnrecordedWithdrawal`, so its message
+  names the client, the file, the content and the missing record as the requirement lists.
+- **D — the impact line after a partial uninstall.** `uninstallReadersError` states the client settings were removed
+  only when a client file changed, as the success line does.
+- **m1 — success and impact lines without assertions.** `uninstall_test.go` now asserts each line of the configured,
+  unconfigured and kept-readers cases.
+- **m2 — the unconfigured withdrawal is checked at the synchronization level for Claude Code only.** Claude Desktop
+  and Hermes keep their adapter-level withdrawal tests, including a withdrawal without a selection where the
+  adapter holds it; a synchronization-level unconfigured withdrawal for those two is unproved and left out of this
+  change.
+- **m3 — validate again before removing a reader pair.** `removeRetiredReader` calls `ownedPairAt` on a fresh read;
+  `TestRemoveRetiredReaderRefusesAChangedPair` covers a pair changed after the scan.
+- **m4 — the record's wording matched looser checks.** DR-0015 now states the checks `ownedPairAt` and
+  `validatePrivateFile` make: the namespace folder's privacy, the digest folder, exactly the reader and its
+  receipt, regular user-owned files with link count one, modes 0700 and 0600, matching bytes and receipt.
+- **m5 — a kept folder reported its inode's size.** `entryBytes` sums the regular files below a kept entry, as a
+  removed pair's bytes are its two files, and the prune test asserts the sum.
 
 ## Risks / Trade-offs
 

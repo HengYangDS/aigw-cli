@@ -3,6 +3,7 @@ package claude
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"strings"
 
 	"aigw-cli/internal/adapter"
@@ -17,7 +18,57 @@ const (
 	auxiliaryModelVariable = "ANTHROPIC_DEFAULT_HAIKU_MODEL"
 	// ownedKeyAuxiliaryModel is the record's key of that variable in `env`.
 	ownedKeyAuxiliaryModel = "env." + auxiliaryModelVariable
+	// ownedKeyProjectedModel is the record's reserved key of the model that
+	// the first record's digest covers. A withdrawal with no selection, as in
+	// an uninstall of an unconfigured client, reads it to recognize a model
+	// that the user changed after the projection.
+	ownedKeyProjectedModel = "aigw.projectedModel"
 )
+
+// projectedModelEntry is the record's entry for the projected model: the
+// digest of the written value and the model itself.
+type projectedModelEntry struct {
+	WrittenSHA256  string `json:"written_sha256"`
+	ProjectedModel string `json:"projected_model"`
+}
+
+// projectedModel returns the model that the record says AIGW projected, and
+// whether the record holds a well-formed entry for one.
+func projectedModel(record adapter.OwnedSettings) (string, bool) {
+	entry, present := record.Keys[ownedKeyProjectedModel]
+	if !present {
+		return "", false
+	}
+	var recorded projectedModelEntry
+	if json.Unmarshal(entry, &recorded) != nil || recorded.ProjectedModel == "" {
+		return "", false
+	}
+	value, _ := json.Marshal(recorded.ProjectedModel)
+	if recorded.WrittenSHA256 != adapter.ValueDigest(value) {
+		return "", false
+	}
+	return recorded.ProjectedModel, true
+}
+
+// recordProjectedModel sets the record's entry for the model that a
+// projection of runtime writes into the settings, or drops it when runtime
+// projects none, which is a withdrawal.
+func recordProjectedModel(record adapter.OwnedSettings, runtime domain.Runtime) adapter.OwnedSettings {
+	keys := make(map[string]json.RawMessage, len(record.Keys)+1)
+	maps.Copy(keys, record.Keys)
+	if runtime.UpstreamModel == "" {
+		delete(keys, ownedKeyProjectedModel)
+	} else {
+		value, _ := json.Marshal(runtime.UpstreamModel)
+		entry, _ := json.Marshal(projectedModelEntry{WrittenSHA256: adapter.ValueDigest(value), ProjectedModel: runtime.UpstreamModel})
+		keys[ownedKeyProjectedModel] = entry
+	}
+	if len(keys) == 0 {
+		keys = nil
+	}
+	record.Keys = keys
+	return record
+}
 
 // ownedSetting is one setting that AIGW owns in Claude Code's settings
 // through the record of owned settings: its key in the record, `env.NAME` for
@@ -167,6 +218,7 @@ func (change settingsChange) planOwnedSettings(document settingsDocument, runtim
 	if record, err = projectOwnedSettings(document, runtime, record); err != nil {
 		return settingsChange{}, err
 	}
+	record = recordProjectedModel(record, runtime)
 	change.planKeys = adapter.PlanOwnedSettings(change.keysBefore, record.Keys)
 	if change.planKeys == adapter.SettingsRecordWritten {
 		change.keysData = adapter.EncodeOwnedSettings(record.Keys)

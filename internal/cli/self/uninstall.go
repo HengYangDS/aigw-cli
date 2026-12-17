@@ -152,7 +152,7 @@ func newUninstallCommand(runtime invocation.Context) *cobra.Command {
 					return err
 				}
 				if readersFailure != nil {
-					return terminal.Presented(uninstallReadersError(readers, readersFailure))
+					return terminal.Presented(uninstallReadersError(readers, readersFailure, changed))
 				}
 				return nil
 			}
@@ -170,7 +170,7 @@ func newUninstallCommand(runtime invocation.Context) *cobra.Command {
 			}
 			renderUninstallReaders(render, readers)
 			if readersFailure != nil {
-				return uninstallReadersError(readers, readersFailure)
+				return uninstallReadersError(readers, readersFailure, changed)
 			}
 			return nil
 		},
@@ -390,15 +390,17 @@ func uninstallReadersProblem(readers *credentialReadersDocument, failure *synchr
 	return "Retired credential readers were kept", failure.NextAction()
 }
 
-// uninstallReadersError reports the kept readers beside the committed
-// withdrawal and removed program.
-func uninstallReadersError(readers *credentialReadersDocument, failure *synchronization.RetiredReadersError) error {
+// uninstallReadersError reports the kept readers beside the removed program,
+// naming what happened to the client settings as the success line does.
+func uninstallReadersError(readers *credentialReadersDocument, failure *synchronization.RetiredReadersError, changed bool) error {
 	folder := ""
 	if readers != nil {
 		folder = readers.Folder
 	}
+	impact := "No AIGW client settings were found; the kept entries remain in " + folder + "."
+	if changed {
+		impact = "The client settings were removed; the kept entries remain in " + folder + "."
+	}
 	evidence := "AIGW could not remove every owned versioned credential reader in " + folder + ": " + failure.Err.Error()
-	return terminal.ProblemError("Retired credential readers were kept", evidence,
-		"The client settings were removed; the kept entries remain in "+folder+".",
-		failure.NextAction(), failure)
+	return terminal.ProblemError("Retired credential readers were kept", evidence, impact, failure.NextAction(), failure)
 }

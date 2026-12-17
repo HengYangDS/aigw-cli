@@ -17,18 +17,10 @@ import (
 func (change settingsChange) withdrawal(document settingsDocument, previousModel string) (settingsChange, error) {
 	var original originalSettings
 	if change.stateBefore.Exists {
-		state, err := readSettingsState(change.path, change.stateBefore.Data)
-		if err != nil {
+		var err error
+		if original, err = change.withdrawRecorded(document, previousModel); err != nil {
 			return settingsChange{}, err
 		}
-		if !state.acceptModelPreference(document, previousModel) {
-			return settingsChange{}, outsideEdit("managed Claude settings changed outside AIGW; refusing to remove user edits")
-		}
-		original = state.Original
-		// The first record's values go back first, and the record of owned
-		// settings then decides each of its settings against the settings as
-		// the user has them, with no value to write.
-		restoreOriginalSettings(document, original)
 	} else if err := refuseUnrecordedWithdrawal(change.path, document); err != nil {
 		return settingsChange{}, err
 	}
@@ -58,6 +50,34 @@ func (change settingsChange) withdrawal(document settingsDocument, previousModel
 	}
 	change.settingsData, _ = adapter.EncodeJSON(document)
 	return change, nil
+}
+
+// withdrawRecorded restores into document the values that the first record
+// holds and returns them. Without a selection, as in an uninstall of an
+// unconfigured client, the model that AIGW projected, which the record of
+// owned settings kept, is the one the managed digest covers.
+func (change settingsChange) withdrawRecorded(document settingsDocument, previousModel string) (originalSettings, error) {
+	state, err := readSettingsState(change.path, change.stateBefore.Data)
+	if err != nil {
+		return originalSettings{}, err
+	}
+	if previousModel == "" {
+		record, err := adapter.ReadOwnedSettings(change.path, change.keysBefore)
+		if err != nil {
+			return originalSettings{}, err
+		}
+		if projected, ok := projectedModel(record); ok {
+			previousModel = projected
+		}
+	}
+	if !state.acceptModelPreference(document, previousModel) {
+		return originalSettings{}, outsideEdit("managed Claude settings changed outside AIGW; refusing to remove user edits")
+	}
+	// The first record's values go back first, and the record of owned
+	// settings then decides each of its settings against the settings as the
+	// user has them, with no value to write.
+	restoreOriginalSettings(document, state.Original)
+	return state.Original, nil
 }
 
 // restoreOriginalSettings restores the values that the first record holds.

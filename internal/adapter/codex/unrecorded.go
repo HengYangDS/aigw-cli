@@ -13,44 +13,93 @@ import (
 )
 
 // refuseUnrecordedProvider refuses, before any write, a Codex file that holds
-// the provider table AIGW projects while AIGW keeps no record of it. AIGW
-// cannot prove that table is its own, so it neither adopts it nor writes a
-// second one, which Codex would refuse to read. The record restored from a
-// copy proves the table; AIGW's table taken out lets a first projection begin
+// content AIGW wrote while AIGW keeps no record of it. AIGW cannot prove that
+// content is its own, so it neither adopts it nor writes a second provider
+// table, which Codex would refuse to read. The record restored from a copy
+// proves the content; taking AIGW's content out lets a first projection begin
 // again.
 func refuseUnrecordedProvider(config, state platform.FileSnapshot, configPath, statePath string) error {
-	if !config.Exists || state.Exists || !hasAIGWContent(config.Data) {
+	content := unrecordedContent(config, state)
+	if content == "" {
 		return nil
 	}
-	provider := modelProviderAIGW
-	record := filepath.Base(statePath)
+	record, fileName := filepath.Base(statePath), filepath.Base(configPath)
 	return adapter.NewConflictError(
-		fmt.Sprintf("Codex config already has a [model_providers.%s] table, but AIGW's record of it, %s, is missing; refusing to adopt it or write a second one", provider, record),
-		adapter.ThenRun(fmt.Sprintf("Restore %s in its folder from a copy of it, or take the [model_providers.%s] table and the lines marked \"# managed by AIGW\" out of %s", record, provider, filepath.Base(configPath))),
+		fmt.Sprintf("Codex file %s already holds AIGW's %s, but AIGW's record of it, %s, is missing; refusing to adopt it or write a second one", fileName, content, record),
+		adapter.ThenRun(fmt.Sprintf("Restore %s in its folder from a copy of it, or take the [model_providers.%s] table and the lines marked \"# managed by AIGW\" out of %s", record, modelProviderAIGW, fileName)),
 		nil,
 	)
 }
 
-// hasAIGWContent reports whether a Codex configuration holds content that
-// AIGW wrote: the provider table it projects, or a line it marks as managed.
-func hasAIGWContent(config []byte) bool {
-	var document map[string]any
-	if err := toml.Unmarshal(config, &document); err == nil {
-		if providers, ok := document["model_providers"].(map[string]any); ok {
-			if _, present := providers[modelProviderAIGW]; present {
-				return true
-			}
-		}
+// refuseUnrecordedWithdrawal refuses a withdrawal from a Codex file that
+// still holds content AIGW wrote while AIGW's record of it is missing.
+func refuseUnrecordedWithdrawal(config, state platform.FileSnapshot, configPath, statePath string) error {
+	content := unrecordedContent(config, state)
+	if content == "" {
+		return nil
 	}
-	return slices.ContainsFunc(strings.Split(string(config), "\n"), managedLine)
+	return adapter.UnrecordedWithdrawal("Codex", configPath, statePath, content,
+		"take the [model_providers."+modelProviderAIGW+"] table and the lines marked \"# managed by AIGW\" out of "+filepath.Base(configPath)+" yourself")
 }
 
-// requireParsableCodexConfig refuses rendered Codex settings that the TOML
-// parser rejects, so a write never leaves a file that Codex cannot read.
+// unrecordedContent names the content in a Codex configuration that AIGW
+// wrote while its record of the file is missing, or nothing.
+func unrecordedContent(config, state platform.FileSnapshot) string {
+	if !config.Exists || state.Exists {
+		return ""
+	}
+	return aigwContent(config.Data)
+}
+
+// aigwContent names the content that a Codex configuration holds that AIGW
+// wrote: the provider table it projects, a line it marks as managed, or both.
+// A file the TOML parser rejects is read by its table headers and lines, so
+// the refusal of unrecorded content never depends on the file parsing.
+func aigwContent(config []byte) string {
+	table := hasAIGWProviderTable(config)
+	marked := slices.ContainsFunc(strings.Split(string(config), "\n"), managedLine)
+	switch {
+	case table && marked:
+		return "provider table [model_providers." + modelProviderAIGW + "] and a line marked \"# managed by AIGW\""
+	case table:
+		return "provider table [model_providers." + modelProviderAIGW + "]"
+	case marked:
+		return "line marked \"# managed by AIGW\""
+	}
+	return ""
+}
+
+// hasAIGWProviderTable reports whether config declares the provider table
+// AIGW projects. A file that does not parse is read by its table headers.
+func hasAIGWProviderTable(config []byte) bool {
+	var document map[string]any
+	if err := toml.Unmarshal(config, &document); err == nil {
+		providers, ok := document["model_providers"].(map[string]any)
+		if !ok {
+			return false
+		}
+		_, present := providers[modelProviderAIGW]
+		return present
+	}
+	header := "[model_providers." + modelProviderAIGW
+	for line := range strings.SplitSeq(string(config), "\n") {
+		line, _, _ = strings.Cut(line, "#")
+		line = strings.Join(strings.Fields(line), "")
+		if line == header+"]" || strings.HasPrefix(line, header+".") {
+			return true
+		}
+	}
+	return false
+}
+
+// requireParsableCodexConfig refuses Codex settings that the TOML parser
+// rejects: a write never leaves a file that Codex cannot read, and a
+// withdrawal never assumes that a file it cannot read holds none of AIGW's
+// content.
 func requireParsableCodexConfig(text string) error {
 	var document map[string]any
 	if err := toml.Unmarshal([]byte(text), &document); err != nil {
-		return fmt.Errorf("refusing to write Codex config that does not parse as TOML: %w", err)
+		return fmt.Errorf("Codex config does not parse as TOML: %w", err)
 	}
 	return nil
 }
