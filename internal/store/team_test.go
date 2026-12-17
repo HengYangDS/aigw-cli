@@ -170,9 +170,9 @@ func TestTeamManifestUsesRequestedFamilies(t *testing.T) {
 	want := []string{
 		"amazon.ergo-1.0", "claude-fable-5-2", "claude-haiku-5-5", "claude-opus-5-5", "claude-sonnet-5-5",
 		"cohere-command-a", "daisyrose-27b",
-		"deepseek-v4.1-flash", "deepseek-v4.1-flash-1017", "deepseek-v4.1-flash-1214", "doubao-seed-2-1-pro-260915", "ernie-5.1", "gemini-4-argon",
+		"deepseek-v4.1-flash", "deepseek-v4.1-flash-1214", "doubao-seed-2-1-pro-260915", "ernie-5.1", "gemini-4-argon",
 		"gemini-4-carbon", "gemini-4-hydrogen", "gemini-4-neon", "glm-5.2", "glm-5.4", "gpt-6-luna", "gpt-6.1-terra",
-		"gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.3-astra", "grok-4.7", "hy4", "kimi-k3.1-pro", "ling-3.2-flash",
+		"gpt-6.2-sol", "gpt-6.3-astra", "grok-4.7", "hy4", "kimi-k3.1-pro", "ling-3.2-flash",
 		"longcat-2.5", "mimo-v2.6-pro", "minimax-m2.5", "minimax-m4", "mistral-large-3", "muse-spark-1.3",
 		"nemotron-3-ultra-550b-a55b", "qwen4-max", "solar-pro4", "step-5",
 	}
@@ -180,7 +180,7 @@ func TestTeamManifestUsesRequestedFamilies(t *testing.T) {
 		t.Fatalf("team logical Models = %v, want %v", got, want)
 	}
 	order := manifest.FamilyIDs()
-	if !slices.Equal(order[:9], []string{"claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna"}) {
+	if !slices.Equal(order[:9], []string{"claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna", "amazon.ergo-1.0"}) {
 		t.Errorf("team families in file order = %v", order)
 	}
 	if manifest.Families["claude-opus-5-5"].Label != "Claude Opus 5.5" {
@@ -195,13 +195,8 @@ func TestTeamManifestUsesRequestedFamilies(t *testing.T) {
 			}
 		}
 		// Doubao keeps one family, Volcengine's recommended 260915 build, which DMXAPI and UCloud serve.
-		// DeepSeek V4.1 Flash: dmxapi keeps 1017; ucloud and aihubmix move to 1214.
-		models := []string{}
-		if account == "dmxapi" {
-			models = append(models, "deepseek-v4.1-flash-1017")
-		} else {
-			models = append(models, "deepseek-v4.1-flash-1214")
-		}
+		// DeepSeek V4.1 Flash: dmxapi, ucloud and aihubmix hold the 1214 build; suheai keeps the undated ID.
+		models := []string{"deepseek-v4.1-flash-1214"}
 		if account != "aihubmix" {
 			models = append(models, "doubao-seed-2-1-pro-260915")
 		}
@@ -216,9 +211,14 @@ func TestTeamManifestUsesRequestedFamilies(t *testing.T) {
 			}
 		}
 	}
-	// GPT-6.2 Astra is kept on suheai until it lists the successor.
-	if route, ok := teamModel(t, manifest, "suheai/gpt-6.2-astra"); !ok || route.Family != "gpt-6.2-astra" {
-		t.Errorf("suheai/gpt-6.2-astra should be retained: %+v", route)
+	// Suhe.AI listed GPT-6.3 Astra on 2026-12-17, so its GPT-6.2 Astra hold moved to the successor.
+	for _, id := range []string{"suheai/gpt-6.3-astra", "suheai/codex-gpt-6.3-astra"} {
+		if route, ok := teamModel(t, manifest, id); !ok || route.Family != "gpt-6.3-astra" {
+			t.Errorf("%s should be admitted: %+v", id, route)
+		}
+	}
+	if _, present := teamModel(t, manifest, "suheai/gpt-6.2-astra"); present {
+		t.Error("suheai/gpt-6.2-astra remains after its successor arrived")
 	}
 }
 
