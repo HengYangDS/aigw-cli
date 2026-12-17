@@ -33,9 +33,12 @@
 
 ## 4. Gates
 
-- [x] 4.1 `mise run check` passes for the lane head. Done: `check` at 85ac13b2a, statement coverage 95.31%
-  (22806/23928), above the 95.00% floor; the commit after it changes this Change's own files alone.
+- [x] 4.1 `mise run check` passes for the lane head. Done: `check` at dd4fe8a64, statement coverage 95.32%
+  (22828/23948), above the 95.00% floor; the commit after it changes this Change's own tasks alone.
 
 ## 5. Review
 
-- [ ] 5.1 An independent reviewer that did not write the change reads the whole range before the archive.
+- [x] 5.1 An independent reviewer that did not write the change reads the whole range before the archive.
+  Done: `ocr` (provider `ucloud-gpt`, model `gpt-6.3-astra`) reviewed `03667c633..dd4fe8a64` with no comments,
+  and a fresh agent reader's findings — a model-bearing next step in `model edit`, `model add`, `check model`
+  and `use resolve` that bypassed the plain-word builder — are answered in commit dd4fe8a64.
