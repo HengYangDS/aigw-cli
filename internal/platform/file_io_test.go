@@ -214,8 +214,10 @@ func TestFolderFlushFailureIsReportedAtTheTarget(t *testing.T) {
 			t.Fatal(err)
 		}
 		failFolderFlush(t, flushErr)
-		if _, err := RemoveFileIfUnchanged(path, prepared); !errors.Is(err, flushErr) || !strings.Contains(err.Error(), path) {
-			t.Fatalf("RemoveFileIfUnchanged() error = %v, want the flush failure naming %s", err, path)
+		_, err = RemoveFileIfUnchanged(path, prepared)
+		var fileErr *FileError
+		if !errors.Is(err, flushErr) || !errors.As(err, &fileErr) || fileErr.Path != path {
+			t.Fatalf("RemoveFileIfUnchanged() error = %v, want the flush failure at %s", err, path)
 		}
 	})
 	t.Run("dangling link", func(t *testing.T) {
@@ -224,12 +226,19 @@ func TestFolderFlushFailureIsReportedAtTheTarget(t *testing.T) {
 			t.Fatal(err)
 		}
 		failFolderFlush(t, flushErr)
-		if _, err := RemoveFileFollowingIfUnchanged(path, FileSnapshot{}); !errors.Is(err, flushErr) || !strings.Contains(err.Error(), path) {
-			t.Fatalf("RemoveFileFollowingIfUnchanged() error = %v, want the flush failure naming %s", err, path)
+		_, err := RemoveFileFollowingIfUnchanged(path, FileSnapshot{})
+		var fileErr *FileError
+		if !errors.Is(err, flushErr) || !errors.As(err, &fileErr) || fileErr.Path != path {
+			t.Fatalf("RemoveFileFollowingIfUnchanged() error = %v, want the flush failure at %s", err, path)
 		}
 	})
 	t.Run("restored link", func(t *testing.T) {
-		path, _ := linkedFile(t, "prepared")
+		// A link that already led nowhere restores without writing a file
+		// first, so only the flush after the restored link can fail here.
+		path, target := linkedFile(t, "prepared")
+		if err := os.Remove(target); err != nil {
+			t.Fatal(err)
+		}
 		preimage, err := CaptureFileSnapshot(path)
 		if err != nil {
 			t.Fatal(err)
@@ -244,6 +253,9 @@ func TestFolderFlushFailureIsReportedAtTheTarget(t *testing.T) {
 		if !errors.Is(err, flushErr) || !errors.As(err, &fileErr) || fileErr.Path != path {
 			t.Fatalf("RestoreFileAtomicIfPostimage() error = %v, want the flush failure at %s", err, path)
 		}
+		if info, err := os.Lstat(path); err != nil || info.Mode()&os.ModeSymlink == 0 {
+			t.Fatalf("the restored link is not at %s: %v, %v", path, info, err)
+		}
 	})
 	t.Run("removed postimage", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "file")
@@ -255,8 +267,10 @@ func TestFolderFlushFailureIsReportedAtTheTarget(t *testing.T) {
 			t.Fatal(err)
 		}
 		failFolderFlush(t, flushErr)
-		if err := RestoreFileAtomicIfPostimage(path, FileSnapshot{}, postimage); !errors.Is(err, flushErr) || !strings.Contains(err.Error(), path) {
-			t.Fatalf("RestoreFileAtomicIfPostimage() error = %v, want the flush failure naming %s", err, path)
+		err = RestoreFileAtomicIfPostimage(path, FileSnapshot{}, postimage)
+		var fileErr *FileError
+		if !errors.Is(err, flushErr) || !errors.As(err, &fileErr) || fileErr.Path != path {
+			t.Fatalf("RestoreFileAtomicIfPostimage() error = %v, want the flush failure at %s", err, path)
 		}
 	})
 }
