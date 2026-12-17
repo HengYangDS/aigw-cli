@@ -67,7 +67,7 @@ without a folder instead of placing the rollback copy in the working directory.
 - **Remove every digest folder under the namespace by prefix or age:**
   rejected because a pattern match cannot distinguish AIGW's pair from a
   foreign entry and would remove a reader that another installation wrote.
-- **Prune only the previous digest after `aigw self update`:** rejected because
+- **Prune only the previous digest after a program update:** rejected because
   it keeps one copy per release for every client still enabled, and leaves
   the older readers after the last client is disabled.
 - **Treat a failed reader removal as a failed withdrawal:** rejected because
