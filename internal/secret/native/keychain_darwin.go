@@ -160,15 +160,20 @@ static OSStatus aigwCreateKeychainItem(const char *service, const char *account,
 }
 
 // aigwReplaceKeychainItem replaces the value of the item that a lookup found.
-static OSStatus aigwReplaceKeychainItem(SecKeychainItemRef item, const char *service,
-                                       const char *account, CFArrayRef keychains,
+static OSStatus aigwReplaceKeychainItem(SecKeychainItemRef item,
                                        const void *value, UInt32 length) {
     // Do not replace a retained item whose value this identity cannot
     // read: the mutation would commit a new Token without usable access.
-    CFDataRef previous = NULL;
-    OSStatus status = aigwQueryKeychainItem(service, account, keychains,
-                                            (CFTypeRef *)&previous, true);
-    if (previous != NULL) CFRelease(previous);
+    // The content of the retained item itself is read, so that a writer that
+    // replaced the item after the lookup cannot satisfy this check with a
+    // different item than the one that is modified.
+    UInt32 previousLength = 0;
+    void *previous = NULL;
+    OSStatus status = SecKeychainItemCopyContent(item, NULL, NULL, &previousLength, &previous);
+    if (status == errSecSuccess) {
+        (void)memset_s(previous, previousLength, 0, previousLength);
+        SecKeychainItemFreeContent(NULL, previous);
+    }
     if (status != errSecSuccess) return status;
     return SecKeychainItemModifyAttributesAndData(item, NULL, length, value);
 }
@@ -441,7 +446,7 @@ func writeCredentialToKeychain(service, account, path string, value []byte) erro
 	unlocked := slot.unlocked()
 	err = slot.mutate(func(item C.SecKeychainItemRef, found bool) C.OSStatus {
 		if found {
-			return C.aigwReplaceKeychainItem(item, slot.service, slot.account, slot.keychains, data, length)
+			return C.aigwReplaceKeychainItem(item, data, length)
 		}
 		return C.aigwCreateKeychainItem(slot.service, slot.account, label, slot.keychains, data, length)
 	})

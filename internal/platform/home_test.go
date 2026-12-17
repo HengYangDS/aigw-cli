@@ -3,6 +3,7 @@ package platform
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -62,5 +63,16 @@ func TestHomeTargetFollowsALinkedHome(t *testing.T) {
 	}
 	if target, outside := HomeTarget(filepath.Join(link, "settings.json"), resolved); target != "~/settings.json" || outside {
 		t.Errorf("a linked file below home = %q, %v", target, outside)
+	}
+}
+
+// A path on another volume than home cannot lie under it, so it is reported
+// as outside rather than as unknown. Only Windows has more than one volume.
+func TestHomeTargetReportsAnotherVolumeAsOutside(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("a second volume exists on Windows only")
+	}
+	if target, outside := HomeTarget(`D:\data\config.toml`, `C:\Users\alex`); target != "" || !outside {
+		t.Errorf("a path on another volume = %q, %v; want outside", target, outside)
 	}
 }

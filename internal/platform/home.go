@@ -51,6 +51,10 @@ func homeTarget(path, home string) (target string, outside bool) {
 	relative, err := filepath.Rel(home, path)
 	switch {
 	case err != nil:
+		// Two absolute paths on different volumes: path cannot lie under home.
+		if filepath.IsAbs(path) && filepath.IsAbs(home) {
+			return "", true
+		}
 		// A relative or invalid home leaves the location unknown.
 		return "", false
 	case relative == ".":

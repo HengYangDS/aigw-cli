@@ -2,10 +2,14 @@ package claudedesktop
 
 import (
 	"bytes"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"aigw-cli/internal/platform"
 )
 
 func TestRollbackRejectsAChangedPostimage(t *testing.T) {
@@ -79,6 +83,60 @@ func TestProjectionCompensatesFailureAtEveryOwnedWrite(t *testing.T) {
 			}
 			if err := os.Remove(failed.path); err != nil {
 				t.Fatal(err)
+			}
+		})
+	}
+}
+
+// A committed failure at any file the plan writes restores every file that it
+// wrote, including the one whose folder flush failed.
+func TestProjectionRestoresCommittedFailures(t *testing.T) {
+	for index := range 3 {
+		t.Run(fmt.Sprint(index), func(t *testing.T) {
+			root := t.TempDir()
+			paths := PathsForLibrary(filepath.Join(root, "Claude-3p", "configLibrary"))
+			desired := Desired{
+				BaseURL:              "https://gateway.example.test/v1",
+				CredentialExecutable: filepath.Join(root, "aigw"),
+				Models:               []Model{{Name: "claude-fable-5-1"}},
+			}
+			plan, err := Prepare(paths, &desired)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if index >= len(plan.changes) {
+				t.Skipf("the plan writes %d files", len(plan.changes))
+			}
+			failedPath := plan.changes[index].path
+			originalWrite, originalRemove := writeFileIfUnchanged, removeFileFollowingIfUnchanged
+			t.Cleanup(func() {
+				writeFileIfUnchanged, removeFileFollowingIfUnchanged = originalWrite, originalRemove
+			})
+			writeFileIfUnchanged = func(target string, before platform.FileSnapshot, data []byte, mode os.FileMode) (platform.FileSnapshot, error) {
+				post, err := originalWrite(target, before, data, mode)
+				if err == nil && target == failedPath {
+					return post, fmt.Errorf("flush folder: %w", platform.ErrCommitted)
+				}
+				return post, err
+			}
+			removeFileFollowingIfUnchanged = func(target string, before platform.FileSnapshot) (platform.FileSnapshot, error) {
+				post, err := originalRemove(target, before)
+				if err == nil && target == failedPath {
+					return post, fmt.Errorf("flush folder: %w", platform.ErrCommitted)
+				}
+				return post, err
+			}
+			if _, err := plan.Apply(); !errors.Is(err, platform.ErrCommitted) {
+				t.Fatalf("Apply() error = %v, want a committed failure", err)
+			}
+			for _, change := range plan.changes {
+				current, err := platform.CaptureFileSnapshot(change.path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !current.Equal(change.before) {
+					t.Fatalf("%s after committed failure = %#v, want %#v", change.path, current, change.before)
+				}
 			}
 		})
 	}

@@ -3,6 +3,7 @@ package hermes
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,6 +13,7 @@ import (
 
 	"aigw-cli/internal/adapter"
 	"aigw-cli/internal/domain"
+	"aigw-cli/internal/platform"
 	"aigw-cli/internal/platform/processtest"
 	"aigw-cli/internal/secret"
 )
@@ -257,4 +259,59 @@ func TestTheAdapterRecordsAChoiceWithoutAToken(t *testing.T) {
 	if _, err := PrepareRecord(path, Selection{Provider: "aigw-team-anthropic", Model: "model-test"}); !errors.As(err, &conflict) {
 		t.Fatalf("the refusal is %v, want a conflict with its recovery", err)
 	}
+}
+
+// A record write that reached disk before its folder flush failed returns the
+// receipt that restores the earlier record, and the adapter's record apply
+// restores it.
+func TestARecordRestoresACommittedWrite(t *testing.T) {
+	chosen := Selection{Provider: "other", Model: "other-model"}
+	t.Run("record plan", func(t *testing.T) {
+		path := projectedSelection(t, twoProviders(), chosen.Provider, chosen.Model)
+		record := path + adapter.StateSuffix
+		recorded := readFileAt(t, record)
+		plan, err := PrepareRecord(path, chosen)
+		if err != nil {
+			t.Fatal(err)
+		}
+		originalWrite := writeFileIfUnchanged
+		t.Cleanup(func() { writeFileIfUnchanged = originalWrite })
+		writeFileIfUnchanged = func(target string, before platform.FileSnapshot, data []byte, mode os.FileMode) (platform.FileSnapshot, error) {
+			post, err := originalWrite(target, before, data, mode)
+			if err == nil && target == record {
+				return post, fmt.Errorf("flush folder: %w", platform.ErrCommitted)
+			}
+			return post, err
+		}
+		receipt, err := plan.Apply()
+		if !errors.Is(err, platform.ErrCommitted) || !receipt.changed {
+			t.Fatalf("Apply() = %t, %v; want a committed failure with its receipt", receipt.changed, err)
+		}
+		if err := receipt.Rollback(); err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(readFileAt(t, record).data, recorded.data) {
+			t.Fatal("the receipt did not restore the record")
+		}
+	})
+	t.Run("adapter record apply", func(t *testing.T) {
+		path, _, followed := recordedChoiceFixture(t)
+		record := path + adapter.StateSuffix
+		recorded := readFileAt(t, record)
+		originalWrite := writeFileIfUnchanged
+		t.Cleanup(func() { writeFileIfUnchanged = originalWrite })
+		writeFileIfUnchanged = func(target string, before platform.FileSnapshot, data []byte, mode os.FileMode) (platform.FileSnapshot, error) {
+			post, err := originalWrite(target, before, data, mode)
+			if err == nil && target == record {
+				return post, fmt.Errorf("flush folder: %w", platform.ErrCommitted)
+			}
+			return post, err
+		}
+		if _, err := (hermesAdapter{}).ApplyRecord(t.Context(), adapter.Dependencies{}, followed); !errors.Is(err, platform.ErrCommitted) {
+			t.Fatalf("ApplyRecord() error = %v, want a committed failure", err)
+		}
+		if !bytes.Equal(readFileAt(t, record).data, recorded.data) {
+			t.Fatal("ApplyRecord did not restore the record after a committed write")
+		}
+	})
 }

@@ -167,3 +167,41 @@ func TestRefuseBlockedFileRefusesOnlyABlockedPath(t *testing.T) {
 		}
 	}
 }
+
+// A link that leads nowhere is refused at its own path, while a link that
+// resolves, to a file or to a folder, is not; and a link whose target cannot
+// be read is a permission failure, not a broken link.
+func TestRefuseBlockedFileClassifiesTheLinkItself(t *testing.T) {
+	f := newClassifyFixture(t)
+	if !f.links {
+		t.Skip("symbolic links are unavailable")
+	}
+	refusal, refused := errors.AsType[*PathConditionError](RefuseBlockedFile(f.dangling))
+	if !refused || refusal.Condition != PathDanglingLink || refusal.Culprit != f.dangling {
+		t.Fatalf("a link that leads nowhere = %+v", refusal)
+	}
+	for _, path := range []string{f.toFile, f.toFolder} {
+		if err := RefuseBlockedFile(path); err != nil {
+			t.Errorf("%s was refused: %v", path, err)
+		}
+	}
+	if failure := ClassifyPath(f.toFile, FileExpected, failed("open", f.toFile, syscall.ENOTDIR)); failure.Condition == PathDanglingLink {
+		t.Errorf("a link to a file at a file path = %+v; want it not classified as a dangling link", failure)
+	}
+	if os.Geteuid() == 0 {
+		return
+	}
+	secret := filepath.Join(f.root, "secret")
+	if err := os.Mkdir(secret, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(secret, 0o700) })
+	link := filepath.Join(f.root, "to-secret")
+	if err := os.Symlink(filepath.Join(secret, "inner"), link); err != nil {
+		t.Fatal(err)
+	}
+	failure := ClassifyPath(link, FileExpected, failed("open", link, fs.ErrPermission))
+	if failure.Condition != PathPermission || failure.Culprit != link || failure.Reason() != "permission denied" {
+		t.Errorf("a link whose target cannot be read = %+v; want a permission failure at the link", failure)
+	}
+}

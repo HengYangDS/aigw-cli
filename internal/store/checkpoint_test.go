@@ -3,7 +3,6 @@ package store
 import (
 	"aigw-cli/internal/domain"
 	"aigw-cli/internal/platform"
-
 	"bytes"
 	"context"
 	"encoding/json"

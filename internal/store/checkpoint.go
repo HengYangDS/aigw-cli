@@ -87,11 +87,7 @@ func (s Store) SaveVerifiedCheckpoint(ctx context.Context, cfg domain.Config, cl
 	if !equal {
 		return errors.New("configuration changed during the check; run `aigw check --depth client` again")
 	}
-	checkpointPath, err := platform.WriteTarget(s.verifiedPath())
-	if err != nil {
-		return err
-	}
-	checkpointBefore, err := platform.CaptureFileSnapshot(checkpointPath)
+	checkpointBefore, err := platform.CaptureFileSnapshot(s.verifiedPath())
 	if err != nil {
 		return err
 	}
@@ -107,9 +103,12 @@ func (s Store) SaveVerifiedCheckpoint(ctx context.Context, cfg domain.Config, cl
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	checkpointAfter, err := writeConfigurationFileIfUnchanged(checkpointPath, checkpointBefore, append(encoded, '\n'), 0o600)
+	checkpointAfter, err := writeConfigurationFileIfUnchanged(s.verifiedPath(), checkpointBefore, append(encoded, '\n'), 0o600)
 	if err != nil {
-		return err
+		if !errors.Is(err, platform.ErrCommitted) {
+			return err
+		}
+		return errors.Join(err, platform.Restore(s.verifiedPath(), checkpointBefore, checkpointAfter).Err)
 	}
 	after, err := platform.CaptureFileSnapshot(s.path)
 	if err == nil && before.Equal(after) {

@@ -1,6 +1,7 @@
 package claude
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -33,13 +34,14 @@ func undoWritten(written []restorationFile) platform.Restoration {
 }
 
 // writeFollowing writes a settings file through the file that a symbolic link
-// at its path names, so that the link survives the write.
+// at its path names, so that the link survives the write. A blocked link is
+// reported at the operator's path; the guarded write takes the path as given
+// and compares the preimage there, including the link's identity.
 func writeFollowing(path string, expected platform.FileSnapshot, data []byte, mode os.FileMode) (platform.FileSnapshot, error) {
-	target, err := platform.WriteTarget(path)
-	if err != nil {
+	if _, err := platform.WriteTarget(path); err != nil {
 		return platform.FileSnapshot{}, &adapter.TargetError{Path: path, Desired: true, Err: err}
 	}
-	return writeGuarded(target, expected, data, mode)
+	return writeGuarded(path, expected, data, mode)
 }
 
 // Rollback restores the captured preimages only while this projection's
@@ -75,7 +77,10 @@ func (change settingsChange) apply() (SettingsReceipt, error) {
 		settingsAfter, err = writeFollowing(change.path, change.settingsBefore, change.settingsData, 0o600)
 	}
 	if err != nil {
-		return SettingsReceipt{}, fmt.Errorf("%s Claude settings: %w", settingsAction, err)
+		if errors.Is(err, platform.ErrCommitted) {
+			written = append(written, restorationFile{path: change.path, before: change.settingsBefore, after: settingsAfter})
+		}
+		return SettingsReceipt{}, platform.FailedWrite(fmt.Errorf("%s Claude settings: %w", settingsAction, err), undoWritten(written))
 	}
 	written = append(written, restorationFile{path: change.path, before: change.settingsBefore, after: settingsAfter})
 	keysAction := "write"
@@ -90,6 +95,9 @@ func (change settingsChange) apply() (SettingsReceipt, error) {
 		keysAfter, err = removeGuarded(change.keysPath, change.keysBefore)
 	}
 	if err != nil {
+		if errors.Is(err, platform.ErrCommitted) {
+			written = append(written, restorationFile{path: change.keysPath, before: change.keysBefore, after: keysAfter})
+		}
 		return SettingsReceipt{}, platform.FailedWrite(fmt.Errorf("%s Claude settings keys: %w", keysAction, err), undoWritten(written))
 	}
 	if change.planKeys != adapter.SettingsRecordUnchanged {
@@ -106,6 +114,9 @@ func (change settingsChange) apply() (SettingsReceipt, error) {
 		stateAfter, err = writeFollowing(change.statePath, change.stateBefore, change.stateData, 0o600)
 	}
 	if err != nil {
+		if errors.Is(err, platform.ErrCommitted) {
+			written = append(written, restorationFile{path: change.statePath, before: change.stateBefore, after: stateAfter})
+		}
 		return SettingsReceipt{}, platform.FailedWrite(fmt.Errorf("%s Claude settings state: %w", stateAction, err), undoWritten(written))
 	}
 	written = append(written, restorationFile{path: change.statePath, before: change.stateBefore, after: stateAfter})

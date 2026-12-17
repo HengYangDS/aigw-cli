@@ -243,3 +243,59 @@ func TestWriteTargetFollowsOnlyALinkAtThePath(t *testing.T) {
 		t.Fatalf("WriteTarget(%q) = %q, %v, want a broken-link refusal at the path as given", dangling, resolved, err)
 	}
 }
+
+// "link/.." is resolved by the operating system through the link, not dropped
+// lexically, so a path that steps out of a linked folder names a file in the
+// folder that the link leads to, before and after that file exists.
+func TestCanonicalPathResolvesParentThroughTheLink(t *testing.T) {
+	root := t.TempDir()
+	realDir := filepath.Join(root, "realDir")
+	inner := filepath.Join(realDir, "inner")
+	if err := os.MkdirAll(inner, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	link := linkTo(t, inner, filepath.Join(root, "link"))
+	// Joined by hand: filepath.Join cleans "link/.." away lexically.
+	up := string(filepath.Separator) + ".." + string(filepath.Separator)
+	through := link + up + "target.toml"
+	want := realFile(t, filepath.Join(realDir, "target.toml"))
+	canonical, err := CanonicalPath(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := CanonicalPath(through); err != nil || got != canonical {
+		t.Errorf("CanonicalPath(%q) = %q, %v; want %q", through, got, err, canonical)
+	}
+	canonicalDir, err := CanonicalPath(realDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	missing := link + up + "missing.toml"
+	if got, err := CanonicalPath(missing); err != nil || got != filepath.Join(canonicalDir, "missing.toml") {
+		t.Errorf("CanonicalPath(%q) = %q, %v; want %q", missing, got, err, filepath.Join(canonicalDir, "missing.toml"))
+	}
+}
+
+// WriteTarget reports a path that cannot be inspected as its classified
+// failure at the path as given, never as a path that can be written.
+func TestWriteTargetReportsAPathItCannotInspect(t *testing.T) {
+	root := t.TempDir()
+	blocked := filepath.Join(realFile(t, filepath.Join(root, "file")), "config.toml")
+	if resolved, err := WriteTarget(blocked); resolved != "" || !errors.Is(err, ErrFileAsFolder) {
+		t.Errorf("WriteTarget(%q) = %q, %v; want a file-in-the-way refusal", blocked, resolved, err)
+	}
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a folder without permission")
+	}
+	locked := filepath.Join(root, "locked")
+	if err := os.Mkdir(locked, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o700) })
+	path := filepath.Join(locked, "config.toml")
+	resolved, err := WriteTarget(path)
+	var refusal *PathConditionError
+	if resolved != "" || !errors.As(err, &refusal) || refusal.Condition != PathPermission || refusal.Path != path {
+		t.Errorf("WriteTarget(%q) = %q, %v; want a permission refusal at the path as given", path, resolved, err)
+	}
+}

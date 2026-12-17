@@ -53,7 +53,7 @@ func ConfigPathFor(goos string, env map[string]string) (string, error) {
 		return path.Join(home, "Library", "Application Support", "aigw", "aigw.toml"), nil
 	case "linux":
 		base := env["XDG_CONFIG_HOME"]
-		if base == "" {
+		if !path.IsAbs(base) {
 			if env["HOME"] == "" {
 				return "", fmt.Errorf("HOME and XDG_CONFIG_HOME are not set")
 			}
@@ -75,7 +75,7 @@ func DataDirFor(goos string, env map[string]string) (string, error) {
 		return path.Join(env["HOME"], "Library", "Application Support", "aigw"), nil
 	case "linux":
 		base := env["XDG_DATA_HOME"]
-		if base == "" {
+		if !path.IsAbs(base) {
 			if env["HOME"] == "" {
 				return "", fmt.Errorf("HOME and XDG_DATA_HOME are not set")
 			}

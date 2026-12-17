@@ -331,3 +331,50 @@ func TestSettingsBrokenLinkRefusesAndCreatesNothing(t *testing.T) {
 		t.Fatalf("the refusal created %s: %v", target, statErr)
 	}
 }
+
+// A committed failure at the settings, the owned-keys record or the state
+// step restores every file the transition wrote, including the one whose
+// folder flush failed.
+func TestSettingsCommittedFailuresUndoTheWrittenFiles(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	runtime := domain.Runtime{
+		Model: domain.NewModelRef("gateway", "team"), ProviderID: "gateway", Endpoint: "https://gateway.test",
+		Auxiliary: domain.AuxiliaryModel{Family: "claude-haiku-5-5", Model: domain.NewModelRef("gateway", "claude-haiku-5-5"), ID: "claude-haiku-5-5"},
+	}
+	foreign := []byte(`{"theme":"dark"}`)
+	keysPath := adapter.OwnedSettingsPath(path)
+	statePath := path + adapter.StateSuffix
+	for _, failPath := range []string{path, keysPath, statePath} {
+		t.Run(filepath.Base(failPath), func(t *testing.T) {
+			if err := os.WriteFile(path, foreign, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			for _, gone := range []string{keysPath, statePath} {
+				if err := os.Remove(gone); err != nil && !errors.Is(err, os.ErrNotExist) {
+					t.Fatal(err)
+				}
+			}
+			withSettingsTransaction(t, captureSnapshot,
+				func(target string, before platform.FileSnapshot, data []byte, mode os.FileMode) (platform.FileSnapshot, error) {
+					post, err := platform.WriteFileAtomicIfUnchanged(target, before, data, mode)
+					if err == nil && target == failPath {
+						return post, fmt.Errorf("flush folder: %w", platform.ErrCommitted)
+					}
+					return post, err
+				},
+				removeGuarded, restoreFollowing,
+			)
+			if _, err := ReconcileSettings(path, false, runtime, testExecutable(), runtime.UpstreamModel); !errors.Is(err, platform.ErrCommitted) {
+				t.Fatalf("error = %v, want a committed failure", err)
+			}
+			if current, err := os.ReadFile(path); err != nil || !bytes.Equal(current, foreign) {
+				t.Fatalf("settings after committed failure = %q, %v; want %q", current, err, foreign)
+			}
+			for _, gone := range []string{keysPath, statePath} {
+				if _, err := os.Lstat(gone); !errors.Is(err, os.ErrNotExist) {
+					t.Fatalf("%s survived committed failure: %v", gone, err)
+				}
+			}
+		})
+	}
+}

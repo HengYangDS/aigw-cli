@@ -2,6 +2,7 @@ package codex
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"aigw-cli/internal/adapter"
@@ -140,6 +141,9 @@ func (codexAdapter) ApplyRecord(_ context.Context, deps adapter.Dependencies, fo
 	for _, record := range records {
 		post, err := commitCodexArtifact(record.record)
 		if err != nil {
+			if errors.Is(err, platform.ErrCommitted) {
+				committed = append(committed, committedCodexArtifact{prepared: record.record, post: post})
+			}
 			err = fmt.Errorf("record the model chosen in Codex in %s: %w", record.record.reported(), record.record.namedFailure(err))
 			return nil, platform.FailedWrite(err, restoreCodexArtifacts(committed))
 		}

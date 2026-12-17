@@ -30,6 +30,28 @@ func fileError(path string, changed bool, err error) error {
 	return &FileError{Path: path, Changed: changed, Err: err}
 }
 
+// ErrCommitted marks a failure that happened after the change reached disk,
+// when only the flush of the folder that holds it failed: the postimage the
+// operation reports is the state the path now holds.
+var ErrCommitted = errors.New("committed")
+
+// committedError marks a failure as committed, keeping its text and chain.
+type committedError struct{ err error }
+
+func (e *committedError) Error() string { return e.err.Error() }
+
+func (e *committedError) Unwrap() error { return e.err }
+
+func (e *committedError) Is(target error) bool { return target == ErrCommitted }
+
+// markCommitted marks err as committed when it is not nil.
+func markCommitted(err error) error {
+	if err == nil {
+		return nil
+	}
+	return &committedError{err: err}
+}
+
 // FileOutcome is one file that a failed attempt had written, and the failure
 // of its restore, nil when it was restored.
 type FileOutcome struct {

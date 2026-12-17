@@ -133,18 +133,32 @@ func (at PathContext) configurationLink(failure *PathConditionError) string {
 		link = "AIGW's configuration link"
 		target = "the target of AIGW's configuration link, whose path `aigw config path` prints,"
 	}
-	if destination, err := os.Readlink(failure.Culprit); err == nil {
-		if !filepath.IsAbs(destination) {
-			destination = filepath.Join(filepath.Dir(failure.Culprit), destination)
-		}
-		if named, _ := HomeTarget(destination, at.Home); named != "" {
-			target = named + ", which " + link + " leads to,"
-		}
+	if named := configurationLinkTarget(failure.Culprit, at.Home); named != "" {
+		target = named + ", which " + link + " leads to,"
 	}
 	if at.Rollback {
 		return "Make " + target + " available again, then run the same command again; otherwise remove the link and run `aigw setup`, which leaves nothing to roll back."
 	}
 	return "Make " + target + " available again; otherwise remove the link and run `aigw setup`. Then run the same command again."
+}
+
+// configurationLinkTarget names the home-relative target of a link. The link
+// resolves against the folder it stands in as the operating system reads it,
+// not the folder's spelling.
+func configurationLinkTarget(path, home string) string {
+	destination, err := os.Readlink(path)
+	if err != nil {
+		return ""
+	}
+	if !filepath.IsAbs(destination) {
+		folder, err := CanonicalPath(filepath.Dir(path))
+		if err != nil {
+			return ""
+		}
+		destination = filepath.Join(folder, destination)
+	}
+	named, _ := HomeTarget(destination, home)
+	return named
 }
 
 // create names what the operator creates of a missing path, the file alone

@@ -221,7 +221,7 @@ func BlockedPath(err error) (*PathConditionError, bool) {
 // the way or a dangling link blocks, with its classification. A file that is
 // there, or merely missing, is not refused.
 func RefuseBlockedFile(path string) error {
-	_, err := os.Lstat(path)
+	_, err := os.Stat(path)
 	if err == nil {
 		return nil
 	}
@@ -361,8 +361,17 @@ func culpritOn(path string, kind PathKind) (string, PathCondition, bool) {
 	folder := filepath.Clean(path)
 	if kind == FileExpected {
 		if info, err := os.Lstat(folder); err == nil {
-			if info.Mode()&os.ModeSymlink != 0 && !exists(folder) {
-				return folder, PathDanglingLink, true
+			if info.Mode()&os.ModeSymlink != 0 {
+				_, err := os.Stat(folder)
+				switch {
+				case err == nil:
+					return "", PathOther, false
+				case errors.Is(err, fs.ErrNotExist), errors.Is(err, syscall.ENOTDIR):
+					return folder, PathDanglingLink, true
+				case errors.Is(err, fs.ErrPermission):
+					return folder, PathPermission, true
+				}
+				return "", PathOther, false
 			}
 			return "", PathOther, false
 		}
@@ -375,8 +384,19 @@ func culpritOn(path string, kind PathKind) (string, PathCondition, bool) {
 			// Missing, or not readable: the entry above decides.
 		case info.Mode().IsRegular():
 			return folder, PathFileInTheWay, true
-		case info.Mode()&os.ModeSymlink != 0 && !folderExists(folder):
-			return folder, PathDanglingLink, true
+		case info.Mode()&os.ModeSymlink != 0:
+			resolved, err := os.Stat(folder)
+			switch {
+			case err == nil && resolved.IsDir():
+			case err == nil:
+				return folder, PathDanglingLink, true
+			case errors.Is(err, fs.ErrNotExist), errors.Is(err, syscall.ENOTDIR):
+				return folder, PathDanglingLink, true
+			case errors.Is(err, fs.ErrPermission):
+				return folder, PathPermission, true
+			default:
+				return "", PathOther, false
+			}
 		default:
 			return "", PathOther, false
 		}

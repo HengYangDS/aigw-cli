@@ -1,7 +1,7 @@
 package hermes
 
 import (
-	"slices"
+	"errors"
 
 	"aigw-cli/internal/adapter"
 	"aigw-cli/internal/platform"
@@ -21,6 +21,12 @@ type writtenFile struct {
 	path          string
 	before, after platform.FileSnapshot
 }
+
+// These seams let the projection tests inject a committed failure.
+var (
+	writeFileIfUnchanged  = platform.WriteFileAtomicIfUnchanged
+	removeFileIfUnchanged = platform.RemoveFileIfUnchanged
+)
 
 // fileChange is one file that applying a plan writes, or removes.
 type fileChange struct {
@@ -72,16 +78,15 @@ func (plan *Plan) Apply() (Receipt, error) {
 		var after platform.FileSnapshot
 		var err error
 		if change.remove {
-			after, err = platform.RemoveFileIfUnchanged(change.path, change.before)
+			after, err = removeFileIfUnchanged(change.path, change.before)
 		} else {
-			after, err = platform.WriteFileAtomicIfUnchanged(change.path, change.before, change.data, 0o600)
+			after, err = writeFileIfUnchanged(change.path, change.before, change.data, 0o600)
 		}
 		if err != nil {
-			undone := make(platform.Restoration, 0, len(receipt.files))
-			for _, file := range slices.Backward(receipt.files) {
-				undone = append(undone, platform.Restore(file.path, file.before, file.after))
+			if errors.Is(err, platform.ErrCommitted) {
+				receipt.files = append(receipt.files, writtenFile{path: change.path, before: change.before, after: after})
 			}
-			return Receipt{}, platform.FailedWrite(err, undone)
+			return Receipt{}, platform.FailedWrite(err, receipt.Restore())
 		}
 		receipt.files = append(receipt.files, writtenFile{path: change.path, before: change.before, after: after})
 	}
