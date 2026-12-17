@@ -27,7 +27,8 @@
 
 ## 4. Gates
 
-- [ ] 4.1 `mise run check` passes for the lane head.
+- [x] 4.1 `mise run check` passes for the lane head. Done: `check` at 85ac13b2a, statement coverage 95.31%
+  (22806/23928), above the 95.00% floor; the commit after it changes this Change's own files alone.
 
 ## 5. Review
 
