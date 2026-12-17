@@ -237,9 +237,9 @@ release's records:
 - A release before this change records the model it projected in the owned-settings record, but projecting a later
   model in that release does not update that record. If the operator then selects another listed model in the
   client, deletes `aigw.toml` and runs a new-version uninstall, the withdrawal uses the recorded model, which no
-  longer matches the record's digest, and refuses instead of guessing. The refusal keeps every file and names the
-  record to restore. A withdrawal in that older release also leaves the owned-settings record holding only its
-  projected-model entry; the new version tolerates it and removes it with its next write.
+  longer matches the record's digest, and the outside-edit refusal keeps every file and asks that the edit to the
+  managed model be undone. A withdrawal in that older release also leaves the owned-settings record holding only
+  its projected-model entry; the new version tolerates it and removes it with its next write.
 - A client file restored from a backup without its record now refuses a withdrawal until the operator restores the
   record or removes AIGW's content by hand. That is the intended trade: the refusal names the exact file, record and
   removal remedy instead of silently leaving AIGW's settings wired to a deleted program.
