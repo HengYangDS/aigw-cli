@@ -37,6 +37,34 @@ func TestRollbackPathCallersRefuseAPathWithoutAFolder(t *testing.T) {
 	}
 }
 
+// TestRelativeTargetWithAFolderInstallsBesideItsOwnFolder keeps `--path
+// ./aigw` working: the rollback copy is derived from the path as given, which
+// names a folder, not from the cleaned name.
+func TestRelativeTargetWithAFolderInstallsBesideItsOwnFolder(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, "source")
+	if err := os.WriteFile(source, []byte("current"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(root)
+	plan, err := PlanInstall(source, "./aigw")
+	if err != nil || plan.Path != "aigw" || plan.Rollback != "" {
+		t.Fatalf("PlanInstall(./aigw) = %+v, %v", plan, err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "aigw"), []byte("previous"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := Install(source, "./aigw"); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(filepath.Join(root, "aigw")); err != nil || string(data) != "current" {
+		t.Fatalf("installed program = %q, %v", data, err)
+	}
+	if data, err := os.ReadFile(filepath.Join(root, ".aigw.previous")); err != nil || string(data) != "previous" {
+		t.Fatalf("rollback copy = %q, %v", data, err)
+	}
+}
+
 // TestInspectInstallationResolvesABareProgramNameBesideItsAbsoluteFolder
 // keeps inspection of a relative program name working: it makes the path
 // absolute before it derives the rollback copy.

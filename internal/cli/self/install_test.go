@@ -195,3 +195,28 @@ func TestInstallPreviewSaysThatItCreatesAMissingFolder(t *testing.T) {
 		t.Fatalf("the preview created the folder: %v", err)
 	}
 }
+
+// TestInstallCommandAcceptsARelativePathWithAFolder previews and installs
+// `--path ./aigw`, which names a folder as the path refused for no folder asks.
+func TestInstallCommandAcceptsARelativePathWithAFolder(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, "download", "aigw")
+	if err := os.MkdirAll(filepath.Dir(source), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(source, []byte("current"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(root)
+	for _, args := range [][]string{{"--path", "./aigw", "--dry-run"}, {"--path", "./aigw"}} {
+		out := new(bytes.Buffer)
+		command := newInstallCommand(invocation.Context{Clients: clients.Registry(), Stops: &synchronization.Stops{}, Executable: source, Out: out})
+		command.SetArgs(args)
+		if err := command.Execute(); err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+	}
+	if data, err := os.ReadFile(filepath.Join(root, "aigw")); err != nil || string(data) != "current" {
+		t.Fatalf("installed program = %q, %v", data, err)
+	}
+}

@@ -125,7 +125,7 @@ func TestUninstallReportsCommittedWithdrawalWithIncompleteProgramRemoval(t *test
 	if !strings.Contains(out.String(), "Client settings were removed") || !strings.Contains(out.String(), "program removal is incomplete") || strings.Contains(out.String(), app.Executable) {
 		t.Fatalf("uninstall obscured the committed state or exposed its path: %s", out.String())
 	}
-	if !strings.Contains(out.String(), "another verified AIGW program") {
+	if !strings.Contains(out.String(), "run `aigw self uninstall` again from this program, or remove the retained files by hand") {
 		t.Fatalf("partial uninstall requires its removed command: %s", out.String())
 	}
 }

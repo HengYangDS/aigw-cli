@@ -48,7 +48,7 @@ func planInstall(source, target string) (InstallPlan, []byte, []byte, error) {
 	if sourcePath == targetPath {
 		return InstallPlan{}, nil, nil, samePathError{}
 	}
-	rollback, err := RollbackPath(targetPath)
+	rollback, err := RollbackPath(target)
 	if err != nil {
 		return InstallPlan{}, nil, nil, err
 	}

@@ -211,8 +211,35 @@ the code and pinned by a test, unless the answer says otherwise.
 - **m5 — a kept folder reported its inode's size.** `entryBytes` sums the regular files below a kept entry, as a
   removed pair's bytes are its two files, and the prune test asserts the sum.
 
+A second review of the range, after those answers, returned four minor items and one note about the previous
+release's records:
+
+- **The incomplete-uninstall remedy named a refused command.** `incompleteUninstall` asked the operator to run
+  `aigw self uninstall --path <path>` from another verified AIGW program, which `admitUninstallTarget` now refuses.
+  The remedy says to make the files removable and run `aigw self uninstall` again from the same program, or remove
+  the retained files by hand; the acceptance assertion and `terminal-experience.md` say the same.
+- **A relative target with a folder was refused as having none.** `planInstall` derived the rollback path from the
+  cleaned target, so `--path ./aigw` was cleaned to `aigw` and refused. It derives the rollback path from the target
+  as given; `TestRelativeTargetWithAFolderInstallsBesideItsOwnFolder` and
+  `TestInstallCommandAcceptsARelativePathWithAFolder` cover the preview and install.
+- **A refused reader scan lost its folder.** `ScanEntrypoints` and `PruneEntrypoints` return the namespace beside an
+  error, so the uninstall impact, JSON `credential_readers.folder` and reader failure next step name the folder;
+  `TestScanEntrypointsReportsItsNamespaceOnFailure` and `TestUninstallReportsTheReaderFolderWhenScanRefuses` cover it.
+- **An unconfigured Hermes withdrawal refused a listed native choice.** Without a configuration there is no
+  selection to start from, so the selection drift check refused a file that selected another listed model of an
+  owned entry, which a configured withdrawal follows. A withdrawal with no starting selection now admits a listed
+  model and still refuses an edited address or mode, an unlisted model and a foreign provider;
+  `TestWithdrawalWithoutASelectionAcceptsAListedNativeChoice` covers the cases.
+- **A previous release's record leaves two limits.** The note is in Risks / Trade-offs; neither losses data.
+
 ## Risks / Trade-offs
 
+- A release before this change records the model it projected in the owned-settings record, but projecting a later
+  model in that release does not update that record. If the operator then selects another listed model in the
+  client, deletes `aigw.toml` and runs a new-version uninstall, the withdrawal uses the recorded model, which no
+  longer matches the record's digest, and refuses instead of guessing. The refusal keeps every file and names the
+  record to restore. A withdrawal in that older release also leaves the owned-settings record holding only its
+  projected-model entry; the new version tolerates it and removes it with its next write.
 - A client file restored from a backup without its record now refuses a withdrawal until the operator restores the
   record or removes AIGW's content by hand. That is the intended trade: the refusal names the exact file, record and
   removal remedy instead of silently leaving AIGW's settings wired to a deleted program.

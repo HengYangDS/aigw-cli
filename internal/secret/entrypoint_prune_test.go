@@ -245,3 +245,24 @@ func TestRemoveRetiredReaderRefusesAChangedPair(t *testing.T) {
 		}
 	}
 }
+
+// A scan or prune that refuses the namespace still names the folder it read,
+// so the command that reports the failure can name where the entries are.
+func TestScanEntrypointsReportsItsNamespaceOnFailure(t *testing.T) {
+	f := newPruneFixture(t)
+	if err := os.Chmod(f.namespace, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(f.namespace, 0o700) })
+	scanned, err := ScanEntrypoints(f.second)
+	if err == nil || scanned.Namespace != f.namespace {
+		t.Fatalf("scan = %+v, %v; want namespace %s beside the failure", scanned, err, f.namespace)
+	}
+	pruned, err := PruneEntrypoints(f.second)
+	if err == nil || pruned.Namespace != f.namespace {
+		t.Fatalf("prune = %+v, %v; want namespace %s beside the failure", pruned, err, f.namespace)
+	}
+	if _, err := os.Stat(f.first); err != nil {
+		t.Fatalf("a refused scan removed a reader: %v", err)
+	}
+}

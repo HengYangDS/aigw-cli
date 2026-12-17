@@ -320,3 +320,26 @@ func TestExplicitSelectionReplacesAnUnlistedModel(t *testing.T) {
 		t.Fatalf("the explicit selection was not written: %s, %v", restored.Action, err)
 	}
 }
+
+// A withdrawal without a configuration has no selection to start from and
+// accepts any listed model of an owned entry as Hermes' own choice; an edited
+// address or mode, an unlisted model and a foreign provider stay outside edits.
+func TestWithdrawalWithoutASelectionAcceptsAListedNativeChoice(t *testing.T) {
+	desired := twoProviders()
+	set := func(key, value string) func(*yaml.Node) *yaml.Node {
+		return func(model *yaml.Node) *yaml.Node { setString(model, key, value); return model }
+	}
+	chosen := projectedSelection(t, desired, "other", "other-model")
+	if plan, err := PrepareTransition(chosen, nil, nil, false); err != nil || plan.Action != "remove" {
+		t.Fatalf("withdrawal from a listed native choice = %q, %v", plan.Action, err)
+	}
+	for name, path := range map[string]string{
+		"an unlisted model":  projectedSelection(t, desired, "other", "unlisted-model"),
+		"a foreign provider": editModel(t, editModel(t, projectedSelection(t, desired, "", ""), set("provider", "foreign")), set("default", "other-model")),
+		"an edited address":  editModel(t, projectedSelection(t, desired, "", ""), set("base_url", "http://127.0.0.1:8792/v1")),
+	} {
+		if _, err := PrepareTransition(path, nil, nil, false); !errors.Is(err, errExternalEdit) {
+			t.Fatalf("withdrawal from %s = %v, want the outside edit", name, err)
+		}
+	}
+}

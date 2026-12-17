@@ -59,14 +59,14 @@ func ScanEntrypoints(current string) (EntrypointPrune, error) {
 		return result, nil
 	}
 	if err != nil {
-		return EntrypointPrune{}, fmt.Errorf("inspect credential folder: %w", err)
+		return result, fmt.Errorf("inspect credential folder: %w", err)
 	}
 	if err := validatePrivateDirectory(info); err != nil {
-		return EntrypointPrune{}, fmt.Errorf("credential folder %s: %w", namespace, err)
+		return result, fmt.Errorf("credential folder %s: %w", namespace, err)
 	}
 	entries, err := os.ReadDir(namespace)
 	if err != nil {
-		return EntrypointPrune{}, fmt.Errorf("read credential folder: %w", err)
+		return result, fmt.Errorf("read credential folder: %w", err)
 	}
 	for _, entry := range entries {
 		path := filepath.Join(namespace, entry.Name())
@@ -166,7 +166,7 @@ func ownedPairAt(directory, name string) (ReaderPair, bool) {
 func PruneEntrypoints(current string) (EntrypointPrune, error) {
 	scanned, err := ScanEntrypoints(current)
 	if err != nil {
-		return EntrypointPrune{}, err
+		return scanned, err
 	}
 	result := EntrypointPrune{Namespace: scanned.Namespace, Kept: scanned.Kept}
 	var failures []error
