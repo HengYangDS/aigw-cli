@@ -69,7 +69,7 @@
 
 - [x] 7.1 Run `mise exec --locked -- go run ./tools/ci fast` and the touched packages' tests. Done when both exit
       zero.
-- [ ] 7.2 Run `mise run check` at the branch head. Done when it exits zero with coverage at or above the floor.
+- [x] 7.2 Run `mise run check` at the branch head. Done when it exits zero with coverage at or above the floor.
 
 ## Workflow follow-up
 
