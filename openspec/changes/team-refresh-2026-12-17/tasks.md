@@ -28,7 +28,12 @@
       the entry names what moved, what stayed, and why.
       Evidence: CHANGELOG [Unreleased] entry names the three changes and the
       models that stay out.
-- [ ] 2.1 Run `mise run check` on the lane head under one host ticket. Done
+- [x] 2.1 Run `mise run check` on the lane head under one host ticket. Done
       when it exits 0 and this task names the head and the counts.
-- [ ] 2.2 Read one independent review of the whole Change. Done when a receipt
+      Evidence: `check-team17b` on head `bc20e30d` exited 0 (ticket
+      2026-12-17T08:11:28Z..08:22:58Z); statement coverage 95.32%
+      (22770/23888 statements, required > 95.00%).
+- [x] 2.2 Read one independent review of the whole Change. Done when a receipt
       covers the range and its findings are answered.
+      Evidence: review receipt `team17b` covers `25f19d8e1..bc20e30db` (fresh
+      subagent); its four findings are answered in `bc20e30db`.
