@@ -3,7 +3,7 @@
 ## Why
 
 `next_action` is documented as a command that a script can run as it stands, and the continuation gate
-admits any `aigw ` string without `<`, `>`, `` ` ``, `;` or `,`. Four builders concatenate a model
+admits any string that starts with `aigw` and a space and has none of `<`, `>`, `` ` ``, `;` or `,`. Four builders concatenate a model
 reference by hand, and a model ID is validated only as non-blank, so a team file or `aigw model add` can
 hold a model ID like `foo$(id)` or one with a newline. The resulting `next_action` is then executed by
 the shell as something other than a model name. The rest of the CLI already renders commands through

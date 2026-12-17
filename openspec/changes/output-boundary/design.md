@@ -4,13 +4,13 @@
 
 `platform.AIGWCommand(words...)` returns a command line only when every word matches `PlainWord`;
 otherwise it returns `""`, because no one quoting runs in every shell of a platform. `terminal.NextSteps`
-turns a Fix into `next_action` when it starts with `aigw `, contains none of `<`, `>`, `` ` ``, `;` or
-`,`, and does not ask a person. Four builders bypass `AIGWCommand`:
+turns a Fix into `next_action` when it starts with `aigw` followed by a space, contains none of `<`, `>`,
+`` ` ``, `;` or `,`, and does not ask a person. Four builders bypass `AIGWCommand`:
 
 - `internal/cli/check/local.go` `selectionFix`: `"aigw use " + id + " " + model.Ref().String()`.
 - `internal/app/status.go` `unresolvedClientStatus`: `"aigw use " + clientID + " " + suggested.String()`.
 - `internal/app/activation/activation.go` `NextActionAfterProviderConnection`: `"aigw use " + spec.ID +
-  " " + binding.Model.String()`, with ` --protocol <name>` appended for a multi-protocol model.
+  " " + binding.Model.String()`, with `--protocol <name>` appended for a multi-protocol model.
 - `internal/cli/check/ladder.go` `fixFor`, `ModelUnresolved`: `"aigw model show " + r.model`.
 
 `internal/domain/model_validation.go` accepts any non-blank model ID, so a model ID like `foo$(id)` is
