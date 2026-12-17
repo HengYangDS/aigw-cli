@@ -10,15 +10,21 @@
   `internal/app/activation/activation.go` use `platform.AIGWCommand`, with `--protocol` included for a
   multi-protocol model and the placeholder fallback. Done: the same `$` case yields no `next_action` in
   both paths.
-- [x] 1.3 `fixFor`'s `ModelUnresolved` branch in `internal/cli/check/ladder.go` uses
+- [x] 1.3 `probeFailure`'s `ModelUnresolved` branch in `internal/cli/check/ladder.go` uses
   `platform.AIGWCommand("model", "show", r.model)` and falls back to `aigw model show <provider/model>`.
   Done: a model whose name contains `$` yields no `next_action` and the placeholder in `next_detail`.
+- [x] 1.4 `resolveNamed` in `internal/cli/check/model.go`, `aigw model edit`'s continuation and
+  `keepSelectedProtocols` fix, `aigw model add`'s continuation and `askProtocol` in
+  `internal/cli/use/resolve.go` use `platform.AIGWCommand` with the `<provider/model>` placeholder, and
+  keep the flags after the model. Done: a model ID containing `$` yields the placeholder in each path's
+  `next_detail` or fix.
 
 ## 2. Gate
 
-- [x] 2.1 `terminal.NextSteps` refuses a command string that contains a character a shell would interpret
-  outside a plain word: `$ & | ( ) * ' " \`, newline or tab. Done: a table test finds
-  `aigw use claude team/foo$(id)` and a string with a newline in `next_detail` with no `next_action`.
+- [x] 2.1 `terminal.NextSteps` admits a command only when `aigw` is followed by words that
+  `platform.PlainWord` accepts (a flag's leading hyphens aside), separated by single spaces. Done: a
+  table test finds every refused character, including `$`, `[`, `{`, `!`, `?`, `#`, a tilde after `=` and
+  a newline, in `next_detail` with no `next_action`, and keeps `= : @ + % ~ -` runnable.
 
 ## 3. Spec
 

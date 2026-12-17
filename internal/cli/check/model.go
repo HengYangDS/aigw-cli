@@ -35,8 +35,12 @@ func resolveNamed(cfg domain.Config, client, text string) (named, error) {
 	}
 	if _, err := cfg.ResolveRuntime(client, ref); err != nil {
 		spec, _ := cfg.Admission().Spec(client)
+		fix := platform.AIGWCommand("model", "show", ref.String())
+		if fix == "" {
+			fix = "aigw model show <provider/model>"
+		}
 		return named{}, terminal.ProblemError(fmt.Sprintf("%s cannot use %s: it declares no protocol that %s speaks and its provider serves", spec.Label, ref, spec.Label),
-			"", "", platform.AIGWCommand("model", "show", ref.String()), err)
+			"", "", fix, err)
 	}
 	return named{ref: ref}, nil
 }

@@ -248,3 +248,40 @@ func environmentBackend(getenv func(string) string) secret.Store {
 	}
 	return store
 }
+
+// A model name that needs shell quoting becomes the placeholder, and the
+// protocol choice that follows it stays.
+func TestNoninteractiveProtocolChoiceKeepsAModelThatNeedsQuotingInProse(t *testing.T) {
+	runtime, cfg, _ := configuredRuntime(t)
+	ref := domain.NewModelRef("gateway", "shared$(id)")
+	cfg.Models[ref] = domain.Model{
+		Provider: "gateway", Family: "shared", ID: "shared$(id)",
+		Protocols: map[domain.EndpointProtocol][]domain.Capability{
+			domain.ProtocolAnthropic: {}, domain.ProtocolResponses: {},
+		},
+	}
+	if err := runtime.Config.Save(cfg); err != nil {
+		t.Fatal(err)
+	}
+	command := NewCommand(runtime)
+	command.SilenceErrors = true
+	command.SilenceUsage = true
+	command.SetArgs([]string{hermes.ID, ref.String(), "--dry-run", "--json"})
+	err := command.Execute()
+	if err == nil || !strings.Contains(err.Error(), "the protocol must be chosen") {
+		t.Fatalf("ambiguous Hermes preview error = %v, want explicit protocol guidance", err)
+	}
+	var out bytes.Buffer
+	renderer := terminal.NewRenderer(&out, false)
+	terminal.RenderError(renderer, err, true)
+	var rendered struct {
+		NextAction string `json:"next_action"`
+		NextDetail string `json:"next_detail"`
+	}
+	if decodeErr := json.Unmarshal(out.Bytes(), &rendered); decodeErr != nil || renderer.Err() != nil {
+		t.Fatalf("JSON error = %q, %v, %v", out.String(), decodeErr, renderer.Err())
+	}
+	if want := "aigw use hermes <provider/model> --protocol <responses|anthropic>"; rendered.NextAction != "" || rendered.NextDetail != want {
+		t.Fatalf("next step = %q, %q; want %q", rendered.NextAction, rendered.NextDetail, want)
+	}
+}

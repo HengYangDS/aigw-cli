@@ -231,3 +231,14 @@ func must[T any](value T, err error) T {
 	}
 	return value
 }
+
+// A model name that needs shell quoting is named in prose.
+func TestAddNamesAModelThatNeedsQuotingInProse(t *testing.T) {
+	f := newFixture(t)
+	if err := f.run("add", "team/spare$(id)", "--unlisted", "--json"); err != nil {
+		t.Fatal(err)
+	}
+	if doc := f.document(t); doc.NextAction != "" || doc.NextDetail != "aigw use <client> <provider/model>" {
+		t.Fatalf("add continuation = %q, %q", doc.NextAction, doc.NextDetail)
+	}
+}

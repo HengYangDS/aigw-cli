@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"aigw-cli/internal/adapter/claude"
 	"aigw-cli/internal/adapter/codex"
 	"aigw-cli/internal/app/diagnostics"
 	domainreadiness "aigw-cli/internal/app/readiness"
@@ -81,5 +82,17 @@ func TestCheckModelUnresolvedFixNeedsNoQuoting(t *testing.T) {
 		if action, detail := terminal.NextSteps(failure.fix); action != test.action || detail != test.detail {
 			t.Fatalf("model %q next step = %q, %q; want %q, %q", test.model, action, detail, test.action, test.detail)
 		}
+	}
+}
+
+// A model that needs shell quoting is named in prose when a check refuses
+// --model for a client that cannot use it.
+func TestResolveNamedFixNeedsNoQuoting(t *testing.T) {
+	fixture := namedModelRuntime(t)
+	ref := domain.NewModelRef("one", "resp$(id)")
+	fixture.cfg.Models[ref] = domain.Model{Provider: "one", Family: "resp", ID: "resp$(id)", Protocols: map[domain.EndpointProtocol][]domain.Capability{domain.ProtocolResponses: {}}}
+	_, err := resolveNamed(fixture.cfg, claude.ID, ref.String())
+	if p := terminal.ProblemFor(err); p.Fix != "aigw model show <provider/model>" {
+		t.Fatalf("resolveNamed fix = %q, err = %v", p.Fix, err)
 	}
 }

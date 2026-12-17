@@ -122,7 +122,10 @@ func runAdd(cmd *cobra.Command, runtime invocation.Context, args []string, optio
 	if created != "" {
 		rows = append(rows, terminal.Field{Label: "New family", Value: created})
 	}
-	next := "aigw use <client> " + ref.String()
+	next := "aigw use <client> <provider/model>"
+	if platform.PlainWord(ref.String()) {
+		next = "aigw use <client> " + ref.String()
+	}
 	return change{
 		before: before, after: cfg, subject: "model add", version: addSchemaVersion, title: "Model added", rows: rows, next: next,
 		document: changeDocument{modelItem: item, FamilyCreated: created, CatalogChecked: &checked},
