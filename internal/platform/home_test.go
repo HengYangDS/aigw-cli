@@ -76,3 +76,22 @@ func TestHomeTargetReportsAnotherVolumeAsOutside(t *testing.T) {
 		t.Errorf("a path on another volume = %q, %v; want outside", target, outside)
 	}
 }
+
+// A ".." after a link is resolved through the link when a path is named, not
+// dropped lexically.
+func TestHomeTargetResolvesADotDotThroughALink(t *testing.T) {
+	root := t.TempDir()
+	home := filepath.Join(root, "home")
+	sub := filepath.Join(home, "realDir", "sub")
+	if err := os.MkdirAll(sub, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(home, "link")
+	if err := os.Symlink(sub, link); err != nil {
+		t.Skipf("symbolic links are unavailable: %v", err)
+	}
+	up := string(filepath.Separator) + ".." + string(filepath.Separator)
+	if target, outside := HomeTarget(link+up+"cfg", home); target != "~/realDir/cfg" || outside {
+		t.Errorf("HomeTarget through a link parent = %q, %v; want ~/realDir/cfg", target, outside)
+	}
+}

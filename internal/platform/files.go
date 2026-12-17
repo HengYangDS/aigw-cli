@@ -250,7 +250,7 @@ func RemoveFileFollowingIfUnchanged(path string, expected FileSnapshot) (FileSna
 	if err := os.Remove(target); err != nil {
 		return current, fileError(path, false, fmt.Errorf("remove %s: %w", target, err))
 	}
-	flushErr := markCommitted(flushFolder(target))
+	flushErr := flushFolder(target)
 	var linkErr error
 	if current.LinkTarget != "" {
 		linkErr = removeDanglingLink(path)
@@ -260,7 +260,9 @@ func RemoveFileFollowingIfUnchanged(path string, expected FileSnapshot) (FileSna
 		// The file is gone and the link is still there, leading nowhere.
 		postimage = FileSnapshot{LinkTarget: current.LinkTarget}
 	}
-	return postimage, fileError(path, false, errors.Join(flushErr, linkErr))
+	// The file is gone from disk: whatever failed after it, the caller has to
+	// compensate with the state the path now holds.
+	return postimage, fileError(path, false, markCommitted(errors.Join(flushErr, linkErr)))
 }
 
 // removeFollowingDangling removes a link whose file is already gone and reports
@@ -380,7 +382,11 @@ func restoreFileAtomicIfPostimage(path string, preimage, postimage FileSnapshot,
 	if err := remove(target); err != nil {
 		return fileError(path, false, fmt.Errorf("remove %s: %w", target, err))
 	}
-	return fileError(path, false, errors.Join(markCommitted(flushFolder(target)), removeDanglingLink(path)))
+	flushErr := markCommitted(flushFolder(target))
+	if linkErr := removeDanglingLink(path); linkErr != nil {
+		return fileError(path, false, errors.Join(uncommitted(flushErr), linkErr))
+	}
+	return fileError(path, false, flushErr)
 }
 
 // restoreLink puts back the symbolic link that a removal took, and then the
@@ -397,33 +403,39 @@ func restoreLink(path string, preimage, postimage, current FileSnapshot) error {
 		return fileError(path, true, fmt.Errorf("a file stands at %s where the preimage had a link; refusing to overwrite newer state", path))
 	}
 	// The refusal comes before the link is made: a rollback that reports it
-	// leaves the path as it found it.
+	// leaves the path as it found it. Bytes that reached the file with only a
+	// failed folder flush come back too, and the link is still put back.
 	target := ""
+	var writeErr error
 	if preimage.Exists {
 		written, err := writeLinkFile(path, preimage, postimage)
-		if err != nil {
+		if err != nil && !errors.Is(err, ErrCommitted) {
 			return err
 		}
-		target = written
+		writeErr, target = err, written
 	}
+	var linkErr error
 	if current.LinkTarget == "" {
 		if err := os.Symlink(preimage.LinkTarget, path); err != nil {
-			return fileError(path, false, fmt.Errorf("restore the link %s: %w", path, err))
-		}
-		if err := markCommitted(flushFolder(path)); err != nil {
-			return fileError(path, false, err)
+			linkErr = fileError(path, false, fmt.Errorf("restore the link %s: %w", path, err))
+		} else if err := markCommitted(flushFolder(path)); err != nil {
+			linkErr = fileError(path, false, err)
 		}
 	}
+	if linkErr != nil {
+		return errors.Join(uncommitted(writeErr), linkErr)
+	}
 	if !preimage.Exists {
-		return nil
+		return writeErr
 	}
 	// A link between the path and the file may have been pointed elsewhere
 	// since the capture: the recorded file is written, but the path no longer
 	// leads to it, so the rollback reports that instead of a restoration.
 	if landed, err := CanonicalPath(path); err != nil || landed != target {
-		return fileError(path, true, fmt.Errorf("the link at %s no longer leads to %s; the preimage is not restored where it is read", path, target))
+		failure := fileError(path, true, fmt.Errorf("the link at %s no longer leads to %s; the preimage is not restored where it is read", path, target))
+		return errors.Join(uncommitted(writeErr), failure)
 	}
-	return nil
+	return writeErr
 }
 
 // writeLinkFile writes the preimage's bytes at the file its links resolved to
@@ -439,10 +451,14 @@ func writeLinkFile(path string, preimage, postimage FileSnapshot) (string, error
 	if err != nil {
 		return "", fileError(path, false, err)
 	}
-	if atTarget.Exists && !atTarget.sameContent(preimage) && !atTarget.sameContent(postimage) {
+	if atTarget.LinkTarget != "" || (atTarget.Exists && !atTarget.sameContent(preimage) && !atTarget.sameContent(postimage)) {
 		return "", fileError(path, true, fmt.Errorf("%s changed after the removal; refusing to overwrite newer state", target))
 	}
 	if err := WriteFileAtomicExactMode(target, preimage.Data, preimage.Mode); err != nil {
+		if errors.Is(err, ErrCommitted) {
+			// The bytes reached the file; only its folder flush failed.
+			return target, fileError(path, false, err)
+		}
 		return "", fileError(path, false, err)
 	}
 	return target, nil

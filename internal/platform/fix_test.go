@@ -200,3 +200,28 @@ func TestPathFixResolvesARelativeConfigurationLinkThroughItsFolder(t *testing.T)
 		t.Fatalf("PathFix = %q\nwant      %q", got, want)
 	}
 }
+
+// A ".." inside a configuration link's relative target is resolved through
+// the links before it, as the operating system reads it, so the fix names the
+// file that the link actually reaches.
+func TestPathFixResolvesDotsInARelativeConfigurationLinkThroughItsLinks(t *testing.T) {
+	home := t.TempDir()
+	config := filepath.Join(home, "config", "aigw.toml")
+	sub := filepath.Join(home, "dotfiles", "sub")
+	for _, folder := range []string{filepath.Dir(config), sub} {
+		if err := os.MkdirAll(folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(sub, filepath.Join(home, "config", "alias")); err != nil {
+		t.Skipf("symbolic links are unavailable: %v", err)
+	}
+	if err := os.Symlink("alias/../settings.toml", config); err != nil {
+		t.Fatal(err)
+	}
+	failure := ClassifyPath(config, FileExpected, &fs.PathError{Op: "open", Path: config, Err: fs.ErrNotExist})
+	want := "Make ~/dotfiles/settings.toml, which the link ~/config/aigw.toml leads to, available again; otherwise remove the link and run `aigw setup`. Then run the same command again."
+	if got := PathFix(failure, PathContext{Home: home, Configuration: config}); got != want {
+		t.Fatalf("PathFix = %q\nwant      %q", got, want)
+	}
+}

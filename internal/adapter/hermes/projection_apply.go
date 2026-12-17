@@ -26,6 +26,7 @@ type writtenFile struct {
 var (
 	writeFileIfUnchanged  = platform.WriteFileAtomicIfUnchanged
 	removeFileIfUnchanged = platform.RemoveFileIfUnchanged
+	restoreFile           = platform.Restore
 )
 
 // fileChange is one file that applying a plan writes, or removes.
@@ -107,9 +108,12 @@ func (receipt Receipt) Restore() platform.Restoration {
 	}
 	restored := make(platform.Restoration, 0, len(receipt.files))
 	for _, file := range receipt.files {
-		outcome := platform.Restore(file.path, file.before, file.after)
+		outcome := restoreFile(file.path, file.before, file.after)
 		restored = append(restored, outcome)
-		if outcome.Err != nil && file.path == receipt.path {
+		// A configuration whose restore reached disk but failed to flush is
+		// back; only one that could not be restored keeps the records that
+		// describe it as it was.
+		if outcome.Err != nil && file.path == receipt.path && !errors.Is(outcome.Err, platform.ErrCommitted) {
 			break
 		}
 	}

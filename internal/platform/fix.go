@@ -151,11 +151,22 @@ func configurationLinkTarget(path, home string) string {
 		return ""
 	}
 	if !filepath.IsAbs(destination) {
-		folder, err := CanonicalPath(filepath.Dir(path))
+		folder, err := CanonicalPath(parentPath(path))
 		if err != nil {
 			return ""
 		}
-		destination = filepath.Join(folder, destination)
+		// Joined without cleaning: a ".." in the link's text is resolved
+		// through the links before it, as the operating system reads it.
+		destination = folder + string(filepath.Separator) + destination
+	}
+	if resolved, err := CanonicalPath(destination); err == nil {
+		destination = resolved
+	} else if parent, name := splitLast(destination); name != "" {
+		// The destination is itself a link that leads nowhere: name the
+		// folder it stands in as the operating system resolves it.
+		if resolved, err := CanonicalPath(parent); err == nil {
+			destination = resolved + string(filepath.Separator) + name
+		}
 	}
 	named, _ := HomeTarget(destination, home)
 	return named

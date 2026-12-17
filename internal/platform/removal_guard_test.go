@@ -226,3 +226,78 @@ func TestRestoreRefusesALinkWhereThePostimageRecordedARegularFile(t *testing.T) 
 		t.Fatalf("the link's target = %q, %v", data, err)
 	}
 }
+
+// A persistent folder flush failure at the removed file's folder still puts
+// the link back, leading to the restored file: the bytes reached the file,
+// and the restore reports only the failed flush.
+func TestRestoreAfterACommittedFlushFailurePutsTheLinkBack(t *testing.T) {
+	path, _ := linkedFile(t, "prepared\n")
+	before, err := CaptureFileSnapshot(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	flushErr := errors.New("flush failure")
+	original := syncDirectory
+	t.Cleanup(func() { syncDirectory = original })
+	syncDirectory = func(dir string) error {
+		if dir == filepath.Dir(before.LinkFile) {
+			return flushErr
+		}
+		return original(dir)
+	}
+	after, err := RemoveFileFollowingIfUnchanged(path, before)
+	if !errors.Is(err, ErrCommitted) || !errors.Is(err, flushErr) {
+		t.Fatalf("RemoveFileFollowingIfUnchanged() error = %v, want a committed flush failure", err)
+	}
+	if !after.Equal(FileSnapshot{}) {
+		t.Fatalf("postimage = %+v, want absence", after)
+	}
+	if err := RestoreFileAtomicIfPostimage(path, before, after); !errors.Is(err, ErrCommitted) || !errors.Is(err, flushErr) {
+		t.Fatalf("restore error = %v, want the failed flush reported", err)
+	}
+	if info, err := os.Lstat(path); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("link at %s = %v, %v; want the link back", path, info, err)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "prepared\n" {
+		t.Fatalf("restored file = %q, %v", data, err)
+	}
+}
+
+// A link put at the file that a removal took is newer state: the restore
+// refuses it and leaves the link standing, whether it leads nowhere or to a
+// file holding the preimage's bytes.
+func TestRestoreRefusesALinkPutAtTheRemovedFile(t *testing.T) {
+	links := map[string]func(t *testing.T) string{
+		"dangling": func(t *testing.T) string { return filepath.Join(t.TempDir(), "missing.json") },
+		"same content": func(t *testing.T) string {
+			same := filepath.Join(t.TempDir(), "same.json")
+			if err := os.WriteFile(same, []byte("prepared\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			return same
+		},
+	}
+	for name, linkTarget := range links {
+		t.Run(name, func(t *testing.T) {
+			path, removed := linkedFile(t, "prepared\n")
+			before, err := CaptureFileSnapshot(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			after, err := RemoveFileFollowingIfUnchanged(path, before)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(linkTarget(t), removed); err != nil {
+				t.Fatal(err)
+			}
+			err = RestoreFileAtomicIfPostimage(path, before, after)
+			if failed, ok := errors.AsType[*FileError](err); !ok || !failed.Changed {
+				t.Fatalf("restore error = %v, want a refusal of the newer link", err)
+			}
+			if info, err := os.Lstat(removed); err != nil || info.Mode()&os.ModeSymlink == 0 {
+				t.Fatalf("link at %s = %v, %v; want it left standing", removed, info, err)
+			}
+		})
+	}
+}

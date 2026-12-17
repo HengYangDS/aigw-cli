@@ -2,6 +2,7 @@ package platform
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -13,12 +14,20 @@ import (
 // both resolve to it.
 func HomeTarget(path, home string) (target string, outside bool) {
 	target, outside = homeTarget(path, home)
-	if !outside {
-		return target, outside
-	}
 	resolvedHome := home
 	if resolved, err := filepath.EvalSymlinks(home); err == nil {
 		resolvedHome = resolved
+	}
+	if filepath.IsAbs(path) && stepsUp(path) {
+		// A ".." after a link is resolved through the link, as the operating
+		// system reads it, not dropped lexically as Rel does.
+		if under, beyond := homeTarget(location(path), resolvedHome); !beyond {
+			return under, false
+		}
+		return "", true
+	}
+	if !outside {
+		return target, outside
 	}
 	if under, beyond := homeTarget(location(path), resolvedHome); !beyond {
 		return under, false
@@ -26,20 +35,36 @@ func HomeTarget(path, home string) (target string, outside bool) {
 	return target, outside
 }
 
+// stepsUp reports whether path holds a ".." segment.
+func stepsUp(path string) bool {
+	return slices.Contains(strings.Split(path, string(filepath.Separator)), "..")
+}
+
 // location resolves the symbolic links of the longest existing directory
 // that holds path, which may not exist yet, and keeps path's own name: a
-// link at the file itself still names a file at this location.
+// link at the file itself still names a file at this location. The path is
+// split without cleaning, so a ".." after a link is resolved through it.
 func location(path string) string {
-	directory, rest := filepath.Dir(path), filepath.Base(path)
+	directory, rest := splitLast(path)
+	if rest == "" {
+		directory = path
+	}
 	for {
 		if resolved, err := filepath.EvalSymlinks(directory); err == nil {
+			if rest == "" {
+				return resolved
+			}
 			return filepath.Join(resolved, rest)
 		}
-		parent := filepath.Dir(directory)
-		if parent == directory {
-			return path
+		parent, name := splitLast(directory)
+		if name == "" {
+			parent = filepath.Dir(directory)
+			if parent == directory {
+				return path
+			}
+			name = filepath.Base(directory)
 		}
-		rest = filepath.Join(filepath.Base(directory), rest)
+		rest = filepath.Join(name, rest)
 		directory = parent
 	}
 }
