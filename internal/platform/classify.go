@@ -203,7 +203,7 @@ func ClassifyPath(path string, kind PathKind, err error) *PathConditionError {
 		}
 	case errors.Is(err, fs.ErrNotExist):
 		failure.Condition = PathMissingFolder
-		if kind == FileExpected && folderExists(filepath.Dir(filepath.Clean(path))) {
+		if kind == FileExpected && folderExists(parentPath(path)) {
 			failure.Condition = PathMissingFile
 		}
 	}
@@ -310,7 +310,6 @@ func permissionReason(err error) string {
 // missing, is itself refused with EPERM: something that no lock flag and no
 // mode does is denying access to it.
 func readDenied(path string) bool {
-	path = filepath.Clean(path)
 	for {
 		file, err := os.Open(path)
 		if err == nil {
@@ -323,7 +322,7 @@ func readDenied(path string) bool {
 		if !errors.Is(err, fs.ErrNotExist) {
 			return false
 		}
-		parent := filepath.Dir(path)
+		parent := parentPath(path)
 		if parent == path {
 			return false
 		}
@@ -358,53 +357,54 @@ func aboutAPath(err error) bool {
 // deepest entry that exists decides, as the operating system resolves the
 // path.
 func culpritOn(path string, kind PathKind) (string, PathCondition, bool) {
-	folder := filepath.Clean(path)
+	// The path is not cleaned before it is inspected: the operating system
+	// resolves "link/.." through the link, which a lexical clean would drop.
 	if kind == FileExpected {
-		if info, err := os.Lstat(folder); err == nil {
+		if info, err := os.Lstat(path); err == nil {
 			if info.Mode()&os.ModeSymlink != 0 {
-				_, err := os.Stat(folder)
+				_, err := os.Stat(path)
 				switch {
 				case err == nil:
 					return "", PathOther, false
 				case errors.Is(err, fs.ErrNotExist), errors.Is(err, syscall.ENOTDIR):
-					return folder, PathDanglingLink, true
+					return path, PathDanglingLink, true
 				case errors.Is(err, fs.ErrPermission):
-					return folder, PathPermission, true
+					return path, PathPermission, true
 				}
 				return "", PathOther, false
 			}
 			return "", PathOther, false
 		}
-		folder = filepath.Dir(folder)
+		path = parentPath(path)
 	}
 	for {
-		info, err := os.Lstat(folder)
+		info, err := os.Lstat(path)
 		switch {
 		case err != nil:
 			// Missing, or not readable: the entry above decides.
 		case info.Mode().IsRegular():
-			return folder, PathFileInTheWay, true
+			return path, PathFileInTheWay, true
 		case info.Mode()&os.ModeSymlink != 0:
-			resolved, err := os.Stat(folder)
+			resolved, err := os.Stat(path)
 			switch {
 			case err == nil && resolved.IsDir():
 			case err == nil:
-				return folder, PathDanglingLink, true
+				return path, PathDanglingLink, true
 			case errors.Is(err, fs.ErrNotExist), errors.Is(err, syscall.ENOTDIR):
-				return folder, PathDanglingLink, true
+				return path, PathDanglingLink, true
 			case errors.Is(err, fs.ErrPermission):
-				return folder, PathPermission, true
+				return path, PathPermission, true
 			default:
 				return "", PathOther, false
 			}
 		default:
 			return "", PathOther, false
 		}
-		parent := filepath.Dir(folder)
-		if parent == folder {
+		parent := parentPath(path)
+		if parent == path {
 			return "", PathOther, false
 		}
-		folder = parent
+		path = parent
 	}
 }
 

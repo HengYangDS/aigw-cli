@@ -84,6 +84,16 @@ func splitLast(path string) (parent, name string) {
 	return parent, rest[index+1:]
 }
 
+// parentPath is [filepath.Dir] without cleaning the path first: a parent that
+// holds ".." keeps the link it follows, which a lexical clean would drop.
+func parentPath(path string) string {
+	parent, name := splitLast(path)
+	if name == "" {
+		return filepath.Dir(path)
+	}
+	return parent
+}
+
 // WriteTarget is the file that a write at path replaces: path itself, or, when
 // path is a symbolic link, the file that the link names, in the one canonical
 // form. A write replaces its file by a rename, which would replace the link

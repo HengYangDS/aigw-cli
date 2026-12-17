@@ -299,3 +299,30 @@ func TestWriteTargetReportsAPathItCannotInspect(t *testing.T) {
 		t.Errorf("WriteTarget(%q) = %q, %v; want a permission refusal at the path as given", path, resolved, err)
 	}
 }
+
+// A dangling link reached through a link parent is refused at the path as
+// given: the operating system resolves "link/.." through the link, so the
+// classification looks where that leads, not at a lexically cleaned path.
+func TestCanonicalPathRefusesADanglingLinkThroughALinkParent(t *testing.T) {
+	root := t.TempDir()
+	realDir := filepath.Join(root, "realDir")
+	sub := filepath.Join(realDir, "sub")
+	if err := os.MkdirAll(sub, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	link := linkTo(t, sub, filepath.Join(root, "link"))
+	if err := os.Symlink(filepath.Join(root, "missing.toml"), filepath.Join(realDir, "cfg")); err != nil {
+		t.Fatal(err)
+	}
+	up := string(filepath.Separator) + ".." + string(filepath.Separator)
+	through := link + up + "cfg"
+	canonical, err := CanonicalPath(through)
+	var refusal *PathConditionError
+	if canonical != "" || !errors.As(err, &refusal) || refusal.Condition != PathDanglingLink || refusal.Path != through {
+		t.Fatalf("CanonicalPath(%q) = %q, %v; want a dangling-link refusal at the path as given", through, canonical, err)
+	}
+	failure := ClassifyPath(through, FileExpected, &fs.PathError{Op: "open", Path: through, Err: fs.ErrNotExist})
+	if failure.Condition != PathDanglingLink || failure.Culprit != through {
+		t.Fatalf("ClassifyPath(%q) = %+v; want the dangling link at the path as given", through, failure)
+	}
+}

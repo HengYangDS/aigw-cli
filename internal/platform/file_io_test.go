@@ -472,14 +472,23 @@ func TestCommittedRemovalReportsPostimage(t *testing.T) {
 		}
 		t.Cleanup(func() { _ = os.Chmod(folder, 0o700) })
 		after, err := RemoveFileFollowingIfUnchanged(path, before)
-		if err == nil || errors.Is(err, ErrCommitted) {
-			t.Fatalf("RemoveFileFollowingIfUnchanged() error = %v, want a refused link removal", err)
+		if !errors.Is(err, ErrCommitted) {
+			t.Fatalf("RemoveFileFollowingIfUnchanged() error = %v, want a committed partial removal", err)
 		}
 		if after.LinkTarget != before.LinkTarget || after.Exists {
 			t.Fatalf("postimage = %+v, want the dangling link %s", after, before.LinkTarget)
 		}
 		if info, err := os.Lstat(path); err != nil || info.Mode()&os.ModeSymlink == 0 {
 			t.Fatalf("link at %s = %v, %v; want it still there leading nowhere", path, info, err)
+		}
+		if err := os.Chmod(folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := RestoreFileAtomicIfPostimage(path, before, after); err != nil {
+			t.Fatalf("restore after a committed partial removal: %v", err)
+		}
+		if data, err := os.ReadFile(path); err != nil || string(data) != "prepared\n" {
+			t.Fatalf("restored file = %q, %v", data, err)
 		}
 	})
 }

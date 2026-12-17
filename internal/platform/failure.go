@@ -52,6 +52,22 @@ func markCommitted(err error) error {
 	return &committedError{err: err}
 }
 
+// uncommitted returns err without its committed mark, for a restore that did
+// not finish: a restore reports ErrCommitted only when the state it puts back
+// reached disk.
+func uncommitted(err error) error {
+	if err == nil || !errors.Is(err, ErrCommitted) {
+		return err
+	}
+	if file, atFile := errors.AsType[*FileError](err); atFile {
+		return fileError(file.Path, file.Changed, uncommitted(file.Err))
+	}
+	if committed, marked := errors.AsType[*committedError](err); marked {
+		return committed.err
+	}
+	return err
+}
+
 // FileOutcome is one file that a failed attempt had written, and the failure
 // of its restore, nil when it was restored.
 type FileOutcome struct {
