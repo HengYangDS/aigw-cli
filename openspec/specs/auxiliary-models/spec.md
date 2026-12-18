@@ -154,6 +154,11 @@ that it ran.
 - **THEN** the check SHALL NOT fail for the alias, and its scope SHALL say that the alias was not run
 - **AND** `auxiliary_detail` SHALL name the variable.
 
+#### Scenario: A metadata warning names the auxiliary model
+
+- **WHEN** the alias's output warns that metadata for the auxiliary model fell back to fallback metadata
+- **THEN** the alias check SHALL fail, naming the auxiliary model.
+
 ### Requirement: Hermes runs approval, titles and compression on the auxiliary model
 
 When Hermes has an auxiliary model, AIGW SHALL write `provider` and `model` together into
