@@ -195,12 +195,24 @@ func unsynchronizedOwnedSetting(document settingsDocument, runtime domain.Runtim
 			continue
 		}
 		desired := setting.desired(runtime)
-		action, _, err := setting.decide(document, desired, record)
+		action, decided, err := setting.decide(document, desired, record)
 		if err != nil {
 			return false, err
 		}
-		if action == adapter.SettingWrite && !adapter.SameJSON(setting.current(document), desired) {
-			return true, nil
+		switch action {
+		case adapter.SettingWrite:
+			if !adapter.SameJSON(setting.current(document), desired) {
+				return true, nil
+			}
+		case adapter.SettingRestore:
+			recorded, err := adapter.DecodeOwnedSetting(decided.Keys[setting.key])
+			if err != nil {
+				return false, err
+			}
+			if !adapter.SameJSON(setting.current(document), recorded.Original.Raw()) {
+				return true, nil
+			}
+		case adapter.SettingLeave, adapter.SettingForget:
 		}
 	}
 	return false, nil

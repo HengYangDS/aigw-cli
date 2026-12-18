@@ -400,13 +400,13 @@ func TestInternalDocumentBoundariesFailClosed(t *testing.T) {
 	foreign, _ := json.Marshal(map[string]string{"id": "foreign"})
 	owned, _ := json.Marshal(map[string]string{"id": profileID})
 	metadata := document{"entries": adapter.RawJSON([]json.RawMessage{foreign, owned})}
-	if err := removeProfileEntries(metadata); err != nil {
+	if err := removeProfileEntries(metadata, false); err != nil {
 		t.Fatal(err)
 	}
 	if entries, err := metadataEntries(metadata); err != nil || len(entries) != 1 {
 		t.Fatalf("metadata entries = %d, %v", len(entries), err)
 	}
-	if err := removeProfileEntries(document{"entries": adapter.RawJSON(map[string]any{})}); err == nil {
+	if err := removeProfileEntries(document{"entries": adapter.RawJSON(map[string]any{})}, false); err == nil {
 		t.Fatal("invalid metadata entries were accepted")
 	}
 

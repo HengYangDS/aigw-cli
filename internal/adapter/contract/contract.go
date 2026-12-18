@@ -156,13 +156,23 @@ func observeWithoutEffects(ctx context.Context, fixture Fixture, when string) er
 	if err := unchangedCaller("Inspect", caller, fixture.After); err != nil {
 		return fmt.Errorf("%s: %w", when, err)
 	}
+	if err := unchangedFiles(fixture.Home, before, "inspection "+when); err != nil {
+		return err
+	}
 	for _, route := range []string{"", explicitModel(fixture)} {
 		_, _ = fixture.Adapter.Verify(ctx, fixture.Dependencies, fixture.After, fixture.Runtime, route)
 		if err := unchangedCaller("Verify", caller, fixture.After); err != nil {
 			return fmt.Errorf("%s: %w", when, err)
 		}
+		label := "verification without a route"
+		if route != "" {
+			label = "verification with route " + route
+		}
+		if err := unchangedFiles(fixture.Home, before, label+" "+when); err != nil {
+			return err
+		}
 	}
-	return unchangedFiles(fixture.Home, before, "inspection and verification "+when)
+	return nil
 }
 
 // explicitModel is the Route that one verification names: the fixture's
@@ -250,6 +260,9 @@ func convergedProjectionChangesNothing(ctx context.Context, fixture Fixture, pro
 	}
 	if changesState(converged) {
 		return fmt.Errorf("a converged projection plans changes: %#v", converged)
+	}
+	if err := unchangedFiles(fixture.Home, projected, "planning a converged projection"); err != nil {
+		return err
 	}
 	receipt, err := apply(ctx, fixture, fixture.After, fixture.After)
 	if err != nil {

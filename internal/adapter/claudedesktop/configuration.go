@@ -112,6 +112,7 @@ type originalState struct {
 	StandardMode     optionalValue `json:"standard_mode"`
 	ThirdPartyMode   optionalValue `json:"third_party_mode"`
 	AppliedID        optionalValue `json:"applied_id"`
+	EntriesExists    bool          `json:"entries_exists,omitempty"`
 }
 
 // ownershipState keeps version 1 and the raw-byte digest that earlier releases
@@ -176,7 +177,7 @@ func Prepare(paths Paths, desired *Desired) (Plan, error) {
 	if desired == nil {
 		restoreValue(standard, "deploymentMode", state.Original.StandardMode)
 		restoreValue(thirdParty, "deploymentMode", state.Original.ThirdPartyMode)
-		if err := removeProfileEntries(metadata); err != nil {
+		if err := removeProfileEntries(metadata, state.Original.EntriesExists); err != nil {
 			return Plan{}, err
 		}
 		restoreValue(metadata, "appliedId", state.Original.AppliedID)
@@ -408,21 +409,35 @@ func addProfileEntry(metadata document) error {
 		return err
 	}
 	entry, _ := json.Marshal(map[string]string{"id": profileID, "name": profileName})
+	var owned []json.RawMessage
+	for _, candidate := range entries {
+		var value struct {
+			ID string `json:"id"`
+		}
+		if json.Unmarshal(candidate, &value) == nil && value.ID == profileID {
+			owned = append(owned, candidate)
+		}
+	}
+	if len(owned) == 1 && sameJSON(owned[0], entry) {
+		return nil
+	}
 	entries = append(removeOwnedEntries(entries, profileID), entry)
 	metadata["entries"] = adapter.RawJSON(entries)
 	return nil
 }
 
-func removeProfileEntries(metadata document) error {
+func removeProfileEntries(metadata document, restoreEmpty bool) error {
 	entries, err := metadataEntries(metadata)
 	if err != nil {
 		return err
 	}
 	entries = removeOwnedEntries(entries, profileID)
-	if len(entries) == 0 {
-		delete(metadata, "entries")
-	} else {
+	if len(entries) > 0 {
 		metadata["entries"] = adapter.RawJSON(entries)
+	} else if restoreEmpty {
+		metadata["entries"] = adapter.RawJSON([]json.RawMessage{})
+	} else {
+		delete(metadata, "entries")
 	}
 	return nil
 }

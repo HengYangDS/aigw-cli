@@ -48,11 +48,6 @@ func readManagedProfile(profile document) (Desired, []string) {
 		}
 	}
 	var request Desired
-	var models []struct {
-		Name      string `json:"name"`
-		Label     string `json:"labelOverride"`
-		BehavesAs string `json:"behavesAs"`
-	}
 	for _, field := range []struct {
 		key, label string
 		target     any
@@ -60,7 +55,6 @@ func readManagedProfile(profile document) (Desired, []string) {
 		{"inferenceGatewayBaseUrl", "gateway base URL", &request.BaseURL},
 		{"inferenceCredentialHelper", "credential helper", &request.CredentialExecutable},
 		{"inferenceCredentialHelperArgs", "credential helper arguments", &request.CredentialArguments},
-		{"inferenceModels", "models", &models},
 		{"toolSearchEnabled", "tool search", &request.ToolSearch},
 	} {
 		value, present := profile[field.key]
@@ -71,10 +65,50 @@ func readManagedProfile(profile document) (Desired, []string) {
 			changed = append(changed, field.label)
 		}
 	}
-	for _, model := range models {
-		request.Models = append(request.Models, Model{Name: model.Name, Label: model.Label, BehavesAs: model.BehavesAs})
+	models, modelsValid := readInferenceModels(profile)
+	if !modelsValid {
+		changed = append(changed, "models")
 	}
+	request.Models = models
 	return request, changed
+}
+
+// readInferenceModels accepts only the properties AIGW writes; another
+// property or a non-string value would be lost when the profile is rewritten.
+func readInferenceModels(profile document) ([]Model, bool) {
+	value, present := profile["inferenceModels"]
+	if !present {
+		return nil, false
+	}
+	var entries []map[string]json.RawMessage
+	if json.Unmarshal(value, &entries) != nil || entries == nil {
+		return nil, false
+	}
+	models := make([]Model, 0, len(entries))
+	for _, entry := range entries {
+		if entry == nil {
+			return nil, false
+		}
+		var model Model
+		for key, raw := range entry {
+			var text string
+			if json.Unmarshal(raw, &text) != nil {
+				return nil, false
+			}
+			switch key {
+			case "name":
+				model.Name = text
+			case "labelOverride":
+				model.Label = text
+			case "behavesAs":
+				model.BehavesAs = text
+			default:
+				return nil, false
+			}
+		}
+		models = append(models, model)
+	}
+	return models, true
 }
 
 // selectionChanges names each Claude Desktop selection that no longer applies
@@ -89,7 +123,20 @@ func selectionChanges(standard, thirdParty, metadata document) []string {
 	}
 	entry, _ := json.Marshal(map[string]string{"id": profileID, "name": profileName})
 	entries, err := metadataEntries(metadata)
-	if err != nil || !slices.ContainsFunc(entries, func(candidate json.RawMessage) bool { return sameJSON(candidate, entry) }) {
+	owned := 0
+	matches := false
+	if err == nil {
+		for _, candidate := range entries {
+			var value struct {
+				ID string `json:"id"`
+			}
+			if json.Unmarshal(candidate, &value) == nil && value.ID == profileID {
+				owned++
+				matches = sameJSON(candidate, entry)
+			}
+		}
+	}
+	if err != nil || owned != 1 || !matches {
 		changed = append(changed, "Claude Desktop profile entry")
 	}
 	return changed

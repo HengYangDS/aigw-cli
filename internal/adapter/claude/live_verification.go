@@ -53,8 +53,12 @@ func verifyRuntime(ctx context.Context, runner process.VerificationRunner, execu
 		}
 		return result, clientverification.Failure("Claude", ID, explicitRoute, bytes.Join([][]byte{diagnostic, output}, []byte("\n")), err, failureAdvice)
 	}
+	expectedModel := clientRuntime.UpstreamModel
+	if alias != "" {
+		expectedModel = clientRuntime.Auxiliary.ID
+	}
 	if process.DiagnosticFailure(diagnostic) {
-		if notice, failure := clientverification.Diagnostic(declaration(clientRuntime), diagnostic); failure != nil {
+		if notice, failure := clientverification.Diagnostic(declaration(expectedModel), diagnostic); failure != nil {
 			return result, failure
 		} else {
 			result.notices = clientverification.Collect(result.notices, notice)
@@ -65,6 +69,9 @@ func verifyRuntime(ctx context.Context, runner process.VerificationRunner, execu
 	}
 	if result.failed {
 		return result, clientverification.Failure("Claude", ID, explicitRoute, output, errors.New("native Claude result reports an error"), failureAdvice)
+	}
+	if alias == "" && result.model != "" && result.model != clientRuntime.UpstreamModel {
+		return result, clientverification.Reported(fmt.Sprintf("Claude Code requested %q rather than the selected model %q; run `%s`", result.model, clientRuntime.UpstreamModel, clientverification.Command(ID, explicitRoute)), nil, output)
 	}
 	if strings.TrimSpace(result.response) != responseSentinel {
 		return result, clientverification.Reported("Claude model response did not return the expected AIGW_OK verification marker", []byte(result.response), diagnostic)

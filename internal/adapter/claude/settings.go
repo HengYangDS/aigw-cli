@@ -467,8 +467,59 @@ func decodeSettingsState(data []byte) (settingsState, error) {
 	if err := decoder.Decode(&state); err != nil {
 		return settingsState{}, fmt.Errorf("parse Claude settings state: %w", err)
 	}
+	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		return settingsState{}, errors.New("parse Claude settings state: trailing JSON value")
+	}
 	if state.Version != 1 || state.WriterID != "aigw-cli" || state.ManagedSHA256 == "" {
 		return settingsState{}, errors.New("Claude settings state is incomplete or not owned by AIGW")
 	}
+	if err := validateOriginalSettings(data); err != nil {
+		return settingsState{}, err
+	}
 	return state, nil
+}
+
+// validateOriginalSettings requires every field that captureOriginalSettings
+// writes, so a withdrawal never restores a missing value as "not set".
+func validateOriginalSettings(data []byte) error {
+	var record struct {
+		Original json.RawMessage `json:"original"`
+	}
+	if err := json.Unmarshal(data, &record); err != nil {
+		return fmt.Errorf("parse Claude settings state: %w", err)
+	}
+	original, ok := jsonFields(record.Original)
+	if !ok {
+		return errors.New("Claude settings state has no original snapshot")
+	}
+	if !jsonBool(original["file_existed"]) {
+		return errors.New("Claude settings state has an incomplete original snapshot: file_existed")
+	}
+	for _, key := range []string{"api_key_helper", "model"} {
+		if !adapter.OptionalValueShaped(original[key]) {
+			return fmt.Errorf("Claude settings state has an incomplete original snapshot: %s", key)
+		}
+	}
+	environment, ok := jsonFields(original["environment"])
+	if !ok {
+		return errors.New("Claude settings state has an incomplete original snapshot: environment")
+	}
+	for _, key := range managedEnvironmentKeys {
+		if !adapter.OptionalValueShaped(environment[key]) {
+			return fmt.Errorf("Claude settings state has an incomplete original snapshot: environment.%s", key)
+		}
+	}
+	return nil
+}
+
+func jsonFields(raw json.RawMessage) (map[string]json.RawMessage, bool) {
+	var fields map[string]json.RawMessage
+	if raw == nil || json.Unmarshal(raw, &fields) != nil || fields == nil {
+		return nil, false
+	}
+	return fields, true
+}
+
+func jsonBool(raw json.RawMessage) bool {
+	return raw != nil && json.Unmarshal(raw, new(bool)) == nil && !bytes.Equal(bytes.TrimSpace(raw), []byte("null"))
 }

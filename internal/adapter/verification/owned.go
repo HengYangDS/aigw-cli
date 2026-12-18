@@ -95,7 +95,7 @@ func matchKey(name, key string) (string, bool) {
 	case name == key:
 		return key, true
 	case segmentPrefix(name, key):
-		return name, true
+		return key, true
 	}
 	return "", false
 }

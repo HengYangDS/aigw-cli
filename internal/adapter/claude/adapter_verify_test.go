@@ -108,9 +108,7 @@ func TestClaudeAdapterReportsExecutableAndSecretFailures(t *testing.T) {
 func TestFailedClaudeVerificationProjectionRemovesItsWorkspace(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("TMPDIR", root)
-	_, workspace, err := isolateProjection(
-		domain.NewConfig(testAdmission()), domain.Runtime{}, root,
-	)
+	_, workspace, err := isolateProjection(domain.Runtime{}, root, "")
 	if err == nil {
 		t.Fatal("directory source unexpectedly copied as Claude settings")
 	}

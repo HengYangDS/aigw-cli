@@ -122,7 +122,11 @@ func InspectSettings(path string, runtime domain.Runtime, executable string) (Se
 	}
 	if managedSettingsHash(previous) == expectedHash {
 		var native string
-		_ = json.Unmarshal(document["model"], &native)
+		if raw, present := document["model"]; present {
+			if err := json.Unmarshal(raw, &native); err != nil {
+				return SettingsInspection{}, unreadableSettings(errors.New("Claude settings model must be a string"))
+			}
+		}
 		return SettingsInspection{NativeModelOverride: true, NativeModel: native, Auxiliary: auxiliary}, nil
 	}
 	return SettingsInspection{}, outsideEdit("Claude settings are not synchronized: managed connection changed outside AIGW")
@@ -132,7 +136,7 @@ func InspectSettings(path string, runtime domain.Runtime, executable string) (Se
 // the refusal, when synchronization would refuse them, or else the issue,
 // which synchronization repairs.
 func unsynchronized(issue, path, home string, selected domain.Runtime) adapter.Status {
-	refusal := synchronizationRefusal(path, selected.UpstreamModel)
+	refusal := synchronizationRefusal(path, selected)
 	if status, refused := adapter.ConflictStatus(refusal); refused {
 		return status
 	}
@@ -147,7 +151,7 @@ func unsynchronized(issue, path, home string, selected domain.Runtime) adapter.S
 // synchronizationRefusal runs synchronization's own guards on the settings at
 // path, and writes nothing. A selection or credential reader that changed is
 // drift in a file that AIGW wrote, and passes them; an outside edit does not.
-func synchronizationRefusal(path, model string) error {
+func synchronizationRefusal(path string, selected domain.Runtime) error {
 	settingsBefore, err := captureSnapshot(path)
 	if err != nil {
 		return &adapter.TargetError{Path: path, Desired: true, Err: err}
@@ -156,6 +160,11 @@ func synchronizationRefusal(path, model string) error {
 	if err != nil {
 		return &adapter.TargetError{Path: path + adapter.StateSuffix, Desired: true, Err: err}
 	}
+	keysPath := adapter.OwnedSettingsPath(path)
+	keysBefore, err := captureSnapshot(keysPath)
+	if err != nil {
+		return &adapter.TargetError{Path: keysPath, Desired: true, Err: err}
+	}
 	if err := refuseMissingSettings(path, settingsBefore, stateBefore); err != nil {
 		return err
 	}
@@ -163,7 +172,10 @@ func synchronizationRefusal(path, model string) error {
 	if err != nil {
 		return err
 	}
-	_, err = prepareSettingsState(path, document, settingsBefore, stateBefore, model)
+	if _, err := prepareSettingsState(path, document, settingsBefore, stateBefore, selected.UpstreamModel); err != nil {
+		return err
+	}
+	_, err = (settingsChange{path: path, keysBefore: keysBefore}).planOwnedSettings(maps.Clone(document), selected)
 	return err
 }
 

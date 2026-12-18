@@ -54,12 +54,13 @@ func (claudeAdapter) Verify(ctx context.Context, deps adapter.Dependencies, cfg 
 	}
 	verifyCtx, cancel := context.WithTimeout(ctx, clientverification.ProtocolTimeout)
 	defer cancel()
-	reader := deps.AIGWExecutable
+	reader, previousModel := deps.AIGWExecutable, ""
 	if !clientAdapter.Model.IsZero() {
 		selected, err := cfg.ResolveRuntime(ID, domain.ModelRef{})
 		if err != nil {
 			return adapter.Verification{}, err
 		}
+		previousModel = selected.UpstreamModel
 		reader, err = retainedExecutable(settings, cfg, selected, reader)
 		if err != nil {
 			return adapter.Verification{}, err
@@ -68,7 +69,7 @@ func (claudeAdapter) Verify(ctx context.Context, deps adapter.Dependencies, cfg 
 	runtime.CredentialCommand = runtime.CredentialExecutable(reader)
 	settingsPath := settings
 	if explicitRoute != "" {
-		isolated, workspace, err := isolateProjection(cfg, runtime, settings)
+		isolated, workspace, err := isolateProjection(runtime, settings, previousModel)
 		if err != nil {
 			return adapter.Verification{}, err
 		}
@@ -139,7 +140,7 @@ func verifyAuxiliaryModel(ctx context.Context, runner process.VerificationRunner
 	return result.notices, nil
 }
 
-func isolateProjection(cfg domain.Config, runtime domain.Runtime, source string) (settingsPath, workspace string, result error) {
+func isolateProjection(runtime domain.Runtime, source, previousModel string) (settingsPath, workspace string, result error) {
 	workspace, err := os.MkdirTemp("", "aigw-claude-route-verification-")
 	if err != nil {
 		return "", "", fmt.Errorf("create isolated Claude verification files: %w", err)
@@ -158,11 +159,7 @@ func isolateProjection(cfg domain.Config, runtime domain.Runtime, source string)
 	if err := CopyProjection(source, settingsPath); err != nil {
 		return "", workspace, fmt.Errorf("copy Claude verification files: %w", err)
 	}
-	selected, err := cfg.ResolveRuntime(ID, domain.ModelRef{})
-	if err != nil {
-		return "", workspace, fmt.Errorf("resolve selected Claude client files: %w", err)
-	}
-	if _, err := ReconcileSettings(settingsPath, false, runtime, runtime.CredentialCommand, selected.UpstreamModel); err != nil {
+	if _, err := ReconcileSettings(settingsPath, false, runtime, runtime.CredentialCommand, previousModel); err != nil {
 		return "", workspace, fmt.Errorf("prepare isolated Claude verification files: %w", err)
 	}
 	return settingsPath, workspace, nil

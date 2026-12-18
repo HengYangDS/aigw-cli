@@ -463,15 +463,25 @@ func TestSettingsRejectsMalformedOwnedStateForUpdateAndDisable(t *testing.T) {
 }
 
 func TestSettingsStateValidationAndHelperBranches(t *testing.T) {
-	valid := settingsState{Version: 1, WriterID: "aigw-cli", ManagedSHA256: "digest", Original: originalSettings{Environment: map[string]adapter.OptionalValue{}}}
+	valid := settingsState{Version: 1, WriterID: "aigw-cli", ManagedSHA256: "digest", Original: captureOriginalSettings(settingsDocument{}, false)}
 	data, err := adapter.EncodeJSON(valid)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for name, stateData := range map[string][]byte{
-		"malformed":  []byte("{"),
-		"unknown":    []byte(`{"version":1,"writer_id":"aigw-cli","managed_sha256":"digest","extra":true}`),
-		"incomplete": []byte(`{"version":1,"writer_id":"other"}`),
+		"malformed":             []byte("{"),
+		"unknown":               []byte(`{"version":1,"writer_id":"aigw-cli","managed_sha256":"digest","extra":true}`),
+		"incomplete":            []byte(`{"version":1,"writer_id":"other"}`),
+		"no original":           []byte(`{"version":1,"writer_id":"aigw-cli","managed_sha256":"digest"}`),
+		"null original":         []byte(`{"version":1,"writer_id":"aigw-cli","managed_sha256":"digest","original":null}`),
+		"missing existed":       []byte(`{"version":1,"writer_id":"aigw-cli","managed_sha256":"digest","original":{"api_key_helper":{"present":false},"model":{"present":false},"environment":{}}}`),
+		"missing helper":        []byte(`{"version":1,"writer_id":"aigw-cli","managed_sha256":"digest","original":{"file_existed":false,"model":{"present":false},"environment":{}}}`),
+		"missing model":         []byte(`{"version":1,"writer_id":"aigw-cli","managed_sha256":"digest","original":{"file_existed":false,"api_key_helper":{"present":false}}}`),
+		"missing environment":   []byte(`{"version":1,"writer_id":"aigw-cli","managed_sha256":"digest","original":{"file_existed":false,"api_key_helper":{"present":false},"model":{"present":false}}}`),
+		"missing env key":       []byte(`{"version":1,"writer_id":"aigw-cli","managed_sha256":"digest","original":{"file_existed":false,"api_key_helper":{"present":false},"model":{"present":false},"environment":{"ANTHROPIC_API_KEY":{"present":false}}}}`),
+		"present without value": []byte(`{"version":1,"writer_id":"aigw-cli","managed_sha256":"digest","original":{"file_existed":false,"api_key_helper":{"present":true},"model":{"present":false},"environment":{}}}`),
+		"value without present": []byte(`{"version":1,"writer_id":"aigw-cli","managed_sha256":"digest","original":{"file_existed":false,"api_key_helper":{"present":false},"model":{"present":false,"value":"x"},"environment":{}}}`),
+		"trailing value":        append(append([]byte(nil), data...), []byte(` {}`)...),
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := decodeSettingsState(stateData); err == nil {
@@ -481,6 +491,9 @@ func TestSettingsStateValidationAndHelperBranches(t *testing.T) {
 	}
 	if _, err := decodeSettingsState(data); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := decodeSettingsState([]byte(`{"version":1,"writer_id":"aigw-cli","managed_sha256":"digest","original":{"file_existed":false,"api_key_helper":{"present":true,"value":null},"model":{"present":false},"environment":{"ANTHROPIC_API_KEY":{"present":false},"ANTHROPIC_AUTH_TOKEN":{"present":false},"ANTHROPIC_BASE_URL":{"present":false},"ANTHROPIC_MODEL":{"present":false}}}}`)); err != nil {
+		t.Fatalf("complete state with a null original value refused: %v", err)
 	}
 
 	document := settingsDocument{"env": json.RawMessage("null")}

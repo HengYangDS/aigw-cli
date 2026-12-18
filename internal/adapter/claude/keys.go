@@ -1,9 +1,6 @@
 package claude
 
-import (
-	clientverification "aigw-cli/internal/adapter/verification"
-	"aigw-cli/internal/domain"
-)
+import clientverification "aigw-cli/internal/adapter/verification"
 
 // ownedKeys are the configuration keys that AIGW writes for Claude Code, in
 // the form in which Claude Code prints one: a settings key as `model`, and a
@@ -30,7 +27,9 @@ func ownedKeys() clientverification.OwnedKeys {
 }
 
 // declaration is what this adapter says it wrote for Claude Code, which decides
-// whether a diagnostic it prints is AIGW's to repair.
-func declaration(selected domain.Runtime) clientverification.Declaration {
-	return clientverification.Declaration{Label: "Claude", Keys: ownedKeys(), Model: selected.UpstreamModel}
+// whether a diagnostic it prints is AIGW's to repair. model is the model the
+// route is expected to reach: the selected one, or the auxiliary model on the
+// haiku alias.
+func declaration(model string) clientverification.Declaration {
+	return clientverification.Declaration{Label: "Claude", Keys: ownedKeys(), Model: model}
 }
