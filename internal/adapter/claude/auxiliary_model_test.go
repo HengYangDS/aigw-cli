@@ -401,7 +401,9 @@ func TestClaudeCheckRefusesAMetadataWarningNamingTheAuxiliaryModel(t *testing.T)
 		stderr:  []byte("warning: Model metadata for claude-haiku-5-5 not found. Defaulting to fallback metadata\n"),
 	}
 	_, err = (claudeAdapter{}).Verify(t.Context(), adapter.Dependencies{Runner: runner, Secrets: store, Host: hostAt(root), AIGWExecutable: aigwExecutable}, cfg, runtime, "")
-	if err == nil || !strings.Contains(err.Error(), "model-metadata warning") || !strings.Contains(err.Error(), "haiku alias") {
-		t.Fatalf("check = %v, want a metadata warning naming the auxiliary model on the alias", err)
+	for _, want := range []string{"model-metadata warning", "haiku alias", runtime.Auxiliary.ID} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("check = %v, want a metadata warning naming the auxiliary model on the alias", err)
+		}
 	}
 }

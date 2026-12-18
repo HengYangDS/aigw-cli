@@ -51,8 +51,8 @@ that names the selected model.
 
 #### Scenario: A diagnostic names a descendant of an owned key
 
-- **WHEN** a diagnostic names `env.ANTHROPIC_BASE_URL` and the declaration holds `ANTHROPIC_BASE_URL`
-- **THEN** the check SHALL fail and name `ANTHROPIC_BASE_URL`.
+- **WHEN** a diagnostic names `env.ANTHROPIC_BASE_URL.path` and the declaration holds `env.ANTHROPIC_BASE_URL`
+- **THEN** the check SHALL fail and name `env.ANTHROPIC_BASE_URL`.
 
 ## ADDED Requirements
 

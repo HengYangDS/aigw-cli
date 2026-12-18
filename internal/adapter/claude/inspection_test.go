@@ -124,18 +124,33 @@ func TestInspectSettingsRejectsConnectionEditsAlongsideModelPreference(t *testin
 }
 
 // A present model that is not a string is unreadable settings, not a model
-// preference.
+// preference: inspection, synchronization and status all refuse it.
 func TestInspectSettingsReportsANonStringModel(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "settings.json")
 	selected := domain.Runtime{Model: domain.NewModelRef("ucloud", "claude-fable-5-1"), ProviderID: "ucloud", Endpoint: "https://ucloud.test", UpstreamModel: "claude-fable-5-1"}
-	if _, err := ReconcileSettings(path, false, selected, testExecutable(), selected.UpstreamModel); err != nil {
-		t.Fatal(err)
-	}
-	document := readSettingsFile(t, path)
-	document["model"] = adapter.RawJSON(7)
-	writeSettings(t, path, string(settingsJSON(t, document)))
-	if _, err := InspectSettings(path, selected, testExecutable()); err == nil || !strings.Contains(err.Error(), "must be a string") {
-		t.Fatalf("inspection = %v, want unreadable settings", err)
+	for name, model := range map[string]json.RawMessage{"number": adapter.RawJSON(7), "null": json.RawMessage("null")} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "settings.json")
+			if _, err := ReconcileSettings(path, false, selected, testExecutable(), selected.UpstreamModel); err != nil {
+				t.Fatal(err)
+			}
+			document := readSettingsFile(t, path)
+			document["model"] = model
+			writeSettings(t, path, string(settingsJSON(t, document)))
+			before := readFileBytes(t, path)
+			if _, err := InspectSettings(path, selected, testExecutable()); err == nil || !strings.Contains(err.Error(), "must be a string") {
+				t.Fatalf("inspection = %v, want unreadable settings", err)
+			}
+			if _, err := ReconcileSettings(path, false, selected, testExecutable(), selected.UpstreamModel); err == nil || !strings.Contains(err.Error(), "must be a string") {
+				t.Fatalf("sync = %v, want unreadable settings", err)
+			}
+			status := unsynchronized("Claude settings are not synchronized with the selected model", path, t.TempDir(), selected)
+			if !strings.Contains(status.Issue, "must be a string") || strings.Contains(status.RepairAction, "aigw sync") {
+				t.Fatalf("status = %#v, want an unreadable settings conflict", status)
+			}
+			if got := readFileBytes(t, path); !bytes.Equal(got, before) {
+				t.Fatal("a refused command wrote the settings")
+			}
+		})
 	}
 }
 
