@@ -278,6 +278,12 @@ preimages.
 - **AND** the comparison SHALL rest on the fields the route owns, so a change to
   the models a client lists beside its selection rewrites nothing.
 
+#### Scenario: A rollback of a Codex retry budget
+
+- **WHEN** a configuration change or its rollback alters only a value that Codex's projection writes, such as one of its retry budgets
+- **THEN** Codex SHALL be detected as changed from the whole resolved runtime it had before and after, and its files SHALL be reconciled
+- **AND** a client whose resolved runtime and listed models are unchanged SHALL write nothing.
+
 ### Requirement: Hermes and Claude Desktop have explicit adapters
 
 AIGW SHALL integrate Hermes and Claude Desktop through their supported native

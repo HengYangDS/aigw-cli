@@ -168,6 +168,26 @@ change of selection.
 - **AND** a command that would write that client's files SHALL refuse without changing configuration or client
   files.
 
+#### Scenario: A dropped file does not hold back a retained file's record
+
+- **GIVEN** a client keeps one configured file and the transition drops another whose record is missing or unreadable
+- **WHEN** a command commits without writing that client's files
+- **THEN** AIGW's record of the retained file SHALL follow the selection its file shows
+- **AND** the dropped file's record SHALL play no part in that decision.
+
+#### Scenario: A dropped file is withdrawn while the client waits for its program
+
+- **WHEN** a transition drops one of a client's files while the client's program is not installed
+- **THEN** the dropped file SHALL be restored to what it held before AIGW wrote it, record and all
+- **AND** the files that the client keeps SHALL wait for its program.
+
+#### Scenario: Adoption validates each file against its own recorded model
+
+- **GIVEN** one of Codex's files selects another added model while its record names a different model from the records of the other files
+- **WHEN** aigw resolves the client's followed selection
+- **THEN** it SHALL validate that file against its own record, and treat that record as the followed model
+- **AND** a record of any file that cannot be read SHALL be refused by its path, not taken for no record.
+
 ### Requirement: Commands and reports name a followed selection
 
 A command that records a followed selection, its preview, `aigw status`, `aigw check` and bare `aigw` SHALL name each
@@ -457,6 +477,12 @@ treated as dropped, with or without the provider's Token.
 
 - **WHEN** Hermes's configuration file is a symbolic link to a file elsewhere and a command writes it
 - **THEN** the link SHALL stay a link and the file it names SHALL hold what AIGW writes.
+
+#### Scenario: Codex's file is a symbolic link
+
+- **WHEN** Codex's configuration file is a symbolic link to a file elsewhere and AIGW reads or writes its model catalog or its record
+- **THEN** the catalog beside the resolved file SHALL be the one that AIGW reads and writes
+- **AND** a record left beside the link SHALL be kept and migrated beside the resolved file, the migration reported as an update.
 
 ### Requirement: A Token that its store cannot observe makes its clients wait
 
