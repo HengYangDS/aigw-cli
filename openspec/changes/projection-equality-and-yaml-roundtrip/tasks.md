@@ -90,12 +90,17 @@
 
 ## 6. Gates
 
-- [ ] 6.1 The lane's format check, fast gates and `mise run check` pass at the
-  change's head. Done: `check` passes at the recorded head with statement
-  coverage above the 95.00% floor.
+- [x] 6.1 The lane's format check, fast gates and `mise run check` pass at the
+  change's head. Done: `check` at 5bb95fefc, statement coverage 95.02%
+  (23718/24961), above the 95.00% floor; the commit after it changes this
+  Change's own tasks alone.
 
 ## 7. Review
 
-- [ ] 7.1 An independent reviewer reads the whole range before the archive and
-  its findings are answered in code or in `design.md`. Done: the reviewers and
-  the commits answering each finding are recorded here.
+- [x] 7.1 An independent reviewer reads the whole range before the archive and
+  its findings are answered in code or in `design.md`. Done: `ocr` session
+  695735bd-8e63-42ba-8e91-45afd3dd82e5 (23 findings across 37 items)
+  answered in 231f0947f and cb2041fbf; fresh agent review
+  a336c4801e1f1cc83 answered in cb2041fbf, with the design statements
+  corrected there; lint fixes in 5bb95fefc and Markdown list spacing in
+  1ac8886c8.
