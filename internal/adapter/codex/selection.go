@@ -91,6 +91,13 @@ func setCodexSelection(text, key, assignment string) (string, error) {
 	if assignment != "" {
 		return text[:start] + assignment + text[end:], nil
 	}
+	return removeCodexLineSpan(text, start, end), nil
+}
+
+// removeCodexLineSpan deletes the line [start,end) with its line ending. When
+// the removed line is the unterminated last line, it drops the separator that
+// preceded it, keeping a CRLF pair whole.
+func removeCodexLineSpan(text string, start, end int) string {
 	if end < len(text) && text[end] == '\r' {
 		end++
 	}
@@ -99,7 +106,11 @@ func setCodexSelection(text, key, assignment string) (string, error) {
 	}
 	result := text[:start] + text[end:]
 	if !strings.HasSuffix(text, "\n") {
-		result = strings.TrimSuffix(result, "\n")
+		if strings.HasSuffix(result, "\r\n") {
+			result = strings.TrimSuffix(result, "\r\n")
+		} else {
+			result = strings.TrimSuffix(result, "\n")
+		}
 	}
-	return result, nil
+	return result
 }

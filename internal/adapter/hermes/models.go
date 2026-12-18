@@ -36,9 +36,9 @@ func modelsNode(models []Model) *yaml.Node {
 // that provider's models in their order. The digest of the owned settings does
 // not see the order of a mapping's keys, so a projection compares it here.
 func modelsInOrder(root *yaml.Node, desired Desired) bool {
-	providers := field(root, "providers")
+	providers := lookupValue(root, "providers")
 	for _, provider := range desired.Providers {
-		listed := modelIDs(field(field(providers, provider.ID), "models"))
+		listed := modelIDs(lookupValue(lookupValue(providers, provider.ID), "models"))
 		if !slices.EqualFunc(listed, provider.Models, func(id string, model Model) bool { return id == model.ID }) {
 			return false
 		}
@@ -52,6 +52,7 @@ func modelsInOrder(root *yaml.Node, desired Desired) bool {
 // that the releases before the mapping wrote. A node of any other shape lists
 // no model.
 func modelIDs(models *yaml.Node) []string {
+	models = deref(models)
 	if models == nil {
 		return nil
 	}
@@ -83,13 +84,13 @@ func modelIDs(models *yaml.Node) []string {
 // models than written gives no verdict, because AIGW did not write written
 // there.
 func reorderedModels(root *yaml.Node, written []Provider) bool {
-	providers := field(root, "providers")
+	providers := lookupValue(root, "providers")
 	for _, provider := range written {
 		ids := make([]string, 0, len(provider.Models))
 		for _, model := range provider.Models {
 			ids = append(ids, model.ID)
 		}
-		listed := modelIDs(field(field(providers, provider.ID), "models"))
+		listed := modelIDs(lookupValue(lookupValue(providers, provider.ID), "models"))
 		if !slices.Equal(listed, ids) && slices.Equal(slices.Sorted(slices.Values(listed)), slices.Sorted(slices.Values(ids))) {
 			return true
 		}

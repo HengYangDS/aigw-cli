@@ -303,6 +303,14 @@ func (registry Registry) PlanStopping(deps Dependencies, before, after domain.Co
 	return plans, stops, err
 }
 
+// PlanWaiting is PlanStopping that also returns the clients whose files wait
+// for their program, in admission order: an enabled client that declares no
+// program and of which discovery finds none gets no plan and is returned
+// among waiting.
+func (registry Registry) PlanWaiting(deps Dependencies, before, after domain.Config, clientIDs ...string) ([]ProjectionPlan, []*StopError, []string, error) {
+	return registry.planning(deps, before, after, clientIDs)
+}
+
 // planning is PlanStopping that also returns the clients whose files wait
 // for their program, which Apply then leaves alone.
 func (registry Registry) planning(deps Dependencies, before, after domain.Config, clientIDs []string) ([]ProjectionPlan, []*StopError, []string, error) {

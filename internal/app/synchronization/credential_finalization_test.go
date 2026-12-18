@@ -383,6 +383,7 @@ func TestCredentialFinalizationReportsConfigurationOutcomeDespiteCompensationFai
 				t.Fatal(err)
 			}
 			store := &configStoreStub{restoreErr: tc.configErr}
+			store.bindConfiguration(t, domain.NewConfig(clients.Admission()))
 			syncer := Synchronizer{Stops: &Stops{}, Config: store, Registry: registry, AIGWExecutable: source, ResolveCredentialPath: readerAt(reader)}
 			err = syncer.CommitProjection(t.Context(), domain.NewConfig(clients.Admission()), testConfig(t, target), "sync")
 			var recovery interface{ ConfigurationRestored() bool }

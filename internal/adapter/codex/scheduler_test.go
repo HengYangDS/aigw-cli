@@ -158,7 +158,10 @@ func TestCodexSchedulerHelpersCoverTableBoundariesAndHashing(t *testing.T) {
 			t.Fatalf("table assignment in %q = %q, %v; want %q", test.source, updated, err, test.want)
 		}
 	}
-	if got, err := removeEmptyCodexTable("[agents]\n# comment\n\n[next]\nvalue = 2\n", "agents"); err != nil || got != "[next]\nvalue = 2\n" {
+	if got, err := removeEmptyCodexTable("[agents]\n# comment\n\n[next]\nvalue = 2\n", "agents"); err != nil || got != "[agents]\n# comment\n\n[next]\nvalue = 2\n" {
+		t.Fatalf("comment-only table removal = %q", got)
+	}
+	if got, err := removeEmptyCodexTable("[agents]\n\n[next]\nvalue = 2\n", "agents"); err != nil || got != "[next]\nvalue = 2\n" {
 		t.Fatalf("empty table removal = %q", got)
 	}
 	if got, err := removeEmptyCodexTable(text, "agents"); err != nil || got != text {
@@ -188,7 +191,7 @@ func TestCodexSchedulerHelpersCoverRemainingErrorPaths(t *testing.T) {
 	if err := validateCodexScheduler("[agents]\nmax_depth = 2\n"); err == nil {
 		t.Fatal("validation accepted a different scheduler value")
 	}
-	if err := validateCodexScheduler("[agents]\nmax_depth = 999999999999999999999999999999999999999999999999999999999999\n"); err == nil || !strings.Contains(err.Error(), "parse Codex scheduler key") {
+	if err := validateCodexScheduler("[agents]\nmax_depth = 999999999999999999999999999999999999999999999999999999999999\n"); err == nil || !strings.Contains(err.Error(), "decimal number is too large") {
 		t.Fatalf("scheduler integer overflow error = %v", err)
 	}
 	if _, err := captureCodexScheduler("[agents]\nmax_depth = 999999999999999999999999999999999999999999999999999999999999\n"); err == nil || !strings.Contains(err.Error(), "decimal number is too large") {
@@ -438,5 +441,35 @@ func TestCodexRejectsAReappearingRetiredAliasAfterProjection(t *testing.T) {
 				t.Fatalf("a refusing path still edited the file:\n%s", unchanged)
 			}
 		})
+	}
+}
+
+// A configuration that declares scheduler keys as root dotted assignments gets
+// them updated in place, without a table header that would redeclare them, and
+// a comment-only table the user left is not removed.
+func TestCodexSchedulerWritesDottedRootAssignmentsInPlace(t *testing.T) {
+	const original = "agents.max_threads = 4\nagents.max_depth = 2\n# note\n[profiles.user]\nmodel = 'x'\n"
+	projected, err := projectCodexScheduler(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "agents.max_threads = 16 # managed by AIGW\nagents.max_depth = 1 # managed by AIGW\n# note\n[profiles.user]\nmodel = 'x'\n\n[features.multi_agent_v2]\nmax_concurrent_threads_per_session = 16 # managed by AIGW\n"
+	if projected != want {
+		t.Fatalf("dotted projection =\n%q\nwant\n%q", projected, want)
+	}
+	if err := validateCodexScheduler(projected); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := restoreCodexScheduler(projected, map[string]*int{
+		"agents.max_threads":                                       new(4),
+		"agents.max_depth":                                         new(2),
+		"agents.max_concurrent_threads_per_session":                nil,
+		"features.multi_agent_v2.max_concurrent_threads_per_session": nil,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimRight(restored, "\n") != strings.TrimRight(original, "\n") {
+		t.Fatalf("dotted restore =\n%q\nwant\n%q", restored, original)
 	}
 }

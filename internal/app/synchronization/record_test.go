@@ -13,8 +13,11 @@ import (
 	"aigw-cli/internal/adapter"
 	"aigw-cli/internal/adapter/claude"
 	"aigw-cli/internal/adapter/codex"
+	"aigw-cli/internal/adapter/discovery"
+	"aigw-cli/internal/adapter/hermes"
 	"aigw-cli/internal/clients"
 	"aigw-cli/internal/domain"
+	"aigw-cli/internal/platform/processtest"
 	"aigw-cli/internal/secret"
 	"aigw-cli/internal/store"
 )
@@ -320,5 +323,128 @@ func TestAnUnresolvedReaderLeavesAClientThatNothingNamesAlone(t *testing.T) {
 	}
 	if err := syncer.CommitProjection(context.Background(), after, after, "sync"); !errors.Is(err, failure) {
 		t.Fatalf("a synchronization of Codex = %v, want the reader's failure", err)
+	}
+}
+
+// A transition that drops one of Codex's files still records the choice shown
+// in the retained file: the dropped file's unreadable record is not read, and
+// the client stays among those whose record moves alone.
+func TestRecordsAloneCoversOnlyTheRetainedFilesOfAClientThatDropsOne(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, "aigw")
+	if err := os.WriteFile(source, []byte("executable fixture"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	targets := []string{filepath.Join(root, "codex", "config.toml"), filepath.Join(root, "codex-extra", "config.toml")}
+	for _, target := range targets {
+		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(target, []byte("model_provider = \"native\"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reader, err := versionedReaderPath(filepath.Join(root, "data"), source, "aigw")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := testConfig(t, targets[0])
+	other := cfg.Models[domain.NewModelRef("gateway", "gpt-test")]
+	other.ID, other.Family, other.Label = "gpt-other", "gpt-other", "Other"
+	cfg.Models[other.Ref()] = other
+	cfg.SetClientActivation(codex.ID, true, cfg.Clients[codex.ID].Program, targets)
+	configStore := store.NewStore(filepath.Join(root, "aigw.toml"), clients.Admission())
+	if err := configStore.Save(cfg); err != nil {
+		t.Fatal(err)
+	}
+	tokens := secret.NewMemoryStore()
+	if err := tokens.Set("gateway", "fixture-token"); err != nil {
+		t.Fatal(err)
+	}
+	discovered := discovery.Result{Surfaces: []discovery.Surface{{
+		ID: string(codex.HomeDefault), ConfigPath: targets[0], Present: true, AutoManaged: true,
+	}}}
+	syncer := Synchronizer{Stops: &Stops{}, Registry: builtinClients, Config: configStore, Secrets: tokens,
+		Discovery: staticDiscovery{result: discovered}, AIGWExecutable: source, ResolveCredentialPath: readerAt(reader), Follows: &Follows{}}
+	if err := syncer.CommitProjection(context.Background(), cfg, cfg, "sync"); err != nil {
+		t.Fatal(err)
+	}
+	chooseOther(t, targets[0])
+	before, followed := syncer.Working(cfg)
+	if len(followed) != 1 || before.SelectedModel(codex.ID) != domain.NewModelRef("gateway", "gpt-other") {
+		t.Fatalf("the working configuration follows %+v and selects %s", followed, before.SelectedModel(codex.ID))
+	}
+	if err := os.WriteFile(targets[1]+adapter.StateSuffix, []byte("not a record"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	after := before.Clone()
+	binding := after.Clients[codex.ID]
+	binding.Targets = []string{targets[0]}
+	after.Clients[codex.ID] = binding
+	if recorded := syncer.recordsAlone(before, after, nil, nil); !slices.Equal(recorded, []string{codex.ID}) {
+		t.Fatalf("recordsAlone = %v; want the retained file's record of %s", recorded, codex.ID)
+	}
+	// While the transition keeps the dropped file, its unreadable record
+	// leaves Codex as it is.
+	if recorded := syncer.recordsAlone(before, before, nil, nil); len(recorded) != 0 {
+		t.Fatalf("recordsAlone without a dropped file = %v; the unreadable record was not read", recorded)
+	}
+}
+
+// A client whose files wait for its program and whose transition drops one of
+// them is withdrawn like a stopped one: the dropped file is restored and the
+// client leaves the projected clients.
+func TestAWaitingClientWhoseTransitionDropsAFileIsWithdrawn(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, "aigw")
+	if err := os.WriteFile(source, []byte("executable fixture"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(root, "hermes", "config.yaml")
+	if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	const original = "model: native\n"
+	if err := os.WriteFile(target, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := domain.NewConfig(clients.Admission())
+	cfg.Providers["gateway"] = domain.Provider{Label: "Gateway", Endpoints: domain.Endpoints{Responses: "https://gateway.test/v1"}}
+	cfg.Models[domain.NewModelRef("gateway", "gpt-test")] = domain.Model{Label: "GPT", Provider: "gateway", Family: "gpt-test", ID: "gpt-test", Protocols: map[domain.EndpointProtocol][]domain.Capability{domain.ProtocolResponses: {}}}
+	cfg.SetSelectedModel(hermes.ID, domain.NewModelRef("gateway", "gpt-test"), domain.ProtocolResponses)
+	cfg.SetClientActivation(hermes.ID, true, processtest.Program(t, "/opt/hermes"), []string{target})
+	configStore := store.NewStore(filepath.Join(root, "aigw.toml"), clients.Admission())
+	if err := configStore.Save(cfg); err != nil {
+		t.Fatal(err)
+	}
+	tokens := secret.NewMemoryStore()
+	if err := tokens.Set("gateway", "fixture-token"); err != nil {
+		t.Fatal(err)
+	}
+	syncer := Synchronizer{Stops: &Stops{}, Registry: builtinClients, Config: configStore, Secrets: tokens,
+		Discovery: staticDiscovery{}, AIGWExecutable: source, Follows: &Follows{}}
+	if err := syncer.CommitProjection(context.Background(), cfg, cfg, "sync"); err != nil {
+		t.Fatal(err)
+	}
+	projected, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(projected) == original || !strings.Contains(string(projected), "aigw-gateway-responses") {
+		t.Fatalf("the first projection wrote no AIGW provider into Hermes's file:\n%s", projected)
+	}
+	// Hermes's program is no longer declared or discovered, and the
+	// transition drops its file.
+	after := cfg.Clone()
+	after.SetClientActivation(hermes.ID, true, "", nil)
+	projection, err := syncer.Preview(cfg, after)
+	if err != nil || !slices.Equal(projection.Withdrawn, []string{hermes.ID}) || len(projection.Clients) != 0 {
+		t.Fatalf("the preview plans %+v, %v; want Hermes withdrawn alone", projection, err)
+	}
+	if err := syncer.CommitProjection(context.Background(), cfg, after, "drop Hermes's file"); err != nil {
+		t.Fatal(err)
+	}
+	if restored, err := os.ReadFile(target); err != nil || string(restored) != original {
+		t.Fatalf("the dropped Hermes file holds\n%s\nwant\n%s (%v)", restored, original, err)
 	}
 }

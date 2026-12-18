@@ -21,6 +21,6 @@ func AwaitGatewayAbsence(home string, bound, poll time.Duration) bool {
 		if !time.Now().Before(deadline) {
 			return false
 		}
-		time.Sleep(poll)
+		time.Sleep(min(poll, time.Until(deadline)))
 	}
 }

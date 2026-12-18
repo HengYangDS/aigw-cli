@@ -139,7 +139,7 @@ func (s Synchronizer) commit(ctx context.Context, before, after domain.Config, s
 	}
 	if err := s.finalizeCredentialEntrypoint(entrypoint); err != nil {
 		projectionErr := receipt.Rollback()
-		configErr := s.Config.RestoreSnapshot(configBefore, configAfter)
+		configRestored, configErr := s.restoreConfiguration(configBefore, configAfter)
 		if projectionErr != nil {
 			projectionErr = platform.FailedUndo("restoring the client files", fmt.Errorf("%w: %w", adapter.ErrProjectionRollbackFailed, projectionErr))
 		}
@@ -150,7 +150,7 @@ func (s Synchronizer) commit(ctx context.Context, before, after domain.Config, s
 		if rollbackErr := errors.Join(projectionErr, configErr, entrypointErr); rollbackErr != nil {
 			return committed{}, projectionError{
 				cause:    fmt.Errorf("%s credential entrypoint finalization failed: %w; compensation incomplete: %w", subject, err, rollbackErr),
-				restored: configErr == nil,
+				restored: configRestored,
 			}
 		}
 		return committed{}, projectionError{
@@ -186,8 +186,12 @@ func (s Synchronizer) applyProjection(
 		receipt, changed, err = s.registry().Apply(ctx, dependencies, before, after, s.reconciled(projection)...)
 	}
 	if err != nil {
-		if rollbackErr := s.Config.RestoreSnapshot(configBefore, configAfter); rollbackErr != nil {
-			return nil, false, projectionError{cause: fmt.Errorf("synchronization failed: %w; rollback also failed: %w", err, rollbackErr)}
+		restored, rollbackErr := s.restoreConfiguration(configBefore, configAfter)
+		if rollbackErr != nil {
+			return nil, false, projectionError{
+				cause:    fmt.Errorf("synchronization failed: %w; rollback also failed: %w", err, rollbackErr),
+				restored: restored,
+			}
 		}
 		if !clientMayStillRead(err) {
 			err = errors.Join(err, undoCreatedEntrypoint(undoEntrypoint))
@@ -195,6 +199,18 @@ func (s Synchronizer) applyProjection(
 		return nil, false, projectionError{cause: fmt.Errorf("synchronization failed; configuration was rolled back: %w", err), restored: true}
 	}
 	return receipt, changed, nil
+}
+
+// restoreConfiguration restores the configuration snapshot and reports whether
+// the main configuration now equals its preimage. A backup or verified
+// checkpoint that could not be restored is still returned in err, and does not
+// make a restored configuration read as incomplete.
+func (s Synchronizer) restoreConfiguration(configBefore, configAfter store.Snapshot) (bool, error) {
+	if err := s.Config.RestoreSnapshot(configBefore, configAfter); err != nil {
+		current, captureErr := s.Config.CaptureSnapshot()
+		return captureErr == nil && current.Config.Equal(configBefore.Config), err
+	}
+	return true, nil
 }
 
 // clientMayStillRead reports whether a failed commit left a client file that

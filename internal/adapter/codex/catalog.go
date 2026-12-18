@@ -44,6 +44,19 @@ var codexBundledCatalog = bundledCatalogOnce
 
 var removeCatalogProbe = robustio.RemoveAll
 
+// probeSetupError marks a failure to prepare the read-only client probe,
+// which is not the client failing to report its table. Its message stays the
+// underlying failure's.
+type probeSetupError struct{ err error }
+
+func (e probeSetupError) Error() string { return e.err.Error() }
+func (e probeSetupError) Unwrap() error { return e.err }
+
+func isProbeSetup(err error) bool {
+	var setup probeSetupError
+	return errors.As(err, &setup)
+}
+
 // codexCatalogPlan is the catalog decision for one target: the path the
 // configuration should reference, the bytes AIGW should own, the client identity
 // the bytes came from and the configured path of that program, and the
@@ -238,18 +251,7 @@ func codexCatalogProjection(target TargetRef, selected domain.Runtime, base stri
 	// override the client's newer bundled table, which is a worse failure than
 	// the fallback it was meant to prevent.
 	recorded := ExecutableIdentity{Version: state.CatalogClientVersion, SHA256: state.CatalogClientSHA256}
-	if state.CatalogHash != "" && live.same(recorded) && before.Exists && platform.SHA256(before.Data) == state.CatalogHash {
-		data := before.Data
-		// The copy's own entry for each listed model still takes its declared
-		// window, and the copy keeps what it lists: it cannot tell an entry that
-		// the client hides from one that AIGW hid, and gets no alias from a table
-		// that the client did not just print. An unchanged window gives the bytes
-		// that the same projection wrote.
-		if reused, err := modelcatalog.Parse(data); err == nil {
-			if windowed := reused.WithWindows(codexListings(selected, false)); windowed != nil {
-				data = windowed
-			}
-		}
+	if data, ok := reusedCodexCatalog(recorded, live, state.CatalogHash, before, codexListings(selected, false)); ok {
 		return codexCatalogPlan{path: codexCatalogPath(target.Path), data: data, client: recorded, program: target.Executable, pkg: packageVersion(target.Executable), state: catalogStateProjected}, nil
 	}
 	if state.CatalogHash == "" {
@@ -267,6 +269,35 @@ func codexCatalogProjection(target TargetRef, selected domain.Runtime, base stri
 
 // codexListings is selected's listed models as Codex's table lists them; without
 // families, a model is listed only by an entry of its own ID.
+// reusedCodexCatalog returns the table at before for a recorded client
+// identity when it is still the table AIGW wrote for that client and applying
+// listings keeps it complete: a zero window never drops an override the table
+// still records. The copy's own entry for each listed model still takes its
+// declared window, and the copy keeps what it lists: it cannot tell an entry
+// that the client hides from one that AIGW hid, and gets no alias from a table
+// that the client did not just print.
+func reusedCodexCatalog(recorded, live ExecutableIdentity, ownedHash string, before platform.FileSnapshot, listings []modelcatalog.Listing) ([]byte, bool) {
+	if ownedHash == "" || !live.same(recorded) || !before.Exists || platform.SHA256(before.Data) != ownedHash {
+		return nil, false
+	}
+	data := before.Data
+	reused, err := modelcatalog.Parse(data)
+	if err != nil {
+		return nil, false
+	}
+	for _, model := range listings {
+		if model.Window == 0 {
+			if window, ceiling := reused.ContextWindow(model.Model); window > 0 || ceiling > 0 {
+				return nil, false
+			}
+		}
+	}
+	if windowed := reused.WithWindows(listings); windowed != nil {
+		data = windowed
+	}
+	return data, true
+}
+
 func codexListings(selected domain.Runtime, families bool) []modelcatalog.Listing {
 	listings := make([]modelcatalog.Listing, 0, len(selected.Listed))
 	for _, model := range selected.Listed {
@@ -363,7 +394,7 @@ func ReadEffectiveCatalog(executable, catalogPath string) (data []byte, result e
 func withCatalogProbe(probe func(context.Context, string, string) error) (result error) {
 	home, err := os.MkdirTemp("", "aigw-codex-catalog-")
 	if err != nil {
-		return fmt.Errorf("create Codex probe home: %w", err)
+		return probeSetupError{fmt.Errorf("create Codex probe home: %w", err)}
 	}
 	defer func() {
 		if err := removeCatalogProbe(home); err != nil {
@@ -374,7 +405,7 @@ func withCatalogProbe(probe func(context.Context, string, string) error) (result
 	// Both paths stay inside one owned workspace, with temporary files below home.
 	temporary := filepath.Join(home, "tmp")
 	if err := os.Mkdir(temporary, 0o700); err != nil {
-		return fmt.Errorf("create Codex probe temporary root: %w", err)
+		return probeSetupError{fmt.Errorf("create Codex probe temporary root: %w", err)}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), codexCatalogTimeout)
 	defer cancel()

@@ -155,3 +155,33 @@ func selectModel(ctx context.Context, syncer Synchronizer, before domain.Config,
 	}
 	return syncer.SelectModel(ctx, before, after, client, token)
 }
+
+// A selection that names no protocol keeps the stored selection's protocol,
+// even after the client's file followed another selection: an explicit
+// selection replaces the stored binding, not the followed one.
+func TestModelSelectionResolvesDefaultProtocolFromTheStoredBinding(t *testing.T) {
+	cfg := setupConfiguration()
+	cfg.Providers["team"] = domain.Provider{Label: "Team", Endpoints: domain.Endpoints{
+		Anthropic: "https://team.test", Chat: "https://team.test/v1", Responses: "https://team.test/responses/v1",
+	}}
+	cfg.Models[domain.NewModelRef("team", "shared")] = domain.Model{Label: "Dual", Provider: "team", Family: "shared", ID: "shared", Protocols: map[domain.EndpointProtocol][]domain.Capability{domain.ProtocolChat: {}, domain.ProtocolResponses: {}}}
+	cfg.Models[domain.NewModelRef("team", "chat-only")] = domain.Model{Label: "Chat", Provider: "team", Family: "chat-only", ID: "chat-only", Protocols: map[domain.EndpointProtocol][]domain.Capability{domain.ProtocolChat: {}}}
+	cfg.Clients[hermes.ID] = domain.ClientBinding{Model: domain.NewModelRef("team", "shared"), Protocol: domain.ProtocolResponses, Enabled: true}
+	if err := cfg.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	configStore := store.NewStore(filepath.Join(t.TempDir(), "aigw.toml"), clients.Admission())
+	if err := configStore.Save(cfg); err != nil {
+		t.Fatal(err)
+	}
+	// Hermes's file followed another selection, on another protocol.
+	followed := cfg.Clone()
+	followed.FollowSelectedModel(hermes.ID, domain.NewModelRef("team", "chat-only"), domain.ProtocolChat)
+	proposed, selected, err := (Synchronizer{Stops: &Stops{}, Registry: builtinClients, Config: configStore}).PrepareSelection(followed, hermes.ID, domain.NewModelRef("team", "shared"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if selected.Protocol != domain.ProtocolResponses || proposed.Clients[hermes.ID].Protocol != domain.ProtocolResponses {
+		t.Fatalf("selection resolves %s (%s), want the stored protocol %s", selected.Protocol, proposed.Clients[hermes.ID].Protocol, domain.ProtocolResponses)
+	}
+}

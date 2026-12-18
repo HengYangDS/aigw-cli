@@ -389,3 +389,20 @@ func requireHermesVerificationLeavesOutExtensions(t *testing.T, operator []byte)
 		t.Fatalf("verification changed the operator's native configuration: %v", err)
 	}
 }
+
+// The chat response carries the marker alone: text around it, or a longer
+// word that contains it, does not confirm the inference.
+func TestHermesVerificationRequiresTheExactMarker(t *testing.T) {
+	for _, response := range []string{"AIGW_OKAY\n", "the answer is AIGW_OK\n", "AIGW_OK!\n"} {
+		cfg, selected, deps := hermesVerificationFixture(t)
+		deps.Runner = launcherRunner(fixtureCheckout(cfg), "Hermes Agent v1\n", response)
+		if _, err := (hermesAdapter{}).Verify(t.Context(), deps, cfg, selected, ""); err == nil || !strings.Contains(err.Error(), "AIGW_OK") {
+			t.Fatalf("response %q = %v, want the marker refused", response, err)
+		}
+	}
+	cfg, selected, deps := hermesVerificationFixture(t)
+	deps.Runner = launcherRunner(fixtureCheckout(cfg), "Hermes Agent v1\n", "AIGW_OK\n")
+	if _, err := (hermesAdapter{}).Verify(t.Context(), deps, cfg, selected, ""); err != nil {
+		t.Fatalf("the exact marker = %v, want accepted", err)
+	}
+}

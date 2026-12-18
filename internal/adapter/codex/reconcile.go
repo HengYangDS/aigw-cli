@@ -75,9 +75,19 @@ type ReconciliationReceipt struct {
 // starts extensions it cannot authorize.
 func CopyProjection(source, target string) error {
 	suffixes := [...]string{"", adapter.StateSuffix, ".aigw-model-catalog.json"}
+	canonicalSource := source
+	if absolute, err := absoluteCodexTargetPath(source); err == nil {
+		if resolved, err := platform.CanonicalPath(absolute); err == nil {
+			canonicalSource = resolved
+		}
+	}
+	// The record is read where the projection keeps it, which may be beside a
+	// symbolic link, and the catalog beside the resolved file, where the
+	// reconciliation writes it.
+	sources := [...]string{source, codexRecordPath(source), codexCatalogPath(canonicalSource)}
 	var snapshots [len(suffixes)]platform.FileSnapshot
-	for index, suffix := range suffixes {
-		snapshot, err := platform.CaptureFileSnapshot(source + suffix)
+	for index := range suffixes {
+		snapshot, err := platform.CaptureFileSnapshot(sources[index])
 		if err != nil {
 			return err
 		}
@@ -341,15 +351,19 @@ func prepareCodexReconciliationTarget(target codexReconciliationTarget, previous
 		state.TransactionID = transactionID
 		stateData, _ = adapter.EncodeJSON(state)
 	}
+	artifacts, err := codexArtifactsForDesiredState(target.ref, configSnapshot, projected, stateSnapshot, stateData, catalogSnapshot, catalogDesired)
+	if err != nil {
+		return codexPreparedTarget{}, err
+	}
 	action := ProjectionActionUpdate
-	if converged {
+	if converged && len(artifacts) == 0 {
 		action = ProjectionActionAlreadyConverged
 	} else if !stateSnapshot.Exists {
 		action = ProjectionActionInitialProject
 	}
 	return codexPreparedTarget{
 		plan:      ProjectionPlan{Target: target.ref.Path, Action: action, SurfaceID: target.ref.SurfaceID},
-		artifacts: codexArtifactsForDesiredState(target.ref, configSnapshot, projected, stateSnapshot, stateData, catalogSnapshot, catalogDesired),
+		artifacts: artifacts,
 	}, nil
 }
 
@@ -425,7 +439,10 @@ func prepareCodexRestoreTransition(target TargetRef, configSnapshot, stateSnapsh
 	if err != nil {
 		return codexPreparedTarget{}, err
 	}
-	artifacts := codexArtifactsForDesiredState(target, configSnapshot, []byte(restored), stateSnapshot, nil, catalogSnapshot, catalogDesired)
+	artifacts, err := codexArtifactsForDesiredState(target, configSnapshot, []byte(restored), stateSnapshot, nil, catalogSnapshot, catalogDesired)
+	if err != nil {
+		return codexPreparedTarget{}, err
+	}
 	if state.ConfigAbsentBeforeProjection && strings.TrimSpace(restored) == "" {
 		for index := range artifacts {
 			if artifacts[index].path == target.Path {
@@ -445,7 +462,7 @@ func prepareCodexRestoreTransition(target TargetRef, configSnapshot, stateSnapsh
 // readable before that file exists, because the client refuses to start when the
 // reference cannot be resolved; a withdrawal therefore runs the other way and
 // deletes the file only after nothing refers to it.
-func codexArtifactsForDesiredState(target TargetRef, configBefore platform.FileSnapshot, configData []byte, stateBefore platform.FileSnapshot, stateData []byte, catalogBefore, catalogDesired platform.FileSnapshot) []codexPreparedArtifact {
+func codexArtifactsForDesiredState(target TargetRef, configBefore platform.FileSnapshot, configData []byte, stateBefore platform.FileSnapshot, stateData []byte, catalogBefore, catalogDesired platform.FileSnapshot) ([]codexPreparedArtifact, error) {
 	artifacts := make([]codexPreparedArtifact, 0, 3)
 	catalog := codexPreparedArtifact{path: codexCatalogPath(target.Path), before: catalogBefore, desired: catalogDesired, exactMode: true, name: target.reportName(codexCatalogPath(target.Path))}
 	catalogChanged := !catalogBefore.Equal(catalogDesired)
@@ -477,17 +494,21 @@ func codexArtifactsForDesiredState(target TargetRef, configBefore platform.FileS
 		// beside the link only after, while its bytes are still the ones read.
 		// A failed step rolls both back.
 		movedBefore, err := platform.CaptureFileSnapshot(moved)
-		if err == nil && !movedBefore.Exists {
-			artifacts = append(artifacts,
-				codexPreparedArtifact{path: moved, desired: stateDesired, name: target.reportName(moved)},
-				codexPreparedArtifact{path: statePath, before: stateBefore, name: target.reportName(statePath)})
-			return appendCatalogRemoval(artifacts, catalog, catalogChanged, catalogDesired)
+		if err != nil {
+			return nil, err
 		}
+		if movedBefore.Exists {
+			return nil, newConflictError("Codex sidecar conflict: another AIGW record exists beside the resolved configuration file", nil)
+		}
+		artifacts = append(artifacts,
+			codexPreparedArtifact{path: moved, desired: stateDesired, name: target.reportName(moved)},
+			codexPreparedArtifact{path: statePath, before: stateBefore, name: target.reportName(statePath)})
+		return appendCatalogRemoval(artifacts, catalog, catalogChanged, catalogDesired), nil
 	}
 	if !stateBefore.Equal(stateDesired) {
 		artifacts = append(artifacts, codexPreparedArtifact{path: statePath, before: stateBefore, desired: stateDesired, name: target.reportName(statePath)})
 	}
-	return appendCatalogRemoval(artifacts, catalog, catalogChanged, catalogDesired)
+	return appendCatalogRemoval(artifacts, catalog, catalogChanged, catalogDesired), nil
 }
 
 // appendCatalogRemoval removes the catalog last, once nothing refers to it.

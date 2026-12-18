@@ -21,14 +21,14 @@ import (
 // the provider changes. The same result is used for credential admission and
 // commit.
 func (s Synchronizer) PrepareSelection(cfg domain.Config, client string, ref domain.ModelRef, protocol domain.EndpointProtocol) (domain.Config, domain.Runtime, error) {
+	selected := s.FromStoredBinding(cfg, client)
 	if protocol == "" {
-		resolved, err := cfg.ResolveRuntime(client, ref)
+		resolved, err := selected.ResolveRuntime(client, ref)
 		if err != nil {
 			return domain.Config{}, domain.Runtime{}, err
 		}
 		protocol = resolved.Protocol
 	}
-	selected := s.FromStoredBinding(cfg, client)
 	selected.SetSelectedModel(client, ref, protocol)
 	if err := selected.Validate(); err != nil {
 		return domain.Config{}, domain.Runtime{}, err

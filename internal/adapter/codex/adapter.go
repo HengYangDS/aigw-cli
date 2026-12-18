@@ -73,6 +73,9 @@ func (codexAdapter) ValidateTarget(discovered discovery.Result, path string) err
 	if _, ok := discovered.SurfaceForExecutablePath(path); ok {
 		return fmt.Errorf("an executable is not a Codex configuration target")
 	}
+	if executable := discovered.Executables[ID]; executable != "" && platform.SameFile(executable, path) {
+		return fmt.Errorf("an executable is not a Codex configuration target")
+	}
 	if surface, ok := discovered.SurfaceForConfigPath(path); ok && surface.ID != string(HomeDefault) {
 		return fmt.Errorf("surface %s is not an AIGW Codex target", surface.ID)
 	}
@@ -131,12 +134,10 @@ func (codexAdapter) ProjectionChanged(before, after domain.Config) bool {
 	if beforeErr != nil || afterErr != nil {
 		return true
 	}
-	return beforeRuntime.ProviderID != afterRuntime.ProviderID ||
-		!beforeRuntime.SameUpstream(afterRuntime) ||
-		beforeRuntime.Model != afterRuntime.Model ||
-		beforeRuntime.ModelLabel != afterRuntime.ModelLabel ||
-		beforeRuntime.Endpoint != afterRuntime.Endpoint ||
-		beforeRuntime.UpstreamModel != afterRuntime.UpstreamModel ||
+	// The declared window reaches Codex only through the listing predicate:
+	// where AIGW writes no table that describes the model, no window reaches it.
+	beforeRuntime.ContextWindow, afterRuntime.ContextWindow = 0, 0
+	return !beforeRuntime.Equal(afterRuntime) ||
 		listingReaches(afterBinding.Targets, beforeRuntime.Listed, afterRuntime.Listed)
 }
 
@@ -230,7 +231,11 @@ func inspectTarget(deps adapter.Dependencies, cfg domain.Config, runtime domain.
 		state, _ := codexStateForTarget(record)
 		program, _ := adapter.ResolveProgram(deps, cfg, ID)
 		if problem := producerProblem(program.Path, state); problem != "" {
-			detail, fix := producerRepair(program.Path, problem)
+			var catalog platform.FileSnapshot
+			if resolved, err := platform.CanonicalPath(target); err == nil {
+				catalog, _ = platform.CaptureFileSnapshot(codexCatalogPath(resolved))
+			}
+			detail, fix := producerRepair(program.Path, problem, state, catalog)
 			return "", detail, fix, false
 		}
 		return "", "", repair, false

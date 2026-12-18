@@ -110,7 +110,7 @@ func DecideOwnedSetting(current, desired, entry json.RawMessage, policy OwnedSet
 	switch {
 	case len(entry) == 0 && !desiredPresent:
 		return SettingLeave, nil
-	case len(entry) == 0 && policy == YieldToUser && len(current) > 0 && !SameJSON(current, desired):
+	case len(entry) == 0 && policy == YieldToUser && len(current) > 0:
 		return SettingLeave, nil
 	case len(entry) == 0:
 		return SettingWrite, nil

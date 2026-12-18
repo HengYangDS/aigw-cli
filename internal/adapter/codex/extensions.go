@@ -49,8 +49,13 @@ func withoutCodexExtensions(text string) (string, error) {
 	if err := parser.Error(); err != nil {
 		return "", fmt.Errorf("parse Codex configuration: %w", err)
 	}
-	for _, span := range slices.Backward(ranges) {
-		text = text[:span[0]] + text[span[1]:]
+	var kept strings.Builder
+	cursor := 0
+	for _, span := range ranges {
+		kept.WriteString(text[cursor:span[0]])
+		cursor = span[1]
 	}
-	return text, validateCodexTOML(text)
+	kept.WriteString(text[cursor:])
+	result := kept.String()
+	return result, validateCodexTOML(result)
 }

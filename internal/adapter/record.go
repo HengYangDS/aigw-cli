@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"aigw-cli/internal/domain"
+	"aigw-cli/internal/platform"
 )
 
 // ActionRecord is the action of a plan that brings AIGW's record of a client
@@ -42,6 +43,21 @@ type SelectionRecorder interface {
 	// ApplyRecord may return a receipt beside an error, for the records that
 	// already landed; applyClient hands both on so the caller compensates.
 	ApplyRecord(ctx context.Context, deps Dependencies, followed domain.Config) (ProjectionReceipt, error)
+}
+
+// FollowedConfig returns before with clientID's targets restricted to the
+// files that after keeps: a record that follows a client's files covers only
+// the files that the client keeps, never a file that the transition drops,
+// whose own record is not read to decide the retained files' record.
+func FollowedConfig(before, after domain.Config, clientID string) domain.Config {
+	followed := before.Clone()
+	binding := followed.Clients[clientID]
+	dropped := platform.DroppedFiles(binding.Targets, after.Clients[clientID].Targets)
+	binding.Targets = slices.DeleteFunc(slices.Clone(binding.Targets), func(path string) bool {
+		return slices.ContainsFunc(dropped, func(other string) bool { return platform.SameFile(other, path) })
+	})
+	followed.Clients[clientID] = binding
+	return followed
 }
 
 // recorder returns client's SelectionRecorder when deps marks the client as
@@ -81,7 +97,7 @@ func planClient(deps Dependencies, client Adapter, before, after domain.Config) 
 		plans = append(plans, restored...)
 	}
 	if only {
-		recorded, err := records.PlanRecord(deps, before)
+		recorded, err := records.PlanRecord(deps, FollowedConfig(before, after, client.Spec().ID))
 		if err != nil {
 			return nil, err
 		}
@@ -112,7 +128,7 @@ func applyClient(ctx context.Context, deps Dependencies, client Adapter, before,
 		}
 	}
 	if only {
-		receipt, err := records.ApplyRecord(ctx, deps, before)
+		receipt, err := records.ApplyRecord(ctx, deps, FollowedConfig(before, after, client.Spec().ID))
 		if receipt != nil {
 			receipts = append(receipts, receipt)
 		}

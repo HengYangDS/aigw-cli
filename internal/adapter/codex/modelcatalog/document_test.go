@@ -105,7 +105,7 @@ func TestDocumentProjectionKeepsTheCompleteBundledTable(t *testing.T) {
 }
 
 func TestDocumentProjectionPreservesDocumentMetadata(t *testing.T) {
-	bundled := []byte(`{"revision":"client-owned","capabilities":{"schema":2,"features":["tools","images"]},"models":[{"slug":"base","instructions":"retain"}]}`)
+	bundled := []byte(`{"revision":"client-owned","capabilities":{"schema":2,"features":["tools","images"]},"models":[{"slug":"base","display_name":"Base","instructions":"retain"}]}`)
 	data, _ := project(mustParseCatalog(t, bundled), "provider.base", "base", "", testWindow)
 	var source, generated map[string]json.RawMessage
 	if err := json.Unmarshal(bundled, &source); err != nil {
@@ -231,7 +231,7 @@ func TestParseRejectsUnusableBundledTables(t *testing.T) {
 }
 
 func TestDocumentModelObservationCannotChangeProjection(t *testing.T) {
-	document := mustParseCatalog(t, []byte(`{"models":[{"slug":"base","instructions":"original"}]}`))
+	document := mustParseCatalog(t, []byte(`{"models":[{"slug":"base","display_name":"Base","instructions":"original"}]}`))
 	before, base := project(document, "provider.base", "base", "", testWindow)
 	if base != "base" {
 		t.Fatalf("Project() base = %q", base)
@@ -242,6 +242,17 @@ func TestDocumentModelObservationCannotChangeProjection(t *testing.T) {
 	after, _ := project(document, "provider.base", "base", "", testWindow)
 	if !bytes.Equal(before, after) {
 		t.Fatalf("model observation changed projection: %s", after)
+	}
+}
+
+func TestDocumentSkipsNamelessFamilyAlias(t *testing.T) {
+	document := mustParseCatalog(t, []byte(`{"models":[{"slug":"base","visibility":"list"}]}`))
+	projected, err := Parse(document.Project([]Listing{{Model: "provider.base", Family: "base"}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if projected.Model("provider.base") != nil || len(projected.Listed()) != 0 {
+		t.Fatalf("a nameless family alias was projected: listed %q", projected.Listed())
 	}
 }
 

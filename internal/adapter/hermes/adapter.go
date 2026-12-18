@@ -215,7 +215,7 @@ func hermesPlans(deps adapter.Dependencies, before, after domain.Config) ([]Plan
 			projection = &desired
 		}
 		plan, err := PrepareTransition(target, projection, shown, deps.AuthorizedSelectionClient == ID)
-		if err == nil && projection != nil {
+		if err == nil {
 			err = plan.refuseReorderedModels(written)
 		}
 		if err != nil {

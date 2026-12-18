@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"aigw-cli/internal/adapter"
+	"aigw-cli/internal/domain"
 	"aigw-cli/internal/platform"
 	"aigw-cli/internal/terminal"
 
@@ -223,4 +224,40 @@ func TestAWithdrawalRefusesUnrecordedAIGWContent(t *testing.T) {
 			t.Fatalf("the withdrawal changed the file:\n%s", after)
 		}
 	})
+}
+
+// Withdrawing the provider table removes only AIGW's assignment lines, so a
+// comment the user wrote between them stays in the configuration.
+func TestCodexProviderWithdrawalKeepsCommentsBetweenAssignments(t *testing.T) {
+	runtime := atomicTestRuntime()
+	block := codexManagedBlock(runtime, runtime.Endpoint)
+	projected, err := projectCodex("external = true\n", block, runtime.UpstreamModel, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const comment = "# keep my note\n"
+	marked := strings.Replace(projected, "wire_api = \"responses\"\n", comment+"wire_api = \"responses\"\n", 1)
+	if marked == projected {
+		t.Fatalf("fixture has no provider assignment to precede:\n%s", projected)
+	}
+	state := attributedCodexStateFixture(block)
+	restored, err := removeCodexProjectionTransition(marked, state, domain.Runtime{}, "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(restored, comment) || strings.Contains(restored, "model_providers") || strings.Contains(restored, "wire_api") {
+		t.Fatalf("withdrawal lost the user's comment or kept the provider table:\n%s", restored)
+	}
+}
+
+// A provider table spelled with a quoted key still counts as the same
+// [model_providers.aigw] table when the file declares it twice.
+func TestRepeatedProviderTableIsCountedByParsedPath(t *testing.T) {
+	if err := refuseRepeatedProvider("[model_providers.\"aigw\"]\nbase_url = \"https://a.example/v1\"\n", "aigw"); err != nil {
+		t.Fatalf("one quoted table was refused: %v", err)
+	}
+	repeated := "[model_providers.aigw]\nbase_url = \"https://a.example/v1\"\n[model_providers.\"aigw\"]\nbase_url = \"https://b.example/v1\"\n"
+	if err := refuseRepeatedProvider(repeated, "aigw"); err == nil || !strings.Contains(err.Error(), "declares [model_providers.aigw] 2 times") {
+		t.Fatalf("a quoted second declaration = %v", err)
+	}
 }

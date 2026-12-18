@@ -90,7 +90,7 @@ func TestParseRuntimeCommandReadsTheLaunchersCheckout(t *testing.T) {
 		`'/data/中\U0001f600'`:      "/data/中😀",
 		`'/data/back\\slash'`:      `/data/back\slash`,
 		`'/data/a\tb\nc\rd'`:       "/data/a\tb\nc\rd",
-		`'/data/../hermes-agent/'`: "/hermes-agent",
+		`'/data/../hermes-agent/'`: "/data/../hermes-agent/",
 	} {
 		bootstrap := "import sys\nsys.path.insert(0, " + literal + ")\nmain()\n"
 		report, err := json.Marshal([]string{"/store/python3", "-I", "-c", bootstrap, "--version"})
@@ -162,6 +162,13 @@ func TestSelectedGenerationRefusesMissingOrForeignSelections(t *testing.T) {
 	}{
 		{"unrecorded checkout", "no Hermes installation records the installed checkout", func(t *testing.T, _, install string) {
 			removeFixture(t, filepath.Join(install, "inputs", ".project-root"))
+		}},
+		{"unreadable project record", "cannot read the installed Hermes dependency state", func(t *testing.T, _, install string) {
+			record := filepath.Join(install, "inputs", ".project-root")
+			removeFixture(t, record)
+			if err := os.Mkdir(record, 0o700); err != nil {
+				t.Fatal(err)
+			}
 		}},
 		{"unreadable records", "cannot read the installed Hermes dependency state", func(t *testing.T, root, _ string) {
 			removeFixture(t, filepath.Join(root, "installs"))

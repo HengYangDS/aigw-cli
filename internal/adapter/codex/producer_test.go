@@ -13,6 +13,7 @@ import (
 	"aigw-cli/internal/adapter"
 	"aigw-cli/internal/adapter/discovery"
 	"aigw-cli/internal/domain"
+	"aigw-cli/internal/platform"
 	"aigw-cli/internal/platform/processtest"
 	"aigw-cli/internal/secret"
 )
@@ -491,5 +492,37 @@ func writeTo(t *testing.T, path, text string) {
 	}
 	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A probe that could not be set up is not the program failing to print its
+// table: the stop says so and keeps the underlying failure as its cause.
+func TestTableStopNamesAProbeSetupFailure(t *testing.T) {
+	cause := errors.New("create probe folder: permission denied")
+	stop := tableStop("/opt/codex", ExecutableIdentity{}, probeSetupError{err: cause}, nil)
+	if stop.Error() != "Codex's program cannot produce its model table: its probe could not be set up" || stop.NextAction() != tableFix || !errors.Is(stop, cause) {
+		t.Fatalf("probe setup stop = %q, %q, %v", stop.Error(), stop.NextAction(), errors.Is(stop, cause))
+	}
+}
+
+// A recorded table from the same program is reused before the client is
+// stopped, and without one the repair stops as the sync would.
+func TestProducerRepairReusesARecordedTableBeforeStopping(t *testing.T) {
+	original := codexBundledCatalog
+	defer func() { codexBundledCatalog = original }()
+	live := ExecutableIdentity{Version: "1.0.0", SHA256: "aaaa"}
+	codexBundledCatalog = func(string) (ExecutableIdentity, []byte, error) {
+		return live, nil, errors.New("codex debug models timed out")
+	}
+	table := []byte(`{"models":[{"slug":"gpt-6.2-sol"}]}` + "\n")
+	hash := platform.SHA256(table)
+	state := codexState{CatalogHash: hash, CatalogClientVersion: live.Version, CatalogClientSHA256: live.SHA256}
+	catalog := platform.FileSnapshot{Exists: true, Data: table, SHA256: hash, Mode: 0o600}
+	const problem = "Codex's program changed after it produced Codex's model table"
+	if detail, fix := producerRepair("/opt/codex", problem, state, catalog); detail != problem || fix != "aigw sync" {
+		t.Fatalf("recorded table was not reused: %q, %q", detail, fix)
+	}
+	if detail, fix := producerRepair("/opt/codex", problem, state, platform.FileSnapshot{}); detail == problem || fix == "aigw sync" || !strings.Contains(detail, "`debug models --bundled` fails") {
+		t.Fatalf("absent recorded table = %q, %q", detail, fix)
 	}
 }

@@ -110,7 +110,10 @@ func TestDiagnosticFailsOnlyForConfigurationAIGWWrites(t *testing.T) {
 		"sentence":                     {"`rm -rf $HOME; echo` is deprecated " + private, "", "", false},
 		"outside ticks":                {"warning: model is deprecated " + private, "", "", false},
 		"metadata of another":          {"Model metadata for grok-4.70 not found. Defaulting to fallback metadata; " + private, "", "", false},
-		"ordinary note":                {"session_id: 1", "", "", false},
+		"owned key after another model's metadata warning": {"Model metadata for grok-4.70 not found. Defaulting to fallback metadata; " + private + "\nwarning: `model` was ignored",
+			"Client reports the configuration model as deprecated or invalid; verification is incomplete",
+			"Correct model in Client's configuration, or replace it as Client advises.", true},
+		"ordinary note": {"session_id: 1", "", "", false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			notice, failure := Diagnostic(declared, []byte(test.diagnostic))

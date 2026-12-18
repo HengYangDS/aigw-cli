@@ -68,7 +68,10 @@ func codexProviderRanges(text, provider string) ([][2]int, error) {
 			continue
 		}
 		if node.Kind == unstable.KeyValue && owned {
-			ranges[len(ranges)-1][1] = codexSourceLineEnd(text, int(node.Raw.Offset+node.Raw.Length))
+			// Each assignment is its own span, so a comment the user wrote
+			// between AIGW's values survives the removal.
+			start := strings.LastIndexByte(text[:node.Raw.Offset], '\n') + 1
+			ranges = append(ranges, [2]int{start, codexSourceLineEnd(text, int(node.Raw.Offset+node.Raw.Length))})
 		}
 	}
 	if err := parser.Error(); err != nil {
@@ -100,7 +103,7 @@ func codexProviderForProviderIn(current, provider string) (codexProviderProjecti
 	if err != nil {
 		return codexProviderProjection{}, err
 	}
-	if err := refuseRepeatedProvider(current, ranges, provider); err != nil {
+	if err := refuseRepeatedProvider(current, provider); err != nil {
 		return codexProviderProjection{}, err
 	}
 	var source strings.Builder

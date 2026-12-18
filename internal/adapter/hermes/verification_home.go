@@ -74,7 +74,12 @@ func launchedGatewayFinished(home string) (bool, error) {
 	case "exited":
 		return true, nil
 	case "running":
-		// Hermes reads a running record whose process is gone as an unclean exit.
+		// A running record without a process names none to test: the launch
+		// has not proved that it ended. Hermes reads a running record whose
+		// process is gone as an unclean exit.
+		if lifecycle.PID <= 0 {
+			return false, nil
+		}
 		return processExited(lifecycle.PID)
 	default:
 		return false, nil
@@ -222,7 +227,11 @@ func CreateVerificationHome(ctx context.Context, runner process.VerificationRunn
 	if filepath.Base(filepath.Dir(root)) == "profiles" {
 		root = filepath.Dir(filepath.Dir(root))
 	}
-	path, err := os.MkdirTemp("", "aigw-hermes-verify-")
+	temp, err := filepath.Abs(os.TempDir())
+	if err != nil {
+		return VerificationHome{}, errors.New("cannot create an isolated Hermes verification home")
+	}
+	path, err := os.MkdirTemp(temp, "aigw-hermes-verify-")
 	if err != nil {
 		return VerificationHome{}, errors.New("cannot create an isolated Hermes verification home")
 	}

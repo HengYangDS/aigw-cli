@@ -10,6 +10,7 @@ import (
 	"aigw-cli/internal/platform"
 
 	"github.com/pelletier/go-toml/v2"
+	"github.com/pelletier/go-toml/v2/unstable"
 )
 
 // refuseUnrecordedProvider refuses, before any write, a Codex file that holds
@@ -108,13 +109,23 @@ func requireParsableCodexConfig(text string) error {
 // AIGW projects more than once, which Codex cannot read. AIGW 0.6.1 and
 // earlier wrote one when AIGW's record was missing. Only one of the tables is
 // AIGW's, so the operator keeps the right one by hand.
-func refuseRepeatedProvider(text string, ranges [][2]int, provider string) error {
+func refuseRepeatedProvider(text, provider string) error {
+	var parser unstable.Parser
+	parser.Reset([]byte(text))
 	headers := 0
-	for _, span := range ranges {
-		header, _, _ := strings.Cut(text[span[0]:span[1]], "\n")
-		if strings.TrimSpace(header) == "[model_providers."+provider+"]" {
-			headers++
+	for parser.NextExpression() {
+		node := parser.Expression()
+		if node.Kind != unstable.Table && node.Kind != unstable.ArrayTable {
+			continue
 		}
+		keys := node.Key()
+		if !keys.Next() || string(keys.Node().Data) != "model_providers" || !keys.Next() || string(keys.Node().Data) != provider || keys.Next() {
+			continue
+		}
+		headers++
+	}
+	if err := parser.Error(); err != nil {
+		return fmt.Errorf("parse Codex provider tables: %w", err)
 	}
 	if headers < 2 {
 		return nil

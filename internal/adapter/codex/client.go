@@ -40,7 +40,7 @@ func IdentifyExecutable(ctx context.Context, runner process.VerificationRunner, 
 	}
 	digest, err := fileSHA256(executable)
 	if err != nil {
-		return ExecutableIdentity{}, err
+		return ExecutableIdentity{}, probeSetupError{fmt.Errorf("read Codex executable: %w", err)}
 	}
 	output, diagnostic, err := runner.RunCaptureStreams(ctx, process.Plan{
 		Executable: executable,

@@ -143,5 +143,15 @@ func equalRetryPolicy(left, right *RetryPolicy) bool {
 	if left == nil || right == nil {
 		return left == nil && right == nil
 	}
+	return equalRetryBudget(left.RequestMaxRetries, right.RequestMaxRetries) &&
+		equalRetryBudget(left.StreamMaxRetries, right.StreamMaxRetries)
+}
+
+// equalRetryBudget compares two budgets by value, since two independent clones
+// hold different pointers to equal numbers.
+func equalRetryBudget(left, right *uint64) bool {
+	if left == nil || right == nil {
+		return left == nil && right == nil
+	}
 	return *left == *right
 }

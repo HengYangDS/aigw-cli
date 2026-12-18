@@ -192,8 +192,8 @@ const (
 // reaches. Per-model ratios (`compression.model_thresholds`) and Hermes'
 // built-in ratios for particular models are not read.
 func compressionThreshold(root *yaml.Node, window int) int {
-	settings := field(root, "compression")
-	ratio, readable := hermesRatio(field(settings, "threshold"))
+	settings := lookupValue(root, "compression")
+	ratio, readable := hermesRatio(lookupValue(settings, "threshold"))
 	if !readable {
 		return window
 	}
@@ -209,7 +209,7 @@ func compressionThreshold(root *yaml.Node, window int) int {
 	if trigger >= window {
 		trigger = max(1, min(ceiling, window-1))
 	}
-	if limit, set := hermesPositiveInt(field(settings, "threshold_tokens")); set {
+	if limit, set := hermesPositiveInt(lookupValue(settings, "threshold_tokens")); set {
 		trigger = min(trigger, limit, window)
 	}
 	return trigger
@@ -262,8 +262,10 @@ func hermesPositiveInt(node *yaml.Node) (int, bool) {
 	return number, number > 0
 }
 
-// decodedScalar is the value of a scalar node, nil for any other node.
+// decodedScalar is the value of a scalar node, following an alias to the
+// scalar it names, and nil for any other node.
 func decodedScalar(node *yaml.Node) any {
+	node = deref(node)
 	var value any
 	if node == nil || node.Kind != yaml.ScalarNode || node.Decode(&value) != nil {
 		return nil
