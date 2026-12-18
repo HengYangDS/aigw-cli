@@ -373,3 +373,35 @@ func TestAnAuxiliaryFamilyChangeChangesClaudeCodesProjection(t *testing.T) {
 		t.Fatal("the same auxiliary family changes Claude Code's projection")
 	}
 }
+
+// A metadata warning that names the auxiliary model fails the haiku alias
+// check, while the primary route treats it as a notice about another model.
+func TestClaudeCheckRefusesAMetadataWarningNamingTheAuxiliaryModel(t *testing.T) {
+	root := t.TempDir()
+	executable := filepath.Join(root, "claude")
+	if err := os.WriteFile(executable, []byte("fixture"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cfg := auxiliaryConfig(t, executable, "claude-haiku-5-5")
+	runtime, err := cfg.ResolveRuntime(ID, domain.ModelRef{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings := filepath.Join(root, ".claude", "settings.json")
+	aigwExecutable := filepath.Join(root, "aigw")
+	if _, err := ReconcileSettings(settings, false, runtime, aigwExecutable, runtime.UpstreamModel); err != nil {
+		t.Fatal(err)
+	}
+	store := secret.NewMemoryStore()
+	if err := store.Set("gateway", "token"); err != nil {
+		t.Fatal(err)
+	}
+	runner := &captureAdapterRunner{
+		outputs: [][]byte{[]byte(claudeStream("claude-opus-5-5")), []byte(claudeStream("claude-haiku-5-5"))},
+		stderr:  []byte("warning: Model metadata for claude-haiku-5-5 not found. Defaulting to fallback metadata\n"),
+	}
+	_, err = (claudeAdapter{}).Verify(t.Context(), adapter.Dependencies{Runner: runner, Secrets: store, Host: hostAt(root), AIGWExecutable: aigwExecutable}, cfg, runtime, "")
+	if err == nil || !strings.Contains(err.Error(), "model-metadata warning") || !strings.Contains(err.Error(), "haiku alias") {
+		t.Fatalf("check = %v, want a metadata warning naming the auxiliary model on the alias", err)
+	}
+}

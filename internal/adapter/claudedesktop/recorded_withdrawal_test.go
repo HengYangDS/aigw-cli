@@ -1,6 +1,8 @@
 package claudedesktop
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -125,5 +127,86 @@ func TestAWithdrawalWithoutTheRecordLeavesANewFolderUnchanged(t *testing.T) {
 	plan, err := Prepare(paths, nil)
 	if err != nil || plan.Action != ActionUnchanged {
 		t.Fatalf("the withdrawal = %#v, %v", plan, err)
+	}
+}
+
+func TestIncompleteOriginalStateIsRefusedWithoutChanges(t *testing.T) {
+	root := t.TempDir()
+	paths := PathsForLibrary(filepath.Join(root, "Claude-3p", "configLibrary"))
+	desired := Desired{BaseURL: "https://gateway.example.test", CredentialExecutable: filepath.Join(root, "aigw"), Models: []Model{{Name: "model"}}}
+	plan, err := Prepare(paths, &desired)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := plan.Apply(); err != nil {
+		t.Fatal(err)
+	}
+	stateBefore := readFileBytes(t, paths.State)
+	for name, edit := range map[string]func(map[string]any){
+		"no original": func(state map[string]any) { delete(state, "original") },
+		"missing standard_mode": func(state map[string]any) {
+			original, _ := state["original"].(map[string]any)
+			delete(original, "standard_mode")
+		},
+		"missing existed": func(state map[string]any) {
+			original, _ := state["original"].(map[string]any)
+			delete(original, "metadata_exists")
+		},
+		"no digest": func(state map[string]any) { delete(state, "managed_sha256") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			statePath := filepath.Join(t.TempDir(), "state.json")
+			data := stateBefore
+			var state map[string]any
+			if err := json.Unmarshal(data, &state); err != nil {
+				t.Fatal(err)
+			}
+			edit(state)
+			encoded, err := json.Marshal(state)
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, statePath, encoded)
+			if _, err := decodeOwnedState(paths.State, encoded); err == nil || !strings.Contains(err.Error(), "ownership state") {
+				t.Fatalf("incomplete record accepted: %v", err)
+			}
+			// Withdraw against a real fixture whose record is incomplete.
+			writeFile(t, paths.State, encoded)
+			before := map[string][]byte{paths.Metadata: readFileBytes(t, paths.Metadata), paths.Profile: readFileBytes(t, paths.Profile)}
+			if _, err := Prepare(paths, nil); err == nil || !strings.Contains(err.Error(), "ownership state") {
+				t.Fatalf("withdrawal with incomplete record error = %v", err)
+			}
+			for path, want := range before {
+				if got := readFileBytes(t, path); !bytes.Equal(got, want) {
+					t.Fatalf("%s changed on refused withdrawal", path)
+				}
+			}
+		})
+	}
+}
+
+func TestWithdrawalRestoresOriginallyEmptyEntries(t *testing.T) {
+	root := t.TempDir()
+	paths := PathsForLibrary(filepath.Join(root, "Claude-3p", "configLibrary"))
+	writeJSON(t, paths.Metadata, map[string]any{"entries": []any{}})
+	desired := Desired{BaseURL: "https://gateway.example.test", CredentialExecutable: filepath.Join(root, "aigw"), Models: []Model{{Name: "model"}}}
+	plan, err := Prepare(paths, &desired)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := plan.Apply(); err != nil {
+		t.Fatal(err)
+	}
+	withdrawal, err := Prepare(paths, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := withdrawal.Apply(); err != nil {
+		t.Fatal(err)
+	}
+	got := readJSON(t, paths.Metadata)
+	entries, ok := got["entries"].([]any)
+	if !ok || len(entries) != 0 {
+		t.Fatalf("withdrawn entries = %#v, want empty array", got["entries"])
 	}
 }

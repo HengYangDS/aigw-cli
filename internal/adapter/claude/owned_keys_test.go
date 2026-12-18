@@ -499,3 +499,33 @@ func TestInspectionReportsTheMapAndItsRecord(t *testing.T) {
 		})
 	}
 }
+
+// unsynchronizedOwnedSetting reports drift when the settings hold a value
+// that AIGW wrote where the selection now needs the recorded original.
+func TestUnsynchronizedOwnedSettingReportsRestoreDrift(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	writeSettings(t, path, `{"theme":"dark","modelOverrides":{"claude-opus-5-5":"user-opus"}}`)
+	if _, err := ReconcileSettings(path, false, overridesRuntime(), testExecutable(), ""); err != nil {
+		t.Fatal(err)
+	}
+	document := readSettingsFile(t, path)
+	keysBefore, err := captureSnapshot(adapter.OwnedSettingsPath(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, err := adapter.ReadOwnedSettings(path, keysBefore)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if drift, err := unsynchronizedOwnedSetting(document, withoutMapRuntime(), record); err != nil || !drift {
+		t.Fatalf("drift = %t, %v, want drift from the recorded original", drift, err)
+	}
+	original, err := adapter.DecodeOwnedSetting(record.Keys[ownedKeyModelOverrides])
+	if err != nil {
+		t.Fatal(err)
+	}
+	document["modelOverrides"] = original.Original.Raw()
+	if drift, err := unsynchronizedOwnedSetting(document, withoutMapRuntime(), record); err != nil || drift {
+		t.Fatalf("drift at the recorded original = %t, %v", drift, err)
+	}
+}

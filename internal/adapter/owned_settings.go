@@ -28,6 +28,30 @@ type OptionalValue struct {
 	Value   json.RawMessage `json:"value,omitempty"`
 }
 
+// OptionalValueShaped reports whether raw is an OptionalValue object as
+// EncodeJSON writes it: a boolean present, and a value only when present.
+func OptionalValueShaped(raw json.RawMessage) bool {
+	var fields map[string]json.RawMessage
+	if len(raw) == 0 || raw[0] != '{' || json.Unmarshal(raw, &fields) != nil || fields == nil {
+		return false
+	}
+	for key := range fields {
+		if key != "present" && key != "value" {
+			return false
+		}
+	}
+	present, ok := fields["present"]
+	if !ok || bytes.Equal(bytes.TrimSpace(present), []byte("null")) {
+		return false
+	}
+	var value bool
+	if json.Unmarshal(present, &value) != nil {
+		return false
+	}
+	_, hasValue := fields["value"]
+	return value == hasValue
+}
+
 // CaptureOptional reports raw as an optional value: absent when raw is empty.
 func CaptureOptional(raw json.RawMessage) OptionalValue {
 	if len(raw) == 0 {

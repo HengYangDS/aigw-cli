@@ -122,3 +122,59 @@ func TestInspectSettingsRejectsConnectionEditsAlongsideModelPreference(t *testin
 		})
 	}
 }
+
+// A present model that is not a string is unreadable settings, not a model
+// preference.
+func TestInspectSettingsReportsANonStringModel(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	selected := domain.Runtime{Model: domain.NewModelRef("ucloud", "claude-fable-5-1"), ProviderID: "ucloud", Endpoint: "https://ucloud.test", UpstreamModel: "claude-fable-5-1"}
+	if _, err := ReconcileSettings(path, false, selected, testExecutable(), selected.UpstreamModel); err != nil {
+		t.Fatal(err)
+	}
+	document := readSettingsFile(t, path)
+	document["model"] = adapter.RawJSON(7)
+	writeSettings(t, path, string(settingsJSON(t, document)))
+	if _, err := InspectSettings(path, selected, testExecutable()); err == nil || !strings.Contains(err.Error(), "must be a string") {
+		t.Fatalf("inspection = %v, want unreadable settings", err)
+	}
+}
+
+// A restored setting whose value differs from the original its record names
+// is drift that synchronization repairs.
+func TestInspectionReportsARestoredSettingThatDiffersFromItsOriginal(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	writeSettings(t, path, `{"theme":"dark"}`)
+	if _, err := ReconcileSettings(path, false, overridesRuntime(), testExecutable(), ""); err != nil {
+		t.Fatal(err)
+	}
+	before := readFileBytes(t, path)
+	if _, err := InspectSettings(path, withoutMapRuntime(), testExecutable()); err == nil || !strings.Contains(err.Error(), "not synchronized") {
+		t.Fatalf("inspection = %v, want drift", err)
+	}
+	if got := readFileBytes(t, path); !bytes.Equal(got, before) {
+		t.Fatal("inspection wrote the settings")
+	}
+}
+
+// An unreadable record of owned settings is reported as a conflict, and
+// status names the record to restore.
+func TestInspectionReportsAnUnreadableOwnedSettingsRecord(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if _, err := ReconcileSettings(path, false, overridesRuntime(), testExecutable(), ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(adapter.OwnedSettingsPath(path), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	before := readFileBytes(t, path)
+	if _, err := InspectSettings(path, overridesRuntime(), testExecutable()); err == nil || !strings.Contains(err.Error(), "cannot be read") {
+		t.Fatalf("inspection = %v, want an unreadable record", err)
+	}
+	if got := readFileBytes(t, path); !bytes.Equal(got, before) {
+		t.Fatal("inspection wrote the settings")
+	}
+	status := unsynchronized("Claude settings are not synchronized with the selected model", path, t.TempDir(), overridesRuntime())
+	if !strings.Contains(status.Issue, "cannot be read") || !strings.Contains(status.RepairAction, "Restore") {
+		t.Fatalf("status = %#v, want the unreadable record", status)
+	}
+}

@@ -131,5 +131,5 @@ func executableAvailable(path string) (bool, error) {
 	if !info.Mode().IsRegular() {
 		return false, nil
 	}
-	return info.Mode().Perm()&0o111 != 0, nil
+	return executeAccess(path, info), nil
 }

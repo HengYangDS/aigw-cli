@@ -107,6 +107,9 @@ func clientLines(lead *string, output, credential string) []string {
 					lines = &marked
 				}
 			}
+			if len(*lines) >= reportLines {
+				continue
+			}
 			// One redaction, of one whole line, before it is cut: a second one
 			// would miss a credential that the first had cut, a cut one would
 			// escape the rule for the whole, and a rule would otherwise reach
@@ -128,7 +131,12 @@ func clientLines(lead *string, output, credential string) []string {
 	if len(marked) == 0 {
 		marked = plain
 	}
-	report := append(first, marked...)
+	report := slices.Clone(first)
+	for _, line := range marked {
+		if !slices.Contains(report, line) {
+			report = append(report, line)
+		}
+	}
 	return report[:min(len(report), reportLines)]
 }
 
@@ -180,25 +188,31 @@ func Diagnostic(declared Declaration, diagnostic []byte) (notice *Notice, failur
 	// warning or error lines, only those name configuration: a progress line
 	// that mentions a key is not a complaint about it. A single unmarked
 	// record, such as a native error event, is read whole.
-	if named, owned := declared.Keys.Owns(diagnosticRecords(output)); owned {
-		reported := reportedError{output: &output}
-		reported.message = fmt.Sprintf("%s reports the configuration %s as deprecated or invalid; verification is incomplete", label, named)
-		reported.remedy = fmt.Sprintf("Correct %s in %s's configuration, or replace it as %s advises.", named, label, label)
-		return nil, reported
+	records := diagnosticRecords(output)
+	for _, record := range records {
+		if named, owned := declared.Keys.Owns(record); owned {
+			reported := reportedError{output: &output}
+			reported.message = fmt.Sprintf("%s reports the configuration %s as deprecated or invalid; verification is incomplete", label, named)
+			reported.remedy = fmt.Sprintf("Correct %s in %s's configuration, or replace it as %s advises.", named, label, label)
+			return nil, reported
+		}
 	}
-	lower := strings.ToLower(output)
-	if strings.Contains(lower, "model metadata") && strings.Contains(lower, "fallback metadata") && declared.namesModel(output) {
-		reported := reportedError{output: &output}
-		reported.message = fmt.Sprintf("%s emitted a model-metadata warning about the selected model; native metadata is incomplete and verification is unqualified", label)
-		reported.remedy = fmt.Sprintf("Select a model that %s supports, or update %s.", label, label)
-		return nil, reported
+	for _, record := range records {
+		lower := strings.ToLower(record)
+		if strings.Contains(lower, "model metadata") && strings.Contains(lower, "fallback metadata") && declared.namesModel(record) {
+			reported := reportedError{output: &output}
+			reported.message = fmt.Sprintf("%s emitted a model-metadata warning about the selected model; native metadata is incomplete and verification is unqualified", label)
+			reported.remedy = fmt.Sprintf("Select a model that %s supports, or update %s.", label, label)
+			return nil, reported
+		}
 	}
 	return &Notice{label: label, output: &output}, nil
 }
 
-// diagnosticRecords returns the warning and error lines of a diagnostic
-// stream, or the whole text when no line carries a marker.
-func diagnosticRecords(output string) string {
+// diagnosticRecords returns each warning and error line of a diagnostic
+// stream as its own record, or the whole text as one record when no line
+// carries a marker.
+func diagnosticRecords(output string) []string {
 	var marked []string
 	for line := range strings.SplitSeq(output, "\n") {
 		if process.DiagnosticFailure([]byte(line)) {
@@ -206,9 +220,9 @@ func diagnosticRecords(output string) string {
 		}
 	}
 	if len(marked) == 0 {
-		return output
+		return []string{output}
 	}
-	return strings.Join(marked, "\n")
+	return marked
 }
 
 // namesModel reports whether text names declared.Model: a client prints a

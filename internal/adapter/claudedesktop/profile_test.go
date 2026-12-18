@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -327,5 +328,89 @@ func TestUnattributableChangesAreRefused(t *testing.T) {
 				t.Fatalf("Prepare() error = %v, fix %q", err, status.RepairAction)
 			}
 		})
+	}
+}
+
+func TestSelectionChangesRequiresOneMatchingEntry(t *testing.T) {
+	renamed, _ := json.Marshal(map[string]string{"id": profileID, "name": "Renamed"})
+	exact, _ := json.Marshal(map[string]string{"id": profileID, "name": profileName})
+	metadata := func(entries []json.RawMessage) document {
+		return document{"appliedId": adapter.RawJSON(profileID), "entries": adapter.RawJSON(entries)}
+	}
+	if changed := selectionChanges(document{"deploymentMode": adapter.RawJSON("3p")}, document{"deploymentMode": adapter.RawJSON("3p")}, metadata([]json.RawMessage{renamed, exact})); !slices.Contains(changed, "Claude Desktop profile entry") {
+		t.Fatalf("renamed entry beside duplicate accepted: %v", changed)
+	}
+	if changed := selectionChanges(document{"deploymentMode": adapter.RawJSON("3p")}, document{"deploymentMode": adapter.RawJSON("3p")}, metadata([]json.RawMessage{exact})); len(changed) != 0 {
+		t.Fatalf("exact entry reported changed: %v", changed)
+	}
+}
+
+func TestUnknownModelPropertyIsChanged(t *testing.T) {
+	desiredProfile, err := encodeProfile(Desired{BaseURL: "https://gateway.example.test", CredentialExecutable: "/bin/aigw", Models: []Model{{Name: "model"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var profile document
+	if err := json.Unmarshal(desiredProfile, &profile); err != nil {
+		t.Fatal(err)
+	}
+	if _, changed := readManagedProfile(profile); len(changed) != 0 {
+		t.Fatalf("valid profile reported changed: %v", changed)
+	}
+	for name, edit := range map[string]func(map[string]any){
+		"unknown property": func(model map[string]any) { model["extra"] = "value" },
+		"non-string name":  func(model map[string]any) { model["name"] = 7 },
+	} {
+		t.Run(name, func(t *testing.T) {
+			copied := readJSONBytesMap(t, profile)
+			models, ok := copied["inferenceModels"].([]any)
+			if !ok || len(models) == 0 {
+				t.Fatalf("profile models = %#v", copied["inferenceModels"])
+			}
+			model, ok := models[0].(map[string]any)
+			if !ok {
+				t.Fatalf("profile model = %#v", models[0])
+			}
+			edit(model)
+			_, changed := readManagedProfile(document{"inferenceModels": adapter.RawJSON(models), "inferenceGatewayBaseUrl": adapter.RawJSON("https://gateway.example.test"), "inferenceCredentialHelper": adapter.RawJSON("/bin/aigw"), "inferenceCredentialKind": adapter.RawJSON("helper-script"), "inferenceProvider": adapter.RawJSON("gateway"), "chatTabEnabled": adapter.RawJSON(true), "modelDiscoveryEnabled": adapter.RawJSON(false)})
+			if !slices.Contains(changed, "models") {
+				t.Fatalf("change not reported: %v", changed)
+			}
+		})
+	}
+}
+
+func readJSONBytesMap(t *testing.T, value document) map[string]any {
+	t.Helper()
+	data, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	return decoded
+}
+
+func TestAddProfileEntryKeepsUnchangedEntryInPlace(t *testing.T) {
+	owned, _ := json.Marshal(map[string]string{"id": profileID, "name": profileName})
+	foreign, _ := json.Marshal(map[string]string{"id": "personal", "name": "Personal"})
+	metadata := document{"entries": adapter.RawJSON([]json.RawMessage{owned, foreign})}
+	if err := addProfileEntry(metadata); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := metadataEntries(metadata)
+	if err != nil || len(entries) != 2 || !sameJSON(entries[0], owned) || !sameJSON(entries[1], foreign) {
+		t.Fatalf("entries = %s, %v", metadata["entries"], err)
+	}
+	renamed, _ := json.Marshal(map[string]string{"id": profileID, "name": "Renamed"})
+	metadata = document{"entries": adapter.RawJSON([]json.RawMessage{renamed, foreign})}
+	if err := addProfileEntry(metadata); err != nil {
+		t.Fatal(err)
+	}
+	entries, err = metadataEntries(metadata)
+	if err != nil || len(entries) != 2 || !sameJSON(entries[0], foreign) || !sameJSON(entries[1], owned) {
+		t.Fatalf("renamed entry not rewritten: %s, %v", metadata["entries"], err)
 	}
 }

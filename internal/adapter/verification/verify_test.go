@@ -117,6 +117,15 @@ func TestDiagnosticFailsOnlyForConfigurationAIGWWrites(t *testing.T) {
 		"progress line naming a key beside a warning": {"warning: Model metadata for grok-4.70 not found. Defaulting to fallback metadata; " + private + "\nINFO: loaded setting `model_provider`",
 			"", "", false},
 		"ordinary note": {"session_id: 1", "", "", false},
+		// The model-metadata warning is judged on the record that carries it.
+		"selected model in another record": {"warning: Model metadata for grok-4.70 not found. Defaulting to fallback metadata " + private + "\nwarning: model grok-4.7 cache ready",
+			"", "", false},
+		"owned warning follows another model's warning": {"warning: Model metadata for grok-4.70 not found. Defaulting to fallback metadata " + private + "\nwarning: `model` was ignored",
+			"Client reports the configuration model as deprecated or invalid; verification is incomplete",
+			"Correct model in Client's configuration, or replace it as Client advises.", true},
+		"descendant of an owned key": {"warning: `env.ANTHROPIC_BASE_URL.path` is deprecated",
+			"Client reports the configuration env.ANTHROPIC_BASE_URL as deprecated or invalid; verification is incomplete",
+			"Correct env.ANTHROPIC_BASE_URL in Client's configuration, or replace it as Client advises.", true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			notice, failure := Diagnostic(declared, []byte(test.diagnostic))
@@ -389,5 +398,15 @@ func TestClientReportShortensOnlyTheHomeItself(t *testing.T) {
 	t.Setenv("HOME", home+string(filepath.Separator))
 	if got := clientReport(t, "error: read "+home+"/file"); !slices.Equal(got, []string{"error: read ~/file"}) {
 		t.Fatalf("a home with a trailing separator: report = %q", got)
+	}
+}
+
+// The report keeps at most the bound across the lead and the stream, and a
+// line that the lead already shows is not printed again.
+func TestClientReportKeepsTheBoundAcrossGroups(t *testing.T) {
+	lead := "first\nsecond\nthird"
+	got := clientLines(&lead, "first\nwarning: marked one\nwarning: marked two\nwarning: marked three", "session-credential")
+	if !slices.Equal(got, []string{"first", "second", "third", "warning: marked one"}) {
+		t.Fatalf("report = %q", got)
 	}
 }

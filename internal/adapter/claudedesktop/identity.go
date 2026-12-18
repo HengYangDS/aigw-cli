@@ -1,6 +1,7 @@
 package claudedesktop
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"path/filepath"
@@ -38,6 +39,7 @@ func prepareState(paths Paths, before snapshots, standard, thirdParty, metadata 
 			StandardMode:     captureValue(standard, "deploymentMode"),
 			ThirdPartyMode:   captureValue(thirdParty, "deploymentMode"),
 			AppliedID:        captureValue(metadata, "appliedId"),
+			EntriesExists:    captureValue(metadata, "entries").Present,
 		},
 	}, nil
 }
@@ -98,10 +100,45 @@ func recordedWithoutProfile(paths Paths, data []byte, standard, thirdParty, meta
 
 func decodeOwnedState(record string, data []byte) (ownershipState, error) {
 	var state ownershipState
-	if err := json.Unmarshal(data, &state); err != nil || state.Version != 1 || state.WriterID != "aigw-cli" {
+	if err := json.Unmarshal(data, &state); err != nil || state.Version != 1 || state.WriterID != "aigw-cli" || state.ManagedSHA256 == "" || !completeOriginalState(data) {
 		return ownershipState{}, adapter.UnreadableRecord(record, errors.New("Claude Desktop ownership state is unavailable or invalid"))
 	}
 	return state, nil
+}
+
+// completeOriginalState requires every field AIGW records, so a withdrawal
+// never restores a missing value as "not set".
+func completeOriginalState(data []byte) bool {
+	var record struct {
+		Original json.RawMessage `json:"original"`
+	}
+	if json.Unmarshal(data, &record) != nil {
+		return false
+	}
+	var original map[string]json.RawMessage
+	if json.Unmarshal(record.Original, &original) != nil || original == nil {
+		return false
+	}
+	for _, key := range []string{"standard_exists", "third_party_exists", "metadata_exists"} {
+		raw, ok := original[key]
+		var value bool
+		if !ok || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) || json.Unmarshal(raw, &value) != nil {
+			return false
+		}
+	}
+	for _, key := range []string{"standard_mode", "third_party_mode", "applied_id"} {
+		if !adapter.OptionalValueShaped(original[key]) {
+			return false
+		}
+	}
+	// entries_exists is optional: records from an earlier release omit it.
+	if raw, present := original["entries_exists"]; present {
+		var value bool
+		if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) || json.Unmarshal(raw, &value) != nil {
+			return false
+		}
+	}
+	return true
 }
 
 func readOwnedState(record string, data []byte, standard, thirdParty document, profile []byte, metadata document) (ownershipState, error) {

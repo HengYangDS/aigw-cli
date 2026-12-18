@@ -152,3 +152,28 @@ func TestAFailedSessionNamesTheLeftOutHeaders(t *testing.T) {
 		t.Fatalf("session failure = %v", err)
 	}
 }
+
+// The primary route compares the model that the session reports in its
+// system/init record with the selected model.
+func TestVerifyClaudeComparesTheReportedModel(t *testing.T) {
+	cfg := verificationConfig()
+	runtime, err := cfg.ResolveRuntime(ID, domain.ModelRef{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtime.CredentialCommand = filepath.Join(t.TempDir(), "aigw")
+	settings := filepath.Join(t.TempDir(), "settings.json")
+	if _, err := ReconcileSettings(settings, false, runtime, runtime.CredentialCommand, runtime.UpstreamModel); err != nil {
+		t.Fatal(err)
+	}
+	session := func(model string) string {
+		return `{"type":"system","subtype":"init","model":"` + model + `"}` + "\n" + `{"type":"result","is_error":false,"result":"AIGW_OK"}`
+	}
+	if _, err := verifyRuntime(t.Context(), captureRunner{output: []byte(session(runtime.UpstreamModel))}, "claude", settings, runtime, "", ""); err != nil {
+		t.Fatalf("the selected model was refused: %v", err)
+	}
+	_, err = verifyRuntime(t.Context(), captureRunner{output: []byte(session("claude-other"))}, "claude", settings, runtime, "", "")
+	if err == nil || !strings.Contains(err.Error(), `"claude-other"`) || !strings.Contains(err.Error(), `"`+runtime.UpstreamModel+`"`) {
+		t.Fatalf("a session reporting another model = %v, want a refusal naming both models", err)
+	}
+}

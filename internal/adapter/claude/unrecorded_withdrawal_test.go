@@ -104,3 +104,37 @@ func TestAWithdrawalWithoutTheFirstRecordKeepsTheUsersOwnEnvironment(t *testing.
 		t.Fatalf("the withdrawal kept the owned %s: %s", auxiliaryModelVariable, settingsJSON(t, got))
 	}
 }
+
+// A withdrawal with an incomplete origin snapshot in Claude Code's state
+// record refuses before it changes a file: the user's model, helper and
+// ANTHROPIC_* variables stay as the file holds them.
+func TestWithdrawalRefusesAnIncompleteClaudeSettingsState(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	writeSettings(t, path, `{"theme":"dark","model":"user-model","env":{"ANTHROPIC_BASE_URL":"https://user.test","ANTHROPIC_MODEL":"user-model"}}`)
+	runtime := domain.Runtime{Model: domain.NewModelRef("gateway", "team"), ProviderID: "gateway", Endpoint: "https://gateway.test", UpstreamModel: "team"}
+	if _, err := ReconcileSettings(path, false, runtime, testExecutable(), runtime.UpstreamModel); err != nil {
+		t.Fatal(err)
+	}
+	statePath := path + adapter.StateSuffix
+	var record settingsDocument
+	if err := json.Unmarshal(readFileBytes(t, statePath), &record); err != nil {
+		t.Fatal(err)
+	}
+	var original map[string]json.RawMessage
+	if err := json.Unmarshal(record["original"], &original); err != nil {
+		t.Fatal(err)
+	}
+	delete(original, "model")
+	record["original"], _ = json.Marshal(original)
+	writeSettings(t, statePath, string(settingsJSON(t, record)))
+	// The user's own settings, as if restored by hand, stay untouched.
+	userSettings := `{"model":"user-model","apiKeyHelper":"user-helper","env":{"ANTHROPIC_BASE_URL":"https://user.test","ANTHROPIC_AUTH_TOKEN":"user-token","ANTHROPIC_API_KEY":"user-key","ANTHROPIC_MODEL":"user-model"}}`
+	writeSettings(t, path, userSettings)
+	_, err := ReconcileSettings(path, true, domain.Runtime{}, "", runtime.UpstreamModel)
+	if err == nil || !strings.Contains(err.Error(), "incomplete original snapshot: model") {
+		t.Fatalf("withdrawal = %v, want a refusal naming the missing field", err)
+	}
+	if got := readFileBytes(t, path); string(got) != userSettings {
+		t.Fatalf("the refusal changed the settings to %s", got)
+	}
+}

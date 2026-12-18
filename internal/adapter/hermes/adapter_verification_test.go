@@ -87,7 +87,7 @@ func TestHermesVerificationFailuresPreserveNativeState(t *testing.T) {
 		{name: "cancellation", stage: 2, cause: context.Canceled, want: "version probe interrupted"},
 		{name: "execution", stage: 2, cause: os.ErrPermission, want: "version probe failed"},
 		{name: "owned-version-warning", stage: 2, diagnostic: "warning: `model.provider` is deprecated must-not-leak", want: "Hermes reports the configuration model.provider", report: "warning: `model.provider` is deprecated must-not-leak"},
-		{name: "owned-inference-warning", stage: 3, diagnostic: "warning: `providers.aigw-gateway-anthropic.base_url` is invalid must-not-leak", want: "Hermes reports the configuration providers.aigw-gateway-anthropic.base_url", report: "warning: `providers.aigw-gateway-anthropic.base_url` is invalid must-not-leak"},
+		{name: "owned-inference-warning", stage: 3, diagnostic: "warning: `providers.aigw-gateway-anthropic.base_url` is invalid must-not-leak", want: "Hermes reports the configuration providers.aigw-gateway-anthropic as deprecated or invalid", report: "warning: `providers.aigw-gateway-anthropic.base_url` is invalid must-not-leak"},
 		{name: "inference-failure", stage: 3, cause: os.ErrPermission, want: "inference failed"},
 		{name: "missing-marker", stage: 3, response: "unexpected response must-not-leak", want: "expected AIGW_OK", report: "unexpected response must-not-leak"},
 	} {
