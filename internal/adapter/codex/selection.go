@@ -106,8 +106,8 @@ func removeCodexLineSpan(text string, start, end int) string {
 	}
 	result := text[:start] + text[end:]
 	if !strings.HasSuffix(text, "\n") {
-		if strings.HasSuffix(result, "\r\n") {
-			result = strings.TrimSuffix(result, "\r\n")
+		if trimmed, found := strings.CutSuffix(result, "\r\n"); found {
+			result = trimmed
 		} else {
 			result = strings.TrimSuffix(result, "\n")
 		}

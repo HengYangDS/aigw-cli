@@ -439,43 +439,7 @@ func setCodexTableAssignment(text, table, key, assignment string) (string, error
 		return "", err
 	}
 	if start < 0 {
-		dottedStart, valueEnd, dottedEnd, err := codexDottedKeyBounds(text, table, key)
-		if err != nil {
-			return "", err
-		}
-		if dottedStart >= 0 {
-			if assignment == "" {
-				return removeCodexLineSpan(text, dottedStart, dottedEnd), nil
-			}
-			return text[:dottedStart] + table + "." + assignment + codexDottedTrailingComment(text[valueEnd:dottedEnd]) + text[dottedEnd:], nil
-		}
-		// A table the user declared with root dotted keys cannot also get a
-		// [table] header, so its remaining keys are written dotted beside them.
-		prefixEnd, err := codexDottedTableEnd(text, table)
-		if err != nil {
-			return "", err
-		}
-		if prefixEnd >= 0 {
-			if assignment == "" {
-				return text, nil
-			}
-			line := table + "." + assignment + "\n"
-			if prefixEnd > 0 && text[prefixEnd-1] != '\n' {
-				line = "\n" + line
-			}
-			return text[:prefixEnd] + line + text[prefixEnd:], nil
-		}
-		if assignment == "" {
-			return text, nil
-		}
-		separator := ""
-		if text != "" && !strings.HasSuffix(text, "\n") {
-			separator = "\n"
-		}
-		if strings.TrimSpace(text) != "" {
-			separator += "\n"
-		}
-		return text + separator + "[" + table + "]\n" + assignment + "\n", nil
+		return setCodexDottedTableAssignment(text, table, key, assignment)
 	}
 	section := text[start:end]
 	headerEnd := strings.IndexByte(section, '\n')
@@ -491,6 +455,46 @@ func setCodexTableAssignment(text, table, key, assignment string) (string, error
 		return "", err
 	}
 	return text[:bodyStart] + body + text[end:], nil
+}
+
+func setCodexDottedTableAssignment(text, table, key, assignment string) (string, error) {
+	dottedStart, valueEnd, dottedEnd, err := codexDottedKeyBounds(text, table, key)
+	if err != nil {
+		return "", err
+	}
+	if dottedStart >= 0 {
+		if assignment == "" {
+			return removeCodexLineSpan(text, dottedStart, dottedEnd), nil
+		}
+		return text[:dottedStart] + table + "." + assignment + codexDottedTrailingComment(text[valueEnd:dottedEnd]) + text[dottedEnd:], nil
+	}
+	// A table the user declared with root dotted keys cannot also get a
+	// [table] header, so its remaining keys are written dotted beside them.
+	prefixEnd, err := codexDottedTableEnd(text, table)
+	if err != nil {
+		return "", err
+	}
+	if prefixEnd >= 0 {
+		if assignment == "" {
+			return text, nil
+		}
+		line := table + "." + assignment + "\n"
+		if prefixEnd > 0 && text[prefixEnd-1] != '\n' {
+			line = "\n" + line
+		}
+		return text[:prefixEnd] + line + text[prefixEnd:], nil
+	}
+	if assignment == "" {
+		return text, nil
+	}
+	separator := ""
+	if text != "" && !strings.HasSuffix(text, "\n") {
+		separator = "\n"
+	}
+	if strings.TrimSpace(text) != "" {
+		separator += "\n"
+	}
+	return text + separator + "[" + table + "]\n" + assignment + "\n", nil
 }
 
 func removeEmptyCodexTable(text, table string) (string, error) {
@@ -523,7 +527,7 @@ func codexTableHeaderKept(line string) bool {
 	}
 	quote := byte(0)
 	escaped := false
-	for index := 0; index < len(line); index++ {
+	for index := range len(line) {
 		character := line[index]
 		if quote != 0 {
 			if quote == '"' && escaped {

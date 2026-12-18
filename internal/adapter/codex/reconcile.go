@@ -277,13 +277,21 @@ func prepareCodexReconciliationTransition(before, after []TargetRef, previous, r
 	return prepared, nil
 }
 
-func prepareCodexReconciliationTarget(target codexReconciliationTarget, previous, runtime domain.Runtime, endpoint, transactionID string, replaceRootSelections bool) (codexPreparedTarget, error) {
+func captureCodexConfigAndState(target codexReconciliationTarget) (platform.FileSnapshot, platform.FileSnapshot, string, error) {
 	configSnapshot, err := platform.CaptureFileSnapshot(target.ref.Path)
 	if err != nil {
-		return codexPreparedTarget{}, err
+		return platform.FileSnapshot{}, platform.FileSnapshot{}, "", err
 	}
 	statePath := targetCodexStatePath(target.ref)
 	stateSnapshot, err := platform.CaptureFileSnapshot(statePath)
+	if err != nil {
+		return platform.FileSnapshot{}, platform.FileSnapshot{}, "", err
+	}
+	return configSnapshot, stateSnapshot, statePath, nil
+}
+
+func prepareCodexReconciliationTarget(target codexReconciliationTarget, previous, runtime domain.Runtime, endpoint, transactionID string, replaceRootSelections bool) (codexPreparedTarget, error) {
+	configSnapshot, stateSnapshot, statePath, err := captureCodexConfigAndState(target)
 	if err != nil {
 		return codexPreparedTarget{}, err
 	}
