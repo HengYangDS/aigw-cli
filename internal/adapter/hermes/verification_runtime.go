@@ -143,10 +143,17 @@ func selectedGeneration(dataRoot, checkout string) (generation, environment stri
 // records, Hermes's own record of its version, and refuses a release before
 // the named install-state folder, or a stamp it cannot read.
 func requireNamedInstallState(checkout string) error {
+	// The checkout resolves through any link before its stamp is read, so the
+	// stamp and the installation record that verification matches name the
+	// same directory.
+	resolved, err := filepath.EvalSymlinks(checkout)
+	if err != nil {
+		return errUnsupportedHermes
+	}
 	var stamp struct {
 		BaseVersion string `json:"baseVersion"`
 	}
-	data, err := os.ReadFile(filepath.Join(checkout, "install-stamp.json"))
+	data, err := os.ReadFile(filepath.Join(resolved, "install-stamp.json"))
 	if err != nil || json.Unmarshal(bytes.TrimPrefix(data, []byte("\uFEFF")), &stamp) != nil {
 		return errUnsupportedHermes
 	}
@@ -165,7 +172,13 @@ func checkoutInstall(dataRoot, checkout string) (string, error) {
 	if err != nil {
 		return "", errors.New("cannot resolve the installed Hermes checkout")
 	}
-	for _, root := range slices.Compact([]string{dataRoot, filepath.Dir(checkout)}) {
+	// The fallback data root is the checkout's parent as the launcher gave
+	// it; without trimming, a trailing separator would make it the checkout.
+	parent := filepath.Dir(strings.TrimRight(checkout, string(os.PathSeparator)))
+	if strings.TrimRight(checkout, string(os.PathSeparator)) == "" {
+		parent = filepath.Dir(checkout)
+	}
+	for _, root := range slices.Compact([]string{dataRoot, parent}) {
 		installs := filepath.Join(root, "installs")
 		entries, err := os.ReadDir(installs)
 		if errors.Is(err, os.ErrNotExist) {
@@ -176,7 +189,18 @@ func checkoutInstall(dataRoot, checkout string) (string, error) {
 		}
 		var matches []string
 		for _, entry := range entries {
-			recorded, err := os.ReadFile(filepath.Join(installs, entry.Name(), "inputs", ".project-root"))
+			install := filepath.Join(installs, entry.Name())
+			info, err := os.Stat(install)
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return "", errors.New("cannot read the installed Hermes dependency state")
+			}
+			if !info.IsDir() {
+				continue
+			}
+			recorded, err := os.ReadFile(filepath.Join(install, "inputs", ".project-root"))
 			if errors.Is(err, os.ErrNotExist) {
 				continue
 			}
@@ -185,7 +209,7 @@ func checkoutInstall(dataRoot, checkout string) (string, error) {
 			}
 			named, err := filepath.EvalSymlinks(strings.TrimSpace(strings.TrimPrefix(string(recorded), "\uFEFF")))
 			if err == nil && named == resolved {
-				matches = append(matches, filepath.Join(installs, entry.Name()))
+				matches = append(matches, install)
 			}
 		}
 		switch len(matches) {

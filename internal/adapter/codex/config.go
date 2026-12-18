@@ -241,7 +241,7 @@ func validateCodexCatalogReference(path, text string, state codexState) error {
 	referenced, _ := selectionValue(line, "model_catalog_json")
 	resolved := referenced
 	if referenced != "" && !filepath.IsAbs(referenced) {
-		resolved = filepath.Join(filepath.Dir(path), referenced)
+		resolved = filepath.Join(filepath.Dir(canonical), referenced)
 	}
 	if !isManagedSelection(line, "model_catalog_json", referenced) || !platform.SameFile(resolved, codexCatalogPath(canonical)) {
 		return newConflictError("Codex config model catalog selection does not match AIGW", nil)

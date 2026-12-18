@@ -248,7 +248,7 @@ func refuseUnrecordedProviders(path string, root *yaml.Node) error {
 	var found []string
 	for _, entry := range providerEntries(lookupValue(root, "providers")) {
 		managed := entry.id == legacyProviderID || strings.HasPrefix(entry.id, legacyProviderID+"-")
-		command := lookupValue(entry.node, providerFieldKeyCommand)
+		command := deref(lookupValue(entry.node, providerFieldKeyCommand))
 		if !managed && command != nil && command.Kind == yaml.ScalarNode {
 			managed = strings.Contains(command.Value, " credential "+ID+" ")
 		}
@@ -286,7 +286,7 @@ func providerEntries(providers *yaml.Node) []providerEntry {
 			merged = append(merged, mergeMappings(value)...)
 			continue
 		}
-		entries = append(entries, providerEntry{id: name.Value, node: value})
+		entries = append(entries, providerEntry{id: keyValue(name), node: value})
 	}
 	for _, source := range merged {
 		for _, entry := range providerEntries(source) {
@@ -296,58 +296,6 @@ func providerEntries(providers *yaml.Node) []providerEntry {
 		}
 	}
 	return entries
-}
-
-// refuseSharedManaged refuses an owned provider entry that a merge key
-// supplies, or that an anchor, alias or merge key shares with another value,
-// because AIGW rewrites that entry and would drop or orphan the shared value.
-func refuseSharedManaged(root *yaml.Node, providerIDs []string) error {
-	providers := lookupValue(root, "providers")
-	for _, id := range providerIDs {
-		entry, inherited := lookupField(providers, id)
-		if entry == nil {
-			continue
-		}
-		if inherited {
-			return fmt.Errorf("Hermes providers.%s is supplied through a YAML merge key; give it an independent value before enabling the client", id)
-		}
-		if entry.Anchor != "" || entry.Kind == yaml.AliasNode {
-			return fmt.Errorf("Hermes providers.%s uses a shared YAML anchor; give it an independent value before enabling the client", id)
-		}
-		if hasMergeKey(entry) {
-			return fmt.Errorf("Hermes providers.%s uses a YAML merge key; give it an independent value before enabling the client", id)
-		}
-		for _, key := range []string{providerFieldName, providerFieldBaseURL, providerFieldTransport, providerFieldKeyCommand, providerFieldModels, providerFieldDiscoverModels} {
-			node := field(entry, key)
-			if node == nil {
-				if lookupValue(entry, key) != nil {
-					return fmt.Errorf("Hermes providers.%s.%s is supplied through a YAML merge key; give it an independent value before enabling the client", id, key)
-				}
-				continue
-			}
-			if containsShared(node) {
-				return fmt.Errorf("Hermes providers.%s.%s uses a shared YAML anchor; give it an independent value before enabling the client", id, key)
-			}
-		}
-	}
-	return nil
-}
-
-// containsShared reports whether node or any node below it carries an anchor
-// or an alias.
-func containsShared(node *yaml.Node) bool {
-	if node == nil {
-		return false
-	}
-	if node.Anchor != "" || node.Kind == yaml.AliasNode {
-		return true
-	}
-	for _, child := range node.Content {
-		if containsShared(child) {
-			return true
-		}
-	}
-	return false
 }
 
 func (plan *Plan) prepareOwnership(root *yaml.Node, desired *Desired, shown *Selection, explicit bool) (*yaml.Node, error) {
@@ -362,7 +310,7 @@ func (plan *Plan) prepareOwnership(root *yaml.Node, desired *Desired, shown *Sel
 		plan.commands = make(map[string]string, len(state.ProviderIDs))
 		providers := lookupValue(root, "providers")
 		for _, id := range state.ProviderIDs {
-			command := lookupValue(lookupValue(providers, id), providerFieldKeyCommand)
+			command := deref(lookupValue(lookupValue(providers, id), providerFieldKeyCommand))
 			if command != nil && command.Kind == yaml.ScalarNode {
 				plan.commands[id] = command.Value
 			}
@@ -422,13 +370,6 @@ func (plan *Plan) prepareDesired(root *yaml.Node, desired Desired, state ownersh
 	}
 	orderChanged := !slices.Equal(ownedProviderOrder(root, state.ProviderIDs), desired.providerIDs()) || !modelsInOrder(root, desired)
 	providers := field(root, "providers")
-	for _, provider := range desired.Providers {
-		if !slices.Contains(state.ProviderIDs, provider.ID) {
-			if _, inherited := lookupField(providers, provider.ID); inherited {
-				return fmt.Errorf("Hermes provider %s already exists without AIGW ownership", provider.ID)
-			}
-		}
-	}
 	if providers != nil {
 		setField(providers, legacyProviderID, nil)
 		for _, providerID := range state.ProviderIDs {

@@ -172,8 +172,11 @@ func Diagnostic(declared Declaration, diagnostic []byte) (notice *Notice, failur
 	label := declared.Label
 	output := ansi.Strip(string(diagnostic))
 	// A key AIGW writes is checked first: a warning about another model in
-	// the same output must not turn it into a notice.
-	if named, owned := declared.Keys.Owns(output); owned {
+	// the same output must not turn it into a notice. When the output holds
+	// warning or error lines, only those name configuration: a progress line
+	// that mentions a key is not a complaint about it. A single unmarked
+	// record, such as a native error event, is read whole.
+	if named, owned := declared.Keys.Owns(diagnosticRecords(output)); owned {
 		reported := reportedError{output: &output}
 		reported.message = fmt.Sprintf("%s reports the configuration %s as deprecated or invalid; verification is incomplete", label, named)
 		reported.remedy = fmt.Sprintf("Correct %s in %s's configuration, or replace it as %s advises.", named, label, label)
@@ -187,6 +190,21 @@ func Diagnostic(declared Declaration, diagnostic []byte) (notice *Notice, failur
 		return nil, reported
 	}
 	return &Notice{label: label, output: &output}, nil
+}
+
+// diagnosticRecords returns the warning and error lines of a diagnostic
+// stream, or the whole text when no line carries a marker.
+func diagnosticRecords(output string) string {
+	var marked []string
+	for line := range strings.SplitSeq(output, "\n") {
+		if process.DiagnosticFailure([]byte(line)) {
+			marked = append(marked, line)
+		}
+	}
+	if len(marked) == 0 {
+		return output
+	}
+	return strings.Join(marked, "\n")
 }
 
 // namesModel reports whether text names declared.Model: a client prints a

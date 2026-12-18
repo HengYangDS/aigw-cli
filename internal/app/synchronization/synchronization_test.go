@@ -6,6 +6,7 @@ import (
 	"aigw-cli/internal/adapter/discovery"
 	"aigw-cli/internal/clients"
 	"aigw-cli/internal/domain"
+	"aigw-cli/internal/platform"
 	"aigw-cli/internal/platform/process"
 	"aigw-cli/internal/secret"
 
@@ -71,6 +72,10 @@ type configStoreStub struct {
 
 func (s *configStoreStub) CaptureSnapshot() (store.Snapshot, error) {
 	return s.snapshot, s.captureErr
+}
+
+func (s *configStoreStub) ConfigSnapshot() (platform.FileSnapshot, error) {
+	return s.snapshot.Config, s.captureErr
 }
 
 func (s *configStoreStub) bindConfiguration(t *testing.T, cfg domain.Config) {

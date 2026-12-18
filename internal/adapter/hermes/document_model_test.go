@@ -357,3 +357,109 @@ func TestWithdrawalRefusesReorderedWrittenModels(t *testing.T) {
 		t.Fatalf("withdrawal over reordered written models = %v, want an outside edit", err)
 	}
 }
+
+// A provider key that an alias stands for is read as the scalar it names: a
+// first install refuses the user's merged entry instead of shadowing it.
+func TestAnAliasedProviderKeyIsReadAsItsScalar(t *testing.T) {
+	text := lines(
+		"id: &p aigw",
+		"defaults: &d",
+		"  *p:",
+		"    name: mine",
+		"providers:",
+		"  <<: *d",
+	)
+	path := writeHermes(t, []byte(text))
+	desired := testDesired()
+	if _, err := prepare(path, &desired); err == nil || !strings.Contains(err.Error(), "providers.aigw") || !strings.Contains(err.Error(), "YAML merge key") {
+		t.Fatalf("first install over an aliased provider key = %v, want it named as merged", err)
+	}
+	if got := readText(t, path); got != text {
+		t.Fatalf("the refused preparation changed the file to\n%s", got)
+	}
+	for _, item := range []struct {
+		name string
+		text string
+		want string
+	}{
+		{name: "an aliased provider key", text: lines("id: &p aigw-old", "providers:", "  *p:", "    key_cmd: aigw credential hermes old"), want: "aigw-old"},
+		{name: "an aliased key command", text: lines("cmd: &cmd aigw credential hermes projection-test", "providers:", "  custom:", "    key_cmd: *cmd"), want: "custom"},
+	} {
+		t.Run(item.name, func(t *testing.T) {
+			path := writeHermes(t, []byte(item.text))
+			if _, err := prepare(path, nil); err == nil || !strings.Contains(err.Error(), item.want) {
+				t.Fatalf("withdrawal without a record = %v, want %q named", err, item.want)
+			}
+		})
+	}
+}
+
+// An inline merge key inside an owned provider's models is refused before
+// withdrawal deletes the edited entry.
+func TestAnInlineMergeInOwnedModelsIsRefusedOnWithdrawal(t *testing.T) {
+	desired := testDesired()
+	path := writeHermes(t, nil)
+	applied(t, path, &desired)
+	text := lines(
+		"model:",
+		"  provider: aigw",
+		"  default: model-test",
+		"  base_url: https://provider.test/v1",
+		"  api_mode: codex_responses",
+		"providers:",
+		"  aigw:",
+		"    base_url: https://provider.test/v1",
+		"    transport: codex_responses",
+		"    key_cmd: aigw credential hermes projection-test",
+		"    models:",
+		"      <<:",
+		"        model-test:",
+		"          context_length: 256000",
+		"    discover_models: false",
+	)
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := prepare(path, nil); err == nil || !strings.Contains(err.Error(), "providers.aigw.models") || !strings.Contains(err.Error(), "YAML merge key") {
+		t.Fatalf("withdrawal over inline merged models = %v, want it named", err)
+	}
+	if got := readText(t, path); got != text {
+		t.Fatal("the refused withdrawal changed the file")
+	}
+}
+
+// A merge source that repeats an owned provider ID stays effective after the
+// entry is removed, so the withdrawal refuses it by name.
+func TestAHiddenMergedProviderIsRefusedOnWithdrawal(t *testing.T) {
+	desired := testDesired()
+	path := writeHermes(t, nil)
+	applied(t, path, &desired)
+	text := lines(
+		"model:",
+		"  provider: aigw",
+		"  default: model-test",
+		"  base_url: https://provider.test/v1",
+		"  api_mode: codex_responses",
+		"providers:",
+		"  <<:",
+		"    aigw:",
+		"      name: fallback",
+		"  aigw:",
+		"    base_url: https://provider.test/v1",
+		"    transport: codex_responses",
+		"    key_cmd: aigw credential hermes projection-test",
+		"    models:",
+		"      model-test:",
+		"        context_length: 256000",
+		"    discover_models: false",
+	)
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := prepare(path, nil); err == nil || !strings.Contains(err.Error(), "providers.aigw") || !strings.Contains(err.Error(), "YAML merge key") {
+		t.Fatalf("withdrawal over a hidden merged provider = %v, want it named", err)
+	}
+	if got := readText(t, path); got != text {
+		t.Fatal("the refused withdrawal changed the file")
+	}
+}

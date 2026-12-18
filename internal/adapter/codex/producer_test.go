@@ -500,7 +500,7 @@ func writeTo(t *testing.T, path, text string) {
 func TestTableStopNamesAProbeSetupFailure(t *testing.T) {
 	cause := errors.New("create probe folder: permission denied")
 	stop := tableStop("/opt/codex", ExecutableIdentity{}, probeSetupError{err: cause}, nil)
-	if stop.Error() != "Codex's program cannot produce its model table: its probe could not be set up" || stop.NextAction() != tableFix || !errors.Is(stop, cause) {
+	if stop.Error() != "Codex's program cannot produce its model table: its probe could not be set up" || stop.NextAction() != tableSetupFix || !errors.Is(stop, cause) {
 		t.Fatalf("probe setup stop = %q, %q, %v", stop.Error(), stop.NextAction(), errors.Is(stop, cause))
 	}
 }

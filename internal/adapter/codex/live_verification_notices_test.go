@@ -2,6 +2,7 @@ package codex
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -85,5 +86,35 @@ func TestCodexItemErrorNoticesPrecedeResponseChecks(t *testing.T) {
 				t.Fatalf("notices = %v", notices)
 			}
 		})
+	}
+}
+
+// failingStreamRunner serves one stream that reports a native item and then
+// fails the process, as a Codex turn that exits nonzero after an error item.
+type failingStreamRunner struct {
+	output, diagnostic []byte
+	err                error
+}
+
+func (runner failingStreamRunner) RunCapture(context.Context, process.Plan) ([]byte, error) {
+	return runner.output, runner.err
+}
+
+func (runner failingStreamRunner) RunCaptureStreams(context.Context, process.Plan) ([]byte, []byte, error) {
+	return runner.output, runner.diagnostic, runner.err
+}
+
+// A failed turn still reports the native error items its stream printed.
+func TestFailedCodexTurnKeepsNativeItemNotices(t *testing.T) {
+	_, selected := configuredCodexVerification(t, filepath.Join(t.TempDir(), "config.toml"))
+	item := fmt.Sprintf("{\"type\":\"item.completed\",\"item\":{\"id\":\"item_0\",\"type\":\"error\",\"message\":%q}}", "Native capability failed "+codexPrivate)
+	failed := `{"type":"turn.failed","error":{"message":"turn failed"}}`
+	runner := failingStreamRunner{output: []byte(item + "\n" + failed + "\n"), diagnostic: []byte("fatal: turn failed\n"), err: errors.New("exit status 1")}
+	_, notices, err := (turn{plan: process.Plan{Executable: "codex"}, outputPath: filepath.Join(t.TempDir(), "response.txt"), marker: "marker", declared: declaration(selected)}).run(t.Context(), runner)
+	if err == nil {
+		t.Fatal("a failed turn reported no error")
+	}
+	if len(notices) != 1 || strings.Contains(notices[0].Message(), codexPrivate) {
+		t.Fatalf("notices from a failed turn = %v", notices)
 	}
 }

@@ -343,11 +343,13 @@ func codexDottedTableEnd(text, table string) (int, error) {
 		index := 0
 		matched := true
 		for keys.Next() {
-			if index >= len(wanted) || string(keys.Node().Data) != wanted[index] {
+			if index < len(wanted) && string(keys.Node().Data) != wanted[index] {
 				matched = false
 			}
 			index++
 		}
+		// The key must lie beneath table: the same segments and at least one
+		// more, such as agents.max_threads beneath agents.
 		if !matched || index <= len(wanted) {
 			continue
 		}
@@ -366,12 +368,14 @@ func codexDottedTableEnd(text, table string) (int, error) {
 }
 
 // codexDottedKeyBounds locates a root dotted assignment that declares
-// table.key without a table header, such as `agents.max_threads = 4`.
-func codexDottedKeyBounds(text, table, key string) (int, int, error) {
+// table.key without a table header, such as `agents.max_threads = 4`. It
+// returns the line's start, the end of the assignment value and the end of
+// the line before its line ending, so that a trailing comment can be kept.
+func codexDottedKeyBounds(text, table, key string) (int, int, int, error) {
 	wanted := append(strings.Split(table, "."), key)
 	var parser unstable.Parser
 	parser.Reset([]byte(text))
-	start, end := -1, -1
+	start, valueEnd, end := -1, -1, -1
 	root := true
 	for parser.NextExpression() {
 		node := parser.Expression()
@@ -394,10 +398,11 @@ func codexDottedKeyBounds(text, table, key string) (int, int, error) {
 			continue
 		}
 		if start >= 0 {
-			return -1, -1, fmt.Errorf("ambiguous Codex scheduler key %s.%s", table, key)
+			return -1, -1, -1, fmt.Errorf("ambiguous Codex scheduler key %s.%s", table, key)
 		}
 		start = strings.LastIndexByte(text[:node.Raw.Offset], '\n') + 1
-		end = int(node.Raw.Offset + node.Raw.Length)
+		valueEnd = int(node.Raw.Offset + node.Raw.Length)
+		end = valueEnd
 		if remaining := strings.IndexByte(text[end:], '\n'); remaining >= 0 {
 			end += remaining
 		} else {
@@ -408,9 +413,24 @@ func codexDottedKeyBounds(text, table, key string) (int, int, error) {
 		}
 	}
 	if err := parser.Error(); err != nil {
-		return -1, -1, fmt.Errorf("parse Codex scheduler key: %w", err)
+		return -1, -1, -1, fmt.Errorf("parse Codex scheduler key: %w", err)
 	}
-	return start, end, nil
+	return start, valueEnd, end, nil
+}
+
+// codexDottedTrailingComment returns the user's comment that follows a root
+// dotted assignment's value, as it stands after the value, without the marker
+// that AIGW writes there.
+func codexDottedTrailingComment(suffix string) string {
+	const marker = "# managed by AIGW"
+	comment := strings.TrimLeft(suffix, " \t")
+	for strings.HasPrefix(comment, marker) {
+		comment = strings.TrimLeft(strings.TrimPrefix(comment, marker), " \t")
+	}
+	if comment == "" {
+		return ""
+	}
+	return " " + comment
 }
 
 func setCodexTableAssignment(text, table, key, assignment string) (string, error) {
@@ -419,7 +439,7 @@ func setCodexTableAssignment(text, table, key, assignment string) (string, error
 		return "", err
 	}
 	if start < 0 {
-		dottedStart, dottedEnd, err := codexDottedKeyBounds(text, table, key)
+		dottedStart, valueEnd, dottedEnd, err := codexDottedKeyBounds(text, table, key)
 		if err != nil {
 			return "", err
 		}
@@ -427,7 +447,7 @@ func setCodexTableAssignment(text, table, key, assignment string) (string, error
 			if assignment == "" {
 				return removeCodexLineSpan(text, dottedStart, dottedEnd), nil
 			}
-			return text[:dottedStart] + table + "." + assignment + text[dottedEnd:], nil
+			return text[:dottedStart] + table + "." + assignment + codexDottedTrailingComment(text[valueEnd:dottedEnd]) + text[dottedEnd:], nil
 		}
 		// A table the user declared with root dotted keys cannot also get a
 		// [table] header, so its remaining keys are written dotted beside them.
@@ -440,7 +460,7 @@ func setCodexTableAssignment(text, table, key, assignment string) (string, error
 				return text, nil
 			}
 			line := table + "." + assignment + "\n"
-			if prefixEnd < len(text) && text[prefixEnd-1] != '\n' {
+			if prefixEnd > 0 && text[prefixEnd-1] != '\n' {
 				line = "\n" + line
 			}
 			return text[:prefixEnd] + line + text[prefixEnd:], nil
@@ -480,6 +500,9 @@ func removeEmptyCodexTable(text, table string) (string, error) {
 	}
 	section := text[start:end]
 	lines := strings.Split(section, "\n")
+	if codexTableHeaderKept(lines[0]) {
+		return text, nil
+	}
 	for _, line := range lines[1:] {
 		// A comment the user left in the table keeps it: removing the table
 		// would discard text AIGW does not own.
@@ -488,4 +511,43 @@ func removeEmptyCodexTable(text, table string) (string, error) {
 		}
 	}
 	return text[:start] + text[end:], nil
+}
+
+// codexTableHeaderKept reports whether a table header line carries text after
+// its closing bracket, such as a comment the user wrote beside it.
+func codexTableHeaderKept(line string) bool {
+	trimmed := strings.TrimLeft(line, " \t")
+	brackets := 1
+	if strings.HasPrefix(trimmed, "[[") {
+		brackets = 2
+	}
+	quote := byte(0)
+	escaped := false
+	for index := 0; index < len(line); index++ {
+		character := line[index]
+		if quote != 0 {
+			if quote == '"' && escaped {
+				escaped = false
+				continue
+			}
+			if quote == '"' && character == '\\' {
+				escaped = true
+				continue
+			}
+			if character == quote {
+				quote = 0
+			}
+			continue
+		}
+		switch character {
+		case '"', '\'':
+			quote = character
+		case ']':
+			brackets--
+			if brackets == 0 {
+				return strings.TrimSpace(line[index+1:]) != ""
+			}
+		}
+	}
+	return false
 }

@@ -116,3 +116,41 @@ func TestVerificationRequiresExistingNativeConfiguration(t *testing.T) {
 		t.Fatal("directory was accepted as native configuration")
 	}
 }
+
+// A policy section or memory provider that a merge key supplies keeps its
+// value after the direct key is gone, so verification refuses it before
+// building a shadowing copy.
+func TestVerificationRefusesMergedPolicyAndMemory(t *testing.T) {
+	for name, item := range map[string]struct{ content, want string }{
+		"gateway through a root merge": {
+			"defaults: &d\n  gateway:\n    port: 9000\n<<: *d\n",
+			"gateway",
+		},
+		"memory provider through a merge into memory": {
+			"memory:\n  <<: {provider: custom}\n  enabled: true\n",
+			"memory.provider",
+		},
+		"memory through a root merge": {
+			"defaults: &d\n  memory:\n    provider: custom\n<<: *d\n",
+			"memory.provider",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.yaml")
+			if err := os.WriteFile(path, []byte(item.content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			desired := testDesired()
+			plan, err := prepare(path, &desired)
+			if err == nil {
+				_, err = plan.PrepareVerification()
+			}
+			if err == nil || !strings.Contains(err.Error(), item.want) || !strings.Contains(err.Error(), "YAML merge key") {
+				t.Fatalf("verification over merged settings = %v, want %q named", err, item.want)
+			}
+			if got, err := os.ReadFile(path); err != nil || string(got) != item.content {
+				t.Fatal("failed verification preparation changed the source")
+			}
+		})
+	}
+}

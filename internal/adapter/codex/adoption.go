@@ -68,22 +68,10 @@ func observeChoice(targets []string) (choice, error) {
 	return observed, nil
 }
 
-// followedChoice returns the Route that AIGW last wrote for Codex, when
-// Codex's own files select the model that selected names in its place: one
-// or more files chose it, none chose another, and none was edited outside.
-// selected carries the credential reader that the files retain, which does
-// not depend on the model.
-func followedChoice(cfg domain.Config, selected domain.Runtime) (domain.Runtime, bool) {
-	observed, err := observeChoice(cfg.Clients[ID].Targets)
-	if err != nil || observed.drifted || len(observed.models) != 1 || observed.models[0] != selected.UpstreamModel {
-		return domain.Runtime{}, false
-	}
-	return recordedRuntime(cfg, selected, observed.recorded)
-}
-
-// followedChoiceFor is followedChoice for one target: the recorded runtime is
-// rebuilt from that target's own record, because two files may record
-// different models.
+// followedChoiceFor returns the Route that AIGW last wrote for target, when
+// target itself chose the model that selected names in its place: the
+// recorded runtime is rebuilt from that target's own record, because two
+// files may record different models.
 func followedChoiceFor(cfg domain.Config, selected domain.Runtime, path string) (domain.Runtime, bool) {
 	observed, _, err := readSelection(path)
 	if err != nil || observed.state != selectionChosen || observed.model != selected.UpstreamModel {
@@ -125,8 +113,16 @@ func showsSelection(cfg domain.Config, selected domain.Runtime, target string) e
 // while another of Codex's files selects the model that the configuration
 // follows: the command that records the choice writes it here too.
 func awaitsRecord(cfg domain.Config, selected domain.Runtime, target string) bool {
-	recorded, followed := followedChoiceFor(cfg, selected, target)
-	return followed && ValidateConfig(target, recorded) == nil
+	observed, err := observeChoice(cfg.Clients[ID].Targets)
+	if err != nil || observed.drifted || len(observed.models) != 1 || observed.models[0] != selected.UpstreamModel {
+		return false
+	}
+	file, _, err := readSelection(target)
+	if err != nil {
+		return false
+	}
+	recorded, ok := recordedRuntime(cfg, selected, file.recorded)
+	return ok && ValidateConfig(target, recorded) == nil
 }
 
 // observeSelection reads how the target at path stands against AIGW's record

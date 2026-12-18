@@ -2,6 +2,7 @@ package adapter
 
 import (
 	"bytes"
+	"encoding/json"
 	"testing"
 
 	"aigw-cli/internal/platform"
@@ -56,5 +57,24 @@ func TestAnUnrecordedSettingThatEqualsTheDesiredValueStaysTheUsers(t *testing.T)
 	}
 	if action, err := DecideOwnedSetting(nil, current, nil, YieldToUser); err != nil || action != SettingWrite {
 		t.Fatalf("an absent slot with a desired route = %v, %v; want write", action, err)
+	}
+}
+
+// Under YieldToUser a value that replaced AIGW's own and equals the desired
+// one stays the user's: the entry is forgotten, so a later withdrawal leaves
+// the user's choice than restoring what was there before AIGW wrote.
+func TestAUserValueThatMatchesTheDesiredOneIsStillForgotten(t *testing.T) {
+	before := RawJSON(map[string]string{"provider": "aigw-gateway-anthropic", "model": "fast-model"})
+	user := RawJSON(map[string]string{"provider": "custom", "model": "user-model"})
+	entry, err := json.Marshal(OwnedSetting{Original: CaptureOptional(before), WrittenSHA256: ValueDigest(before)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	action, err := DecideOwnedSetting(user, user, entry, YieldToUser)
+	if err != nil || action != SettingForget {
+		t.Fatalf("a user value equal to the desired route = %v, %v; want forget", action, err)
+	}
+	if action, err := DecideOwnedSetting(user, user, entry, ReplaceForeign); err != nil || action != SettingWrite {
+		t.Fatalf("under ReplaceForeign the desired route = %v, %v; want write", action, err)
 	}
 }

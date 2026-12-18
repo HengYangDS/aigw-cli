@@ -12,6 +12,7 @@ import (
 	"aigw-cli/internal/adapter"
 	"aigw-cli/internal/adapter/discovery"
 	"aigw-cli/internal/domain"
+	"aigw-cli/internal/platform"
 	"aigw-cli/internal/platform/process"
 	"aigw-cli/internal/secret"
 
@@ -81,6 +82,7 @@ func (s Synchronizer) program() (secret.Program, error) {
 // transaction.
 type ConfigStore interface {
 	CaptureSnapshot() (store.Snapshot, error)
+	ConfigSnapshot() (platform.FileSnapshot, error)
 	Commit(before store.Snapshot, cfg domain.Config) (store.Snapshot, error)
 	RestoreSnapshot(before, after store.Snapshot) error
 }

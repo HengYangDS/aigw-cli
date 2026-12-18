@@ -67,8 +67,8 @@ func modelIDs(models *yaml.Node) []string {
 	}
 	if models.Kind == yaml.MappingNode {
 		for index := 0; index+1 < len(models.Content); index += 2 {
-			id, settings := models.Content[index], models.Content[index+1]
-			if id.Kind != yaml.ScalarNode || settings.Kind != yaml.MappingNode {
+			id, settings := deref(models.Content[index]), deref(models.Content[index+1])
+			if id == nil || id.Kind != yaml.ScalarNode || settings == nil || settings.Kind != yaml.MappingNode {
 				return nil
 			}
 			ids = append(ids, id.Value)
