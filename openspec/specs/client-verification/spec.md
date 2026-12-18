@@ -354,7 +354,9 @@ copying or owning them.
 
 The client-depth check SHALL fail on a native warning or error that names a configuration key AIGW writes for that
 client, and SHALL NOT fail on any other. Each adapter SHALL declare the dotted configuration keys it writes,
-computed from the structures that write them.
+computed from the structures that write them. Classification SHALL judge each diagnostic record on its own: an
+owned key on any record fails, taking precedence over notices; the model-metadata warning fails only on a record
+that names the selected model.
 
 #### Scenario: A client deprecates a key AIGW does not write
 
@@ -385,6 +387,22 @@ computed from the structures that write them.
 
 - **WHEN** an adapter's projection writes a configuration key that its declaration does not name
 - **THEN** that adapter's test SHALL fail.
+
+#### Scenario: Another record names the selected model beside an unrelated warning
+
+- **WHEN** one diagnostic record warns that metadata for another model fell back to fallback metadata, and a
+  separate record names the selected model without the warning
+- **THEN** the check SHALL classify the warning as a notice and SHALL NOT fail.
+
+#### Scenario: An owned warning follows another model's warning
+
+- **WHEN** a client warns about another model's metadata and then warns about a key AIGW writes
+- **THEN** the check SHALL fail, naming that key.
+
+#### Scenario: A diagnostic names a descendant of an owned key
+
+- **WHEN** a diagnostic names `env.ANTHROPIC_BASE_URL.path` and the declaration holds `env.ANTHROPIC_BASE_URL`
+- **THEN** the check SHALL fail and name `env.ANTHROPIC_BASE_URL`.
 
 ### Requirement: A diagnostic that names no owned key is a notice
 
@@ -417,3 +435,18 @@ and redacted as the report of a failed session is, with AIGW's own message namin
 - **WHEN** a client prints more distinct notices than the check keeps, one per turn
 - **THEN** the check SHALL keep at most the number of lines a report may show, four
 - **AND** SHALL NOT merge two different warnings into one.
+
+### Requirement: Claude Code's primary check refuses a session that reports another model
+
+A client-depth check of Claude Code on its primary route SHALL fail when the session reports a model other than the
+selected upstream model, and SHALL pass that comparison when the session reports no model.
+
+#### Scenario: The session reports the selected model
+
+- **WHEN** Claude Code's session reports the selected upstream model
+- **THEN** the check SHALL pass the model comparison.
+
+#### Scenario: The session reports another model
+
+- **WHEN** Claude Code's session reports a model other than the selected upstream model
+- **THEN** the check SHALL fail, naming the reported model and the selected model.
