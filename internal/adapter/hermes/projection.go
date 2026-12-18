@@ -225,7 +225,7 @@ func PrepareTransition(path string, desired *Desired, shown *Selection, explicit
 	if plan.Action == "unchanged" {
 		return plan, nil
 	}
-	plan.configAfter, err = encode(root)
+	plan.configAfter, err = encodeDocument(root)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -245,20 +245,15 @@ func PrepareTransition(path string, desired *Desired, shown *Selection, explicit
 // missing. An entry is AIGW's when its ID is aigw or begins aigw-, or when
 // its key_cmd invokes AIGW's credential command.
 func refuseUnrecordedProviders(path string, root *yaml.Node) error {
-	providers := field(root, "providers")
-	if providers == nil || providers.Kind != yaml.MappingNode {
-		return nil
-	}
 	var found []string
-	for index := 0; index < len(providers.Content); index += 2 {
-		id := providers.Content[index].Value
-		command := field(providers.Content[index+1], providerFieldKeyCommand)
-		managed := id == legacyProviderID || strings.HasPrefix(id, legacyProviderID+"-")
+	for _, entry := range providerEntries(lookupValue(root, "providers")) {
+		managed := entry.id == legacyProviderID || strings.HasPrefix(entry.id, legacyProviderID+"-")
+		command := lookupValue(entry.node, providerFieldKeyCommand)
 		if !managed && command != nil && command.Kind == yaml.ScalarNode {
 			managed = strings.Contains(command.Value, " credential "+ID+" ")
 		}
-		if managed {
-			found = append(found, id)
+		if managed && !slices.Contains(found, entry.id) {
+			found = append(found, entry.id)
 		}
 	}
 	if len(found) == 0 {
@@ -269,16 +264,105 @@ func refuseUnrecordedProviders(path string, root *yaml.Node) error {
 		"remove those providers, the model line AIGW set and the auxiliary slots from "+filepath.Base(path)+" yourself")
 }
 
+// providerEntry is one provider entry of Hermes' providers mapping, as a
+// merge key supplies it or as it stands there.
+type providerEntry struct {
+	id   string
+	node *yaml.Node
+}
+
+// providerEntries lists the entries of a providers mapping: its own first,
+// then those its merge keys supply.
+func providerEntries(providers *yaml.Node) []providerEntry {
+	providers = deref(providers)
+	if providers == nil || providers.Kind != yaml.MappingNode {
+		return nil
+	}
+	var entries []providerEntry
+	var merged []*yaml.Node
+	for index := 0; index+1 < len(providers.Content); index += 2 {
+		name, value := providers.Content[index], providers.Content[index+1]
+		if name.Tag == "!!merge" {
+			merged = append(merged, mergeMappings(value)...)
+			continue
+		}
+		entries = append(entries, providerEntry{id: name.Value, node: value})
+	}
+	for _, source := range merged {
+		for _, entry := range providerEntries(source) {
+			if !slices.ContainsFunc(entries, func(known providerEntry) bool { return known.id == entry.id }) {
+				entries = append(entries, entry)
+			}
+		}
+	}
+	return entries
+}
+
+// refuseSharedManaged refuses an owned provider entry that a merge key
+// supplies, or that an anchor, alias or merge key shares with another value,
+// because AIGW rewrites that entry and would drop or orphan the shared value.
+func refuseSharedManaged(root *yaml.Node, providerIDs []string) error {
+	providers := lookupValue(root, "providers")
+	for _, id := range providerIDs {
+		entry, inherited := lookupField(providers, id)
+		if entry == nil {
+			continue
+		}
+		if inherited {
+			return fmt.Errorf("Hermes providers.%s is supplied through a YAML merge key; give it an independent value before enabling the client", id)
+		}
+		if entry.Anchor != "" || entry.Kind == yaml.AliasNode {
+			return fmt.Errorf("Hermes providers.%s uses a shared YAML anchor; give it an independent value before enabling the client", id)
+		}
+		if hasMergeKey(entry) {
+			return fmt.Errorf("Hermes providers.%s uses a YAML merge key; give it an independent value before enabling the client", id)
+		}
+		for _, key := range []string{providerFieldName, providerFieldBaseURL, providerFieldTransport, providerFieldKeyCommand, providerFieldModels, providerFieldDiscoverModels} {
+			node := field(entry, key)
+			if node == nil {
+				if lookupValue(entry, key) != nil {
+					return fmt.Errorf("Hermes providers.%s.%s is supplied through a YAML merge key; give it an independent value before enabling the client", id, key)
+				}
+				continue
+			}
+			if containsShared(node) {
+				return fmt.Errorf("Hermes providers.%s.%s uses a shared YAML anchor; give it an independent value before enabling the client", id, key)
+			}
+		}
+	}
+	return nil
+}
+
+// containsShared reports whether node or any node below it carries an anchor
+// or an alias.
+func containsShared(node *yaml.Node) bool {
+	if node == nil {
+		return false
+	}
+	if node.Anchor != "" || node.Kind == yaml.AliasNode {
+		return true
+	}
+	for _, child := range node.Content {
+		if containsShared(child) {
+			return true
+		}
+	}
+	return false
+}
+
 func (plan *Plan) prepareOwnership(root *yaml.Node, desired *Desired, shown *Selection, explicit bool) (*yaml.Node, error) {
 	state, before, err := plan.readOwnership(root, desired, shown, explicit)
 	if err != nil {
 		return nil, err
 	}
+	if err := refuseSharedManaged(root, state.ProviderIDs); err != nil {
+		return nil, err
+	}
 	if plan.stateBefore.Exists {
 		plan.commands = make(map[string]string, len(state.ProviderIDs))
-		providers := field(root, "providers")
+		providers := lookupValue(root, "providers")
 		for _, id := range state.ProviderIDs {
-			command := field(field(providers, id), "key_cmd")
+			command := lookupValue(lookupValue(providers, id), providerFieldKeyCommand)
 			if command != nil && command.Kind == yaml.ScalarNode {
 				plan.commands[id] = command.Value
 			}
@@ -338,6 +422,13 @@ func (plan *Plan) prepareDesired(root *yaml.Node, desired Desired, state ownersh
 	}
 	orderChanged := !slices.Equal(ownedProviderOrder(root, state.ProviderIDs), desired.providerIDs()) || !modelsInOrder(root, desired)
 	providers := field(root, "providers")
+	for _, provider := range desired.Providers {
+		if !slices.Contains(state.ProviderIDs, provider.ID) {
+			if _, inherited := lookupField(providers, provider.ID); inherited {
+				return fmt.Errorf("Hermes provider %s already exists without AIGW ownership", provider.ID)
+			}
+		}
+	}
 	if providers != nil {
 		setField(providers, legacyProviderID, nil)
 		for _, providerID := range state.ProviderIDs {
@@ -345,7 +436,7 @@ func (plan *Plan) prepareDesired(root *yaml.Node, desired Desired, state ownersh
 		}
 	}
 	for _, provider := range desired.Providers {
-		if !slices.Contains(state.ProviderIDs, provider.ID) && field(providers, provider.ID) != nil {
+		if !slices.Contains(state.ProviderIDs, provider.ID) && lookupValue(providers, provider.ID) != nil {
 			return fmt.Errorf("Hermes provider %s already exists without AIGW ownership", provider.ID)
 		}
 	}
@@ -424,12 +515,15 @@ func initialOwnership(root *yaml.Node, desired *Desired, filePresent bool) (owne
 		return ownership{}, nil, errors.New("Hermes ownership record is required for withdrawal")
 	}
 	providerIDs := desired.providerIDs()
-	providers := field(root, "providers")
-	if field(providers, legacyProviderID) != nil {
+	if err := refuseSharedManaged(root, append([]string{legacyProviderID}, providerIDs...)); err != nil {
+		return ownership{}, nil, err
+	}
+	providers := lookupValue(root, "providers")
+	if lookupValue(providers, legacyProviderID) != nil {
 		return ownership{}, nil, errors.New("Hermes provider aigw already exists without AIGW ownership")
 	}
 	for _, providerID := range providerIDs {
-		if field(providers, providerID) != nil {
+		if lookupValue(providers, providerID) != nil {
 			return ownership{}, nil, fmt.Errorf("Hermes provider %s already exists without AIGW ownership", providerID)
 		}
 	}

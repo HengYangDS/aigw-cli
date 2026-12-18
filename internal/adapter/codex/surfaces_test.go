@@ -64,3 +64,11 @@ func TestCodexTargetValidationAcceptsStandaloneAndUnknownPaths(t *testing.T) {
 		t.Fatalf("explicit target rejected: %v", err)
 	}
 }
+
+func TestCodexTargetValidationRefusesTheExecutableAsATarget(t *testing.T) {
+	executable := filepath.Join(t.TempDir(), "codex")
+	discovered := discovery.Result{Executables: map[string]string{ID: executable}}
+	if err := (codexAdapter{}).ValidateTarget(discovered, executable); err == nil || err.Error() != "an executable is not a Codex configuration target" {
+		t.Fatalf("ValidateTarget(executable) = %v", err)
+	}
+}

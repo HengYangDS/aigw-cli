@@ -28,6 +28,9 @@ func codexTargetUnion(before, after []TargetRef) ([]codexReconciliationTarget, e
 	merge := func(target TargetRef, desired bool) {
 		for index, existing := range union {
 			if platform.SameFile(existing.ref.configured, target.configured) {
+				if desired && !existingCodexStatePath(target.statePath) && existingCodexStatePath(existing.ref.statePath) {
+					target.statePath = existing.ref.statePath
+				}
 				union[index] = codexReconciliationTarget{ref: target, desired: desired}
 				return
 			}
@@ -65,10 +68,14 @@ func normalizeCodexTargets(values []TargetRef, desired bool) ([]TargetRef, error
 		if err != nil {
 			return nil, &adapter.TargetError{Path: sourcePath, Desired: desired, Err: ownedTarget(err, target)}
 		}
-		if slices.ContainsFunc(normalized, func(kept TargetRef) bool { return platform.SameFile(kept.configured, sourcePath) }) {
+		if index := slices.IndexFunc(normalized, func(kept TargetRef) bool { return platform.SameFile(kept.configured, sourcePath) }); index >= 0 {
 			// A configuration from before sync converged one file's names, which
-			// the change drops, has nothing to plan twice.
+			// the change drops, has nothing to plan twice; a record that an
+			// earlier release left beside the link is kept for its migration.
 			if !desired {
+				if state := preferredCodexStatePath(sourcePath, path); !existingCodexStatePath(normalized[index].statePath) && existingCodexStatePath(state) {
+					normalized[index].statePath = state
+				}
 				continue
 			}
 			return nil, &adapter.TargetError{Path: sourcePath, Desired: desired, Err: duplicateTargetError{}}
@@ -139,14 +146,19 @@ func preferredCodexStatePath(sourcePath, canonicalPath string) string {
 	if sourcePath == canonicalPath {
 		return canonicalStatePath
 	}
-	if info, err := os.Lstat(canonicalStatePath); err == nil && !info.IsDir() {
+	if existingCodexStatePath(canonicalStatePath) {
 		return canonicalStatePath
 	}
-	sourceStatePath := codexStatePath(sourcePath)
-	if info, err := os.Lstat(sourceStatePath); err == nil && !info.IsDir() {
+	if sourceStatePath := codexStatePath(sourcePath); existingCodexStatePath(sourceStatePath) {
 		return sourceStatePath
 	}
 	return canonicalStatePath
+}
+
+// existingCodexStatePath reports whether a record file is already there.
+func existingCodexStatePath(path string) bool {
+	info, err := os.Lstat(path)
+	return err == nil && !info.IsDir()
 }
 
 func targetCodexStatePath(target TargetRef) string {

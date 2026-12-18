@@ -46,3 +46,15 @@ func TestARecordOfOwnedSettingsIsWrittenBackAsItWasRead(t *testing.T) {
 		t.Fatalf("a record with no changed entry is planned as %v, want unchanged", got)
 	}
 }
+
+// Under YieldToUser a slot that AIGW never recorded is the user's even when it
+// already names the route that AIGW would write.
+func TestAnUnrecordedSettingThatEqualsTheDesiredValueStaysTheUsers(t *testing.T) {
+	current := RawJSON(map[string]string{"provider": "aigw-gateway-anthropic", "model": "fast-model"})
+	if action, err := DecideOwnedSetting(current, current, nil, YieldToUser); err != nil || action != SettingLeave {
+		t.Fatalf("an unrecorded slot equal to the desired route = %v, %v; want leave", action, err)
+	}
+	if action, err := DecideOwnedSetting(nil, current, nil, YieldToUser); err != nil || action != SettingWrite {
+		t.Fatalf("an absent slot with a desired route = %v, %v; want write", action, err)
+	}
+}

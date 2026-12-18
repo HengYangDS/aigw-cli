@@ -78,8 +78,23 @@ func followedChoice(cfg domain.Config, selected domain.Runtime) (domain.Runtime,
 	if err != nil || observed.drifted || len(observed.models) != 1 || observed.models[0] != selected.UpstreamModel {
 		return domain.Runtime{}, false
 	}
+	return recordedRuntime(cfg, selected, observed.recorded)
+}
+
+// followedChoiceFor is followedChoice for one target: the recorded runtime is
+// rebuilt from that target's own record, because two files may record
+// different models.
+func followedChoiceFor(cfg domain.Config, selected domain.Runtime, path string) (domain.Runtime, bool) {
+	observed, _, err := readSelection(path)
+	if err != nil || observed.state != selectionChosen || observed.model != selected.UpstreamModel {
+		return domain.Runtime{}, false
+	}
+	return recordedRuntime(cfg, selected, observed.recorded)
+}
+
+func recordedRuntime(cfg domain.Config, selected domain.Runtime, recordedModel string) (domain.Runtime, bool) {
 	earlier := cfg.Clone()
-	earlier.SetSelectedModel(ID, domain.NewModelRef(selected.ProviderID, observed.recorded), "")
+	earlier.SetSelectedModel(ID, domain.NewModelRef(selected.ProviderID, recordedModel), "")
 	recorded, err := earlier.ResolveRuntime(ID, domain.ModelRef{})
 	if err != nil {
 		return domain.Runtime{}, false
@@ -100,7 +115,7 @@ func showsSelection(cfg domain.Config, selected domain.Runtime, target string) e
 	if _, conflict := errors.AsType[*adapter.ConflictError](err); conflict {
 		return err
 	}
-	if recorded, followed := followedChoice(cfg, selected); followed && validateConfig(target, recorded, selected.UpstreamModel) == nil {
+	if recorded, followed := followedChoiceFor(cfg, selected, target); followed && validateConfig(target, recorded, selected.UpstreamModel) == nil {
 		return nil
 	}
 	return err
@@ -110,7 +125,7 @@ func showsSelection(cfg domain.Config, selected domain.Runtime, target string) e
 // while another of Codex's files selects the model that the configuration
 // follows: the command that records the choice writes it here too.
 func awaitsRecord(cfg domain.Config, selected domain.Runtime, target string) bool {
-	recorded, followed := followedChoice(cfg, selected)
+	recorded, followed := followedChoiceFor(cfg, selected, target)
 	return followed && ValidateConfig(target, recorded) == nil
 }
 
@@ -142,15 +157,18 @@ func readSelection(path string) (observation, selectionRecord, error) {
 	}
 	canonical, err := platform.CanonicalPath(path)
 	if err != nil {
-		return observation{}, selectionRecord{}, nil
+		return observation{}, selectionRecord{}, err
 	}
 	catalog, err := platform.CaptureFileSnapshot(codexCatalogPath(canonical))
 	if err != nil {
 		return observation{}, selectionRecord{}, err
 	}
 	state, err := codexStateForTarget(record.file)
-	if err != nil || state.ProjectedModel == "" {
-		return observation{}, selectionRecord{}, nil
+	if err != nil {
+		return observation{}, record, adapter.UnreadableRecord(record.path, err)
+	}
+	if state.ProjectedModel == "" {
+		return observation{}, record, nil
 	}
 	text := string(config.Data)
 	if !ownedSelectionIntact(path, text, state, catalog) {

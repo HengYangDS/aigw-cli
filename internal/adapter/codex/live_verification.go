@@ -161,6 +161,13 @@ func (turn turn) run(ctx context.Context, runner process.VerificationRunner) (st
 		}
 		collected = clientverification.Collect(collected, notice)
 	}
+	// Item errors the event stream reports are notices or failures the reader
+	// needs even when the answer itself is not accepted.
+	eventNotices, eventFailure := nativeItemNotices(output, declared)
+	collected = clientverification.Collect(collected, eventNotices...)
+	if eventFailure != nil {
+		return "", collected, eventFailure
+	}
 	finalMessage, err := clientverification.ReadBoundedFile(outputPath, finalResponseLimit)
 	if err != nil {
 		return "", collected, fmt.Errorf("read Codex final response: %w", err)
@@ -170,6 +177,31 @@ func (turn turn) run(ctx context.Context, runner process.VerificationRunner) (st
 	}
 	evidence, turnNotices, err := turnEvidence(output, sessionID, marker, declared)
 	return evidence, clientverification.Collect(collected, turnNotices...), err
+}
+
+// nativeItemNotices classifies the error items of a native event stream.
+func nativeItemNotices(output []byte, declared clientverification.Declaration) ([]*clientverification.Notice, error) {
+	decoder := json.NewDecoder(bytes.NewReader(output))
+	var notices []*clientverification.Notice
+	for {
+		var event nativeEvent
+		if err := decoder.Decode(&event); errors.Is(err, io.EOF) {
+			break
+		} else if err != nil {
+			// A malformed stream is reported by the evidence check with the
+			// answer's verdict; there is nothing to classify here.
+			break
+		}
+		if event.Item.Type != "error" {
+			continue
+		}
+		notice, failure := clientverification.Diagnostic(declared, []byte(event.Item.Message))
+		if failure != nil {
+			return notices, failure
+		}
+		notices = clientverification.Collect(notices, notice)
+	}
+	return notices, nil
 }
 
 // finalResponseLimit bounds the final response that verification reads: the

@@ -260,3 +260,47 @@ func TestCodexRecordsRestoreACommittedWrite(t *testing.T) {
 		}
 	}
 }
+
+// A transition that drops one of Codex's files records the choice shown in a
+// retained file alone: the dropped file's record is never read, however
+// unreadable it is.
+func TestCodexDroppedFileDoesNotBlockTheRetainedFilesRecord(t *testing.T) {
+	followed, targets := followedCodexChoice(t, 2, "gpt-terra", 0)
+	record := filepath.Join(filepath.Dir(targets[0]), filepath.Base(codexRecordPath(targets[0])))
+	dropped := filepath.Join(filepath.Dir(targets[1]), filepath.Base(codexRecordPath(targets[1])))
+	if err := os.WriteFile(dropped, []byte("not a record"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	after := followed.Clone()
+	binding := after.Clients[ID]
+	binding.Targets = []string{targets[0]}
+	after.Clients[ID] = binding
+	before := readOwnedFiles(t, targets)
+
+	plans, err := codexRegistry().Plan(recordingCodex(), followed, after, ID)
+	if err != nil || len(plans) != 1 {
+		t.Fatalf("plans = %+v, %v; want one, for the retained file's record", plans, err)
+	}
+	if plan := plans[0]; plan.Action != adapter.ActionRecord || !platform.SameFile(plan.Target, targets[0]) || len(plan.Effects) != 1 || !platform.SameFile(plan.Effects[0], record) {
+		t.Fatalf("the record's plan is %+v; want the retained file's record %s", plan, record)
+	}
+	receipt, changed, err := codexRegistry().Apply(t.Context(), recordingCodex(), followed, after, ID)
+	if err != nil || !changed {
+		t.Fatalf("apply = %t, %v", changed, err)
+	}
+	if rewritten := before.rewritten(readOwnedFiles(t, targets)); !slices.Equal(rewritten, []string{record}) {
+		t.Fatalf("recording the choice wrote %v, want the retained file's record %s alone", rewritten, record)
+	}
+	if recorded := recordedModel(t, targets[0]); recorded != "gpt-terra" {
+		t.Fatalf("the retained file's record names %s", recorded)
+	}
+	if data, err := os.ReadFile(dropped); err != nil || string(data) != "not a record" {
+		t.Fatalf("the dropped file's record changed: %q, %v", data, err)
+	}
+	if err := receipt.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	if recorded := recordedModel(t, targets[0]); recorded != "gpt-sol" {
+		t.Fatalf("the receipt restored the record as %s", recorded)
+	}
+}

@@ -8,6 +8,7 @@ package hermes
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -311,5 +312,31 @@ func TestAuxiliaryProbesRefuseASlotWithoutRoute(t *testing.T) {
 	_, err := auxiliaryProbes([]byte("auxiliary:\n  approval:\n    provider: aigw-gateway-anthropic\n"), []string{"auxiliary.approval"})
 	if err == nil || !strings.Contains(err.Error(), "gives auxiliary.approval no provider and model") {
 		t.Fatalf("auxiliaryProbes = %v, want a refusal that names the slot", err)
+	}
+}
+
+// An owned warning on a slot keeps the remedy that the diagnostic names with
+// its message.
+func TestHermesOwnedAuxiliaryDiagnosticKeepsItsRemedy(t *testing.T) {
+	route := auxiliaryRoute()
+	data, _ := json.Marshal(auxiliaryReport{Provider: route.Provider, Model: route.Model, Answered: true})
+	cfg, selected, deps := auxiliaryVerificationFixture(t, "{}\n")
+	runner := launcherRunner(fixtureCheckout(cfg), "Hermes Agent v1\n", "AIGW_OK\n", string(data)+"\n")
+	runner.observe = func(process.Plan) {
+		if runner.calls+1 == 4 {
+			runner.stderr = []byte("⚠ `model.default` is deprecated")
+		}
+	}
+	deps.Runner = runner
+	_, err := (hermesAdapter{}).Verify(t.Context(), deps, cfg, selected, "")
+	if err == nil {
+		t.Fatal("an owned auxiliary warning passed verification")
+	}
+	reported, ok := errors.AsType[interface {
+		error
+		Remedy() string
+	}](err)
+	if !ok || !strings.Contains(reported.Remedy(), "model.default") {
+		t.Fatalf("remedy of %v = %q, want it to name model.default", err, reported.Remedy())
 	}
 }

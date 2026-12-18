@@ -429,3 +429,18 @@ func TestCodexCatalogProjectionKeepsAnExistingNativeWireModel(t *testing.T) {
 		t.Fatalf("existing native wire model was not kept as one entry with its window: plan = %+v", plan)
 	}
 }
+
+// Reuse never drops a window that the recorded table already gives a model: a
+// zero window from the listing keeps the table's override instead of clearing it.
+func TestCodexCatalogReuseDeclinesAZeroWindowOverride(t *testing.T) {
+	owned := []byte(`{"models":[{"slug":"openai.gpt-5.5","context_window":400000,"max_context_window":400000}]}` + "\n")
+	live := ExecutableIdentity{Version: "1.0.0", SHA256: "aaaa"}
+	before := platform.FileSnapshot{Exists: true, Data: owned, SHA256: platform.SHA256(owned), Mode: 0o600}
+	hash := platform.SHA256(owned)
+	if data, ok := reusedCodexCatalog(live, live, hash, before, []modelcatalog.Listing{{Model: "openai.gpt-5.5"}}); ok || data != nil {
+		t.Fatalf("a zero window dropped a recorded override: %q", data)
+	}
+	if data, ok := reusedCodexCatalog(live, live, hash, before, nil); !ok || string(data) != string(owned) {
+		t.Fatalf("reuse without listings = %q, %v", data, ok)
+	}
+}

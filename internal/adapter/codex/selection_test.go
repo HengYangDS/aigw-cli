@@ -90,11 +90,28 @@ func TestCodexManagedWithdrawalPreservesUnownedKeys(t *testing.T) {
 			t.Fatalf("unowned source changed: %q, %v", got, err)
 		}
 	}
-	got, err := removeManagedCodexLine("model = 'owned' #\tmanaged by AIGW\r\nuser = true\n", "model")
+	// A marker with a tab is not the managed marker, so it stays the user's.
+	if got, err := removeManagedCodexLine("model = 'owned' #\tmanaged by AIGW\r\nuser = true\n", "model"); err != nil || got != "model = 'owned' #\tmanaged by AIGW\r\nuser = true\n" {
+		t.Fatalf("tab-marked line = %q, %v", got, err)
+	}
+	got, err := removeManagedCodexLine("model = 'owned' # managed by AIGW\r\nuser = true\n", "model")
 	if err != nil || got != "user = true\n" {
 		t.Fatalf("managed withdrawal = %q, %v", got, err)
 	}
 	if _, err := removeManagedCodexLine("model =", "model"); err == nil || !strings.Contains(err.Error(), "parse Codex selection") {
 		t.Fatalf("malformed withdrawal = %v", err)
+	}
+}
+
+// Removing an unterminated last line drops the separator before it as one
+// CRLF pair, never leaving a stray carriage return or newline.
+func TestCodexManagedLineRemovalKeepsCRLFWhole(t *testing.T) {
+	got, err := removeManagedCodexLine("user = true\r\nmodel = 'owned' # managed by AIGW", "model")
+	if err != nil || got != "user = true" {
+		t.Fatalf("unterminated CRLF withdrawal = %q, %v", got, err)
+	}
+	got, err = removeManagedCodexLine("user = true\nmodel = 'owned' # managed by AIGW", "model")
+	if err != nil || got != "user = true" {
+		t.Fatalf("unterminated LF withdrawal = %q, %v", got, err)
 	}
 }

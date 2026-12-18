@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"aigw-cli/internal/platform"
+
 	"github.com/pelletier/go-toml/v2"
 )
 
@@ -189,5 +191,60 @@ network_access = false
 	sandbox, _ := document["sandbox_workspace_write"].(map[string]any)
 	if document["model"] != "kept" || features["memories"] != true || features["hooks"] != true || sandbox["network_access"] != false {
 		t.Fatalf("settings were removed with the extensions:\n%s", text)
+	}
+}
+
+// Removing several extensions copies every kept span between them exactly once.
+func TestCodexExtensionsCopyRetainedGapsOnce(t *testing.T) {
+	const text = "first = 1\nplugins = [\"a\"]\nsecond = 2\nmcp_servers = { x = { command = \"y\" } }\nthird = 3\n"
+	got, err := withoutCodexExtensions(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "first = 1\nsecond = 2\nthird = 3\n" {
+		t.Fatalf("extensions removal = %q", got)
+	}
+}
+
+// A symlinked configuration keeps AIGW's catalog beside the resolved file,
+// where the reconciliation writes it, so copying the link's projection carries
+// that catalog.
+func TestCopyProjectionReadsTheCatalogBesideTheResolvedConfig(t *testing.T) {
+	stubCodexBundledCatalog(t, ExecutableIdentity{Version: "1.0.0", SHA256: "aaaa"}, "gpt-6.1-sol")
+	dir := t.TempDir()
+	resolved := filepath.Join(dir, "work", "config.toml")
+	if err := os.MkdirAll(filepath.Dir(resolved), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writeCodexFixture(t, resolved, "user_setting = true\n")
+	alias := filepath.Join(dir, "alias.toml")
+	if err := os.Symlink(resolved, alias); err != nil {
+		t.Skipf("symbolic links are unavailable: %v", err)
+	}
+	canonical, err := platform.CanonicalPath(alias)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := HomeTarget(alias)
+	ref.Executable = filepath.Join(dir, "codex")
+	runtime := catalogTestRuntime("gpt-6.1-sol")
+	if _, err := ReconcileConfigs(nil, []TargetRef{ref}, runtime, runtime, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(codexCatalogPath(canonical)); err != nil {
+		t.Fatalf("the projection wrote no catalog beside the resolved file: %v", err)
+	}
+	if _, err := os.Lstat(codexCatalogPath(alias)); !os.IsNotExist(err) {
+		t.Fatalf("a catalog beside the link: %v", err)
+	}
+	target := filepath.Join(t.TempDir(), "verification", "config.toml")
+	if err := CopyProjection(alias, target); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(codexCatalogPath(target)); err != nil {
+		t.Fatalf("the copy did not carry the catalog beside the resolved file: %v", err)
+	}
+	if err := ValidateConfig(target, runtime); err != nil {
+		t.Fatalf("copied projection is not valid at its destination: %v", err)
 	}
 }

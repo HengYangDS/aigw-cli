@@ -94,9 +94,14 @@ func (s *configStoreStub) Commit(store.Snapshot, domain.Config) (store.Snapshot,
 	return store.Snapshot{}, s.commitErr
 }
 
-func (s *configStoreStub) RestoreSnapshot(store.Snapshot, store.Snapshot) error {
+func (s *configStoreStub) RestoreSnapshot(before, after store.Snapshot) error {
 	s.restores++
-	return s.restoreErr
+	if s.restoreErr != nil {
+		s.snapshot = after
+		return s.restoreErr
+	}
+	s.snapshot = before
+	return nil
 }
 
 func testConfig(t *testing.T, target string) domain.Config {
@@ -325,6 +330,7 @@ func TestCommitReportsSynchronizationRollbackFailure(t *testing.T) {
 			t.Fatal(err)
 		}
 	}}
+	store.bindConfiguration(t, before)
 	err := (Synchronizer{Stops: &Stops{}, Registry: builtinClients, Config: store, Discovery: targetDiscovery(target), AIGWExecutable: filepath.Join(t.TempDir(), "aigw")}).Commit(context.Background(), before, after, "change")
 	if err == nil || !strings.Contains(err.Error(), "synchronization failed") || !strings.Contains(err.Error(), "rollback also failed") {
 		t.Fatalf("Commit() error = %v", err)

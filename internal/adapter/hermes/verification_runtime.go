@@ -61,7 +61,7 @@ func parseRuntimeCommand(output []byte) (runtimeCommand, error) {
 	if !ok || !filepath.IsAbs(checkout) {
 		return runtimeCommand{}, errNoRuntimeCommand
 	}
-	return runtimeCommand{arguments: command[1:], checkout: filepath.Clean(checkout)}, nil
+	return runtimeCommand{arguments: command[1:], checkout: checkout}, nil
 }
 
 // pythonString decodes a Python string literal as repr writes one: quoted,
@@ -177,8 +177,11 @@ func checkoutInstall(dataRoot, checkout string) (string, error) {
 		var matches []string
 		for _, entry := range entries {
 			recorded, err := os.ReadFile(filepath.Join(installs, entry.Name(), "inputs", ".project-root"))
-			if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
 				continue
+			}
+			if err != nil {
+				return "", errors.New("cannot read the installed Hermes dependency state")
 			}
 			named, err := filepath.EvalSymlinks(strings.TrimSpace(strings.TrimPrefix(string(recorded), "\uFEFF")))
 			if err == nil && named == resolved {

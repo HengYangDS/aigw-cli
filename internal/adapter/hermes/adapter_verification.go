@@ -135,7 +135,7 @@ func verifyIsolated(ctx context.Context, request verificationRequest) (_ adapter
 		}
 		notices = clientverification.Collect(notices, notice)
 	}
-	if !strings.Contains(string(response), "AIGW_OK") {
+	if strings.TrimSpace(string(response)) != "AIGW_OK" {
 		return adapter.Verification{Notices: notices}, clientverification.Reported("hermes model response did not return the expected AIGW_OK verification marker", response, diagnostic)
 	}
 	for _, probe := range request.probes {

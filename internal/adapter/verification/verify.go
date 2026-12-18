@@ -147,6 +147,17 @@ func Reported(message string, lead []byte, rest ...[]byte) error {
 	return reportedError{message: message, lead: &first, output: &output}
 }
 
+// ReportedFrom is Reported with cause's message and, when cause gives one, its
+// remedy: a failure that AIGW judged becomes a reported failure that keeps the
+// client's lines behind ClientReport.
+func ReportedFrom(cause error, lead []byte, rest ...[]byte) error {
+	reported := Reported(cause.Error(), lead, rest...).(reportedError)
+	if remedy, ok := cause.(interface{ Remedy() string }); ok {
+		reported.remedy = remedy.Remedy()
+	}
+	return reported
+}
+
 // Diagnostic decides what a native client's warning or error output means for
 // a client-depth check. A diagnostic that names configuration AIGW writes —
 // a key of declared.Keys, or declared.Model in a model-metadata warning — is a
@@ -160,24 +171,22 @@ func Reported(message string, lead []byte, rest ...[]byte) error {
 func Diagnostic(declared Declaration, diagnostic []byte) (notice *Notice, failure error) {
 	label := declared.Label
 	output := ansi.Strip(string(diagnostic))
+	// A key AIGW writes is checked first: a warning about another model in
+	// the same output must not turn it into a notice.
+	if named, owned := declared.Keys.Owns(output); owned {
+		reported := reportedError{output: &output}
+		reported.message = fmt.Sprintf("%s reports the configuration %s as deprecated or invalid; verification is incomplete", label, named)
+		reported.remedy = fmt.Sprintf("Correct %s in %s's configuration, or replace it as %s advises.", named, label, label)
+		return nil, reported
+	}
 	lower := strings.ToLower(output)
-	if strings.Contains(lower, "model metadata") && strings.Contains(lower, "fallback metadata") {
-		if !declared.namesModel(output) {
-			return &Notice{label: label, output: &output}, nil
-		}
+	if strings.Contains(lower, "model metadata") && strings.Contains(lower, "fallback metadata") && declared.namesModel(output) {
 		reported := reportedError{output: &output}
 		reported.message = fmt.Sprintf("%s emitted a model-metadata warning about the selected model; native metadata is incomplete and verification is unqualified", label)
 		reported.remedy = fmt.Sprintf("Select a model that %s supports, or update %s.", label, label)
 		return nil, reported
 	}
-	named, owned := declared.Keys.Owns(output)
-	if !owned {
-		return &Notice{label: label, output: &output}, nil
-	}
-	reported := reportedError{output: &output}
-	reported.message = fmt.Sprintf("%s reports the configuration %s as deprecated or invalid; verification is incomplete", label, named)
-	reported.remedy = fmt.Sprintf("Correct %s in %s's configuration, or replace it as %s advises.", named, label, label)
-	return nil, reported
+	return &Notice{label: label, output: &output}, nil
 }
 
 // namesModel reports whether text names declared.Model: a client prints a

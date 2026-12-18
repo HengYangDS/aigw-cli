@@ -30,30 +30,39 @@ const (
 func auxiliarySlotKey(task string) string { return auxiliarySection + "." + task }
 
 // auxiliarySlot is one task's slot as Hermes' file holds it: the section and
-// the task's block, each nil when absent.
+// the task's block, each nil when absent, and whether either came through a
+// merge key.
 type auxiliarySlot struct {
 	section, block *yaml.Node
+	inherited      bool
 }
 
 func readSlot(root *yaml.Node, task string) auxiliarySlot {
-	section := field(root, auxiliarySection)
-	return auxiliarySlot{section: section, block: field(section, task)}
+	section, sectionInherited := lookupField(root, auxiliarySection)
+	block, blockInherited := lookupField(section, task)
+	return auxiliarySlot{section: section, block: block, inherited: sectionInherited || blockInherited}
 }
 
 // shared reports whether writing the slot could change another setting: its
 // section, its block, or the block's provider or model is anchored or an
-// alias, or the block merges another mapping into itself.
+// alias, it comes through a merge key, or the block merges another mapping
+// into itself.
 func (slot auxiliarySlot) shared() bool {
-	for _, node := range []*yaml.Node{slot.section, slot.block, field(slot.block, "provider"), field(slot.block, "model")} {
+	if slot.inherited {
+		return true
+	}
+	for _, node := range []*yaml.Node{slot.section, slot.block} {
 		if node != nil && (node.Anchor != "" || node.Kind == yaml.AliasNode) {
 			return true
 		}
 	}
-	if slot.block != nil && slot.block.Kind == yaml.MappingNode {
-		for index := 0; index < len(slot.block.Content); index += 2 {
-			if slot.block.Content[index].Tag == "!!merge" {
-				return true
-			}
+	if hasMergeKey(slot.block) {
+		return true
+	}
+	for _, key := range []string{"provider", "model"} {
+		node, _ := lookupField(slot.block, key)
+		if node != nil && (node.Anchor != "" || node.Kind == yaml.AliasNode) {
+			return true
 		}
 	}
 	return false
@@ -72,7 +81,7 @@ func (slot auxiliarySlot) route() json.RawMessage {
 	}
 	route := map[string]string{}
 	for _, key := range []string{"provider", "model", "base_url", "api_key"} {
-		if text := hermesText(field(slot.block, key)); text != "" {
+		if text := hermesText(lookupValue(slot.block, key)); text != "" {
 			route[key] = text
 		}
 	}
@@ -163,7 +172,7 @@ func holdValue(node *yaml.Node) heldNode {
 func (slot auxiliarySlot) original() json.RawMessage {
 	held := slotOriginal{Section: holdContainer(slot.section), Block: holdContainer(slot.block)}
 	if slot.block != nil && slot.block.Kind == yaml.MappingNode {
-		held.Provider, held.Model = holdValue(field(slot.block, "provider")), holdValue(field(slot.block, "model"))
+		held.Provider, held.Model = holdValue(lookupValue(slot.block, "provider")), holdValue(lookupValue(slot.block, "model"))
 	}
 	return adapter.RawJSON(held)
 }

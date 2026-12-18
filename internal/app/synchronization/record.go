@@ -52,7 +52,7 @@ func (s Synchronizer) recordsAlone(before, after domain.Config, written, left []
 		// nothing: which other providers are connected does not change
 		// whether the client's files are admitted.
 		dependencies.Secrets = nil
-		if s.registry().RecordPending(dependencies, before, client) {
+		if s.registry().RecordPending(dependencies, adapter.FollowedConfig(before, after, client), client) {
 			recorded = append(recorded, client)
 		}
 	}

@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -240,7 +239,11 @@ func validateCodexCatalogReference(path, text string, state codexState) error {
 	// The reference names AIGW's catalog when it names that file, in whichever
 	// spelling of the configuration's path the catalog was written.
 	referenced, _ := selectionValue(line, "model_catalog_json")
-	if !isManagedSelection(line, "model_catalog_json", referenced) || !platform.SameFile(referenced, codexCatalogPath(canonical)) {
+	resolved := referenced
+	if referenced != "" && !filepath.IsAbs(referenced) {
+		resolved = filepath.Join(filepath.Dir(path), referenced)
+	}
+	if !isManagedSelection(line, "model_catalog_json", referenced) || !platform.SameFile(resolved, codexCatalogPath(canonical)) {
 		return newConflictError("Codex config model catalog selection does not match AIGW", nil)
 	}
 	return nil
@@ -495,7 +498,7 @@ func removeManagedCodexLine(base, key string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if !regexp.MustCompile(`#[ \t]*managed by AIGW[ \t]*$`).MatchString(line) {
+	if !managedLine(line) {
 		return base, nil
 	}
 	return setCodexSelection(base, key, "")

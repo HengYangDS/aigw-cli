@@ -41,20 +41,20 @@ const (
 
 // classifySelection reads Hermes' own selection and says what it selects.
 func classifySelection(root *yaml.Node, state ownership) (Selection, selectionKind) {
-	model := field(root, "model")
-	selection := Selection{Provider: scalar(field(model, "provider")), Model: scalar(field(model, "default"))}
+	model := lookupValue(root, "model")
+	selection := Selection{Provider: scalar(lookupValue(model, "provider")), Model: scalar(lookupValue(model, "default"))}
 	if !slices.Contains(state.ProviderIDs, selection.Provider) {
 		return selection, kindForeign
 	}
-	provider := field(field(root, "providers"), selection.Provider)
+	provider := lookupValue(lookupValue(root, "providers"), selection.Provider)
 	for _, keys := range [][2]string{{"base_url", "base_url"}, {"api_mode", "transport"}} {
-		actual, owned := field(model, keys[0]), field(provider, keys[1])
-		if actual == nil || owned == nil || actual.Value != owned.Value {
+		actual, owned := lookupValue(model, keys[0]), lookupValue(provider, keys[1])
+		if actual == nil || owned == nil || scalar(actual) != scalar(owned) {
 			return selection, kindEdited
 		}
 	}
-	models := field(provider, "models")
-	if field(model, "default") == nil || models == nil {
+	models := lookupValue(provider, "models")
+	if lookupValue(model, "default") == nil || models == nil {
 		return selection, kindEdited
 	}
 	// An entry's models are a mapping from model ID, or a list of IDs in a file
@@ -145,8 +145,10 @@ func (e *unfollowedSelectionError) Error() string {
 	return fmt.Sprintf("Hermes selects model %q of provider %q, which AIGW's catalog does not list", e.Model, e.Provider)
 }
 
-// scalar is a node's value, or "" for an absent node.
+// scalar is a node's value, following an alias to the scalar it names, or ""
+// for an absent node.
 func scalar(node *yaml.Node) string {
+	node = deref(node)
 	if node == nil {
 		return ""
 	}
@@ -190,22 +192,23 @@ func decodeOwnership(data []byte) (ownership, error) {
 // reproduces the recorded owned settings. It says nothing about what the
 // selection itself names, which classifySelection reads.
 func onlySelectionDiffers(root *yaml.Node, state ownership) bool {
-	model := field(root, "model")
-	defer setField(root, "model", model)
+	providers := lookupValue(root, "providers")
 	for _, providerID := range state.ProviderIDs {
-		owned := field(field(root, "providers"), providerID)
-		baseURL, transport := field(owned, "base_url"), field(owned, "transport")
+		owned := lookupValue(providers, providerID)
+		baseURL, transport := lookupValue(owned, "base_url"), lookupValue(owned, "transport")
 		if baseURL == nil || transport == nil {
 			continue
 		}
-		for _, candidate := range modelIDs(field(owned, "models")) {
+		for _, candidate := range modelIDs(lookupValue(owned, "models")) {
 			replacement := mapping()
 			setString(replacement, "provider", providerID)
 			setString(replacement, "default", candidate)
-			setString(replacement, "base_url", baseURL.Value)
-			setString(replacement, "api_mode", transport.Value)
-			setField(root, "model", replacement)
-			if proven, err := managedBytes(root, state.ProviderIDs); err == nil && platform.SHA256(proven) == state.ManagedDigest {
+			setString(replacement, "base_url", scalar(baseURL))
+			setString(replacement, "api_mode", scalar(transport))
+			probe := mapping()
+			setField(probe, "model", replacement)
+			setField(probe, "providers", providers)
+			if proven, err := managedBytes(probe, state.ProviderIDs); err == nil && platform.SHA256(proven) == state.ManagedDigest {
 				return true
 			}
 		}
@@ -216,6 +219,6 @@ func onlySelectionDiffers(root *yaml.Node, state ownership) bool {
 // selects reports whether the file's own selection names this provider entry
 // and model.
 func (selection Selection) selects(root *yaml.Node) bool {
-	model := field(root, "model")
-	return scalar(field(model, "provider")) == selection.Provider && scalar(field(model, "default")) == selection.Model
+	model := lookupValue(root, "model")
+	return scalar(lookupValue(model, "provider")) == selection.Provider && scalar(lookupValue(model, "default")) == selection.Model
 }

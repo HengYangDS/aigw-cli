@@ -48,6 +48,87 @@ func field(node *yaml.Node, key string) *yaml.Node {
 	return nil
 }
 
+// deref follows aliases to the node they name.
+func deref(node *yaml.Node) *yaml.Node {
+	for node != nil && node.Kind == yaml.AliasNode {
+		node = node.Alias
+	}
+	return node
+}
+
+// lookupField returns the value of key in node as YAML resolves it: the
+// mapping's own key first, then the mappings its merge keys (`<<`) name,
+// earlier ones before later ones. inherited reports that the value came
+// through a merge key.
+func lookupField(node *yaml.Node, key string) (*yaml.Node, bool) {
+	return lookupFieldWithin(deref(node), key, nil)
+}
+
+func lookupValue(node *yaml.Node, key string) *yaml.Node {
+	value, _ := lookupField(node, key)
+	return value
+}
+
+func lookupFieldWithin(node *yaml.Node, key string, seen []*yaml.Node) (*yaml.Node, bool) {
+	if node == nil || node.Kind != yaml.MappingNode || slices.Contains(seen, node) {
+		return nil, false
+	}
+	seen = append(seen, node)
+	var merged []*yaml.Node
+	for index := 0; index+1 < len(node.Content); index += 2 {
+		name, value := node.Content[index], node.Content[index+1]
+		if name.Tag == "!!merge" {
+			merged = append(merged, mergeMappings(value)...)
+			continue
+		}
+		if name.Value == key {
+			return value, false
+		}
+	}
+	for _, source := range merged {
+		if value, _ := lookupFieldWithin(source, key, seen); value != nil {
+			return value, true
+		}
+	}
+	return nil, false
+}
+
+// mergeMappings lists the mappings that a merge key's value merges: one
+// mapping, or a sequence of them, each possibly through an alias.
+func mergeMappings(value *yaml.Node) []*yaml.Node {
+	value = deref(value)
+	if value == nil {
+		return nil
+	}
+	if value.Kind == yaml.MappingNode {
+		return []*yaml.Node{value}
+	}
+	if value.Kind != yaml.SequenceNode {
+		return nil
+	}
+	mappings := make([]*yaml.Node, 0, len(value.Content))
+	for _, item := range value.Content {
+		if item = deref(item); item != nil && item.Kind == yaml.MappingNode {
+			mappings = append(mappings, item)
+		}
+	}
+	return mappings
+}
+
+// hasMergeKey reports whether node is a mapping that holds a merge key.
+func hasMergeKey(node *yaml.Node) bool {
+	node = deref(node)
+	if node == nil || node.Kind != yaml.MappingNode {
+		return false
+	}
+	for index := 0; index+1 < len(node.Content); index += 2 {
+		if node.Content[index].Tag == "!!merge" {
+			return true
+		}
+	}
+	return false
+}
+
 func setField(node *yaml.Node, key string, value *yaml.Node) {
 	for index := 0; index < len(node.Content); index += 2 {
 		if node.Content[index].Value != key {
@@ -113,6 +194,9 @@ func parseDocument(data []byte) (*yaml.Node, error) {
 	for _, key := range []string{"model", "providers"} {
 		node := field(root, key)
 		if node == nil {
+			if lookupValue(root, key) != nil {
+				return nil, fmt.Errorf("Hermes %s is supplied through a YAML merge key; use an independent value before enabling the client", key)
+			}
 			continue
 		}
 		if node.Anchor != "" || node.Kind == yaml.AliasNode {
@@ -125,6 +209,20 @@ func parseDocument(data []byte) (*yaml.Node, error) {
 			return nil, fmt.Errorf("Hermes %s must be a mapping", key)
 		}
 	}
+	if model := field(root, "model"); model != nil && model.Kind == yaml.MappingNode {
+		for _, key := range modelKeys {
+			node := field(model, key)
+			if node == nil {
+				if lookupValue(model, key) != nil {
+					return nil, fmt.Errorf("Hermes model.%s is supplied through a YAML merge key; use an independent value before enabling the client", key)
+				}
+				continue
+			}
+			if node.Anchor != "" || node.Kind == yaml.AliasNode {
+				return nil, fmt.Errorf("Hermes model.%s uses a shared YAML anchor; use an independent value before enabling the client", key)
+			}
+		}
+	}
 	return root, nil
 }
 
@@ -133,6 +231,20 @@ func parseDocument(data []byte) (*yaml.Node, error) {
 // defaults are.
 func encode(root *yaml.Node) ([]byte, error) {
 	return yaml.Dump(root, yaml.WithV3Defaults(), yaml.WithIndent(2), yaml.WithCompactSeqIndent(false), yaml.WithLineWidth(-1))
+}
+
+// encodeDocument is encode for a whole configuration. It reads its own output
+// back and refuses one that does not parse, such as a change that left an
+// alias without its anchor.
+func encodeDocument(root *yaml.Node) ([]byte, error) {
+	data, err := encode(root)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := parseDocument(data); err != nil {
+		return nil, fmt.Errorf("Hermes configuration would not read back after the change: %w", err)
+	}
+	return data, nil
 }
 
 // VerificationGatewayIdleExitSeconds bounds how long the gateway that a
@@ -186,26 +298,23 @@ func (plan *Plan) PrepareVerification() ([]byte, error) {
 		}
 		setField(memory, "provider", nil)
 	}
-	data, err = encode(root)
-	if err != nil {
-		return nil, err
-	}
 	// A replaced setting can hold an anchor that another setting still
-	// references; the projection must stay readable on its own.
-	if _, err := parse(data); err != nil {
+	// references; encode refuses a projection that would not read back.
+	data, err = encodeDocument(root)
+	if err != nil {
 		return nil, fmt.Errorf("Hermes verification settings are shared through YAML anchors; use independent values: %w", err)
 	}
 	return data, nil
 }
 
 func selectedModel(root *yaml.Node) *yaml.Node {
-	model := field(root, "model")
+	model := lookupValue(root, "model")
 	if model == nil || model.Kind != yaml.MappingNode {
 		return model
 	}
 	selected := mapping()
 	for _, key := range modelKeys {
-		setField(selected, key, field(model, key))
+		setField(selected, key, lookupValue(model, key))
 	}
 	return selected
 }
@@ -215,10 +324,10 @@ func managedBytes(root *yaml.Node, providerIDs []string) ([]byte, error) {
 	setField(selected, "model", selectedModel(root))
 	providers := mapping()
 	for _, providerID := range providerIDs {
-		setField(providers, providerID, field(field(root, "providers"), providerID))
+		setField(providers, providerID, lookupValue(lookupValue(root, "providers"), providerID))
 	}
 	if !slices.Contains(providerIDs, legacyProviderID) {
-		setField(providers, legacyProviderID, field(field(root, "providers"), legacyProviderID))
+		setField(providers, legacyProviderID, lookupValue(lookupValue(root, "providers"), legacyProviderID))
 	}
 	setField(selected, "providers", providers)
 	var value map[string]any

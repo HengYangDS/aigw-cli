@@ -9,6 +9,7 @@ import (
 	"aigw-cli/internal/adapter"
 	"aigw-cli/internal/adapter/codex/modelcatalog"
 	"aigw-cli/internal/adapter/discovery"
+	"aigw-cli/internal/platform"
 )
 
 // codexManifestLayouts are the places where Codex's package manifest,
@@ -73,6 +74,8 @@ func tableRepair(program string) string {
 func tableStop(program string, live ExecutableIdentity, err, parseErr error) *adapter.StopError {
 	problem := "Codex's program cannot produce its model table: "
 	switch {
+	case isProbeSetup(err):
+		problem += "its probe could not be set up"
 	case !live.known():
 		problem += "it reports no version"
 	case err != nil:
@@ -137,11 +140,16 @@ func produced(version string) string {
 // differs from Codex's program: a sync produces another, unless the program
 // cannot, which the same read-only probes as a sync's plan tell, and then the
 // client is stopped, as the sync would stop it.
-func producerRepair(program, problem string) (string, string) {
+func producerRepair(program, problem string, state codexState, catalog platform.FileSnapshot) (string, string) {
 	live, bundled, err := codexBundledCatalog(program)
-	if _, parseErr := modelcatalog.Parse(bundled); err != nil || parseErr != nil {
-		stop := tableStop(program, live, err, parseErr)
-		return stop.Error(), stop.NextAction()
+	_, parseErr := modelcatalog.Parse(bundled)
+	if err == nil && parseErr == nil {
+		return problem, "aigw sync"
 	}
-	return problem, "aigw sync"
+	recorded := ExecutableIdentity{Version: state.CatalogClientVersion, SHA256: state.CatalogClientSHA256}
+	if _, reused := reusedCodexCatalog(recorded, live, state.CatalogHash, catalog, nil); reused {
+		return problem, "aigw sync"
+	}
+	stop := tableStop(program, live, err, parseErr)
+	return stop.Error(), stop.NextAction()
 }

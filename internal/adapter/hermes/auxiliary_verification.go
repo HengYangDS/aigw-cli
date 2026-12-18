@@ -208,7 +208,7 @@ func proveAuxiliarySlot(ctx context.Context, runner process.VerificationRunner, 
 		// here do.
 		notice, owned := clientverification.Diagnostic(declared, diagnostic)
 		if owned != nil {
-			return nil, clientverification.Reported(owned.Error(), line, output, diagnostic)
+			return nil, clientverification.ReportedFrom(owned, line, output, diagnostic)
 		}
 		return notice, nil
 	}

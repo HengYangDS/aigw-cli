@@ -386,10 +386,13 @@ func TestCodexArtifactsFollowTheCatalogDependencyOrder(t *testing.T) {
 	configBefore := platform.FileSnapshot{Exists: true, Data: []byte("old"), SHA256: platform.SHA256([]byte("old")), Mode: 0o600}
 	catalogData := []byte("{}")
 
-	created := codexArtifactsForDesiredState(
+	created, err := codexArtifactsForDesiredState(
 		target, configBefore, []byte("new"), platform.FileSnapshot{}, []byte("state"),
 		platform.FileSnapshot{}, platform.NewFileSnapshot(catalogData, 0o600),
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 	wantCreate := []string{codexCatalogPath(target.Path), target.Path, codexStatePath(target.Path)}
 	for index, artifact := range created {
 		if index >= len(wantCreate) || artifact.path != wantCreate[index] {
@@ -401,10 +404,13 @@ func TestCodexArtifactsFollowTheCatalogDependencyOrder(t *testing.T) {
 	}
 
 	catalogBefore := platform.NewFileSnapshot(catalogData, 0o600)
-	removed := codexArtifactsForDesiredState(
+	removed, err := codexArtifactsForDesiredState(
 		target, configBefore, []byte("new"), platform.FileSnapshot{Exists: true, Data: []byte("state"), SHA256: platform.SHA256([]byte("state")), Mode: 0o600}, nil,
 		catalogBefore, platform.FileSnapshot{},
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 	wantRemove := []string{target.Path, codexStatePath(target.Path), codexCatalogPath(target.Path)}
 	if strings.Join(artifactPaths(removed), ",") != strings.Join(wantRemove, ",") {
 		t.Fatalf("remove order = %v, want %v", artifactPaths(removed), wantRemove)
@@ -412,10 +418,13 @@ func TestCodexArtifactsFollowTheCatalogDependencyOrder(t *testing.T) {
 
 	// An unchanged catalog is not an artifact at all, so a converged target
 	// performs no writes.
-	unchanged := codexArtifactsForDesiredState(
+	unchanged, err := codexArtifactsForDesiredState(
 		target, configBefore, configBefore.Data, platform.FileSnapshot{Exists: true, Data: []byte("state"), SHA256: platform.SHA256([]byte("state")), Mode: 0o600}, []byte("state"),
 		catalogBefore, catalogBefore,
 	)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(unchanged) != 0 {
 		t.Fatalf("converged target produced artifacts %v", artifactPaths(unchanged))
 	}

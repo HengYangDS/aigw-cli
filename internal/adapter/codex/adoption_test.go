@@ -128,3 +128,56 @@ func TestReconcileConfigsTransitionAcceptsTheModelBeingProjected(t *testing.T) {
 		})
 	}
 }
+
+// Each file is compared against the model its own record names: two files may
+// record different models, and the one that chose the selected model still
+// shows the selection.
+func TestShowsSelectionUsesTheTargetsOwnRecordedModel(t *testing.T) {
+	cfg, targets := codexAdoptionFixture(t, 2)
+	credential := filepath.Join(t.TempDir(), "aigw")
+	sol, err := cfg.ResolveRuntime(ID, domain.ModelRef{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sol.CredentialCommand = credential
+	terraCfg := cfg.Clone()
+	terraCfg.SetSelectedModel(ID, domain.NewModelRef("gateway", "gpt-terra"), "")
+	terra, err := terraCfg.ResolveRuntime(ID, domain.ModelRef{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	terra.CredentialCommand = credential
+	if _, err := ReconcileConfigs(nil, []TargetRef{HomeTarget(targets[0])}, sol, sol, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReconcileConfigs(nil, []TargetRef{HomeTarget(targets[1])}, terra, terra, false); err != nil {
+		t.Fatal(err)
+	}
+	chooseCodexModel(t, targets[0], "gpt-terra")
+	// The other file, which recorded terra, comes first: its record must not
+	// stand in for the record of the file that chose the model.
+	binding := cfg.Clients[ID]
+	binding.Targets = []string{targets[1], targets[0]}
+	cfg.Clients[ID] = binding
+	if err := showsSelection(cfg, terra, targets[0]); err != nil {
+		t.Fatalf("the file that chose the model was not shown against its own record: %v", err)
+	}
+}
+
+// A record that cannot be read is reported, not treated as a file without a
+// record.
+func TestObserveSelectionReportsAnUnreadableRecord(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(path, []byte("model = \"gpt-native\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReconcileConfigs(nil, []TargetRef{HomeTarget(path)}, ownershipTestRuntime(), ownershipTestRuntime(), false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(codexRecordPath(path), []byte("{not json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := observeSelection(path); err == nil || !strings.Contains(err.Error(), "cannot be read") {
+		t.Fatalf("unreadable record = %v", err)
+	}
+}

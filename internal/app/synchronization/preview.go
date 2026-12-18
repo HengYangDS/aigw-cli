@@ -22,10 +22,11 @@ type Projection struct {
 	// alone, because the record is behind the selection that their files
 	// show and the commit does not write those files.
 	Recorded []string
-	// Withdrawn are the enabled clients whose provider has no Token that AIGW
-	// can use, and whose files the transition drops: the dropped files are
-	// restored, which needs no Token, and the files that the client keeps wait
-	// for it.
+	// Withdrawn are the enabled clients whose files the transition drops and
+	// that are not written: a client whose provider has no Token that AIGW
+	// can use, one that stops, and one whose files wait for its program. The
+	// dropped files are restored, which needs no Token and no program, and
+	// the files that the client keeps wait for it.
 	Withdrawn []string
 	// Stopped are the clients that the plan stopped, in admission order: none
 	// of their files is written, apart from the withdrawal of a file that the
@@ -179,7 +180,7 @@ func planned(planner Synchronizer, before, after domain.Config, reconcile bool, 
 	if len(projection.Clients)+len(projection.Recorded)+len(projection.Withdrawn) == 0 {
 		return Projection{Stopped: projection.Stopped}, nil
 	}
-	plans, stops, err := planner.plan(projection, before, after, planner.reconciled(projection)...)
+	plans, stops, waiting, err := planner.plan(projection, before, after, planner.reconciled(projection)...)
 	if err != nil {
 		return Projection{}, err
 	}
@@ -196,16 +197,21 @@ func planned(planner Synchronizer, before, after domain.Config, reconcile bool, 
 	isStopped := func(client string) bool { return slices.Contains(stopped, client) }
 	projection.Clients = slices.DeleteFunc(projection.Clients, isStopped)
 	projection.Recorded = slices.DeleteFunc(projection.Recorded, isStopped)
+	// A client whose files wait for its program is not projected either, and
+	// its dropped files are withdrawn as a stopped client's are.
+	isWaiting := func(client string) bool { return slices.Contains(waiting, client) }
+	projection.Clients = slices.DeleteFunc(projection.Clients, isWaiting)
+	projection.Recorded = slices.DeleteFunc(projection.Recorded, isWaiting)
 	var dropping []string
-	for _, client := range stopped {
-		if after.Clients[client].Enabled && !slices.Contains(projection.Withdrawn, client) &&
+	for _, client := range slices.Concat(stopped, waiting) {
+		if after.Clients[client].Enabled && !slices.Contains(projection.Withdrawn, client) && !slices.Contains(dropping, client) &&
 			len(platform.DroppedFiles(before.Clients[client].Targets, after.Clients[client].Targets)) > 0 {
 			dropping = append(dropping, client)
 		}
 	}
 	if len(dropping) > 0 {
 		projection.Withdrawn = planner.inAdmissionOrder(slices.Concat(projection.Withdrawn, dropping))
-		withdrawals, _, err := planner.plan(projection, before, after, dropping...)
+		withdrawals, _, _, err := planner.plan(projection, before, after, dropping...)
 		if err != nil {
 			return Projection{}, err
 		}
@@ -223,17 +229,18 @@ func planned(planner Synchronizer, before, after domain.Config, reconcile bool, 
 }
 
 // plan is the registry's plan of the named clients of projection, with the
-// dependencies that its projection gets, and the clients that it stops.
-func (s Synchronizer) plan(projection Projection, before, after domain.Config, clientIDs ...string) ([]adapter.ProjectionPlan, []*adapter.StopError, error) {
+// dependencies that its projection gets, the clients that it stops and the
+// clients whose files wait for their program.
+func (s Synchronizer) plan(projection Projection, before, after domain.Config, clientIDs ...string) ([]adapter.ProjectionPlan, []*adapter.StopError, []string, error) {
 	dependencies, err := s.projectionDependencies(projection, before, after)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	plans, stops, err := s.registry().PlanStopping(dependencies, before, after, clientIDs...)
+	plans, stops, waiting, err := s.registry().PlanWaiting(dependencies, before, after, clientIDs...)
 	if err != nil {
-		return nil, nil, &PreflightError{Err: err}
+		return nil, nil, nil, &PreflightError{Err: err}
 	}
-	return plans, stops, nil
+	return plans, stops, waiting, nil
 }
 
 // errPresumedToken refuses a Token read or write during a preview.

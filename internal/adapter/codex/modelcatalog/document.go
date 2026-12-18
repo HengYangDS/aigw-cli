@@ -123,15 +123,17 @@ func (d Document) Project(models []Listing) []byte {
 		if name == "" {
 			_ = json.Unmarshal(entry[displayNameField], &name)
 		}
-		if name != "" {
-			if len(showing(table, name, "")) > 0 {
-				name += " (" + model.Model + ")"
-			}
-			if len(showing(table, name, "")) > 0 {
-				continue
-			}
-			entry[displayNameField], _ = json.Marshal(name)
+		// An alias with no name left to tell it apart is not written.
+		if name == "" {
+			continue
 		}
+		if len(showing(table, name, "")) > 0 {
+			name += " (" + model.Model + ")"
+		}
+		if len(showing(table, name, "")) > 0 {
+			continue
+		}
+		entry[displayNameField], _ = json.Marshal(name)
 		entry[slugField], _ = json.Marshal(model.Model)
 		table, listed[model.Model] = append(table, entry), true
 	}

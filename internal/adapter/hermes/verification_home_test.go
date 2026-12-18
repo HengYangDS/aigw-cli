@@ -255,3 +255,19 @@ func newVerificationHome(t *testing.T, target string) VerificationHome {
 	t.Cleanup(func() { _ = home.Remove() })
 	return home
 }
+
+// A relative TMPDIR still places the verification home at an absolute path.
+func TestVerificationHomeResolvesARelativeTemporaryDirectory(t *testing.T) {
+	base := t.TempDir()
+	if err := os.Mkdir(filepath.Join(base, "tmp"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(base)
+	t.Setenv("TMPDIR", "tmp")
+	target := filepath.Join(t.TempDir(), "config.yaml")
+	hermestest.Installed(t, filepath.Dir(target), "")
+	home := newVerificationHome(t, target)
+	if !filepath.IsAbs(home.Path) {
+		t.Fatalf("verification home %q is not absolute", home.Path)
+	}
+}

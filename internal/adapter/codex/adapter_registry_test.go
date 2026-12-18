@@ -100,3 +100,64 @@ func TestCodexConvergenceIgnoresOnlyAnUnselectedModel(t *testing.T) {
 		}
 	})
 }
+
+// Codex's provider table carries its retry budgets, so a change to a budget
+// alone and its rollback each change the projection and rewrite that table;
+// an equal runtime with equal listings changes nothing.
+func TestCodexProjectionChangesWithItsRetryBudget(t *testing.T) {
+	before := codexConfiguration("/target")
+	three, five := uint64(3), uint64(5)
+	binding := before.Clients[ID]
+	binding.RetryPolicy = &domain.RetryPolicy{RequestMaxRetries: &three}
+	before.Clients[ID] = binding
+	after := before.Clone()
+	budgeted := after.Clients[ID]
+	budgeted.RetryPolicy = &domain.RetryPolicy{RequestMaxRetries: &five}
+	after.Clients[ID] = budgeted
+	if !(codexAdapter{}).ProjectionChanged(before, after) || !(codexAdapter{}).ProjectionChanged(after, before) {
+		t.Fatal("a retry budget change or its rollback was hidden from Codex")
+	}
+	if (codexAdapter{}).ProjectionChanged(before, before.Clone()) {
+		t.Fatal("an equal Codex runtime with equal listings reported a change")
+	}
+	if changed := codexRegistry().ChangedClients(before, after); len(changed) != 1 || changed[0] != ID {
+		t.Fatalf("ChangedClients(retry budget) = %v", changed)
+	}
+	t.Run("provider table", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "config.toml")
+		writeCodexFixture(t, path, "model = \"gpt-native\"\n")
+		refs := []TargetRef{HomeTarget(path)}
+		beforeRuntime, err := before.ResolveRuntime(ID, domain.ModelRef{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		afterRuntime, err := after.ResolveRuntime(ID, domain.ModelRef{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		beforeRuntime.CredentialCommand, afterRuntime.CredentialCommand = "/opt/codex-credential", "/opt/codex-credential"
+		if _, err := ReconcileConfigs(nil, refs, beforeRuntime, beforeRuntime, false); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ReconcileConfigs(refs, refs, beforeRuntime, afterRuntime, false); err != nil {
+			t.Fatal(err)
+		}
+		projected, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(projected), "request_max_retries = 5") {
+			t.Fatalf("the changed budget did not reach the provider table:\n%s", projected)
+		}
+		if _, err := ReconcileConfigs(refs, refs, afterRuntime, beforeRuntime, false); err != nil {
+			t.Fatal(err)
+		}
+		rolledBack, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(rolledBack), "request_max_retries = 3") || strings.Contains(string(rolledBack), "request_max_retries = 5") {
+			t.Fatalf("the rolled-back budget did not reach the provider table:\n%s", rolledBack)
+		}
+	})
+}
