@@ -64,8 +64,8 @@ Semantic owner: `internal/adapter/verification/verify.go` and `owned.go`.
 
 `diagnosticRecords` returns the marked lines when any exist, or the whole output as one record. `Diagnostic` checks
 every record for an owned key first, so an owned warning fails even after another model's metadata warning. It then
-checks each record for the model-metadata warning: the record itself must carry both phrases and name the selected
-model. `matchKey` returns the declared key for a descendant, so messages name the key the adapter declares.
+checks each record for the model-metadata warning: the record itself must carry both phrases and name the declared
+model, which the failure message names. `matchKey` returns the declared key for a descendant, so messages name the key the adapter declares.
 `clientLines` classifies each line before deciding whether to keep it and skips redaction once the line's group is
 full, keeping at most the report bound across all three groups and deduplicating across them.
 
@@ -98,7 +98,7 @@ Semantic owners: `internal/adapter/contract/contract.go`, `internal/adapter/disc
 
 The contract verifies the fixture after inspection and after each verification, and that planning a converged
 projection changes nothing. Discovery checks execute access with `unix.Access(..., unix.X_OK)` behind a Unix build
-tag so effective credentials decide, keeping the regular-file check; other platforms keep the permission-bit check.
+tag so the calling process's credentials decide, keeping the regular-file check; other platforms keep the permission-bit check.
 `clientLines` keeps the existing output shape and bound with one pass.
 
 ## Risks / Trade-offs

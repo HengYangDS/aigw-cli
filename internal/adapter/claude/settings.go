@@ -328,6 +328,13 @@ func parseSettings(snapshot platform.FileSnapshot) (settingsDocument, error) {
 	if _, err := decodeEnvironment(document); err != nil {
 		return nil, err
 	}
+	if raw, present := document[settingsKeyModel]; present {
+		trimmed := bytes.TrimSpace(raw)
+		var model string
+		if len(trimmed) == 0 || trimmed[0] != '"' || json.Unmarshal(trimmed, &model) != nil {
+			return nil, errors.New("Claude settings model must be a string")
+		}
+	}
 	return document, nil
 }
 

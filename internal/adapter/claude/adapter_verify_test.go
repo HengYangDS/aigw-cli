@@ -181,6 +181,43 @@ func TestClaudeVerificationUsesAnIsolatedProjectionForAnUnselectedModel(t *testi
 	}
 }
 
+// A check with no selected Claude model isolates the projection with no
+// previous model and runs the session without panicking.
+func TestClaudeVerificationWithNoSelectedModelIsolatesTheProjection(t *testing.T) {
+	root := t.TempDir()
+	executable := filepath.Join(root, "claude")
+	if err := os.WriteFile(executable, []byte("fixture"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	aigwExecutable := filepath.Join(root, "aigw")
+	cfg := domain.NewConfig(testAdmission())
+	cfg.Providers["gateway"] = domain.Provider{Endpoints: domain.Endpoints{Anthropic: "https://gateway.test"}}
+	cfg.Models[domain.NewModelRef("gateway", "claude-alternate")] = qualifiedModel("", "gateway", "claude-alternate", domain.ProtocolAnthropic)
+	cfg.SetClientActivation(ID, true, executable, nil)
+	runtime, err := cfg.ResolveRuntime(ID, domain.NewModelRef("gateway", "claude-alternate"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := secret.NewMemoryStore()
+	if err := store.Set("gateway", "token"); err != nil {
+		t.Fatal(err)
+	}
+	runner := &captureAdapterRunner{outputs: [][]byte{[]byte(`{"type":"result","is_error":false,"result":"AIGW_OK"}` + "\n")}}
+	if _, err := (claudeAdapter{}).Verify(t.Context(), adapter.Dependencies{
+		Runner: runner, Secrets: store, Host: hostAt(root), AIGWExecutable: aigwExecutable,
+	}, cfg, runtime, "alternate"); err != nil {
+		t.Fatal(err)
+	}
+	request := runner.plans[len(runner.plans)-1]
+	settingsIndex := slices.Index(request.Args, "--settings")
+	if settingsIndex < 0 || settingsIndex+1 >= len(request.Args) {
+		t.Fatalf("verification plan has no settings path: %#v", request)
+	}
+	if _, err := os.Stat(filepath.Dir(request.Args[settingsIndex+1])); !os.IsNotExist(err) {
+		t.Fatalf("isolated Claude projection survived verification: %v", err)
+	}
+}
+
 func TestClaudeVerificationRefusesUnresolvedSelectionBeforeInvocation(t *testing.T) {
 	for _, failure := range []string{"selected route", "retained reader"} {
 		t.Run(failure, func(t *testing.T) {

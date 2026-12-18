@@ -94,7 +94,7 @@ func TestDiagnosticFailsOnlyForConfigurationAIGWWrites(t *testing.T) {
 			"Client reports the configuration model_providers.aigw.wire_api as deprecated or invalid; verification is incomplete",
 			"Correct model_providers.aigw.wire_api in Client's configuration, or replace it as Client advises.", true},
 		"metadata warning on the selected model": {"Model metadata for grok-4.7 not found. Defaulting to fallback metadata; " + private,
-			"Client emitted a model-metadata warning about the selected model; native metadata is incomplete and verification is unqualified",
+			"Client emitted a model-metadata warning about \"grok-4.7\"; native metadata is incomplete and verification is unqualified",
 			"Select a model that Client supports, or update Client.", true},
 		// Nothing here names a key AIGW writes or the model it selected: each is a notice.
 		"general":       {"warning: capability failed " + private, "", "", false},

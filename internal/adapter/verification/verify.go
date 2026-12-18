@@ -201,7 +201,7 @@ func Diagnostic(declared Declaration, diagnostic []byte) (notice *Notice, failur
 		lower := strings.ToLower(record)
 		if strings.Contains(lower, "model metadata") && strings.Contains(lower, "fallback metadata") && declared.namesModel(record) {
 			reported := reportedError{output: &output}
-			reported.message = fmt.Sprintf("%s emitted a model-metadata warning about the selected model; native metadata is incomplete and verification is unqualified", label)
+			reported.message = fmt.Sprintf("%s emitted a model-metadata warning about %q; native metadata is incomplete and verification is unqualified", label, declared.Model)
 			reported.remedy = fmt.Sprintf("Select a model that %s supports, or update %s.", label, label)
 			return nil, reported
 		}
