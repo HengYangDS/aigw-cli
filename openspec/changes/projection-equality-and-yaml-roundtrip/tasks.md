@@ -91,8 +91,8 @@
 ## 6. Gates
 
 - [x] 6.1 The lane's format check, fast gates and `mise run check` pass at the
-  change's head. Done: `check` at 5bb95fefc, statement coverage 95.02%
-  (23718/24961), above the 95.00% floor; the commit after it changes this
+  change's head. Done: `check` at 374ad3312, statement coverage 95.26%
+  (23777/24961), above the 95.00% floor; the commit after it changes this
   Change's own tasks alone.
 
 ## 7. Review
@@ -102,5 +102,5 @@
   695735bd-8e63-42ba-8e91-45afd3dd82e5 (23 findings across 37 items)
   answered in a6658082b and b61da0280; fresh agent review
   a336c4801e1f1cc83 answered in b61da0280, with the design statements
-  corrected there; lint fixes in 5bb95fefc and Markdown list spacing in
-  7ba06c142.
+  corrected there; lint fixes in a896d4e37, Markdown list spacing in
+  7ba06c142, and coverage tests in 374ad3312.
