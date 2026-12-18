@@ -207,8 +207,11 @@ func (s Synchronizer) applyProjection(
 // make a restored configuration read as incomplete.
 func (s Synchronizer) restoreConfiguration(configBefore, configAfter store.Snapshot) (bool, error) {
 	if err := s.Config.RestoreSnapshot(configBefore, configAfter); err != nil {
-		current, captureErr := s.Config.CaptureSnapshot()
-		return captureErr == nil && current.Config.Equal(configBefore.Config), err
+		// Only the main configuration decides the report: a backup that is
+		// unreadable, the same reason its restore failed, must not read as a
+		// configuration that was not restored.
+		current, captureErr := s.Config.ConfigSnapshot()
+		return captureErr == nil && current.Equal(configBefore.Config), err
 	}
 	return true, nil
 }

@@ -141,6 +141,11 @@ func (turn turn) run(ctx context.Context, runner process.VerificationRunner) (st
 	turnCtx, cancel := context.WithTimeout(ctx, clientverification.ProtocolTimeout)
 	defer cancel()
 	output, diagnostic, err := runner.RunCaptureStreams(turnCtx, turn.plan)
+	// Item errors the event stream reports are notices or failures the reader
+	// needs even when the answer itself is not accepted, the process having
+	// exited nonzero included.
+	eventNotices, eventFailure := nativeItemNotices(output, declared)
+	collected = clientverification.Collect(collected, eventNotices...)
 	if err != nil {
 		decoder := json.NewDecoder(bytes.NewReader(output))
 		for {
@@ -161,10 +166,6 @@ func (turn turn) run(ctx context.Context, runner process.VerificationRunner) (st
 		}
 		collected = clientverification.Collect(collected, notice)
 	}
-	// Item errors the event stream reports are notices or failures the reader
-	// needs even when the answer itself is not accepted.
-	eventNotices, eventFailure := nativeItemNotices(output, declared)
-	collected = clientverification.Collect(collected, eventNotices...)
 	if eventFailure != nil {
 		return "", collected, eventFailure
 	}

@@ -25,26 +25,33 @@ func codexTargetUnion(before, after []TargetRef) ([]codexReconciliationTarget, e
 	union := make([]codexReconciliationTarget, 0, len(normalizedBefore)+len(normalizedAfter))
 	// A kept target replaces the dropped one that names the same file, however
 	// each is spelled, so one file is never both restored and projected.
-	merge := func(target TargetRef, desired bool) {
+	merge := func(target TargetRef, desired bool) error {
 		for index, existing := range union {
 			if platform.SameFile(existing.ref.configured, target.configured) {
-				if desired && !existingCodexStatePath(target.statePath) && existingCodexStatePath(existing.ref.statePath) {
-					target.statePath = existing.ref.statePath
+				statePath, err := mergeCodexRecordPath(target.statePath, existing.ref.statePath)
+				if err != nil {
+					return &adapter.TargetError{Path: target.Path, Desired: desired, Err: err}
 				}
+				target.statePath = statePath
 				union[index] = codexReconciliationTarget{ref: target, desired: desired}
-				return
+				return nil
 			}
 		}
 		union = append(union, codexReconciliationTarget{ref: target, desired: desired})
+		return nil
 	}
 	for _, target := range normalizedBefore {
-		merge(target, false)
+		if err := merge(target, false); err != nil {
+			return nil, err
+		}
 	}
 	for _, target := range normalizedAfter {
 		if err := validateDesiredCodexTarget(target); err != nil {
 			return nil, err
 		}
-		merge(target, true)
+		if err := merge(target, true); err != nil {
+			return nil, err
+		}
 	}
 	sort.Slice(union, func(left, right int) bool { return union[left].ref.Path < union[right].ref.Path })
 	return union, nil
@@ -72,20 +79,30 @@ func normalizeCodexTargets(values []TargetRef, desired bool) ([]TargetRef, error
 			// A configuration from before sync converged one file's names, which
 			// the change drops, has nothing to plan twice; a record that an
 			// earlier release left beside the link is kept for its migration.
-			if !desired {
-				if state := preferredCodexStatePath(sourcePath, path); !existingCodexStatePath(normalized[index].statePath) && existingCodexStatePath(state) {
-					normalized[index].statePath = state
-				}
-				continue
+			if desired {
+				return nil, &adapter.TargetError{Path: sourcePath, Desired: desired, Err: duplicateTargetError{}}
 			}
-			return nil, &adapter.TargetError{Path: sourcePath, Desired: desired, Err: duplicateTargetError{}}
+			state, err := codexRecordChoice(sourcePath, path)
+			if err != nil {
+				return nil, &adapter.TargetError{Path: sourcePath, Desired: desired, Err: err}
+			}
+			statePath, err := mergeCodexRecordPath(normalized[index].statePath, state)
+			if err != nil {
+				return nil, &adapter.TargetError{Path: sourcePath, Desired: desired, Err: err}
+			}
+			normalized[index].statePath = statePath
+			continue
+		}
+		statePath, err := codexRecordChoice(sourcePath, path)
+		if err != nil {
+			return nil, &adapter.TargetError{Path: sourcePath, Desired: desired, Err: err}
 		}
 		folder, err := platform.CanonicalPath(filepath.Dir(sourcePath))
 		if err != nil {
 			return nil, &adapter.TargetError{Path: sourcePath, Desired: desired, Err: ownedTarget(err, target)}
 		}
 		target.Path = path
-		target.statePath = preferredCodexStatePath(sourcePath, path)
+		target.statePath = statePath
 		target.configured, target.configuredFolder = sourcePath, folder
 		normalized = append(normalized, target)
 	}
@@ -138,27 +155,86 @@ func codexRecordPath(path string) string {
 	if err != nil {
 		return codexStatePath(sourcePath)
 	}
-	return preferredCodexStatePath(sourcePath, canonicalPath)
+	statePath, err := codexRecordChoice(sourcePath, canonicalPath)
+	if err != nil {
+		return codexStatePath(canonicalPath)
+	}
+	return statePath
 }
 
-func preferredCodexStatePath(sourcePath, canonicalPath string) string {
+// codexRecordConflict names two AIGW records for one Codex file: one beside
+// the resolved file and one that an earlier release left beside the link.
+const codexRecordConflict = "Codex sidecar conflict: another AIGW record exists beside the resolved configuration file"
+
+// codexRecordChoice picks where the record of the configured file sourcePath
+// is read and written: beside the resolved file canonicalPath, or beside the
+// link as an earlier release left it until the next write moves it. Two
+// existing records are a conflict, and a record path that cannot be read or
+// is a directory is refused rather than taken for absence.
+func codexRecordChoice(sourcePath, canonicalPath string) (string, error) {
 	canonicalStatePath := codexStatePath(canonicalPath)
+	canonical, err := existingCodexRecord(canonicalStatePath)
+	if err != nil {
+		return "", err
+	}
 	if sourcePath == canonicalPath {
-		return canonicalStatePath
+		return canonicalStatePath, nil
 	}
-	if existingCodexStatePath(canonicalStatePath) {
-		return canonicalStatePath
+	sourceStatePath := codexStatePath(sourcePath)
+	legacy, err := existingCodexRecord(sourceStatePath)
+	if err != nil {
+		return "", err
 	}
-	if sourceStatePath := codexStatePath(sourcePath); existingCodexStatePath(sourceStatePath) {
-		return sourceStatePath
+	switch {
+	// The two spellings may name one file through a link in a parent folder.
+	case canonical && legacy && !platform.SameFile(canonicalStatePath, sourceStatePath):
+		return "", errors.New(codexRecordConflict)
+	case canonical:
+		return canonicalStatePath, nil
+	case legacy:
+		return sourceStatePath, nil
 	}
-	return canonicalStatePath
+	return canonicalStatePath, nil
 }
 
-// existingCodexStatePath reports whether a record file is already there.
-func existingCodexStatePath(path string) bool {
+// mergeCodexRecordPath combines the records that two targets naming one file
+// chose: an existing record is kept, and two distinct existing records are
+// refused rather than one left behind.
+func mergeCodexRecordPath(kept, incoming string) (string, error) {
+	keptExists, err := existingCodexRecord(kept)
+	if err != nil {
+		return "", err
+	}
+	incomingExists, err := existingCodexRecord(incoming)
+	if err != nil {
+		return "", err
+	}
+	switch {
+	case keptExists && incomingExists && kept != incoming && !platform.SameFile(kept, incoming):
+		return "", errors.New(codexRecordConflict)
+	case keptExists:
+		return kept, nil
+	case incomingExists:
+		return incoming, nil
+	}
+	return kept, nil
+}
+
+// existingCodexRecord reports whether a record file is already at path.
+// Absence is false; any other failure, and a directory there, is an error,
+// because a record that cannot be read must not be overwritten or ignored.
+func existingCodexRecord(path string) (bool, error) {
 	info, err := os.Lstat(path)
-	return err == nil && !info.IsDir()
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("read Codex adapter state: %w", err)
+	}
+	if info.IsDir() {
+		return false, fmt.Errorf("Codex adapter state %s is a directory", path)
+	}
+	return true, nil
 }
 
 func targetCodexStatePath(target TargetRef) string {

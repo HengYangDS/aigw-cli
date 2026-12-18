@@ -123,10 +123,15 @@ func DecideOwnedSetting(current, desired, entry json.RawMessage, policy OwnedSet
 	switch {
 	case !desiredPresent && (ours || SameJSON(recorded.Original.Raw(), current)):
 		return SettingRestore, nil
-	case desiredPresent && (ours || SameJSON(desired, current)):
+	case ours && desiredPresent:
 		return SettingWrite, nil
+	// Under YieldToUser a value that replaced AIGW's own is the user's even
+	// when it equals the desired one: writing it would make it AIGW's again,
+	// and a later withdrawal would overwrite the user's choice.
 	case policy == YieldToUser:
 		return SettingForget, nil
+	case desiredPresent && SameJSON(desired, current):
+		return SettingWrite, nil
 	}
 	return SettingLeave, ErrOwnedSettingEdited
 }

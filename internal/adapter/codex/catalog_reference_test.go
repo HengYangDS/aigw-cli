@@ -40,6 +40,17 @@ func TestCodexCatalogReferenceResolvesRelativePathAgainstConfigFolder(t *testing
 	if err := ValidateConfig(path, runtimeConfig); err != nil {
 		t.Fatalf("a relative catalog reference beside the configuration was rejected: %v", err)
 	}
+	links := filepath.Join(t.TempDir(), "links")
+	if err := os.MkdirAll(links, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(links, "alias.toml")
+	if err := os.Symlink(path, link); err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateConfig(link, runtimeConfig); err != nil {
+		t.Fatalf("a relative catalog reference read through a link was rejected: %v", err)
+	}
 	foreign := strings.Replace(string(projected), ownedLine, "model_catalog_json = \"../elsewhere/catalog.json\" # managed by AIGW", 1)
 	if err := os.WriteFile(path, []byte(foreign), 0o600); err != nil {
 		t.Fatal(err)

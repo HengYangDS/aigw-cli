@@ -9,6 +9,7 @@ import (
 
 	"aigw-cli/internal/clients"
 	"aigw-cli/internal/domain"
+	"aigw-cli/internal/platform"
 	"aigw-cli/internal/store"
 )
 
@@ -64,5 +65,40 @@ func TestCommitReportsWhetherTheMainConfigurationWasRestored(t *testing.T) {
 				t.Fatalf("Commit() = %v; want ConfigurationRestored() = %t", err, tc.restored)
 			}
 		})
+	}
+}
+
+// When the backup became unreadable, a rollback restores the main
+// configuration and fails on the backup; the configuration is reported
+// restored even though a full snapshot read would fail on the same backup.
+func TestRestoreConfigurationReportsTheMainFileWhenTheBackupIsUnreadable(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "aigw.toml")
+	if err := os.WriteFile(path, []byte("model = \"x\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path+".bak", []byte("model = \"old\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	configStore := store.NewStore(path, clients.Admission())
+	before, err := configStore.CaptureSnapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	after := before
+	after.Config = platform.NewFileSnapshot([]byte("model = \"y\"\n"), 0o600)
+	after.Backup = platform.NewFileSnapshot([]byte("model = \"older\"\n"), 0o600)
+	if err := os.WriteFile(path, after.Config.Data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(path + ".bak"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path+".bak", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := (Synchronizer{Config: configStore}).restoreConfiguration(before, after)
+	if err == nil || !restored {
+		t.Fatalf("restoreConfiguration() = %t, %v; want true and the backup error", restored, err)
 	}
 }

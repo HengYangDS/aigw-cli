@@ -153,6 +153,48 @@ func TestSelectedGenerationFollowsTheInstallationRecords(t *testing.T) {
 	if generation, _, err := selectedGeneration(t.TempDir(), checkout); err != nil || generation != want {
 		t.Fatalf("selected generation from the checkout's data root = %q, %v", generation, err)
 	}
+	// A trailing separator on the launcher's path keeps that same parent.
+	if generation, _, err := selectedGeneration(t.TempDir(), checkout+"/"); err != nil || generation != want {
+		t.Fatalf("selected generation for a checkout with a trailing separator = %q, %v", generation, err)
+	}
+}
+
+// A stray file beside an installation, as a file browser leaves, is skipped;
+// only an installation whose record cannot be read refuses.
+func TestSelectedGenerationSkipsStrayEntriesBesideAnInstallation(t *testing.T) {
+	root := t.TempDir()
+	checkout := hermestest.Installed(t, root, "")
+	if err := os.WriteFile(filepath.Join(root, "installs", ".DS_Store"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	want, _ := filepath.EvalSymlinks(filepath.Join(root, "installs", hermestest.InstallName, "environments", "gen-1"))
+	if generation, venv, err := selectedGeneration(root, checkout); err != nil || generation != want || venv != "venv" {
+		t.Fatalf("selected generation beside a stray file = %q, %q, %v; want %q", generation, venv, err, want)
+	}
+}
+
+// The install stamp is read from the checkout that the launcher's path
+// resolves to, as the installation record names it, not from a lexical
+// cleanup of a path through a link and a parent folder.
+func TestRequireNamedInstallStateResolvesTheCheckoutThroughLinks(t *testing.T) {
+	root := t.TempDir()
+	for _, directory := range []string{filepath.Join(root, "b", "sub"), filepath.Join(root, "b", "agent"), filepath.Join(root, "a", "agent")} {
+		if err := os.MkdirAll(directory, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(root, "b", "sub"), filepath.Join(root, "a", "link")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "b", "agent", "install-stamp.json"), []byte(`{"baseVersion": "0.23.5"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "a", "agent", "install-stamp.json"), []byte(`{"baseVersion": "0.23.4"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := requireNamedInstallState(root + "/a/link/../agent"); err != nil {
+		t.Fatalf("resolved checkout refused: %v", err)
+	}
 }
 
 func TestSelectedGenerationRefusesMissingOrForeignSelections(t *testing.T) {

@@ -181,3 +181,37 @@ func TestObserveSelectionReportsAnUnreadableRecord(t *testing.T) {
 		t.Fatalf("unreadable record = %v", err)
 	}
 }
+
+// A file that still holds its record awaits its record while another file
+// chose the model the configuration follows, even when it comes first.
+func TestAwaitsRecordFollowsAnotherTargetsChoice(t *testing.T) {
+	cfg, targets := codexAdoptionFixture(t, 2)
+	credential := filepath.Join(t.TempDir(), "aigw")
+	sol, err := cfg.ResolveRuntime(ID, domain.ModelRef{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sol.CredentialCommand = credential
+	terraCfg := cfg.Clone()
+	terraCfg.SetSelectedModel(ID, domain.NewModelRef("gateway", "gpt-terra"), "")
+	terra, err := terraCfg.ResolveRuntime(ID, domain.ModelRef{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	terra.CredentialCommand = credential
+	for _, target := range targets {
+		if _, err := ReconcileConfigs(nil, []TargetRef{HomeTarget(target)}, sol, sol, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	chooseCodexModel(t, targets[1], "gpt-terra")
+	if err := showsSelection(cfg, terra, targets[1]); err != nil {
+		t.Fatalf("the file that chose the model was not shown against its own record: %v", err)
+	}
+	if !awaitsRecord(cfg, terra, targets[0]) {
+		t.Fatal("the unchanged file did not await its record while another chose the model")
+	}
+	if awaitsRecord(cfg, terra, targets[1]) {
+		t.Fatal("the file that chose the model was reported as awaiting its record")
+	}
+}

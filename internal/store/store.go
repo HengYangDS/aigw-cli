@@ -76,6 +76,13 @@ func (s Store) CaptureSnapshot() (Snapshot, error) {
 	return Snapshot{Config: configSnapshot, Backup: backupSnapshot, Verified: verifiedSnapshot}, nil
 }
 
+// ConfigSnapshot reads the current main configuration without its backup or
+// verified checkpoint, so that a rollback whose other files could not be
+// restored can still tell whether the configuration itself is restored.
+func (s Store) ConfigSnapshot() (platform.FileSnapshot, error) {
+	return platform.CaptureFileSnapshot(s.path)
+}
+
 // Commit saves one configuration and returns the exact postimage needed for a
 // guarded rollback. If postimage observation fails, it restores the prepared
 // preimage before returning the error.

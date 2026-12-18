@@ -461,9 +461,9 @@ func TestCodexSchedulerWritesDottedRootAssignmentsInPlace(t *testing.T) {
 		t.Fatal(err)
 	}
 	restored, err := restoreCodexScheduler(projected, map[string]*int{
-		"agents.max_threads":                                       new(4),
-		"agents.max_depth":                                         new(2),
-		"agents.max_concurrent_threads_per_session":                nil,
+		"agents.max_threads":                                         new(4),
+		"agents.max_depth":                                           new(2),
+		"agents.max_concurrent_threads_per_session":                  nil,
 		"features.multi_agent_v2.max_concurrent_threads_per_session": nil,
 	})
 	if err != nil {
@@ -471,5 +471,86 @@ func TestCodexSchedulerWritesDottedRootAssignmentsInPlace(t *testing.T) {
 	}
 	if strings.TrimRight(restored, "\n") != strings.TrimRight(original, "\n") {
 		t.Fatalf("dotted restore =\n%q\nwant\n%q", restored, original)
+	}
+}
+
+// A root dotted table with one declared key accepts the other keys AIGW adds,
+// dotted beside it, with or without a final line ending.
+func TestCodexSchedulerAddsDottedKeysBesideOneDeclaredKey(t *testing.T) {
+	for _, original := range []string{
+		"agents.max_threads = 4\n",
+		"agents.max_threads = 4",
+	} {
+		projected, err := projectCodexScheduler(original)
+		if err != nil {
+			t.Fatalf("projection of %q: %v", original, err)
+		}
+		if err := validateCodexScheduler(projected); err != nil {
+			t.Fatalf("projected %q:\n%s\n%v", original, projected, err)
+		}
+		if !strings.Contains(projected, "agents.max_depth = 1 # managed by AIGW") || strings.Contains(projected, "[agents]") {
+			t.Fatalf("dotted projection of %q =\n%s", original, projected)
+		}
+		restored, err := restoreCodexScheduler(projected, map[string]*int{
+			"agents.max_threads":                                         new(4),
+			"agents.max_depth":                                           nil,
+			"agents.max_concurrent_threads_per_session":                  nil,
+			"features.multi_agent_v2.max_concurrent_threads_per_session": nil,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.TrimRight(restored, "\n") != strings.TrimRight(original, "\n") {
+			t.Fatalf("dotted restore of %q = %q", original, restored)
+		}
+	}
+}
+
+// A trailing comment that the user wrote on a root dotted assignment survives
+// projection and restoration, without keeping AIGW's marker.
+func TestCodexSchedulerKeepsDottedAssignmentComments(t *testing.T) {
+	const original = "agents.max_threads = 4 # laptop limit\nagents.max_depth = 2\n# note\n[profiles.user]\nmodel = 'x'\n"
+	projected, err := projectCodexScheduler(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(projected, "agents.max_threads = 16 # managed by AIGW # laptop limit\n") {
+		t.Fatalf("dotted projection lost the comment:\n%s", projected)
+	}
+	if again, err := projectCodexScheduler(projected); err != nil || again != projected {
+		t.Fatalf("a second projection changed the comment:\n%s\n%v", again, err)
+	}
+	restored, err := restoreCodexScheduler(projected, map[string]*int{
+		"agents.max_threads":                                         new(4),
+		"agents.max_depth":                                           new(2),
+		"agents.max_concurrent_threads_per_session":                  nil,
+		"features.multi_agent_v2.max_concurrent_threads_per_session": nil,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimRight(restored, "\n") != strings.TrimRight(original, "\n") {
+		t.Fatalf("dotted restore =\n%q\nwant\n%q", restored, original)
+	}
+}
+
+// A table whose header carries a user comment is kept when its last managed
+// key is withdrawn.
+func TestCodexSchedulerKeepsACommentedTableHeader(t *testing.T) {
+	const source = "[agents] # local limits\nmax_threads = 16 # managed by AIGW\nmax_depth = 1 # managed by AIGW\n\n[profiles.user]\nmodel = 'x'\n"
+	restored, err := restoreCodexScheduler(source, map[string]*int{
+		"agents.max_threads":                                         nil,
+		"agents.max_depth":                                           nil,
+		"agents.max_concurrent_threads_per_session":                  nil,
+		"features.multi_agent_v2.max_concurrent_threads_per_session": nil,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(restored, "[agents] # local limits\n") {
+		t.Fatalf("commented table header was removed:\n%s", restored)
+	}
+	if got, err := removeEmptyCodexTable("[agents] # local limits\n\n[next]\nvalue = 2\n", "agents"); err != nil || got != "[agents] # local limits\n\n[next]\nvalue = 2\n" {
+		t.Fatalf("commented table removal = %q, %v", got, err)
 	}
 }

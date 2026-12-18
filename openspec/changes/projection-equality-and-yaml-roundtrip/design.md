@@ -75,16 +75,17 @@ whose runtime and listing are unchanged still writes nothing.
 ### One resolved target path for Codex
 
 Semantic owner: `internal/adapter/codex/targets.go`.
-`normalizeCodexTargets` and `codexTargetUnion` already resolve the configured
-path through `preferredCodexStatePath`. `CopyProjection` (private copy for
-verification) uses the same resolution for the catalog it reads
-(`codexCatalogPath(canonicalSource)`) and the record (`codexRecordPath`), so
-a symlinked config reads the catalog beside the resolved file. When two
-spellings name one file, the union keeps the existing ref's state path if a
-legacy record exists beside the link and no record exists beside the resolved
-file; `codexArtifactsForDesiredState` plans writing the legacy record at the
-resolved location and removing the legacy record, and a converged plan with
-pending artifacts is reported as an update rather than already converged.
+`normalizeCodexTargets`, `codexTargetUnion` and `CopyProjection` (private copy
+for verification) resolve a target's record and catalog through
+`codexRecordPath` and `codexCatalogPath(canonicalSource)`: the record beside
+the resolved file, or the legacy record beside the link when only that one
+exists, and `codexRecordConflict` when two distinct records exist beside the
+two spellings; two spellings of one existing file are one record
+(`platform.SameFile`). `mergeCodexRecordPath` applies the same rule when the
+union combines two targets that name one file. `codexArtifactsForDesiredState`
+plans writing the legacy record at the resolved location and removing the
+legacy record, and a converged plan with pending artifacts is reported as an
+update rather than already converged.
 `codexArtifactsForDesiredState` now returns an error for an unreadable or
 unexpected legacy record instead of silently skipping the migration.
 `ValidateTarget` refuses an executable path given where a configuration target
@@ -94,21 +95,26 @@ belongs.
 
 Semantic owner: `internal/adapter/hermes/document.go`.
 - `field` keeps returning a literal mapping value; a new inherited-key reader
-  resolves `<<` merge keys (single mapping or sequence of mappings, later
-  entries and explicit keys win per YAML merge semantics) for the keys AIGW
-  reads as its own: `model`, `providers`, and each auxiliary section/block.
-- A merge key or anchor on a node AIGW must rewrite (`model`, `providers`,
-  `model.provider`, auxiliary block, compression threshold) is refused with a
-  conflict naming the key; anchors and aliases on unrelated keys round-trip
-  through the node tree unchanged. `encode` decodes its own output through
-  `parseDocument` before returning it, so an edit that would orphan an alias
-  fails with a named refusal instead of writing a broken file.
-- `decodedScalar` follows an alias to the scalar it names for threshold
-  readers; compression threshold lookup reads a merge-inherited `compression`
-  section.
+  resolves `<<` merge keys (single mapping or sequence of mappings; an explicit
+  key wins over a merged one, and in a sequence an earlier entry wins over a
+  later one, per YAML merge semantics) for the keys AIGW reads as its own:
+  `model`, `providers`, and each auxiliary section/block.
+- A merge key or anchor on a node AIGW must rewrite is refused with a message
+  naming the key: `model`, `providers` and the `model.*` fields before
+  projection; an owned `providers.<id>` entry or its managed fields (`name`,
+  `base_url`, `transport`, `key_cmd`, `models`, `discover_models`) when
+  supplied through or shared with a merge key or anchor; and, for live
+  verification, the policy section and `memory.provider`. Anchors and aliases
+  on unrelated keys round-trip through the node tree unchanged. `encode`
+  decodes its own output through `parseDocument` before returning it, so an
+  edit that would orphan an alias fails with a named refusal instead of
+  writing a broken file.
+- `decodedScalar` follows an alias to the scalar it names and threshold lookup
+  reads a merge-inherited `compression` section; neither is refused.
 - Auxiliary slots read their route through the same inherited lookup; a slot
-  whose route comes through a merge key or anchor is reported as shared and
-  left as the user's. A slot with no record entry whose current value already
+  whose section or block is anchored, an alias, supplied through a merge key or
+  holding a merge key is reported as shared and left as the user's. A slot
+  with no record entry whose current value already
   equals the desired route is left as it is: only a value AIGW recorded as
   written (digest match) is AIGW's. This is one change in
   `adapter.DecideOwnedSetting` (YieldToUser policy), which `auxiliary_plan.go`
@@ -149,11 +155,14 @@ by full TOML decode and dotted root assignments written as dotted assignments,
 and comment-only tables never removed; CRLF removal as a unit; retained-gap
 copy in `withoutCodexExtensions`; duplicate provider table counted by parsed
 table paths; adoption reconstructs the recorded runtime from the target's own
-observation and refuses an unreadable record; catalog reuse declines when a
-zero window would drop a recorded override; `tableStop` distinguishes probe
-setup failures; `producerRepair` reuses a recorded table before stopping;
-live verification classifies diagnostics line by line and merges notices
-before response checks; the nameless family alias is skipped.
+observation, refuses an unreadable record, and treats a file as awaiting its
+record only when the choice observed across all targets is the selected model
+and that file still projects its own recorded runtime; catalog reuse declines
+when a zero window would drop a recorded override; `tableStop` reports a probe
+setup failure (`tableSetupFix`) rather than a program repair;
+`producerRepair` reuses a recorded table before stopping; live verification
+classifies diagnostics line by line and keeps native item notices from a
+failed turn as well as a successful one; the nameless family alias is skipped.
 Hermes: exact `AIGW_OK` reply comparison; owned diagnostic keeps its remedy;
 gateway sleep bounded by the deadline; verification home uses an absolute
 temporary directory; a running launch with no PID is not treated as exited;

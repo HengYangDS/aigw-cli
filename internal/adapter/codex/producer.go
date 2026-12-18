@@ -49,6 +49,11 @@ func packageVersion(path string) string {
 // a sync runs the same one.
 const tableFix = "Name a Codex program that prints its model table with `debug models --bundled`: aigw client edit codex --program <path>"
 
+// tableSetupFix is the one fix of a Codex whose table probe could not be set
+// up: the program itself is not at fault, so the same one can be tried again
+// once the temporary directory and its file can be used.
+const tableSetupFix = "Check that the temporary directory is writable and the Codex program is readable, then run the command again"
+
 // extensionTableFix is the one fix of a Codex whose program an extensions
 // directory resolves to and cannot produce its model table: another version
 // of the extension, to which the directory then resolves, or a program outside
@@ -83,7 +88,11 @@ func tableStop(program string, live ExecutableIdentity, err, parseErr error) *ad
 	default:
 		problem += "`debug models --bundled` prints no model table that AIGW can read"
 	}
-	return adapter.NewStop(ID, problem, tableRepair(program), errors.Join(err, parseErr))
+	fix := tableRepair(program)
+	if isProbeSetup(err) {
+		fix = tableSetupFix
+	}
+	return adapter.NewStop(ID, problem, fix, errors.Join(err, parseErr))
 }
 
 // producerProblem compares the program that produced the model table that

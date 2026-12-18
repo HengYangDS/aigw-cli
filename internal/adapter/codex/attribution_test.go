@@ -197,26 +197,172 @@ func TestTargetCodexStatePathPrefersExplicitPath(t *testing.T) {
 	}
 }
 
-func TestPreferredCodexStatePathUsesExistingCanonicalSidecar(t *testing.T) {
+func TestCodexRecordChoiceKeepsOneRecordAndRefusesConflicts(t *testing.T) {
 	root := t.TempDir()
 	source := filepath.Join(root, "alias.toml")
 	canonical := filepath.Join(root, "configuration.toml")
 	want := codexStatePath(canonical)
-	if got := preferredCodexStatePath(source, canonical); got != want {
-		t.Fatalf("unowned alias state path = %q, want %q", got, want)
+	if got, err := codexRecordChoice(source, canonical); err != nil || got != want {
+		t.Fatalf("unowned alias state path = %q, %v; want %q", got, err, want)
 	}
 	aliasState := codexStatePath(source)
 	if err := os.WriteFile(aliasState, []byte("{}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := preferredCodexStatePath(source, canonical); got != aliasState {
-		t.Fatalf("retained alias state path = %q, want %q", got, aliasState)
+	if got, err := codexRecordChoice(source, canonical); err != nil || got != aliasState {
+		t.Fatalf("retained alias state path = %q, %v; want %q", got, err, aliasState)
 	}
 	if err := os.WriteFile(want, []byte("{}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := preferredCodexStatePath(source, canonical); got != want {
-		t.Fatalf("preferredCodexStatePath() = %q, want %q", got, want)
+	if got, err := codexRecordChoice(source, canonical); err == nil || !strings.Contains(err.Error(), "Codex sidecar conflict") {
+		t.Fatalf("two records = %q, %v; want a conflict", got, err)
+	}
+	dirRoot := t.TempDir()
+	dirSource := filepath.Join(dirRoot, "alias.toml")
+	dirCanonical := filepath.Join(dirRoot, "configuration.toml")
+	if err := os.Mkdir(codexStatePath(dirSource), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := codexRecordChoice(dirSource, dirCanonical); err == nil || !strings.Contains(err.Error(), "is a directory") {
+		t.Fatalf("record directory = %q, %v; want a refusal", got, err)
+	}
+}
+
+// A symlinked configuration with a record beside the resolved file and one
+// that an earlier release left beside the link is refused before a withdrawal
+// removes either.
+func TestReconcileConfigsRefusesConflictingRecordsBesideSymlink(t *testing.T) {
+	dir := t.TempDir()
+	realDir := filepath.Join(dir, "real")
+	if err := os.MkdirAll(realDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	realPath := filepath.Join(realDir, "configuration.toml")
+	aliasPath := filepath.Join(dir, "alias.toml")
+	if err := os.WriteFile(realPath, []byte("model_provider = \"native\"\nmodel = \"gpt-native\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(realPath, aliasPath); err != nil {
+		t.Fatal(err)
+	}
+	runtime := ownershipTestRuntime()
+	if _, err := ReconcileConfigs(nil, []TargetRef{HomeTarget(realPath)}, runtime, runtime, false); err != nil {
+		t.Fatal(err)
+	}
+	configBefore, err := os.ReadFile(realPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	canonicalState := codexStatePath(realPath)
+	canonicalData, err := os.ReadFile(canonicalState)
+	if err != nil {
+		t.Fatal(err)
+	}
+	aliasState := codexStatePath(aliasPath)
+	if err := os.WriteFile(aliasState, canonicalData, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err = ReconcileConfigs([]TargetRef{HomeTarget(aliasPath)}, nil, runtime, runtime, false)
+	if err == nil || !strings.Contains(err.Error(), "Codex sidecar conflict") {
+		t.Fatalf("ReconcileConfigs() error = %v, want a sidecar conflict", err)
+	}
+	if after, err := os.ReadFile(realPath); err != nil || !bytes.Equal(after, configBefore) {
+		t.Fatal("a conflicting record changed the configuration")
+	}
+	for _, statePath := range []string{canonicalState, aliasState} {
+		if _, err := os.Stat(statePath); err != nil {
+			t.Fatalf("the refusal removed the record %s: %v", statePath, err)
+		}
+	}
+}
+
+// A directory at the link's record path is an unexpected artifact, not an
+// absent record: sync refuses it and writes nothing.
+func TestReconcileConfigsRefusesADirectoryAtTheLegacyRecordPath(t *testing.T) {
+	dir := t.TempDir()
+	realDir := filepath.Join(dir, "real")
+	if err := os.MkdirAll(realDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	realPath := filepath.Join(realDir, "configuration.toml")
+	aliasPath := filepath.Join(dir, "alias.toml")
+	original := "model_provider = \"native\"\nmodel = \"gpt-native\"\n"
+	if err := os.WriteFile(realPath, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(realPath, aliasPath); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(codexStatePath(aliasPath), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	runtime := ownershipTestRuntime()
+	_, err := ReconcileConfigs(nil, []TargetRef{HomeTarget(aliasPath)}, runtime, runtime, false)
+	if err == nil || !strings.Contains(err.Error(), "is a directory") {
+		t.Fatalf("ReconcileConfigs() error = %v, want the record directory refused", err)
+	}
+	if after, err := os.ReadFile(realPath); err != nil || string(after) != original {
+		t.Fatal("a record directory changed the configuration")
+	}
+	if _, err := os.Stat(codexStatePath(realPath)); !os.IsNotExist(err) {
+		t.Fatalf("a canonical record was created beside the configuration: %v", err)
+	}
+}
+
+// Changing the configured link for one Codex file keeps neither of two
+// distinct legacy records: the change is refused in either alias order.
+func TestReconcileConfigsRefusesTwoAliasesWithDistinctRecords(t *testing.T) {
+	for _, item := range []struct {
+		name          string
+		before, after []string
+	}{
+		{name: "a then b", before: []string{"a", "b"}, after: []string{"b"}},
+		{name: "b then a", before: []string{"b"}, after: []string{"a"}},
+		{name: "both dropped", before: []string{"a", "b"}},
+	} {
+		t.Run(item.name, func(t *testing.T) {
+			dir := t.TempDir()
+			realDir := filepath.Join(dir, "real")
+			if err := os.MkdirAll(realDir, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			realPath := filepath.Join(realDir, "configuration.toml")
+			original := "model_provider = \"native\"\nmodel = \"gpt-native\"\n"
+			if err := os.WriteFile(realPath, []byte(original), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			aliases := map[string]string{}
+			for _, name := range []string{"a", "b"} {
+				aliases[name] = filepath.Join(dir, name+".toml")
+				if err := os.Symlink(realPath, aliases[name]); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(codexStatePath(aliases[name]), []byte("{}\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			refs := func(names []string) []TargetRef {
+				targets := make([]TargetRef, 0, len(names))
+				for _, name := range names {
+					targets = append(targets, HomeTarget(aliases[name]))
+				}
+				return targets
+			}
+			runtime := ownershipTestRuntime()
+			_, err := ReconcileConfigs(refs(item.before), refs(item.after), runtime, runtime, false)
+			if err == nil || !strings.Contains(err.Error(), "Codex sidecar conflict") {
+				t.Fatalf("ReconcileConfigs() error = %v, want a sidecar conflict", err)
+			}
+			if after, err := os.ReadFile(realPath); err != nil || string(after) != original {
+				t.Fatal("the alias conflict changed the configuration")
+			}
+			for _, name := range []string{"a", "b"} {
+				if _, err := os.Stat(codexStatePath(aliases[name])); err != nil {
+					t.Fatalf("the refusal removed the legacy record for %s: %v", name, err)
+				}
+			}
+		})
 	}
 }
 

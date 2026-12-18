@@ -36,12 +36,22 @@ const legacyProviderID = "aigw"
 
 func mapping() *yaml.Node { return &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"} }
 
+// keyValue is the text of a mapping key, following an alias to the scalar it
+// names: an alias key holds the anchor's name, not the key it stands for.
+func keyValue(name *yaml.Node) string {
+	name = deref(name)
+	if name == nil || name.Kind != yaml.ScalarNode {
+		return ""
+	}
+	return name.Value
+}
+
 func field(node *yaml.Node, key string) *yaml.Node {
 	if node == nil || node.Kind != yaml.MappingNode {
 		return nil
 	}
 	for index := 0; index < len(node.Content); index += 2 {
-		if node.Content[index].Value == key {
+		if keyValue(node.Content[index]) == key {
 			return node.Content[index+1]
 		}
 	}
@@ -81,7 +91,7 @@ func lookupFieldWithin(node *yaml.Node, key string, seen []*yaml.Node) (*yaml.No
 			merged = append(merged, mergeMappings(value)...)
 			continue
 		}
-		if name.Value == key {
+		if keyValue(name) == key {
 			return value, false
 		}
 	}
@@ -131,7 +141,7 @@ func hasMergeKey(node *yaml.Node) bool {
 
 func setField(node *yaml.Node, key string, value *yaml.Node) {
 	for index := 0; index < len(node.Content); index += 2 {
-		if node.Content[index].Value != key {
+		if keyValue(node.Content[index]) != key {
 			continue
 		}
 		if value == nil {
@@ -275,6 +285,9 @@ func (plan *Plan) PrepareVerification() ([]byte, error) {
 	} {
 		section := field(root, policy.section)
 		if section == nil {
+			if lookupValue(root, policy.section) != nil {
+				return nil, fmt.Errorf("Hermes %s is supplied through a YAML merge key for verification; use an independent value", policy.section)
+			}
 			section = mapping()
 			setField(root, policy.section, section)
 		}
@@ -297,6 +310,11 @@ func (plan *Plan) PrepareVerification() ([]byte, error) {
 			return nil, errors.New("Hermes memory must be an independent mapping for verification")
 		}
 		setField(memory, "provider", nil)
+	}
+	// A merge into memory, or a root merge that supplies memory, can still
+	// name a provider once the direct key is gone.
+	if lookupValue(lookupValue(root, "memory"), "provider") != nil {
+		return nil, errors.New("Hermes memory.provider is supplied through a YAML merge key; use an independent value for verification")
 	}
 	// A replaced setting can hold an anchor that another setting still
 	// references; encode refuses a projection that would not read back.
@@ -387,11 +405,129 @@ func ownedProviderOrder(root *yaml.Node, ids []string) []string {
 	var order []string
 	if providers != nil {
 		for index := 0; index < len(providers.Content); index += 2 {
-			id := providers.Content[index].Value
+			id := keyValue(providers.Content[index])
 			if slices.Contains(ids, id) {
 				order = append(order, id)
 			}
 		}
 	}
 	return order
+}
+
+// refuseSharedManaged refuses an owned provider entry that a merge key
+// supplies, or that an anchor, alias or merge key shares with another value,
+// because AIGW rewrites that entry and would drop or orphan the shared value.
+func refuseSharedManaged(root *yaml.Node, providerIDs []string) error {
+	providers := lookupValue(root, "providers")
+	for _, id := range providerIDs {
+		entry, inherited := lookupField(providers, id)
+		if entry == nil {
+			continue
+		}
+		if inherited {
+			return fmt.Errorf("Hermes providers.%s is supplied through a YAML merge key; give it an independent value before enabling the client", id)
+		}
+		if mergedValue(providers, id) != nil {
+			return fmt.Errorf("Hermes providers.%s is also supplied through a YAML merge key; give it an independent value before enabling the client", id)
+		}
+		if name := directKeyNode(providers, id); name != nil && (name.Anchor != "" || name.Kind == yaml.AliasNode) {
+			return fmt.Errorf("Hermes providers.%s uses a shared YAML anchor; give it an independent value before enabling the client", id)
+		}
+		if entry.Anchor != "" || entry.Kind == yaml.AliasNode {
+			return fmt.Errorf("Hermes providers.%s uses a shared YAML anchor; give it an independent value before enabling the client", id)
+		}
+		if hasMergeKey(entry) {
+			return fmt.Errorf("Hermes providers.%s uses a YAML merge key; give it an independent value before enabling the client", id)
+		}
+		for _, key := range []string{providerFieldName, providerFieldBaseURL, providerFieldTransport, providerFieldKeyCommand, providerFieldModels, providerFieldDiscoverModels} {
+			node := field(entry, key)
+			if node == nil {
+				if lookupValue(entry, key) != nil {
+					return fmt.Errorf("Hermes providers.%s.%s is supplied through a YAML merge key; give it an independent value before enabling the client", id, key)
+				}
+				continue
+			}
+			if containsMergeKey(node) {
+				return fmt.Errorf("Hermes providers.%s.%s uses a YAML merge key; give it an independent value before enabling the client", id, key)
+			}
+			if containsShared(node) {
+				return fmt.Errorf("Hermes providers.%s.%s uses a shared YAML anchor; give it an independent value before enabling the client", id, key)
+			}
+		}
+	}
+	return nil
+}
+
+// directKeyNode is the key node of key as mapping node holds it itself, nil
+// when node holds no direct key for it.
+func directKeyNode(node *yaml.Node, key string) *yaml.Node {
+	node = deref(node)
+	if node == nil || node.Kind != yaml.MappingNode {
+		return nil
+	}
+	for index := 0; index+1 < len(node.Content); index += 2 {
+		if node.Content[index].Tag != "!!merge" && keyValue(node.Content[index]) == key {
+			return node.Content[index]
+		}
+	}
+	return nil
+}
+
+// mergedValue is the value that node's merge keys supply for key, nil when no
+// merge source holds it.
+func mergedValue(node *yaml.Node, key string) *yaml.Node {
+	node = deref(node)
+	if node == nil || node.Kind != yaml.MappingNode {
+		return nil
+	}
+	for index := 0; index+1 < len(node.Content); index += 2 {
+		if node.Content[index].Tag != "!!merge" {
+			continue
+		}
+		for _, source := range mergeMappings(node.Content[index+1]) {
+			if value, _ := lookupField(source, key); value != nil {
+				return value
+			}
+		}
+	}
+	return nil
+}
+
+// containsMergeKey reports whether node, a mapping or any node below it,
+// holds a merge key.
+func containsMergeKey(node *yaml.Node) bool {
+	node = deref(node)
+	if node == nil {
+		return false
+	}
+	if node.Kind == yaml.MappingNode {
+		for index := 0; index+1 < len(node.Content); index += 2 {
+			if node.Content[index].Tag == "!!merge" {
+				return true
+			}
+		}
+	}
+	for _, child := range node.Content {
+		if containsMergeKey(child) {
+			return true
+		}
+	}
+	return false
+}
+
+// containsShared reports whether node or any node below it carries an anchor
+// or an alias.
+func containsShared(node *yaml.Node) bool {
+	if node == nil {
+		return false
+	}
+	if node.Anchor != "" || node.Kind == yaml.AliasNode {
+		return true
+	}
+	for _, child := range node.Content {
+		if containsShared(child) {
+			return true
+		}
+	}
+	return false
 }
