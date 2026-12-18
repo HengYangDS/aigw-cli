@@ -219,18 +219,20 @@ func parseDocument(data []byte) (*yaml.Node, error) {
 			return nil, fmt.Errorf("Hermes %s must be a mapping", key)
 		}
 	}
-	if model := field(root, "model"); model != nil && model.Kind == yaml.MappingNode {
-		for _, key := range modelKeys {
-			node := field(model, key)
-			if node == nil {
-				if lookupValue(model, key) != nil {
-					return nil, fmt.Errorf("Hermes model.%s is supplied through a YAML merge key; use an independent value before enabling the client", key)
-				}
-				continue
+	model := field(root, "model")
+	if model == nil || model.Kind != yaml.MappingNode {
+		return root, nil
+	}
+	for _, key := range modelKeys {
+		node := field(model, key)
+		if node == nil {
+			if lookupValue(model, key) != nil {
+				return nil, fmt.Errorf("Hermes model.%s is supplied through a YAML merge key; use an independent value before enabling the client", key)
 			}
-			if node.Anchor != "" || node.Kind == yaml.AliasNode {
-				return nil, fmt.Errorf("Hermes model.%s uses a shared YAML anchor; use an independent value before enabling the client", key)
-			}
+			continue
+		}
+		if node.Anchor != "" || node.Kind == yaml.AliasNode {
+			return nil, fmt.Errorf("Hermes model.%s uses a shared YAML anchor; use an independent value before enabling the client", key)
 		}
 	}
 	return root, nil
@@ -507,12 +509,7 @@ func containsMergeKey(node *yaml.Node) bool {
 			}
 		}
 	}
-	for _, child := range node.Content {
-		if containsMergeKey(child) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(node.Content, containsMergeKey)
 }
 
 // containsShared reports whether node or any node below it carries an anchor
@@ -524,10 +521,5 @@ func containsShared(node *yaml.Node) bool {
 	if node.Anchor != "" || node.Kind == yaml.AliasNode {
 		return true
 	}
-	for _, child := range node.Content {
-		if containsShared(child) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(node.Content, containsShared)
 }

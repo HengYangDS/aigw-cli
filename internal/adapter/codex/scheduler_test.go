@@ -167,7 +167,9 @@ func TestCodexSchedulerHelpersCoverTableBoundariesAndHashing(t *testing.T) {
 	if got, err := removeEmptyCodexTable(text, "agents"); err != nil || got != text {
 		t.Fatal("non-empty table was removed")
 	}
+}
 
+func TestCodexSchedulerValidationAndHash(t *testing.T) {
 	if err := validateCodexScheduler(projectedSchedulerFixture()); err != nil {
 		t.Fatal(err)
 	}
