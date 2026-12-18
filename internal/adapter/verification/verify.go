@@ -138,6 +138,10 @@ func clientLines(lead *string, output, credential string) []string {
 // rest. Each is stripped of terminal sequences on its own, so that a sequence
 // cut at the end of one cannot take the start of the next.
 func Reported(message string, lead []byte, rest ...[]byte) error {
+	return reportedValue(message, lead, rest...)
+}
+
+func reportedValue(message string, lead []byte, rest ...[]byte) reportedError {
 	first := ansi.Strip(string(lead))
 	streams := make([]string, 0, len(rest))
 	for _, stream := range rest {
@@ -151,7 +155,7 @@ func Reported(message string, lead []byte, rest ...[]byte) error {
 // remedy: a failure that AIGW judged becomes a reported failure that keeps the
 // client's lines behind ClientReport.
 func ReportedFrom(cause error, lead []byte, rest ...[]byte) error {
-	reported := Reported(cause.Error(), lead, rest...).(reportedError)
+	reported := reportedValue(cause.Error(), lead, rest...)
 	if remedy, ok := cause.(interface{ Remedy() string }); ok {
 		reported.remedy = remedy.Remedy()
 	}
