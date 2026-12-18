@@ -94,6 +94,7 @@ belongs.
 ### Hermes edits one node tree and refuses what it cannot preserve
 
 Semantic owner: `internal/adapter/hermes/document.go`.
+
 - `field` keeps returning a literal mapping value; a new inherited-key reader
   resolves `<<` merge keys (single mapping or sequence of mappings; an explicit
   key wins over a merged one, and in a sequence an earlier entry wins over a
@@ -129,6 +130,7 @@ Semantic owner: `internal/adapter/hermes/document.go`.
 
 Semantic owners: `internal/app/synchronization/record.go` and
 `internal/adapter/registry.go`.
+
 - `recordsAlone` and the adapter's `RecordOnly` path restrict the `followed`
   configuration's targets to those retained in `after`, compared with
   `platform.SameFile`; a dropped file's record is never read to decide the
