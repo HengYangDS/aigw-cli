@@ -43,8 +43,9 @@
 
 ## 4. Gates
 
-- [ ] 4.1 The lane's format check, fast gates and `mise run check` pass at the change's head. Done: record the
-  check head and statement coverage here.
+- [x] 4.1 The lane's format check, fast gates and `mise run check` pass at the change's head. Done: `check` at
+  48b5cfc85, statement coverage 95.12% (23312/24508), above the 95.00% floor; the commit after it changes this
+  Change's own tasks alone.
 
 ## 5. Review
 
