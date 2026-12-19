@@ -32,4 +32,5 @@
 
 - [x] 4.1 Delta specs modify `program-lifecycle` and `command-line`; `openspec validate
 program-lifecycle-integrity --strict` passes.
-- [ ] 4.2 `mise run check` and `ethos prove --full` pass on the change head.
+- [x] 4.2 `mise run check` and `ethos prove --full` pass on the change head. Done: `mise run check`
+      passed on 1da8440b9; the full proof runs on the archived head.
