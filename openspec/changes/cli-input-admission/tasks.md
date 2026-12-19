@@ -26,5 +26,5 @@
 
 ## 3. Specifications and verification
 
-- [ ] 3.1 Delta specs modify `command-line`, `command-output`, `cli-readiness`, `model-selection`, `secret-storage`, `client-programs`, `client-chosen-model` and `progressive-team-onboarding`; `openspec validate cli-input-admission --strict` passes.
-- [ ] 3.2 `mise run check` passes on the commit; the full proof runs on the archived head.
+- [x] 3.1 Delta specs modify `command-line`, `command-output`, `cli-readiness`, `model-selection`, `secret-storage`, `client-programs`, `client-chosen-model` and `progressive-team-onboarding`; `openspec validate cli-input-admission --strict` passes.
+- [x] 3.2 `mise run check` passes on 4451fc1a (statement coverage 95.10%); the full proof runs on the archived head.
