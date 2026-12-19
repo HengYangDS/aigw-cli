@@ -91,13 +91,19 @@ func (c *Config) validateCollections() error {
 // explicit or derived, differ at most in case: a client that lists one
 // provider's models would show both under one name.
 func (c *Config) validateModelLabels() error {
-	seen := map[string]ModelRef{}
+	type labelled struct {
+		label string
+		ref   ModelRef
+	}
+	seen := map[string][]labelled{}
 	for _, ref := range c.ModelRefs() {
-		key := ref.Provider() + "\x00" + strings.ToLower(c.ModelLabel(ref))
-		if earlier, ok := seen[key]; ok {
-			return NewEntryError("model `"+ref.String()+"`", &SharedModelLabelError{Label: c.ModelLabel(ref), Models: [2]ModelRef{earlier, ref}})
+		label := c.ModelLabel(ref)
+		for _, earlier := range seen[ref.Provider()] {
+			if strings.EqualFold(earlier.label, label) {
+				return NewEntryError("model `"+ref.String()+"`", &SharedModelLabelError{Label: label, Models: [2]ModelRef{earlier.ref, ref}})
+			}
 		}
-		seen[key] = ref
+		seen[ref.Provider()] = append(seen[ref.Provider()], labelled{label: label, ref: ref})
 	}
 	return nil
 }
@@ -184,10 +190,20 @@ func (c *Config) waitsForEndpoint(client string, selection ClientSelection, err 
 		return false
 	}
 	provider := c.Providers[model.Provider]
-	return slices.ContainsFunc(spec.EndpointProtocols, func(protocol EndpointProtocol) bool {
-		_, declared := model.Protocols[protocol]
-		return declared && provider.Endpoints.For(protocol) == ""
-	})
+	compatible, missing := 0, false
+	for _, protocol := range spec.EndpointProtocols {
+		if _, declared := model.Protocols[protocol]; !declared {
+			continue
+		}
+		if provider.Endpoints.For(protocol) == "" {
+			missing = true
+			continue
+		}
+		compatible++
+	}
+	// A choice that has a compatible endpoint fails for another reason, such
+	// as an ambiguity that needs an explicit protocol, and is not waiting.
+	return compatible == 0 && missing
 }
 
 func (binding ClientBinding) validate(client string, spec ClientSpec) error {
@@ -394,7 +410,7 @@ func (protocol EndpointProtocol) Admits(capability Capability) bool {
 // parameter, never a value from the URL.
 func ValidateEndpoint(raw string) error {
 	u, err := url.Parse(raw)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
 		return errors.New("URL must use http or https and include a host")
 	}
 	if u.User != nil {

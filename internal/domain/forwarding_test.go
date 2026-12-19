@@ -150,3 +150,31 @@ func TestForwardingReachesAnotherProviderDirectlyWhenTheGrammarCannotNameIt(t *t
 		}
 	}
 }
+
+// A host is read by its name, not its raw authority: a port with no host is
+// not a host, a port above 65535 is refused, a bracketed host must be an IPv6
+// address, and a host that folds to another only under Unicode case folding
+// is refused before any folding happens.
+func TestForwardingRefusesAuthoritiesThatOnlyLookLikeHosts(t *testing.T) {
+	for name, root := range map[string]string{
+		"a port with no host":         "https://:8443",
+		"a port above 65535":          "https://127.0.0.1:65536",
+		"a port that is not a number": "https://127.0.0.1:http",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if err := ValidateForwardingRoot(root); err == nil {
+				t.Fatalf("ValidateForwardingRoot(%q) accepted", root)
+			}
+		})
+	}
+	for name, upstream := range map[string]string{
+		"a bracketed host that is not IPv6": "https://[abc:def]/v1",
+		"a host that folds in Unicode":      "https://İ.example.com/v1",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got, err := forwardingDestination("http://127.0.0.1:8792", upstream); err == nil || got != "" {
+				t.Fatalf("forwardingDestination(%q) = %q, %v", upstream, got, err)
+			}
+		})
+	}
+}

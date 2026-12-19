@@ -186,21 +186,22 @@ func (d document) config(admission domain.Admission) (domain.Config, error) {
 		if err := cfg.AppendProvider(provider.ID, entry); err != nil {
 			return domain.Config{}, domain.NewEntryError("provider `"+provider.ID+"`", err)
 		}
+		described := make([]domain.Model, 0, len(provider.Models))
 		for _, model := range provider.Models {
-			modelEntry := "model `" + provider.ID + "/" + model.ID + "`"
-			described := domain.Model{
+			entry := domain.Model{
 				Provider: provider.ID, ID: model.ID, Family: model.Family, Label: model.Label,
 				Protocols: model.Protocols, Deprecated: model.Deprecated,
 			}
 			if model.ContextWindow != nil {
 				if err := domain.ValidateContextWindow(*model.ContextWindow); err != nil {
-					return domain.Config{}, domain.NewEntryError(modelEntry, fmt.Errorf("model %s: %w", described.Ref(), err))
+					return domain.Config{}, domain.NewEntryError("model `"+provider.ID+"/"+model.ID+"`", fmt.Errorf("model %s: %w", entry.Ref(), err))
 				}
-				described.ContextWindow = domain.DeclaredContextWindow(*model.ContextWindow)
+				entry.ContextWindow = domain.DeclaredContextWindow(*model.ContextWindow)
 			}
-			if err := cfg.AppendModel(described); err != nil {
-				return domain.Config{}, domain.NewEntryError(modelEntry, err)
-			}
+			described = append(described, entry)
+		}
+		if refused, err := cfg.AppendModels(described); err != nil {
+			return domain.Config{}, domain.NewEntryError("model `"+refused.String()+"`", err)
 		}
 	}
 	for _, family := range d.Families {

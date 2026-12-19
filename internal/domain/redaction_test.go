@@ -83,3 +83,34 @@ func TestRedactRemovesHeaderURLAndBareCredentialForms(t *testing.T) {
 		})
 	}
 }
+
+// A literal secret that lies inside a longer token masks the whole token, and
+// an unterminated quoted value runs to the end of the text, as a body cut at
+// its size limit does.
+func TestRedactMasksWholeTokensAndTruncatedQuotedValues(t *testing.T) {
+	if got := domain.Redact("sk-abcdefghij12345klmnopqrst", "12345"); got != "[REDACTED]" {
+		t.Fatalf("Redact with a literal secret inside a prefixed key = %q, want [REDACTED]", got)
+	}
+	if got := domain.Redact(`{"password":"first second third`); got != `{"password":[REDACTED]` {
+		t.Fatalf("Redact of an unterminated quoted value = %q", got)
+	}
+	if got := domain.Redact(`{"password":"first second third`); strings.Contains(got, "second") || strings.Contains(got, "third") {
+		t.Fatalf("Redact of an unterminated quoted value left its tail: %q", got)
+	}
+}
+
+// A field whose name only ends in a credential word is not a credential, and a
+// bare assignment does not consume the next line.
+func TestRedactKeepsNonCredentialFieldsAndLineBoundaries(t *testing.T) {
+	for name, test := range map[string]string{
+		"flags":       `{"has_password":false,"requires_token":true}`,
+		"empty value": "token=\nstatus=denied",
+		"not a field": "mytoken=kept",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := domain.Redact(test); got != test {
+				t.Fatalf("Redact(%q) = %q, want unchanged", test, got)
+			}
+		})
+	}
+}

@@ -9,6 +9,8 @@ import (
 	"aigw-cli/internal/store"
 	"aigw-cli/internal/terminal"
 	"errors"
+	"io"
+	"net/http"
 	"os"
 	"strings"
 	"testing"
@@ -38,7 +40,10 @@ func TestUseSurfacesConfigLoadFailure(t *testing.T) {
 
 func TestUseRejectsUnknownModel(t *testing.T) {
 	t.Parallel()
-	app, _, secretStore, _, _ := testApp(t, "")
+	app, _, secretStore, _, httpClient := testApp(t, "")
+	httpClient.handler = func(req *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("not json")), Request: req}, nil
+	}
 	cfg := domain.NewConfig(clients.Admission())
 	addProviderModel(&cfg, "one", "One", domain.Endpoints{Anthropic: "https://one.test"}, claude.ID, "claude-one")
 	cfg.SetSelectedModel(claude.ID, domain.NewModelRef("one", "claude-one"), "")

@@ -202,10 +202,7 @@ func TestCheckUsesOneBoundedAuthenticationProbeWithoutMutation(t *testing.T) {
 				}
 				status := tt.statuses[calls]
 				calls++
-				if tt.networkErr != nil {
-					return nil, tt.networkErr
-				}
-				return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(`{"message":"bounded observation"}`)), Request: req}, nil
+				return probeAnswer(status, tt.networkErr, req)
 			}
 
 			err := cli.Execute(app, []string{"check", "--depth", "endpoint"})
@@ -281,7 +278,9 @@ func TestCheckKeepsTheTokenAtTheSelectedOrigin(t *testing.T) {
 			var followed atomic.Int32
 			target := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 				followed.Add(1)
+				writer.Header().Set("Content-Type", "application/json")
 				writer.WriteHeader(http.StatusOK)
+				_, _ = writer.Write([]byte(`{"data":[]}`))
 			}))
 			t.Cleanup(target.Close)
 			origin := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -347,4 +346,17 @@ func environmentBackend(getenv func(string) string) secret.Store {
 		panic(err)
 	}
 	return store
+}
+
+// probeAnswer is the bounded authentication probe's response: a catalog for a
+// healthy answer and a diagnostic message otherwise.
+func probeAnswer(status int, networkErr error, req *http.Request) (*http.Response, error) {
+	if networkErr != nil {
+		return nil, networkErr
+	}
+	body := `{"message":"bounded observation"}`
+	if status == http.StatusOK {
+		body = `{"data":[]}`
+	}
+	return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body)), Request: req}, nil
 }

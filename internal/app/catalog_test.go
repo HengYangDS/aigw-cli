@@ -385,3 +385,61 @@ func TestCatalogFailuresKeepTheirCause(t *testing.T) {
 		}
 	}
 }
+
+// A catalog that reports more pages is read to its last page through the
+// last_id cursor, so a model on a later page is observed.
+func TestFetchIDsFollowsTheCatalogCursor(t *testing.T) {
+	var seen []string
+	client := catalogHTTPClient(func(request *http.Request) (*http.Response, error) {
+		seen = append(seen, request.URL.RequestURI())
+		body := `{"data":[{"id":"model-one"}],"has_more":true,"last_id":"model-one"}`
+		if request.URL.Query().Get("after_id") == "model-one" {
+			body = `{"data":[{"id":"model-two"}],"has_more":false,"last_id":"model-two"}`
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Request: request}, nil
+	})
+	ids, source, err := fetchIDs(context.Background(), client, "https://gateway.test/v1", domain.ProtocolAnthropic, "token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(ids, ","); got != "model-one,model-two" {
+		t.Fatalf("IDs = %q, want both pages", got)
+	}
+	if len(seen) != 2 || seen[0] != "/v1/models" || seen[1] != "/v1/models?after_id=model-one" {
+		t.Fatalf("requests = %q", seen)
+	}
+	if source != "https://gateway.test/v1/models" {
+		t.Fatalf("source = %q, want the first page without a cursor", source)
+	}
+}
+
+// A page that says more follows without naming a cursor, or whose cursor
+// repeats the one just read, is not a catalog that can be read to its end.
+func TestFetchIDsRefusesACursorThatCannotAdvance(t *testing.T) {
+	for name, body := range map[string]string{
+		"no cursor":    `{"data":["one"],"has_more":true}`,
+		"stuck cursor": `{"data":["one"],"has_more":true,"last_id":"same"}`,
+		"not a bool":   `{"data":["one"],"has_more":"yes","last_id":"next"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			client := catalogHTTPClient(func(request *http.Request) (*http.Response, error) {
+				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Request: request}, nil
+			})
+			if ids, _, err := fetchIDs(context.Background(), client, "https://gateway.test/v1", domain.ProtocolAnthropic, "token"); !errors.Is(err, ErrCatalogFormat) || len(ids) != 0 {
+				t.Fatalf("ids=%v error=%v", ids, err)
+			}
+		})
+	}
+	// A cursor that repeats the previous one never ends the read.
+	client := catalogHTTPClient(func(request *http.Request) (*http.Response, error) {
+		cursor := request.URL.Query().Get("after_id")
+		body := `{"data":["one"],"has_more":true,"last_id":"same"}`
+		if cursor == "same" {
+			body = `{"data":["two"],"has_more":true,"last_id":"same"}`
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Request: request}, nil
+	})
+	if ids, _, err := fetchIDs(context.Background(), client, "https://gateway.test/v1", domain.ProtocolAnthropic, "token"); !errors.Is(err, ErrCatalogFormat) || len(ids) != 0 {
+		t.Fatalf("stuck cursor: ids=%v error=%v", ids, err)
+	}
+}

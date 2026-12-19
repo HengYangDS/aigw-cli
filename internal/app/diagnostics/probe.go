@@ -5,9 +5,11 @@
 package diagnostics
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
+	"mime"
 	"net/http"
 	"strings"
 	"time"
@@ -119,7 +121,8 @@ func Probe(ctx context.Context, client HTTPDoer, runtime domain.Runtime, token s
 		return Result{Kind: NetworkFailure, Scope: scope, Summary: "the endpoint did not answer", Retryable: true, Attempts: 1}
 	}
 	defer func() { _ = resp.Body.Close() }()
-	body, readErr := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	const responseLimit = 64 << 10
+	body, readErr := io.ReadAll(io.LimitReader(resp.Body, responseLimit+1))
 	if readErr != nil {
 		return Result{
 			Kind:       NetworkFailure,
@@ -130,18 +133,22 @@ func Probe(ctx context.Context, client HTTPDoer, runtime domain.Runtime, token s
 			Attempts:   1,
 		}
 	}
-	return classifyResponse(Result{HTTPStatus: resp.StatusCode, Scope: scope, Attempts: 1}, runtime.Protocol, body)
+	truncated := len(body) > responseLimit
+	if truncated {
+		body = body[:responseLimit]
+	}
+	return classifyResponse(Result{HTTPStatus: resp.StatusCode, Scope: scope, Attempts: 1}, runtime.Protocol, resp.Header.Get("Content-Type"), body, truncated)
 }
 
 // classifyResponse classifies the HTTP answer of one request: a success by
 // whether it carries what its scope asks for, and a failure by its status
 // and the provider's own message, which no output shows.
-func classifyResponse(result Result, protocol domain.EndpointProtocol, body []byte) Result {
+func classifyResponse(result Result, protocol domain.EndpointProtocol, contentType string, body []byte, truncated bool) Result {
 	status := result.HTTPStatus
 	lower := strings.ToLower(providerErrorMessage(body))
 	switch {
 	case status >= http.StatusOK && status < http.StatusMultipleChoices:
-		result = classifySuccessfulResponse(result, protocol, body)
+		result = classifySuccessfulResponse(result, protocol, contentType, body, truncated)
 	case status == http.StatusUnauthorized:
 		result.Kind, result.Summary = InvalidToken, "the provider rejected the Token"
 	case isHardQuotaFailure(status, lower):
@@ -200,15 +207,18 @@ func providerErrorMessage(body []byte) string {
 	return strings.Join(values, " ")
 }
 
+// isHardQuotaFailure names an exhausted quota, balance or credit. A 403 that
+// only says "insufficient" next to a permission, such as
+// insufficient_permissions, restricts the Token instead.
 func isHardQuotaFailure(status int, message string) bool {
 	if status == http.StatusForbidden {
-		return containsAny(message, "quota", "balance", "insufficient", "exhaust")
+		return containsAny(message, "quota", "balance", "credit", "exhaust")
 	}
 	return status == http.StatusTooManyRequests && containsAny(message,
 		"insufficient_quota", "quota_exhausted", "insufficient balance", "balance exhausted", "credits exhausted")
 }
 
-func classifySuccessfulResponse(result Result, protocol domain.EndpointProtocol, body []byte) Result {
+func classifySuccessfulResponse(result Result, protocol domain.EndpointProtocol, contentType string, body []byte, truncated bool) Result {
 	if result.Scope == ScopeInference {
 		if !hasInferenceOutput(protocol, body) {
 			result.Kind, result.Summary = Unexpected, "the model's answer held no text"
@@ -217,8 +227,70 @@ func classifySuccessfulResponse(result Result, protocol domain.EndpointProtocol,
 		result.Kind, result.Summary = Healthy, "the model answered"
 		return result
 	}
+	if isHTMLResponse(contentType) || !hasCatalogShape(body, truncated) {
+		result.Kind, result.Summary = Unexpected, "the endpoint answered with something other than a model catalog"
+		return result
+	}
 	result.Kind, result.Summary = Healthy, "the provider accepted the Token"
 	return result
+}
+
+func isHTMLResponse(contentType string) bool {
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	if err != nil {
+		return false
+	}
+	return mediaType == "text/html" || mediaType == "application/xhtml+xml"
+}
+
+// hasCatalogShape reports whether a successful endpoint answer is a model
+// catalog: a JSON object whose data member is an array. An empty catalog is
+// a catalog. A body cut at the read limit is judged by its first tokens, so a
+// large catalog is not taken for an error page and an HTML page is never one.
+func hasCatalogShape(body []byte, truncated bool) bool {
+	if !truncated {
+		var envelope map[string]json.RawMessage
+		if json.Unmarshal(body, &envelope) != nil {
+			return false
+		}
+		raw, present := envelope["data"]
+		if !present {
+			return false
+		}
+		trimmed := bytes.TrimSpace(raw)
+		var items []json.RawMessage
+		return len(trimmed) > 0 && trimmed[0] == '[' && json.Unmarshal(trimmed, &items) == nil
+	}
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	if token, err := decoder.Token(); err != nil || token != json.Delim('{') {
+		return false
+	}
+	for decoder.More() {
+		token, err := decoder.Token()
+		if err != nil {
+			return false
+		}
+		key, ok := token.(string)
+		if !ok {
+			return false
+		}
+		rest := bytes.TrimLeft(body[decoder.InputOffset():], " \t\r\n")
+		if len(rest) == 0 || rest[0] != ':' {
+			return false
+		}
+		rest = bytes.TrimLeft(rest[1:], " \t\r\n")
+		if len(rest) == 0 {
+			return false
+		}
+		if key == "data" {
+			return rest[0] == '['
+		}
+		var raw json.RawMessage
+		if decoder.Decode(&raw) != nil {
+			return false
+		}
+	}
+	return false
 }
 
 func hasInferenceOutput(protocol domain.EndpointProtocol, body []byte) bool {

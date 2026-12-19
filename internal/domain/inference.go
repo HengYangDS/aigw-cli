@@ -20,18 +20,18 @@ func ModelInferenceRequest(ctx context.Context, endpoint string, protocol Endpoi
 		return nil, fmt.Errorf("inference probe requires an upstream model")
 	}
 
-	base := strings.TrimRight(endpoint, "/")
-	parsed, err := url.Parse(base)
+	parsed, err := url.Parse(strings.TrimSpace(endpoint))
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
 		return nil, fmt.Errorf("inference probe requires an absolute endpoint URL")
 	}
+	parsed.Path = strings.TrimRight(parsed.Path, "/")
 
 	var path string
 	var body any
 	switch protocol {
 	case ProtocolAnthropic:
 		path = "/v1/messages"
-		if strings.HasSuffix(base, "/v1") {
+		if strings.HasSuffix(parsed.Path, "/v1") {
 			path = "/messages"
 		}
 		body = struct {
@@ -62,7 +62,7 @@ func ModelInferenceRequest(ctx context.Context, endpoint string, protocol Endpoi
 	if err != nil {
 		return nil, fmt.Errorf("encode inference probe: %w", err)
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, base+path, bytes.NewReader(payload))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, parsed.JoinPath(path).String(), bytes.NewReader(payload))
 	if err != nil {
 		return nil, err
 	}

@@ -291,7 +291,9 @@ func runNativeEphemeralCredentials(t *testing.T, artifact string) {
 			response.WriteHeader(http.StatusUnauthorized)
 			return
 		}
+		response.Header().Set("Content-Type", "application/json")
 		response.WriteHeader(http.StatusOK)
+		_, _ = response.Write([]byte(`{"data":[]}`))
 	}))
 	t.Cleanup(endpoint.Close)
 	journey := newNativeJourney(t, artifact, endpoint.URL, false)

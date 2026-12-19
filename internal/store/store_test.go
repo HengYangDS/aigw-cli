@@ -386,7 +386,7 @@ func TestCommitInvalidatesAndRestoreSnapshotRecoversVerifiedCheckpoint(t *testin
 	if err := store.Save(beforeConfig); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SaveVerifiedCheckpoint(t.Context(), beforeConfig, sessions(ClientClaude), nil); err != nil {
+	if err := store.SaveVerifiedCheckpoint(t.Context(), beforeConfig, sessions(ClientCodex), nil); err != nil {
 		t.Fatal(err)
 	}
 	before, err := store.CaptureSnapshot()

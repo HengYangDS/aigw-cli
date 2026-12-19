@@ -53,6 +53,9 @@ func (s Store) SaveVerifiedCheckpoint(ctx context.Context, cfg domain.Config, cl
 	if err := validateCheckpointClients(s.admission, clients); err != nil {
 		return err
 	}
+	if err := validateCheckpointEnabledClients(cfg, clients); err != nil {
+		return err
+	}
 	data, err := encodeConfig(cfg)
 	if err != nil {
 		return err
@@ -111,14 +114,41 @@ func (s Store) SaveVerifiedCheckpoint(ctx context.Context, cfg domain.Config, cl
 		return errors.Join(err, platform.Restore(s.verifiedPath(), checkpointBefore, checkpointAfter).Err)
 	}
 	after, err := platform.CaptureFileSnapshot(s.path)
-	if err == nil && before.Equal(after) {
-		return nil
+	if err == nil {
+		err = s.verifyWrittenConfiguration(cfg, before, after, view)
 	}
 	if err == nil {
-		err = errors.New("configuration changed while the verified snapshot was written; run `aigw check --depth client` again")
+		return nil
 	}
 	rollbackErr := platform.Restore(s.verifiedPath(), checkpointBefore, checkpointAfter).Err
 	return errors.Join(err, rollbackErr)
+}
+
+// verifyWrittenConfiguration compares the working configuration after the
+// verified snapshot was written. The view also reads client files, which the
+// stored TOML does not hold, so the working configuration is compared again
+// from the stored data, so a selection changed during the write is not saved
+// as verified.
+func (s Store) verifyWrittenConfiguration(cfg domain.Config, before, after platform.FileSnapshot, view func(domain.Config) domain.Config) error {
+	changed := errors.New("configuration changed while the verified snapshot was written; run `aigw check --depth client` again")
+	if !before.Equal(after) {
+		return changed
+	}
+	if view == nil {
+		return nil
+	}
+	working, err := decodeTOMLConfig(before.Data, s.admission)
+	if err != nil {
+		return errors.Join(changed, err)
+	}
+	equal, err := configurationsEqual(cfg, view(working))
+	if err != nil {
+		return errors.Join(changed, err)
+	}
+	if !equal {
+		return changed
+	}
+	return nil
 }
 
 // LoadVerifiedCheckpoint reads the verified snapshot, with the configuration
@@ -151,7 +181,31 @@ func decodeVerifiedCheckpoint(data []byte, admission domain.Admission) (Verified
 	if err != nil {
 		return VerifiedCheckpoint{}, fmt.Errorf("validate verified checkpoint: %w", err)
 	}
+	if err := validateCheckpointEnabledClients(cfg, checkpoint.Clients); err != nil {
+		return VerifiedCheckpoint{}, err
+	}
 	return VerifiedCheckpoint{Config: cfg, Clients: checkpoint.Clients, VerifiedAt: checkpoint.VerifiedAt}, nil
+}
+
+// validateCheckpointEnabledClients requires the recorded clients to be
+// exactly the configuration's enabled clients: a checkpoint that omits one
+// would restore it as verified, and one that adds a disabled client would
+// restore it as enabled.
+func validateCheckpointEnabledClients(cfg domain.Config, clients []VerifiedClient) error {
+	enabled := cfg.EnabledClientIDs()
+	recorded := make(map[string]bool, len(clients))
+	for _, client := range clients {
+		recorded[client.Client] = true
+	}
+	if len(enabled) != len(recorded) {
+		return errors.New("verified checkpoint's clients are not the configuration's enabled clients")
+	}
+	for _, client := range enabled {
+		if !recorded[client] {
+			return errors.New("verified checkpoint's clients are not the configuration's enabled clients")
+		}
+	}
+	return nil
 }
 
 func validateCheckpointClients(admission domain.Admission, clients []VerifiedClient) error {

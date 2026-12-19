@@ -445,3 +445,31 @@ func TestProbeRefusesAnAccountAnswerWithoutTheQuota(t *testing.T) {
 		t.Fatalf("report %#v, error %v, requests %d", report, err, requests)
 	}
 }
+
+// A server that caps page_size below the requested size and returns a full
+// capped page has more pages; the token on the next page is found.
+func TestProbeFollowsACappedPageSize(t *testing.T) {
+	client := roundTrip(func(req *http.Request) (*http.Response, error) {
+		body := `{"success":true,"data":{"quota":0}}`
+		if strings.Contains(req.URL.Path, "/api/token/search") {
+			if strings.Contains(req.URL.RawQuery, "page=1") {
+				items := make([]string, 50)
+				for i := range items {
+					items[i] = `{"key":"other"}`
+				}
+				body = `{"success":true,"data":{"items":[` + strings.Join(items, ",") + `],"page_size":50}}`
+			} else {
+				body = `{"success":true,"data":{"items":[{"key":"abcd**********wxyz","status":1}],"page_size":50}}`
+			}
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})
+	providerAccount := domain.Provider{BalanceProbe: &domain.BalanceProbe{Kind: "dmxapi", BaseURL: "https://example.com"}}
+	report, err := dmxapi.Probe(context.Background(), probe.Sender{Client: client}, providerAccount, "sk-abcd-middle-wxyz", diagnostic.Credential{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Token == nil || report.Token.Status != "enabled" {
+		t.Fatalf("a token on the second capped page was not found: %#v", report.Token)
+	}
+}

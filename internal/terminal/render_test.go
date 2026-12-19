@@ -435,3 +435,14 @@ func TestRowsContinueAQuoteDeeperThanADetail(t *testing.T) {
 		})
 	}
 }
+
+// A stacked row with a state symbol wraps its label by the room after the
+// symbol, so a label that fits beside it stays on the first line.
+func TestGroupStacksStateRowsWithinTheWidthAfterTheSymbol(t *testing.T) {
+	var out bytes.Buffer
+	terminal.NewRendererWithWidth(&out, false, 20).Rows(terminal.Field{State: terminal.OK, Label: "1234567890123456", Value: "v"})
+	want := "  ✓ 1234567890123456\n    v\n"
+	if out.String() != want {
+		t.Fatalf("layout mismatch\n--- want ---\n%q\n--- got ---\n%q", want, out.String())
+	}
+}

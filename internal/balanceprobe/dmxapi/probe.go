@@ -101,7 +101,14 @@ func fetchTokens(ctx context.Context, sender diagnostic.Sender, base string, aut
 			return nil, &diagnostic.RefusedError{Text: "DMXAPI token query failed: " + domain.Redact(payload.Message, auth.SystemToken, auth.UserID)}
 		}
 		items = append(items, payload.Data.Items...)
-		if len(payload.Data.Items) < tokenPageSize {
+		// A server may cap page_size below the requested size; the page is
+		// the last one only when it holds fewer items than the size the
+		// server reports, or the requested size when it reports none.
+		size := payload.Data.PageSize
+		if size <= 0 {
+			size = tokenPageSize
+		}
+		if len(payload.Data.Items) < size {
 			return items, nil
 		}
 	}

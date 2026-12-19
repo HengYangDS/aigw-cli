@@ -209,34 +209,111 @@ func catalogObservationID(account string, protocol domain.EndpointProtocol, endp
 }
 
 // fetchIDs fetches and parses the model catalog exposed by one exact wire protocol.
+// A catalog that reports more pages is followed by its last_id cursor within
+// the one request deadline and one size budget, so the IDs are the whole
+// catalog and never a silently shortened first page.
 func fetchIDs(parent context.Context, client HTTPDoer, endpoint string, protocol domain.EndpointProtocol, token string) ([]string, string, error) {
 	ctx, cancel := context.WithTimeout(parent, 15*time.Second)
 	defer cancel()
-	request, err := domain.ModelCatalogRequest(ctx, endpoint, protocol, token)
+	const (
+		maximumCatalogBytes = 4 << 20
+		maximumCatalogPages = 1000
+	)
+	var (
+		ids     []string
+		seen    = map[string]bool{}
+		first   string
+		cursor  string
+		used    int
+		pageNum int
+	)
+	for {
+		pageNum++
+		if pageNum > maximumCatalogPages {
+			return nil, first, fmt.Errorf("%w: it has more than %d pages", ErrCatalogFormat, maximumCatalogPages)
+		}
+		request, err := domain.ModelCatalogRequest(ctx, endpoint, protocol, token)
+		if err != nil {
+			return nil, "", err
+		}
+		if cursor != "" {
+			query := request.URL.Query()
+			query.Set("after_id", cursor)
+			request.URL.RawQuery = query.Encode()
+		}
+		if first == "" {
+			first = request.URL.String()
+		}
+		response, err := probe.Send(client, request)
+		if err != nil {
+			return nil, first, err
+		}
+		if response.StatusCode < 200 || response.StatusCode >= 300 {
+			_ = response.Body.Close()
+			return nil, first, &CatalogStatusError{Status: response.StatusCode}
+		}
+		body, readErr := io.ReadAll(io.LimitReader(response.Body, int64(maximumCatalogBytes-used)+1))
+		_ = response.Body.Close()
+		if readErr != nil {
+			return nil, first, fmt.Errorf("model catalog response could not be read completely")
+		}
+		if len(body) > maximumCatalogBytes-used {
+			return nil, first, fmt.Errorf("%w: it exceeds the %d-byte limit", ErrCatalogFormat, maximumCatalogBytes)
+		}
+		used += len(body)
+		page, err := parseCatalogPage(body)
+		if err != nil {
+			return nil, first, fmt.Errorf("%w: %w", ErrCatalogFormat, err)
+		}
+		for _, id := range page.ids {
+			if !seen[id] {
+				seen[id] = true
+				ids = append(ids, id)
+			}
+		}
+		if !page.hasMore {
+			break
+		}
+		if page.lastID == cursor {
+			return nil, first, fmt.Errorf("%w: the cursor did not advance", ErrCatalogFormat)
+		}
+		cursor = page.lastID
+	}
+	sort.Strings(ids)
+	return ids, first, nil
+}
+
+// catalogPage is one response page: its IDs, and the cursor that names the
+// next page when the catalog reports more.
+type catalogPage struct {
+	ids     []string
+	hasMore bool
+	lastID  string
+}
+
+// parseCatalogPage reads one catalog page, including the has_more flag and
+// the last_id cursor that Anthropic's /v1/models uses for the next page.
+func parseCatalogPage(data []byte) (catalogPage, error) {
+	members, ids, err := parseCatalogData(data, "has_more", "last_id")
 	if err != nil {
-		return nil, "", err
+		return catalogPage{}, err
 	}
-	response, err := probe.Send(client, request)
-	if err != nil {
-		return nil, request.URL.String(), err
+	page := catalogPage{ids: ids}
+	if raw, present := members["has_more"]; present {
+		if err := json.Unmarshal(raw, &page.hasMore); err != nil {
+			return catalogPage{}, fmt.Errorf("model catalog response has_more is not a boolean")
+		}
 	}
-	defer func() { _ = response.Body.Close() }()
-	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return nil, request.URL.String(), &CatalogStatusError{Status: response.StatusCode}
+	if raw, present := members["last_id"]; present && string(bytes.TrimSpace(raw)) != "null" {
+		if err := json.Unmarshal(raw, &page.lastID); err != nil {
+			return catalogPage{}, fmt.Errorf("model catalog response last_id is not a string")
+		}
+		page.lastID = strings.TrimSpace(page.lastID)
 	}
-	const maximumCatalogBytes = 4 << 20
-	body, err := io.ReadAll(io.LimitReader(response.Body, maximumCatalogBytes+1))
-	if err != nil {
-		return nil, request.URL.String(), fmt.Errorf("model catalog response could not be read completely")
+	if page.hasMore && page.lastID == "" {
+		return catalogPage{}, fmt.Errorf("model catalog response has_more is true without a last_id cursor")
 	}
-	if len(body) > maximumCatalogBytes {
-		return nil, request.URL.String(), fmt.Errorf("%w: it exceeds the %d-byte limit", ErrCatalogFormat, maximumCatalogBytes)
-	}
-	ids, err := parseIDs(body)
-	if err != nil {
-		return nil, request.URL.String(), fmt.Errorf("%w: %w", ErrCatalogFormat, err)
-	}
-	return ids, request.URL.String(), nil
+	return page, nil
 }
 
 // parseIDs accepts unambiguous common model item shapes and preserves exact IDs.
@@ -244,30 +321,35 @@ func fetchIDs(parent context.Context, client HTTPDoer, endpoint string, protocol
 // once: encoding/json would read null as an empty list and keep the last of
 // repeated members, turning an ambiguous response into a confident observation.
 func parseIDs(data []byte) ([]string, error) {
+	_, ids, err := parseCatalogData(data)
+	return ids, err
+}
+
+func parseCatalogData(data []byte, pagination ...string) (map[string]json.RawMessage, []string, error) {
 	if !json.Valid(data) {
-		return nil, fmt.Errorf("model catalog response is not valid JSON")
+		return nil, nil, fmt.Errorf("model catalog response is not valid JSON")
 	}
-	members, err := catalogMembers(data, "data")
+	members, err := catalogMembers(data, append([]string{"data"}, pagination...)...)
 	if errors.Is(err, errNotObject) {
-		return nil, fmt.Errorf("model catalog response is not a JSON object")
+		return nil, nil, fmt.Errorf("model catalog response is not a JSON object")
 	}
 	if err != nil {
-		return nil, fmt.Errorf("model catalog response %w", err)
+		return nil, nil, fmt.Errorf("model catalog response %w", err)
 	}
 	list, present := members["data"]
 	if !present {
-		return nil, fmt.Errorf("model catalog response is missing the data field")
+		return nil, nil, fmt.Errorf("model catalog response is missing the data field")
 	}
 	var items []json.RawMessage
 	if list = bytes.TrimSpace(list); len(list) == 0 || list[0] != '[' || json.Unmarshal(list, &items) != nil {
-		return nil, fmt.Errorf("model catalog response data field is not an array")
+		return nil, nil, fmt.Errorf("model catalog response data field is not an array")
 	}
 	ids := []string{}
 	seen := map[string]bool{}
 	for index, item := range items {
 		id, err := parseCatalogID(item)
 		if err != nil {
-			return nil, fmt.Errorf("model catalog item %d: %w", index, err)
+			return nil, nil, fmt.Errorf("model catalog item %d: %w", index, err)
 		}
 		if !seen[id] {
 			seen[id] = true
@@ -275,7 +357,7 @@ func parseIDs(data []byte) ([]string, error) {
 		}
 	}
 	sort.Strings(ids)
-	return ids, nil
+	return members, ids, nil
 }
 
 func parseCatalogID(data json.RawMessage) (string, error) {

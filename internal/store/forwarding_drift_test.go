@@ -25,6 +25,7 @@ func forwardTo(t *testing.T, cfg *domain.Config, root string) {
 func forwardedConfig(t *testing.T) domain.Config {
 	t.Helper()
 	cfg := validConfig()
+	cfg.SetClientActivation(ClientCodex, true, "", nil)
 	forwardTo(t, &cfg, forwardingTestRoot)
 	if err := cfg.Validate(); err != nil {
 		t.Fatalf("the forwarded fixture is invalid: %v", err)

@@ -89,7 +89,9 @@ func TestProbeUsesTheRuntimeProtocol(t *testing.T) {
 				if got := request.Header.Get("Anthropic-Version"); got != test.wantVersion {
 					t.Errorf("Anthropic-Version = %q, want %q", got, test.wantVersion)
 				}
+				writer.Header().Set("Content-Type", "application/json")
 				writer.WriteHeader(http.StatusOK)
+				_, _ = writer.Write([]byte(`{"data":[]}`))
 			}))
 			defer server.Close()
 

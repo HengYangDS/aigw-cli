@@ -49,3 +49,11 @@ func TestValidateEndpointRejectsMalformedURL(t *testing.T) {
 		t.Fatalf("malformed URL error = %v", err)
 	}
 }
+
+// A port with no host is not a host, so an endpoint written that way is
+// refused with the other malformed URLs.
+func TestValidateEndpointRejectsAPortWithoutAHost(t *testing.T) {
+	if err := ValidateEndpoint("https://:8443/v1"); err == nil {
+		t.Fatal("an endpoint with a port and no host was accepted")
+	}
+}

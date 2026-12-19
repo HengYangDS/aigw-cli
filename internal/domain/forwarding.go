@@ -3,6 +3,7 @@ package domain
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"net/url"
 	"slices"
 	"strconv"
@@ -30,8 +31,10 @@ var defaultPorts = map[string]string{"https": "443", "http": "80"}
 func ValidateForwardingRoot(root string) error {
 	u, err := url.Parse(root)
 	switch {
-	case err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "":
+	case err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "":
 		return errors.New("the root must be an http or https URL with a host")
+	case u.Port() != "" && !validPort(u.Port()):
+		return errors.New("the root must not carry a port above 65535")
 	case u.User != nil:
 		return errors.New("the root must not carry user information")
 	case u.RawQuery != "" || u.ForceQuery:
@@ -84,14 +87,23 @@ func forwardingDestination(root, upstream string) (string, error) {
 // percent-encoded, as is an IPv6 zone. A port above 65535 is refused, and so
 // is plain HTTP to any host but 127.0.0.1, localhost and ::1.
 func upstreamAuthority(u *url.URL) (string, error) {
-	host := strings.ToLower(u.Hostname())
+	original := u.Hostname()
 	bracketed := strings.HasPrefix(u.Host, "[")
-	if host == "" {
+	if original == "" {
 		return "", errors.New("is not a URL with a host")
 	}
-	if strings.ContainsFunc(host, func(r rune) bool { return !isUnreserved(r) && (r != ':' || !bracketed) }) {
+	// The grammar is checked before any lowering, so that a character that
+	// lowercases to an ASCII letter is refused as written.
+	if strings.ContainsFunc(original, func(r rune) bool { return !isUnreserved(r) && (r != ':' || !bracketed) }) {
 		return "", errors.New(`has a host with a character other than an ASCII letter, a digit, "-", ".", "_" or "~"`)
 	}
+	if bracketed {
+		address, err := netip.ParseAddr(original)
+		if err != nil || !address.Is6() {
+			return "", errors.New("has a bracketed host that is not an IPv6 address")
+		}
+	}
+	host := strings.ToLower(original)
 	if u.Scheme == "http" && !slices.Contains(forwardingLoopbackHosts, host) {
 		return "", errors.New("uses plain HTTP to a host other than 127.0.0.1, localhost or ::1")
 	}
@@ -109,6 +121,11 @@ func upstreamAuthority(u *url.URL) (string, error) {
 		}
 	}
 	return authority, nil
+}
+
+func validPort(port string) bool {
+	_, err := strconv.ParseUint(port, 10, 16)
+	return err == nil
 }
 
 // upstreamBasePath is the segments of u's path without its trailing slash.

@@ -137,3 +137,15 @@ func TestEveryKnownProtocolComesFromTheProtocolTable(t *testing.T) {
 		t.Fatalf("an unknown protocol named the request %q", key)
 	}
 }
+
+// A catalog endpoint keeps the endpoint's query and joins the models path to
+// its path.
+func TestModelsEndpointKeepsTheEndpointQuery(t *testing.T) {
+	t.Parallel()
+	if got := modelsEndpoint("https://gateway.example/v1/?region=west", ProtocolResponses); got != "https://gateway.example/v1/models?region=west" {
+		t.Fatalf("models endpoint = %q", got)
+	}
+	if got := modelsEndpoint("https://gateway.example?region=west", ProtocolAnthropic); got != "https://gateway.example/v1/models?region=west" {
+		t.Fatalf("Anthropic models endpoint = %q", got)
+	}
+}

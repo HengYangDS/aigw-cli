@@ -123,7 +123,7 @@ func TestCheckClassifiesAuthenticatedProbeOutcomes(t *testing.T) {
 		wantState string
 		wantError bool
 	}{
-		{name: "endpoint checked", status: http.StatusOK, wantState: "configured"},
+		{name: "endpoint checked", status: http.StatusOK, body: `{"data":[]}`, wantState: "configured"},
 		{name: "invalid token", status: http.StatusUnauthorized, body: `{"message":"invalid token"}`, wantState: "invalid", wantError: true},
 		{name: "rate limited", status: http.StatusTooManyRequests, body: `{"message":"slow down"}`, wantState: "degraded", wantError: true},
 		{name: "unexpected response", status: http.StatusTeapot, body: `{"message":"unexpected"}`, wantState: "unavailable", wantError: true},

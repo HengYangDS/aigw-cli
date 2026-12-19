@@ -188,3 +188,34 @@ func TestRuntimeEqualityLeavesTheListedModelsOut(t *testing.T) {
 		t.Fatal("Equal changed the runtime that it compared")
 	}
 }
+
+// Two models of one family whose names lose the provider prefix to the same
+// text keep their whole label in the list, so a client shows two names.
+func TestListedModelsKeepsTheWholeLabelWhenShortNamesCollide(t *testing.T) {
+	cfg := NewConfig(testAdmission())
+	if err := cfg.AppendProvider("dmx", Provider{Label: "DMX", Endpoints: Endpoints{Responses: "https://dmx.test/v1"}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, model := range []Model{
+		{ID: "opus-a", Family: "opus", Label: "DMX · Opus", Protocols: map[EndpointProtocol][]Capability{ProtocolResponses: {}}},
+		{ID: "opus-b", Family: "opus-two", Label: "Opus", Protocols: map[EndpointProtocol][]Capability{ProtocolResponses: {}}},
+	} {
+		model.Provider = "dmx"
+		if err := cfg.AppendModel(model); err != nil {
+			t.Fatal(err)
+		}
+	}
+	selected := NewModelRef("dmx", "opus-a")
+	cfg.SetSelectedModel(ClientCodex, selected, ProtocolResponses)
+	runtime, err := cfg.ResolveRuntime(ClientCodex, ModelRef{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, listed := range runtime.Listed {
+		names = append(names, listed.Name)
+	}
+	if !slices.Equal(names, []string{"DMX · Opus", "Opus"}) {
+		t.Fatalf("Listed names = %q", names)
+	}
+}

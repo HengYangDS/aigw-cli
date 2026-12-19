@@ -65,3 +65,34 @@ func TestCredentialFactsObserveATokenThatTheActivationDidNotObserve(t *testing.T
 		t.Fatalf("an item that macOS refuses = %+v", facts)
 	}
 }
+
+// A disabled client is not activated. While another client is enabled, the
+// activation's credential observation covers only the enabled clients, so a
+// disabled client sharing their provider is not given their missing-Token
+// recovery step.
+func TestCredentialFactsSkipADisabledBindingWhileClientsAreEnabled(t *testing.T) {
+	cfg := domain.NewConfig(clients.Admission())
+	cfg.Providers["gateway"] = domain.Provider{Label: "Gateway", Endpoints: domain.Endpoints{Responses: "https://gateway.test/v1"}}
+	ref := domain.NewModelRef("gateway", "gpt")
+	cfg.Models[ref] = domain.Model{Provider: "gateway", Family: "gpt", ID: "gpt", Protocols: map[domain.EndpointProtocol][]domain.Capability{domain.ProtocolResponses: {}}}
+	cfg.SetSelectedModel("codex", ref, domain.ProtocolResponses)
+	cfg.SetClientActivation("codex", true, "", nil)
+	store := secret.NewMemoryStore()
+	activation := clientactivation.AssessActivation(cfg, store)
+	if activation.EnabledClients != 1 {
+		t.Fatalf("the fixture enables %d clients", activation.EnabledClients)
+	}
+	facts := domainreadiness.ClientFacts{CredentialRequired: true, ProjectionEnabled: false}
+	applyCredentialFacts(&facts, &activation, store, "claude", "gateway", "")
+	if facts.CredentialRequired || facts.CredentialAvailable || facts.CredentialAction != "" || facts.CredentialObservationIssue != "" {
+		t.Fatalf("a disabled binding inherited the enabled client's credential state: %+v", facts)
+	}
+	// With no enabled client the disabled binding is outside the activation's
+	// scope too and is classified without its credentials, as before.
+	noEnabled := clientactivation.AssessActivation(domain.NewConfig(clients.Admission()), store)
+	facts = domainreadiness.ClientFacts{CredentialRequired: true, ProjectionEnabled: false}
+	applyCredentialFacts(&facts, &noEnabled, store, "claude", "gateway", "")
+	if facts.CredentialRequired || facts.CredentialAction != "" {
+		t.Fatalf("a disabled binding without enabled clients was given a credential step: %+v", facts)
+	}
+}

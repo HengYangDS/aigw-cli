@@ -193,7 +193,13 @@ func (r *Renderer) Rows(fields ...Field) {
 		case stacked && field.Command:
 			r.printf("  %s\n", cell)
 		case stacked:
-			r.writeHanging("  ", cell, 2+DisplayWidth(cell)-DisplayWidth(field.Label), lipgloss.NewStyle())
+			// The state symbol and its space are part of the head, not the
+			// value, so wrapping counts them once.
+			head := "  "
+			if symbol, classified := stateSymbols[field.State]; classified {
+				head += r.stateStyle(field.State).Render(symbol) + " "
+			}
+			r.writeHanging(head, field.Label, DisplayWidth(head), lipgloss.NewStyle())
 		case field.Value == "":
 			r.printf("  %s\n", cell)
 		default:
@@ -353,6 +359,12 @@ func (r *Renderer) writeWrapped(value string, indent int, style lipgloss.Style) 
 func (r *Renderer) writeHanging(head, value string, indent int, style lipgloss.Style) {
 	width := 0
 	if r.width > 0 {
+		indent = min(indent, max(r.width-1, 0))
+		// A prefix wider than the width leaves no cell for text, so the first
+		// line keeps the indentation alone.
+		if DisplayWidth(head) > r.width-1 {
+			head = strings.Repeat(" ", indent)
+		}
 		width = max(r.width-indent, 1)
 	}
 	for index, line := range wrap(value, width) {
