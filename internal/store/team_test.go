@@ -42,6 +42,19 @@ func loadTeamManifest(t *testing.T) ([]byte, domain.Config) {
 	return data, parsedManifest
 }
 
+// teamRoutesWhere returns the sorted `provider/model` routes of the team file
+// whose model keep accepts.
+func teamRoutesWhere(manifest domain.Config, keep func(domain.ModelRef, domain.Model) bool) []string {
+	var routes []string
+	for ref, route := range manifest.Models {
+		if keep(ref, route) {
+			routes = append(routes, ref.Provider()+"/"+ref.ID())
+		}
+	}
+	slices.Sort(routes)
+	return routes
+}
+
 // teamModel returns the team file's model that name, `provider/model`, names.
 func teamModel(t *testing.T, file domain.Config, name string) (domain.Model, bool) {
 	t.Helper()
@@ -208,13 +221,9 @@ func TestTeamManifestUsesRequestedFamilies(t *testing.T) {
 			}
 		}
 	}
-	var doubao []string
-	for ref, route := range manifest.Models {
-		if strings.HasPrefix(route.Family, "doubao") {
-			doubao = append(doubao, ref.Provider()+"/"+ref.ID())
-		}
-	}
-	slices.Sort(doubao)
+	doubao := teamRoutesWhere(manifest, func(_ domain.ModelRef, route domain.Model) bool {
+		return strings.HasPrefix(route.Family, "doubao")
+	})
 	if want := []string{"dmxapi/doubao-seed-2-1-pro-260915", "ucloud/doubao-seed-2-1-pro-260915"}; !slices.Equal(doubao, want) {
 		t.Errorf("Doubao routes = %v, want %v", doubao, want)
 	}
@@ -224,13 +233,9 @@ func TestTeamManifestUsesRequestedFamilies(t *testing.T) {
 			t.Errorf("%s should be admitted: %+v", id, route)
 		}
 	}
-	var suheaiGPT []string
-	for ref, route := range manifest.Models {
-		if ref.Provider() == "suheai" && strings.HasPrefix(route.Family, "gpt") {
-			suheaiGPT = append(suheaiGPT, ref.Provider()+"/"+ref.ID())
-		}
-	}
-	slices.Sort(suheaiGPT)
+	suheaiGPT := teamRoutesWhere(manifest, func(ref domain.ModelRef, route domain.Model) bool {
+		return ref.Provider() == "suheai" && strings.HasPrefix(route.Family, "gpt")
+	})
 	if want := []string{
 		"suheai/codex-gpt-6-luna", "suheai/codex-gpt-6.1-terra", "suheai/codex-gpt-6.2-sol", "suheai/codex-gpt-6.3-astra",
 		"suheai/gpt-6-luna", "suheai/gpt-6.1-terra", "suheai/gpt-6.2-sol", "suheai/gpt-6.3-astra",
@@ -254,13 +259,9 @@ func TestTeamManifestGrokUpgradeKeepsAllThreeProviders(t *testing.T) {
 	if want := []string{"grok-4.7"}; !slices.Equal(families, want) {
 		t.Errorf("Grok families = %v, want %v", families, want)
 	}
-	var routes []string
-	for ref, route := range manifest.Models {
-		if strings.HasPrefix(route.Family, "grok") {
-			routes = append(routes, ref.Provider()+"/"+ref.ID())
-		}
-	}
-	slices.Sort(routes)
+	routes := teamRoutesWhere(manifest, func(_ domain.ModelRef, route domain.Model) bool {
+		return strings.HasPrefix(route.Family, "grok")
+	})
 	if want := []string{"aihubmix/grok-4.7", "dmxapi/grok-4.7", "ucloud/grok-4.7"}; !slices.Equal(routes, want) {
 		t.Errorf("Grok routes = %v, want %v", routes, want)
 	}
@@ -281,13 +282,9 @@ func TestTeamManifestKeepsOnlyQualifiedMiMoModels(t *testing.T) {
 		!slices.Contains(route.AdmittedProtocols(), domain.ProtocolResponses) {
 		t.Errorf("qualified UCloud MiMo Route = %+v", route)
 	}
-	var routes []string
-	for ref, route := range manifest.Models {
-		if route.Family == "mimo-v2.6-pro" {
-			routes = append(routes, ref.Provider()+"/"+ref.ID())
-		}
-	}
-	slices.Sort(routes)
+	routes := teamRoutesWhere(manifest, func(_ domain.ModelRef, route domain.Model) bool {
+		return route.Family == "mimo-v2.6-pro"
+	})
 	if want := []string{"ucloud/mimo-v2.6-pro"}; !slices.Equal(routes, want) {
 		t.Errorf("MiMo routes = %v, want %v", routes, want)
 	}
