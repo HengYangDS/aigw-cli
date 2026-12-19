@@ -394,8 +394,9 @@ not overwrite or delete package-manager-owned files.
 
 Online portable updates read the GitHub release that official builds name.
 The release source variables are exactly `AIGW_GITHUB_RELEASE_ORIGIN` and
-`AIGW_GITHUB_RELEASE_REPOSITORY`; setting any other `AIGW_*_RELEASE_*` variable
-stops the update with an error that names the variable to unset. One release
+`AIGW_GITHUB_RELEASE_REPOSITORY`; setting another
+`AIGW_<provider>_RELEASE_ORIGIN` or `AIGW_<provider>_RELEASE_REPOSITORY`
+variable stops the update with an error that names the variable to unset. One release
 must provide the tag, checksums and assets together; AIGW never combines them
 across sources. Online portable updates authenticate `checksums.txt.sig` against
 the release key embedded in AIGW before checking hashes, extracting, or executing

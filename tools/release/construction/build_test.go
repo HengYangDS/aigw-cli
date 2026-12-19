@@ -18,11 +18,16 @@ import (
 )
 
 // clearReleaseSourceEnvironment isolates a test from release source variables
-// inherited from the host: the declared variables and the historical GitLab
-// names, which the boundary refuses.
+// inherited from the host.
 func clearReleaseSourceEnvironment(t *testing.T) {
 	t.Helper()
-	for _, name := range append(slices.Clone(program.ReleaseSourceVariables), "AIGW_GITLAB_RELEASE_ORIGIN", "AIGW_GITLAB_RELEASE_REPOSITORY") {
+	for _, entry := range os.Environ() {
+		name, _, _ := strings.Cut(entry, "=")
+		if program.IsReleaseSourceVariable(name) {
+			t.Setenv(name, "")
+		}
+	}
+	for _, name := range program.ReleaseSourceVariables {
 		t.Setenv(name, "")
 	}
 }

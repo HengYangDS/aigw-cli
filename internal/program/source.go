@@ -30,19 +30,35 @@ const (
 
 // ReleaseSourceVariables are the environment variables that configure a
 // release source: the public GitHub origin and repository that official builds
-// embed. A build or a run that sets any other AIGW_*_RELEASE_* variable
-// refuses it, naming the variable to unset, rather than ignoring a source the
-// operator still expects.
+// embed. A build or a run that sets another release source variable refuses
+// it, naming the variable to unset, rather than ignoring a source the operator
+// still expects.
 var ReleaseSourceVariables = []string{"AIGW_GITHUB_RELEASE_ORIGIN", "AIGW_GITHUB_RELEASE_REPOSITORY"}
 
-// UndeclaredReleaseSourceVariable returns the first non-empty variable in
-// environ whose name has the shape AIGW_<provider>_RELEASE_<suffix> and is not
-// in ReleaseSourceVariables, or "" when there is none.
+// IsReleaseSourceVariable reports whether name is an
+// AIGW_<provider>_RELEASE_ORIGIN or AIGW_<provider>_RELEASE_REPOSITORY
+// variable. Variables with other suffixes, such as a changelog tag or a
+// signer, are not release sources.
+func IsReleaseSourceVariable(name string) bool {
+	rest, isAigw := strings.CutPrefix(name, "AIGW_")
+	if !isAigw {
+		return false
+	}
+	for _, suffix := range []string{"_RELEASE_ORIGIN", "_RELEASE_REPOSITORY"} {
+		if provider, found := strings.CutSuffix(rest, suffix); found && provider != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// UndeclaredReleaseSourceVariable returns the first non-empty release source
+// variable in environ that is not in ReleaseSourceVariables, or "" when there
+// is none.
 func UndeclaredReleaseSourceVariable(environ []string) string {
 	for _, entry := range environ {
 		name, value, _ := strings.Cut(entry, "=")
-		rest, isRelease := strings.CutPrefix(name, "AIGW_")
-		if !isRelease || !strings.Contains(rest, "_RELEASE_") || strings.TrimSpace(value) == "" {
+		if strings.TrimSpace(value) == "" || !IsReleaseSourceVariable(name) {
 			continue
 		}
 		if !slices.Contains(ReleaseSourceVariables, name) {

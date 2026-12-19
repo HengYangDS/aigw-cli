@@ -45,13 +45,13 @@ described only through `aigw self install`, `aigw self update`,
 An official build SHALL embed the public GitHub release origin and
 repository as its only release source. The release source variables SHALL be
 exactly `AIGW_GITHUB_RELEASE_ORIGIN` and `AIGW_GITHUB_RELEASE_REPOSITORY`; a
-build or a run that sets any other `AIGW_*_RELEASE_*` variable SHALL be refused
-wherever a release source is resolved, and the error SHALL name the variable to
-unset.
+build or a run that sets any other `AIGW_<provider>_RELEASE_ORIGIN` or
+`AIGW_<provider>_RELEASE_REPOSITORY` variable SHALL be refused wherever a
+release source is resolved, and the error SHALL name the variable to unset.
 
 #### Scenario: A build environment names an undeclared release source variable
 
-- **WHEN** release construction runs with an `AIGW_*_RELEASE_*` variable other
+- **WHEN** release construction runs with a release source variable other
   than the two declared ones, such as `AIGW_GITLAB_RELEASE_ORIGIN`, set
 - **THEN** it SHALL refuse before building and name the variable to unset.
 

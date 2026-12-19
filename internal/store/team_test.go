@@ -200,9 +200,6 @@ func TestTeamManifestUsesRequestedFamilies(t *testing.T) {
 		if account != "aihubmix" {
 			models = append(models, "doubao-seed-2-1-pro-260915")
 		}
-		if _, retained := teamModel(t, manifest, account+"/doubao-seed-2-1-pro-260628"); retained {
-			t.Errorf("the second Doubao family remains on %s", account)
-		}
 		for _, model := range models {
 			id := account + "/" + model
 			route, ok := teamModel(t, manifest, id)
@@ -211,14 +208,34 @@ func TestTeamManifestUsesRequestedFamilies(t *testing.T) {
 			}
 		}
 	}
+	var doubao []string
+	for ref, route := range manifest.Models {
+		if strings.HasPrefix(route.Family, "doubao") {
+			doubao = append(doubao, ref.Provider()+"/"+ref.ID())
+		}
+	}
+	slices.Sort(doubao)
+	if want := []string{"dmxapi/doubao-seed-2-1-pro-260915", "ucloud/doubao-seed-2-1-pro-260915"}; !slices.Equal(doubao, want) {
+		t.Errorf("Doubao routes = %v, want %v", doubao, want)
+	}
 	// Suhe.AI listed GPT-6.3 Astra on 2026-12-17, so its GPT-6.2 Astra hold moved to the successor.
 	for _, id := range []string{"suheai/gpt-6.3-astra", "suheai/codex-gpt-6.3-astra"} {
 		if route, ok := teamModel(t, manifest, id); !ok || route.Family != "gpt-6.3-astra" {
 			t.Errorf("%s should be admitted: %+v", id, route)
 		}
 	}
-	if _, present := teamModel(t, manifest, "suheai/gpt-6.2-astra"); present {
-		t.Error("suheai/gpt-6.2-astra remains after its successor arrived")
+	var suheaiGPT []string
+	for ref, route := range manifest.Models {
+		if ref.Provider() == "suheai" && strings.HasPrefix(route.Family, "gpt") {
+			suheaiGPT = append(suheaiGPT, ref.Provider()+"/"+ref.ID())
+		}
+	}
+	slices.Sort(suheaiGPT)
+	if want := []string{
+		"suheai/codex-gpt-6-luna", "suheai/codex-gpt-6.1-terra", "suheai/codex-gpt-6.2-sol", "suheai/codex-gpt-6.3-astra",
+		"suheai/gpt-6-luna", "suheai/gpt-6.1-terra", "suheai/gpt-6.2-sol", "suheai/gpt-6.3-astra",
+	}; !slices.Equal(suheaiGPT, want) {
+		t.Errorf("Suhe.AI GPT routes = %v, want %v", suheaiGPT, want)
 	}
 	if route, ok := teamModel(t, manifest, "suheai/deepseek-v4.1-flash"); !ok || route.Family != "deepseek-v4.1-flash" {
 		t.Errorf("suheai/deepseek-v4.1-flash should be retained: %+v", route)
