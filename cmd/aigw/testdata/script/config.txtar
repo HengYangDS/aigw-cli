@@ -218,7 +218,7 @@ Restore source
   Configuration        Previous configuration
 
 Selections
-  Claude               No model, in place of team/team-model
+  Claude               No model, in place of team/team-model (anthropic)
 
 Client files
   $HOME/.claude/settings.json  restore
@@ -228,14 +228,15 @@ Next
   aigw config rollback --last-change
 -- rollback-preview.json --
 {
-  "schema_version": 3,
+  "schema_version": 4,
   "ok": true,
   "dry_run": true,
   "source": "previous_backup",
   "selections": [
     {
       "client": "claude",
-      "replaces": "team/team-model"
+      "replaces": "team/team-model",
+      "replaces_protocol": "anthropic"
     }
   ],
   "client_files": [
@@ -249,13 +250,14 @@ Next
 }
 -- rollback-restored.json --
 {
-  "schema_version": 3,
+  "schema_version": 4,
   "ok": true,
   "source": "previous_backup",
   "selections": [
     {
       "client": "claude",
-      "replaces": "team/team-model"
+      "replaces": "team/team-model",
+      "replaces_protocol": "anthropic"
     }
   ],
   "next_action": "aigw check --depth local"

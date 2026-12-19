@@ -894,7 +894,7 @@ AIGW  Team file applied
 ────────────────────────────────────────
 
 Team file
-  ✓ Configuration      Already holds everything that the team file sets
+  · Configuration      No entries to add, change or prune
 
 Kept local
   · team anthropic endpoint    Kept $UPSTREAM; the team file has $UPSTREAM/elsewhere
