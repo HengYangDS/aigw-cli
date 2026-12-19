@@ -16,8 +16,6 @@ func TestBuildCIResolvesTagVersionAndReproducibleEpoch(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("CI_COMMIT_TAG", "v1.2.3")
-	t.Setenv("AIGW_GITLAB_RELEASE_ORIGIN", "https://gitlab.example")
-	t.Setenv("AIGW_GITLAB_RELEASE_REPOSITORY", "group/aigw-cli")
 	t.Setenv("AIGW_GITHUB_RELEASE_ORIGIN", "https://github.example")
 	t.Setenv("AIGW_GITHUB_RELEASE_REPOSITORY", "org/aigw-cli")
 	output := filepath.Join(t.TempDir(), "nested", "release", "dist")

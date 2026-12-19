@@ -393,10 +393,11 @@ For a Homebrew installation, disable enabled clients first with
 not overwrite or delete package-manager-owned files.
 
 Online portable updates read the GitHub release that official builds name.
-The repository declares that one peer; the retired GitLab source is refused, so
-setting `AIGW_GITLAB_RELEASE_ORIGIN` or `AIGW_GITLAB_RELEASE_REPOSITORY` stops
-the update with an error that names the variable. One release must provide the
-tag, checksums and assets together; AIGW never combines them across sources. Online portable updates authenticate `checksums.txt.sig` against
+The release source variables are exactly `AIGW_GITHUB_RELEASE_ORIGIN` and
+`AIGW_GITHUB_RELEASE_REPOSITORY`; setting any other `AIGW_*_RELEASE_*` variable
+stops the update with an error that names the variable to unset. One release
+must provide the tag, checksums and assets together; AIGW never combines them
+across sources. Online portable updates authenticate `checksums.txt.sig` against
 the release key embedded in AIGW before checking hashes, extracting, or executing
 downloaded programs. Missing or invalid signatures stop the update and preserve
 the current program and rollback file; downloads never supply their own trust.

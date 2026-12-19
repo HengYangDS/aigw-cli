@@ -1,6 +1,7 @@
 package construction
 
 import (
+	"aigw-cli/internal/program"
 	"aigw-cli/internal/program/artifact"
 	"bytes"
 	"errors"
@@ -15,6 +16,16 @@ import (
 
 	"go.yaml.in/yaml/v4"
 )
+
+// clearReleaseSourceEnvironment isolates a test from release source variables
+// inherited from the host: the declared variables and the historical GitLab
+// names, which the boundary refuses.
+func clearReleaseSourceEnvironment(t *testing.T) {
+	t.Helper()
+	for _, name := range append(slices.Clone(program.ReleaseSourceVariables), "AIGW_GITLAB_RELEASE_ORIGIN", "AIGW_GITLAB_RELEASE_REPOSITORY") {
+		t.Setenv(name, "")
+	}
+}
 
 func TestGoReleaserStagePreservesPaths(t *testing.T) {
 	stage := `/tmp/native release/goreleaser`
@@ -71,10 +82,6 @@ func TestReleaseBuildInvokesPortableToolchainWithExplicitInputs(t *testing.T) {
 		if !slices.Contains(goReleaser.Env, expected) {
 			t.Fatalf("GoReleaser environment missing %q: %v", expected, goReleaser.Env)
 		}
-	}
-	// The build embeds no GitLab release source.
-	if slices.ContainsFunc(goReleaser.Env, func(entry string) bool { return strings.HasPrefix(entry, "AIGW_GITLAB_RELEASE_") }) {
-		t.Fatalf("GoReleaser received a GitLab release source: %v", goReleaser.Env)
 	}
 	if err := artifact.ValidateMatrix(output, "1.2.3"); err != nil {
 		t.Fatal(err)
@@ -220,8 +227,7 @@ func TestReleaseBuildAcceptsLocalOrSingleForgeContext(t *testing.T) {
 		"private GitHub": {Root: t.TempDir(), Output: t.TempDir(), Version: "1.2.3", Epoch: "1784246400", GitHubOrigin: "http://[fd00::8]:8080", GitHubRepository: "org/project", SigningKey: "key"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			t.Setenv("AIGW_GITLAB_RELEASE_ORIGIN", "")
-			t.Setenv("AIGW_GITLAB_RELEASE_REPOSITORY", "")
+			clearReleaseSourceEnvironment(t)
 			if err := validateRequest(request); err != nil {
 				t.Fatal(err)
 			}
@@ -254,14 +260,14 @@ func TestReleaseBuildRejectsInvalidOrPartialInputsBeforeLaunchingTools(t *testin
 	}
 }
 
-// TestReleaseBuildRefusesAGitLabReleaseSource: no build embeds a GitLab
-// release source, so each of its variables refuses the build and the source
-// check before any tool runs, naming the variable to unset.
-func TestReleaseBuildRefusesAGitLabReleaseSource(t *testing.T) {
-	for _, name := range []string{"AIGW_GITLAB_RELEASE_ORIGIN", "AIGW_GITLAB_RELEASE_REPOSITORY"} {
+// TestReleaseBuildRefusesUndeclaredReleaseSourceVariables: a build embeds
+// only the declared GitHub release source, so a release source variable outside
+// the allowlist refuses the build and the source check before any tool runs,
+// naming the variable to unset.
+func TestReleaseBuildRefusesUndeclaredReleaseSourceVariables(t *testing.T) {
+	for _, name := range []string{"AIGW_GITLAB_RELEASE_ORIGIN", "AIGW_GITLAB_RELEASE_REPOSITORY", "AIGW_GITEA_RELEASE_ORIGIN"} {
 		t.Run(name, func(t *testing.T) {
-			t.Setenv("AIGW_GITLAB_RELEASE_ORIGIN", "")
-			t.Setenv("AIGW_GITLAB_RELEASE_REPOSITORY", "")
+			clearReleaseSourceEnvironment(t)
 			t.Setenv(name, "set")
 			want := "unset " + name
 			if err := ValidateSources(); err == nil || !strings.Contains(err.Error(), want) {

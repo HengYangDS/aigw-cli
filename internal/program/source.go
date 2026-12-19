@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -27,10 +28,29 @@ const (
 	ReleaseProviderGitHub ReleaseProvider = "github"
 )
 
-// RetiredReleaseSourceVariables name the GitLab release source that this
-// program no longer supports. A build or a run that sets one refuses it
-// rather than ignoring a peer the operator still expects.
-var RetiredReleaseSourceVariables = []string{"AIGW_GITLAB_RELEASE_ORIGIN", "AIGW_GITLAB_RELEASE_REPOSITORY"}
+// ReleaseSourceVariables are the environment variables that configure a
+// release source: the public GitHub origin and repository that official builds
+// embed. A build or a run that sets any other AIGW_*_RELEASE_* variable
+// refuses it, naming the variable to unset, rather than ignoring a source the
+// operator still expects.
+var ReleaseSourceVariables = []string{"AIGW_GITHUB_RELEASE_ORIGIN", "AIGW_GITHUB_RELEASE_REPOSITORY"}
+
+// UndeclaredReleaseSourceVariable returns the first non-empty variable in
+// environ whose name has the shape AIGW_<provider>_RELEASE_<suffix> and is not
+// in ReleaseSourceVariables, or "" when there is none.
+func UndeclaredReleaseSourceVariable(environ []string) string {
+	for _, entry := range environ {
+		name, value, _ := strings.Cut(entry, "=")
+		rest, isRelease := strings.CutPrefix(name, "AIGW_")
+		if !isRelease || !strings.Contains(rest, "_RELEASE_") || strings.TrimSpace(value) == "" {
+			continue
+		}
+		if !slices.Contains(ReleaseSourceVariables, name) {
+			return name
+		}
+	}
+	return ""
+}
 
 // ReleaseSource identifies one release namespace. It contains no credential.
 type ReleaseSource struct {
@@ -39,13 +59,11 @@ type ReleaseSource struct {
 	Repository string
 }
 
-// forgeSources returns the release sources of one run. A retired GitLab
-// source named in the environment fails here instead of being ignored.
+// forgeSources returns the release sources of one run. An undeclared release
+// source variable in the environment fails here instead of being ignored.
 func (u Updater) forgeSources() ([]ReleaseSource, error) {
-	for _, name := range RetiredReleaseSourceVariables {
-		if strings.TrimSpace(os.Getenv(name)) != "" {
-			return nil, fmt.Errorf("%s selects the retired GitLab release source; unset it", name)
-		}
+	if name := UndeclaredReleaseSourceVariable(os.Environ()); name != "" {
+		return nil, fmt.Errorf("%s names a release source this program does not admit; unset it", name)
 	}
 	return []ReleaseSource{u.GitHub.withEnvironment(ReleaseProviderGitHub)}, nil
 }

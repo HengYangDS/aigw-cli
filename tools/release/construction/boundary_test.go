@@ -252,14 +252,9 @@ func TestReleaseBuildEnvironment(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Chdir(root)
-	for name, value := range map[string]string{
-		"AIGW_GITLAB_RELEASE_ORIGIN":     "https://gitlab.example",
-		"AIGW_GITLAB_RELEASE_REPOSITORY": "group/aigw-cli",
-		"AIGW_GITHUB_RELEASE_ORIGIN":     "https://github.example",
-		"AIGW_GITHUB_RELEASE_REPOSITORY": "org/aigw-cli",
-	} {
-		t.Setenv(name, value)
-	}
+	clearReleaseSourceEnvironment(t)
+	t.Setenv("AIGW_GITHUB_RELEASE_ORIGIN", "https://github.example")
+	t.Setenv("AIGW_GITHUB_RELEASE_REPOSITORY", "org/aigw-cli")
 	request, err := buildRequestFromEnvironment(t.Context(), "dist")
 	if err != nil {
 		t.Fatal(err)
@@ -307,9 +302,7 @@ func TestReleaseEpochRejectsInvalidDateAndOversizedChangelogLine(t *testing.T) {
 }
 
 func TestValidateSourcesRejectsInvalidAuthoritiesAndRepositories(t *testing.T) {
-	for _, name := range []string{"AIGW_GITLAB_RELEASE_ORIGIN", "AIGW_GITLAB_RELEASE_REPOSITORY", "AIGW_GITHUB_RELEASE_ORIGIN", "AIGW_GITHUB_RELEASE_REPOSITORY"} {
-		t.Setenv(name, "")
-	}
+	clearReleaseSourceEnvironment(t)
 	cases := []struct {
 		name, origin, repository, want string
 	}{
@@ -347,8 +340,7 @@ func TestValidateSourcesRejectsInvalidAuthoritiesAndRepositories(t *testing.T) {
 			}
 		})
 	}
-	t.Setenv("AIGW_GITLAB_RELEASE_ORIGIN", "")
-	t.Setenv("AIGW_GITLAB_RELEASE_REPOSITORY", "")
+	clearReleaseSourceEnvironment(t)
 	t.Setenv("AIGW_GITHUB_RELEASE_ORIGIN", "https://github.example.test")
 	t.Setenv("AIGW_GITHUB_RELEASE_REPOSITORY", "group/subgroup/project")
 	if err := ValidateSources(); err == nil || !strings.Contains(err.Error(), "owner/repository") {

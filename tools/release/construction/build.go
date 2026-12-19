@@ -289,10 +289,8 @@ func ValidateSources() error {
 }
 
 func (request buildRequest) validateSources() error {
-	for _, name := range program.RetiredReleaseSourceVariables {
-		if strings.TrimSpace(os.Getenv(name)) != "" {
-			return fmt.Errorf("a build embeds only the GitHub release source; unset %s", name)
-		}
+	if name := program.UndeclaredReleaseSourceVariable(os.Environ()); name != "" {
+		return fmt.Errorf("a build embeds only the GitHub release source; unset %s", name)
 	}
 	source := program.ReleaseSource{Provider: program.ReleaseProviderGitHub, Origin: request.GitHubOrigin, Repository: request.GitHubRepository}
 	if source.Origin == "" && source.Repository == "" {

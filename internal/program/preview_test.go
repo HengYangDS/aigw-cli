@@ -50,9 +50,7 @@ func previewServer(t *testing.T, documents map[string]string) (*httptest.Server,
 // cleared and tokens that a preview must not send.
 func previewUpdater(t *testing.T, server *httptest.Server) Updater {
 	t.Helper()
-	for _, name := range append([]string{"AIGW_GITHUB_RELEASE_ORIGIN", "AIGW_GITHUB_RELEASE_REPOSITORY"}, RetiredReleaseSourceVariables...) {
-		t.Setenv(name, "")
-	}
+	clearReleaseSourceEnvironment(t)
 	for _, name := range []string{"AIGW_GITHUB_TOKEN", "GITHUB_TOKEN", "GH_TOKEN"} {
 		t.Setenv(name, "preview-must-not-send")
 	}
@@ -241,9 +239,7 @@ func TestReleaseResolutionKeepsItsWords(t *testing.T) {
 		}
 	})
 	t.Run("update", func(t *testing.T) {
-		for _, name := range append([]string{"AIGW_GITHUB_RELEASE_ORIGIN", "AIGW_GITHUB_RELEASE_REPOSITORY"}, RetiredReleaseSourceVariables...) {
-			t.Setenv(name, "")
-		}
+		clearReleaseSourceEnvironment(t)
 		update := func(t *testing.T, github string) (Transition, error) {
 			executable := filepath.Join(t.TempDir(), "aigw")
 			if err := os.WriteFile(executable, []byte("program"), 0o700); err != nil {

@@ -55,7 +55,7 @@ func TestInvalidMutationArgumentsLeaveConfigurationStorageAbsent(t *testing.T) {
 		{[]string{"client", "disable", "unknown"}, `unknown client "unknown"`, "aigw client list"},
 		{[]string{"client", "edit", "codx", "--direct"}, "did you mean codex?", "aigw client list"},
 		{[]string{"client", "edit", "codex"}, "client edit needs --program, --extensions", "aigw client edit --help"},
-		{[]string{"client", "edit", "codex", "--executable", "/opt/codex"}, "unknown flag: --executable", "aigw client edit --help"},
+		{[]string{"client", "edit", "codex", "--undeclared", "/opt/codex"}, "unknown flag: --undeclared", "aigw client edit --help"},
 		{[]string{"client", "edit", "codex", "--program", "/opt/codex", "--extensions", "/opt/extensions"}, "--program and --extensions are mutually exclusive", "aigw client edit --help"},
 		{[]string{"client", "edit", "hermes", "--extensions", "/opt/extensions"}, "Hermes has no editor extension", "aigw client edit --help"},
 		{[]string{"client", "edit"}, "needs a <client> argument", "aigw client edit --help"},
