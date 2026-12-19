@@ -89,7 +89,15 @@ func httpFailure(provider ReleaseProvider, operation string, response *http.Resp
 	if response.StatusCode == http.StatusTooManyRequests || response.StatusCode >= http.StatusInternalServerError {
 		return unavailable(err)
 	}
+	if response.StatusCode == http.StatusForbidden && isRateLimited(response.Header) {
+		return unavailable(err)
+	}
 	return err
+}
+
+// isRateLimited reports whether a response's headers confirm a rate limit.
+func isRateLimited(header http.Header) bool {
+	return header.Get("X-Ratelimit-Remaining") == "0" || header.Get("Retry-After") != ""
 }
 
 func isHTTPStatus(err error, statusCode int) bool {
@@ -155,6 +163,8 @@ func (u Updater) releaseMetadata(ctx context.Context, release releaseRequest, li
 
 // downloadAsset writes at most 1 GiB of the release asset that a request
 // returns to destination, created with mode 0600; asset names it in failures.
+var maxDownloadedAssetBytes int64 = 1 << 30
+
 func (u Updater) downloadAsset(ctx context.Context, release releaseRequest, destination, asset string) error {
 	response, err := u.releaseResponse(ctx, release)
 	if err != nil {
@@ -163,18 +173,29 @@ func (u Updater) downloadAsset(ctx context.Context, release releaseRequest, dest
 	defer func() { _ = response.Body.Close() }()
 	file, err := os.OpenFile(destination, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
-		return fmt.Errorf("create downloaded %s: %w", asset, err)
+		return downloadDestinationError{fmt.Errorf("create downloaded %s: %w", asset, err)}
 	}
-	_, copyErr := io.Copy(file, io.LimitReader(response.Body, 1<<30))
+	_, copyErr := io.Copy(file, io.LimitReader(response.Body, maxDownloadedAssetBytes))
 	closeErr := file.Close()
 	if copyErr != nil {
-		return fmt.Errorf("write downloaded %s: %w", asset, copyErr)
+		return downloadDestinationError{fmt.Errorf("write downloaded %s: %w", asset, copyErr)}
 	}
 	if closeErr != nil {
-		return fmt.Errorf("close downloaded %s: %w", asset, closeErr)
+		return downloadDestinationError{fmt.Errorf("close downloaded %s: %w", asset, closeErr)}
+	}
+	var probe [1]byte
+	if n, readErr := response.Body.Read(probe[:]); n > 0 || (readErr != nil && !errors.Is(readErr, io.EOF)) {
+		return fmt.Errorf("downloaded %s is larger than 1 GiB", asset)
 	}
 	return nil
 }
+
+// downloadDestinationError is a failure to write the downloaded asset to local
+// storage, not a failure of the release source.
+type downloadDestinationError struct{ err error }
+
+func (e downloadDestinationError) Error() string { return e.err.Error() }
+func (e downloadDestinationError) Unwrap() error { return e.err }
 
 type resolvedRelease struct {
 	Source ReleaseSource
@@ -344,6 +365,9 @@ func (u Updater) downloadPeerAssets(ctx context.Context, releases []resolvedRele
 		}
 		unavailable, err := u.downloadReleaseAssetsFromExactSource(ctx, release.Source, release.Tag, directory, asset, "checksums.txt", "checksums.txt.sig")
 		if err != nil {
+			if _, local := errors.AsType[downloadDestinationError](err); local {
+				return nil, err
+			}
 			if unavailable {
 				unavailableSources = append(unavailableSources, fmt.Errorf("%s: %w", release.Source.Provider, err))
 				continue

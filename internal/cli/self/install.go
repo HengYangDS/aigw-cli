@@ -90,7 +90,7 @@ func admitInstallTarget(cmd *cobra.Command, runtime invocation.Context, target s
 	if directory, refused := errors.AsType[*program.TargetDirectoryError](err); refused {
 		return terminal.ProblemError(err.Error(), "", "", programFileFix(cmd, runtime, directory.Path), err)
 	}
-	return nil
+	return err
 }
 
 // previewInstall reports the program file that installing would write, as

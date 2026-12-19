@@ -131,6 +131,9 @@ func (u Updater) replacePortableBinary(ctx context.Context, binary []byte) (acti
 	if err != nil {
 		return false, err
 	}
+	if err := refuseRollbackDirectory(previous); err != nil {
+		return false, err
+	}
 	information, err := os.Stat(u.Executable)
 	if err != nil {
 		return false, fmt.Errorf("inspect current AIGW executable: %w", err)
@@ -153,15 +156,21 @@ func (u Updater) replacePortableBinary(ctx context.Context, binary []byte) (acti
 	return true, nil
 }
 
+// commitProgramReplacement activates candidate over current and then keeps the
+// replaced program at previous. The replaced program is linked beside the
+// candidate first, so current stays in place until activation and an existing
+// previous copy survives a failed activation.
 func commitProgramReplacement(candidate, current, previous string, rename func(string, string) error) error {
-	if err := rename(current, previous); err != nil {
-		return fmt.Errorf("replace AIGW executable: %w", err)
+	staged := previous + ".replaced"
+	if err := os.Link(current, staged); err != nil {
+		return fmt.Errorf("replace AIGW executable: stage replaced program: %w", err)
 	}
 	if err := rename(candidate, current); err != nil {
-		if rollbackErr := rename(previous, current); rollbackErr != nil {
-			return fmt.Errorf("replace AIGW executable: %w; restore current executable: %w", err, rollbackErr)
-		}
+		_ = os.Remove(staged)
 		return fmt.Errorf("replace AIGW executable: %w", err)
+	}
+	if err := rename(staged, previous); err != nil {
+		return fmt.Errorf("replace AIGW executable: keep the replaced program at %s: %w", staged, err)
 	}
 	return nil
 }

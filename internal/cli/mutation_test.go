@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"aigw-cli/internal/adapter/codex"
 	"aigw-cli/internal/clients"
@@ -154,7 +156,8 @@ func TestConfigurationLockUsesParsedOperations(t *testing.T) {
 		{name: "self rollback dry-run", args: []string{"self", "rollback", "--dry-run"}, want: false},
 		{name: "self uninstall", args: []string{"self", "uninstall"}, want: true},
 		{name: "self uninstall dry-run", args: []string{"self", "uninstall", "--dry-run"}, want: false},
-		{name: "self install", args: []string{"self", "install"}, want: false},
+		{name: "self install", args: []string{"self", "install"}, want: true},
+		{name: "self install dry-run", args: []string{"self", "install", "--dry-run"}, want: false},
 		{name: "self status", args: []string{"self", "status"}, want: false},
 		{name: "bare aigw", args: []string{}, want: false},
 		{name: "status", args: []string{"status"}, want: false},
@@ -217,5 +220,31 @@ func TestBareAigwTakesNoConfigurationLock(t *testing.T) {
 		if requiresConfigurationLock(NewRoot(&app)) {
 			t.Fatalf("bare aigw in %s takes the configuration lock", name)
 		}
+	}
+}
+
+// A portable installation waits for the configuration lock like every other
+// mutation and writes no program file while another command holds it.
+func TestSelfInstallWaitsForTheConfigurationLock(t *testing.T) {
+	root := t.TempDir()
+	configStore := store.NewStore(filepath.Join(root, "config", "aigw.toml"), clients.Admission())
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+	defer cancel()
+	unlock, err := configStore.Lock(ctx)
+	if err != nil {
+		t.Fatalf("acquire external lock: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := unlock(); err != nil {
+			t.Error(err)
+		}
+	})
+	target := filepath.Join(root, "bin", "aigw")
+	app := &App{Clients: clients.Registry(), Config: configStore, Out: &bytes.Buffer{}, Err: &bytes.Buffer{}}
+	if err := Execute(app, []string{"self", "install", "--path", target, "--json"}); !errors.Is(err, store.ErrConfigurationBusy) {
+		t.Fatalf("self install error = %v, want a busy-lock error", err)
+	}
+	if _, err := os.Stat(target); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("self install wrote the target while the lock was held: %v", err)
 	}
 }

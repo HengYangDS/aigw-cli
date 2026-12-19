@@ -303,3 +303,39 @@ func TestPresentProgramFilesRefusesAProgramUnderAFileReportedAsMissing(t *testin
 		t.Fatalf("a program under a file = %v, %v", present, err)
 	}
 }
+
+// The rollback copy's reserved name is never an installation or removal target.
+func TestInstallAndUninstallRefuseTheReservedRollbackName(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, "aigw")
+	if err := os.WriteFile(source, []byte("binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	reserved := filepath.Join(root, ".aigw.previous")
+	for name, operation := range map[string]func() error{
+		"install":   func() error { return Install(source, reserved) },
+		"uninstall": func() error { return Uninstall(reserved) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			if err := operation(); err == nil || !strings.Contains(err.Error(), "reserves for the rollback copy") {
+				t.Fatalf("reserved %s = %v", name, err)
+			}
+		})
+	}
+}
+
+// A symbolic link to the source names the same program file as the target.
+func TestInstallRefusesALinkToTheSameProgramFile(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, "aigw")
+	if err := os.WriteFile(source, []byte("binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "link-aigw")
+	if err := os.Symlink(source, link); err != nil {
+		t.Fatal(err)
+	}
+	if err := Install(link, source); err == nil || !strings.Contains(err.Error(), "same path") {
+		t.Fatalf("link to the same program = %v", err)
+	}
+}

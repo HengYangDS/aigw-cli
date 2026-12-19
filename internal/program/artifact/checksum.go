@@ -13,6 +13,20 @@ import (
 // VerifyChecksum verifies one manifest entry and returns the authenticated archive digest.
 // It reads only the archive's own line and skips every other line.
 func VerifyChecksum(archivePath, checksumPath, archiveName string) (string, error) {
+	expected, err := expectedChecksum(checksumPath, archiveName)
+	if err != nil {
+		return "", err
+	}
+	archive, err := os.Open(archivePath)
+	if err != nil {
+		return "", fmt.Errorf("open update archive: %w", err)
+	}
+	defer func() { _ = archive.Close() }()
+	return verifyArchiveDigest(archive, expected, archiveName)
+}
+
+// expectedChecksum reads the one manifest entry for archiveName.
+func expectedChecksum(checksumPath, archiveName string) (string, error) {
 	if filepath.Base(archiveName) != archiveName || archiveName == "" {
 		return "", fmt.Errorf("invalid release asset name %q", archiveName)
 	}
@@ -34,11 +48,12 @@ func VerifyChecksum(archivePath, checksumPath, archiveName string) (string, erro
 	if expected == "" {
 		return "", fmt.Errorf("checksum entry missing for %s", archiveName)
 	}
-	archive, err := os.Open(archivePath)
-	if err != nil {
-		return "", fmt.Errorf("open update archive: %w", err)
-	}
-	defer func() { _ = archive.Close() }()
+	return expected, nil
+}
+
+// verifyArchiveDigest hashes archive from its current position to its end and
+// compares the digest with expected. The caller rewinds archive to extract it.
+func verifyArchiveDigest(archive *os.File, expected, archiveName string) (string, error) {
 	actual, err := platform.ReadSHA256(archive)
 	if err != nil {
 		return "", fmt.Errorf("hash update archive: %w", err)

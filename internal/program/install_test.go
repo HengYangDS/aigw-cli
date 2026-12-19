@@ -20,45 +20,68 @@ import (
 	"testing/fstest"
 )
 
-func TestProgramReplacementCompensatesFailedActivation(t *testing.T) {
-	for _, restoreFails := range []bool{false, true} {
-		t.Run(fmt.Sprintf("restore_fails=%t", restoreFails), func(t *testing.T) {
-			root := t.TempDir()
-			current, candidate, previous := filepath.Join(root, "current"), filepath.Join(root, "candidate"), filepath.Join(root, "previous")
-			for path, content := range map[string]string{current: "current", candidate: "candidate", previous: "older"} {
-				if err := os.WriteFile(path, []byte(content), 0o700); err != nil {
+func TestProgramReplacementKeepsReplacedProgramOnFailedBackup(t *testing.T) {
+	for _, fail := range []string{"", "activation", "backup"} {
+		t.Run("fail="+fail, func(t *testing.T) {
+			root, calls, err := runProgramReplacement(t, fail)
+			current, previous := filepath.Join(root, "current"), filepath.Join(root, "previous")
+			switch fail {
+			case "activation":
+				if err == nil || !strings.Contains(err.Error(), "activation denied") {
+					t.Fatalf("activation failure not reported: %v", err)
+				}
+				if !slices.Equal(calls, []string{"candidate->current"}) {
+					t.Fatalf("replacement touched the backup before activation: %v", calls)
+				}
+				assertProgramFiles(t, map[string]string{current: "current", filepath.Join(root, "candidate"): "candidate", previous: "older"})
+			case "backup":
+				if err == nil || !strings.Contains(err.Error(), "backup denied") || !strings.Contains(err.Error(), previous+".replaced") {
+					t.Fatalf("backup failure did not name the kept program: %v", err)
+				}
+				assertProgramFiles(t, map[string]string{current: "candidate", previous + ".replaced": "current", previous: "older"})
+			default:
+				if err != nil {
 					t.Fatal(err)
 				}
-			}
-			activationErr, restorationErr := errors.New("activation denied"), errors.New("restoration denied")
-			var calls []string
-			err := commitProgramReplacement(candidate, current, previous, func(from, to string) error {
-				calls = append(calls, filepath.Base(from)+"->"+filepath.Base(to))
-				if from == candidate {
-					return activationErr
+				if !slices.Equal(calls, []string{"candidate->current", "previous.replaced->previous"}) {
+					t.Fatalf("replacement order: %v", calls)
 				}
-				if from == previous && restoreFails {
-					return restorationErr
-				}
-				return os.Rename(from, to)
-			})
-			if !errors.Is(err, activationErr) || errors.Is(err, restorationErr) != restoreFails {
-				t.Fatalf("replacement did not preserve its causes: %v", err)
-			}
-			if !slices.Equal(calls, []string{"current->previous", "candidate->current", "previous->current"}) {
-				t.Fatalf("replacement repeated or skipped an effect: %v", calls)
-			}
-			recoverable := current
-			if restoreFails {
-				recoverable = previous
-			}
-			if data, err := os.ReadFile(recoverable); err != nil || string(data) != "current" {
-				t.Fatalf("replacement lost the working program: %q, %v", data, err)
-			}
-			if data, err := os.ReadFile(candidate); err != nil || string(data) != "candidate" {
-				t.Fatalf("failed activation consumed its candidate: %q, %v", data, err)
+				assertProgramFiles(t, map[string]string{current: "candidate", previous: "current"})
 			}
 		})
+	}
+}
+
+func runProgramReplacement(t *testing.T, fail string) (string, []string, error) {
+	t.Helper()
+	root := t.TempDir()
+	current, candidate, previous := filepath.Join(root, "current"), filepath.Join(root, "candidate"), filepath.Join(root, "previous")
+	for path, content := range map[string]string{current: "current", candidate: "candidate", previous: "older"} {
+		if err := os.WriteFile(path, []byte(content), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	activationErr, backupErr := errors.New("activation denied"), errors.New("backup denied")
+	var calls []string
+	err := commitProgramReplacement(candidate, current, previous, func(from, to string) error {
+		calls = append(calls, filepath.Base(from)+"->"+filepath.Base(to))
+		if fail == "activation" && from == candidate {
+			return activationErr
+		}
+		if fail == "backup" && to == previous {
+			return backupErr
+		}
+		return os.Rename(from, to)
+	})
+	return root, calls, err
+}
+
+func assertProgramFiles(t *testing.T, want map[string]string) {
+	t.Helper()
+	for path, content := range want {
+		if data, err := os.ReadFile(path); err != nil || string(data) != content {
+			t.Fatalf("%s=%q,%v want %q", path, data, err, content)
+		}
 	}
 }
 

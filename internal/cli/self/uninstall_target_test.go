@@ -6,7 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	"aigw-cli/internal/clients"
 	"aigw-cli/internal/program"
+	"aigw-cli/internal/store"
 	"aigw-cli/internal/terminal"
 )
 
@@ -115,5 +117,32 @@ func TestSelfLifecycleCommandsRefuseAProgramPathWithoutAFolder(t *testing.T) {
 	updating.Executable = "aigw"
 	if err := runSelf(updating, "update", "--dry-run"); err == nil || !strings.Contains(err.Error(), "has no folder") {
 		t.Fatalf("update preview with a bare program = %v", err)
+	}
+}
+
+// An explicit empty --path names no program and is refused before any client
+// or configuration change.
+func TestUninstallRefusesAnEmptyPath(t *testing.T) {
+	runtime, _ := lifecycleRuntime(t, nil)
+	err := runSelf(runtime, "uninstall", "--path", "")
+	if err == nil || !strings.Contains(err.Error(), "portable uninstall target is empty") {
+		t.Fatalf("empty --path = %v", err)
+	}
+	if data, readErr := os.ReadFile(runtime.Executable); readErr != nil || string(data) != "current" {
+		t.Fatalf("program after refused uninstall = %q, %v", data, readErr)
+	}
+}
+
+// The active configuration file is never removed as the program.
+func TestUninstallRefusesTheActiveConfigurationPath(t *testing.T) {
+	runtime, _ := lifecycleRuntime(t, nil)
+	runtime.Config = store.NewStore(runtime.Executable, clients.Admission())
+	err := runSelf(runtime, "uninstall", "--path", runtime.Executable)
+	problem := terminal.ProblemFor(err)
+	if problem.Title != "Uninstall keeps the AIGW configuration" || problem.Impact != terminal.UnchangedImpact {
+		t.Fatalf("configuration target = %v: %+v", err, problem)
+	}
+	if data, readErr := os.ReadFile(runtime.Executable); readErr != nil || string(data) != "current" {
+		t.Fatalf("configuration file after refused uninstall = %q, %v", data, readErr)
 	}
 }

@@ -27,6 +27,9 @@ func (homebrewManagedError) NextAction() string { return "brew upgrade --cask ai
 
 // RequirePortableOwnership stops product-managed writes to a Homebrew installation.
 // Native receipts, rather than a host prefix or environment hint, establish ownership.
+// Both the entry path, with only its parent resolved, and the fully resolved
+// destination are checked, so a link into or out of a managed installation is
+// protected.
 func RequirePortableOwnership(executable string) error {
 	if strings.TrimSpace(executable) == "" {
 		return nil
@@ -35,21 +38,36 @@ func RequirePortableOwnership(executable string) error {
 	if err != nil {
 		return fmt.Errorf("resolve installation ownership: %w", err)
 	}
+	entry, err := resolveExistingParent(absolute)
+	if err != nil {
+		return err
+	}
+	candidates := []string{entry}
 	resolved, err := filepath.EvalSymlinks(absolute)
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("resolve installation ownership: %w", err)
 		}
-		resolved, err = resolveExistingParent(absolute)
-		if err != nil {
+	} else if resolved != entry {
+		candidates = append(candidates, resolved)
+	}
+	for _, candidate := range candidates {
+		if err := checkHomebrewAncestors(candidate); err != nil {
 			return err
 		}
 	}
+	return nil
+}
+
+// checkHomebrewAncestors checks the Homebrew receipts that own a path. Layout
+// names are compared without case, because a case-insensitive volume names one
+// directory by either spelling.
+func checkHomebrewAncestors(resolved string) error {
 	for directory := filepath.Dir(resolved); ; directory = filepath.Dir(directory) {
 		parent := filepath.Dir(directory)
 		var receipt string
-		switch filepath.Base(parent) {
-		case "Cellar":
+		switch {
+		case strings.EqualFold(filepath.Base(parent), "Cellar"):
 			relative, err := filepath.Rel(directory, resolved)
 			if err != nil {
 				return err
@@ -58,7 +76,7 @@ func RequirePortableOwnership(executable string) error {
 			if found {
 				receipt = filepath.Join(directory, version, "INSTALL_RECEIPT.json")
 			}
-		case "Caskroom":
+		case strings.EqualFold(filepath.Base(parent), "Caskroom"):
 			receipt = filepath.Join(directory, ".metadata", "INSTALL_RECEIPT.json")
 		}
 		if receipt != "" {

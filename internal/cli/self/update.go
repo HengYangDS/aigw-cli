@@ -51,8 +51,10 @@ func newUpdateCommand(runtime invocation.Context) *cobra.Command {
 		Long: "Replace only a portable AIGW program; Homebrew upgrades a program that it\n" +
 			"installed. Client settings and Tokens do not change. Run aigw sync, then\n" +
 			"aigw check, before resuming clients. --archive installs a local release\n" +
-			"archive, verified against --checksums, without network access.",
-		Example: "aigw self update --dry-run\naigw self update\naigw self update --archive aigw.tar.gz --checksums checksums.txt --json",
+			"archive, verified against --checksums, without network access. Name the\n" +
+			"release archive for your release and platform, such as\n" +
+			"aigw_1.2.3_linux_amd64.tar.gz.",
+		Example: "aigw self update --dry-run\naigw self update\naigw self update --archive aigw_1.2.3_linux_amd64.tar.gz --checksums checksums.txt --json",
 		Args: cobra.MatchAll(cobra.NoArgs, func(cmd *cobra.Command, _ []string) error {
 			for _, name := range []string{"archive", "checksums"} {
 				if flag := cmd.Flags().Lookup(name); flag.Changed && strings.TrimSpace(flag.Value.String()) == "" {

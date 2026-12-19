@@ -4,7 +4,6 @@ import (
 	"aigw-cli/internal/platform/process"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -20,6 +19,7 @@ type githubRelease struct {
 	PublishedAt string `json:"published_at"`
 	Assets      []struct {
 		Name               string `json:"name"`
+		URL                string `json:"url"`
 		BrowserDownloadURL string `json:"browser_download_url"`
 	} `json:"assets"`
 }
@@ -34,17 +34,17 @@ func (u Updater) latestPrereleaseTagFromGitHub(ctx context.Context, source Relea
 		accept: "application/vnd.github+json", authorize: u.authorizeGitHubRequest,
 		create: "create GitHub prerelease metadata request", transfer: "query GitHub prerelease metadata", status: "query prerelease metadata",
 	}, 4<<20, "parse GitHub prerelease metadata", &releases)
-	// A status that leaves the source available, unlike a rate limit or a
-	// server failure, keeps the original 404.
-	if _, answered := errors.AsType[releaseHTTPError](err); answered && !isSourceUnavailable(err) {
-		return "", latestErr
-	}
 	if err != nil {
+		// Only a confirmed 404 means that the repository has no stable
+		// release; any other status is reported as itself.
+		if isHTTPStatus(err, http.StatusNotFound) {
+			return "", latestErr
+		}
 		return "", err
 	}
 	latest := latestPublishedGitHubPrerelease(releases)
 	if latest == "" {
-		return "", latestErr
+		return "", errNoRelease
 	}
 	return latest, nil
 }
@@ -76,23 +76,32 @@ func latestPublishedGitHubPrerelease(releases []githubRelease) string {
 // path as released binaries.
 func (u Updater) latestTagFromGitHubRelease(ctx context.Context, source ReleaseSource) (string, error) {
 	release, err := u.githubRelease(ctx, source, "releases/latest")
+	if isHTTPStatus(err, http.StatusNotFound) {
+		return u.latestTagFromPrerelease(ctx, source, err)
+	}
 	if err != nil {
-		tag, prereleaseErr := u.latestPrereleaseTagFromGitHub(ctx, source, err)
-		if prereleaseErr == nil {
-			return tag, nil
-		}
-		if !isHTTPStatus(prereleaseErr, http.StatusNotFound) {
-			return "", prereleaseErr
-		}
-		if tag, cliErr := u.latestTagFromGitHubCLI(ctx, source); cliErr == nil {
-			return tag, nil
-		}
-		return "", prereleaseErr
+		return "", err
 	}
 	if release.TagName == "" {
-		return "", fmt.Errorf("no AIGW release is available")
+		return "", errNoRelease
 	}
 	return release.TagName, nil
+}
+
+// latestTagFromPrerelease selects a prerelease only when the source confirms
+// that no stable release exists, falling back to the CLI on the same terms.
+func (u Updater) latestTagFromPrerelease(ctx context.Context, source ReleaseSource, notFound error) (string, error) {
+	tag, prereleaseErr := u.latestPrereleaseTagFromGitHub(ctx, source, notFound)
+	if prereleaseErr == nil {
+		return tag, nil
+	}
+	if !isHTTPStatus(prereleaseErr, http.StatusNotFound) {
+		return "", prereleaseErr
+	}
+	if tag, cliErr := u.latestTagFromGitHubCLI(ctx, source); cliErr == nil {
+		return tag, nil
+	}
+	return "", prereleaseErr
 }
 
 // latestTagFromGitHubCLI uses gh's existing, OS-managed authentication only
@@ -106,9 +115,14 @@ func (u Updater) latestTagFromGitHubCLI(ctx context.Context, source ReleaseSourc
 	release, err := u.latestGitHubReleaseWithCLI(ctx, source)
 	if err == nil {
 		if release.TagName == "" {
-			return "", fmt.Errorf("no AIGW release is available")
+			return "", errNoRelease
 		}
 		return release.TagName, nil
+	}
+	// Only a confirmed 404 means that no stable release exists; a transient
+	// failure must not select a prerelease instead.
+	if !strings.Contains(err.Error(), "HTTP 404") {
+		return "", err
 	}
 	output, listErr := u.runGitHubCLI(ctx, source, "api", "repos/"+source.Repository+"/releases?per_page=100")
 	if listErr != nil {
@@ -151,7 +165,12 @@ func (u Updater) githubRelease(ctx context.Context, source ReleaseSource, path s
 func (u Updater) downloadGitHubReleaseAssets(ctx context.Context, release githubRelease, directory string, assets ...string) error {
 	urls := make(map[string]string, len(release.Assets))
 	for _, asset := range release.Assets {
-		if filepath.Base(asset.Name) == asset.Name && asset.BrowserDownloadURL != "" {
+		if filepath.Base(asset.Name) != asset.Name {
+			continue
+		}
+		if asset.URL != "" {
+			urls[asset.Name] = asset.URL
+		} else if asset.BrowserDownloadURL != "" {
 			urls[asset.Name] = asset.BrowserDownloadURL
 		}
 	}
@@ -164,7 +183,7 @@ func (u Updater) downloadGitHubReleaseAssets(ctx context.Context, release github
 			return fmt.Errorf("GitHub release metadata does not include %s", asset)
 		}
 		request := releaseRequest{
-			provider: ReleaseProviderGitHub, address: assetURL, authorize: u.authorizeGitHubRequest,
+			provider: ReleaseProviderGitHub, address: assetURL, accept: "application/octet-stream", authorize: u.authorizeGitHubRequest,
 			create: "create GitHub asset request", status: "download release asset",
 		}
 		if err := u.downloadAsset(ctx, request, filepath.Join(directory, asset), "asset"); err != nil {

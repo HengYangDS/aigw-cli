@@ -36,7 +36,7 @@ func TestInstallationCommandReportsHumanStateAndOutputFailures(t *testing.T) {
 			}
 			want = resolved
 		}
-		if !strings.Contains(out.String(), "1.2.3") || !strings.Contains(out.String(), want) {
+		if !strings.Contains(out.String(), "1.2.3") || !strings.Contains(out.String(), want) || !strings.Contains(out.String(), "Bytes") {
 			t.Fatalf("human installation output = %s", out)
 		}
 		if retained {

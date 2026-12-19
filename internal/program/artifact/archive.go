@@ -13,12 +13,19 @@ import (
 	"path"
 )
 
+// maxProgramSize bounds the executable entry that ReadProgram extracts.
+const maxProgramSize = 128 << 20
+
 func extractBinary(archivePath, expectedPath string) ([]byte, error) {
 	archive, err := os.Open(archivePath)
 	if err != nil {
 		return nil, fmt.Errorf("open update archive: %w", err)
 	}
 	defer func() { _ = archive.Close() }()
+	return extractBinaryFromReader(archive, expectedPath)
+}
+
+func extractBinaryFromReader(archive io.Reader, expectedPath string) ([]byte, error) {
 	gz, err := gzip.NewReader(archive)
 	if err != nil {
 		return nil, fmt.Errorf("open gzip archive: %w", err)
@@ -44,9 +51,15 @@ func extractBinary(archivePath, expectedPath string) ([]byte, error) {
 		if matches > 1 {
 			return nil, fmt.Errorf("update archive contains multiple expected AIGW binaries")
 		}
-		binary, err = io.ReadAll(io.LimitReader(reader, 128<<20))
+		if header.Size > maxProgramSize {
+			return nil, fmt.Errorf("expected AIGW binary is larger than %d MiB", maxProgramSize>>20)
+		}
+		binary, err = io.ReadAll(io.LimitReader(reader, maxProgramSize+1))
 		if err != nil {
 			return nil, fmt.Errorf("extract AIGW binary: %w", err)
+		}
+		if len(binary) > maxProgramSize {
+			return nil, fmt.Errorf("expected AIGW binary is larger than %d MiB", maxProgramSize>>20)
 		}
 	}
 	if matches != 1 {

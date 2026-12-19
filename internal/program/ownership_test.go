@@ -103,3 +103,33 @@ func TestPortableOwnershipUsesReceiptEvidence(t *testing.T) {
 		t.Fatal("invalid path accepted")
 	}
 }
+
+// Ownership checks the entry path with its parent resolved, so a link into a
+// Homebrew installation is protected, and compares layout names without case.
+func TestPortableOwnershipChecksTheEntryPathAndLayoutCase(t *testing.T) {
+	root := t.TempDir()
+	packageRoot := filepath.Join(root, "Cellar", "aigw")
+	versionRoot := filepath.Join(packageRoot, "1.2.3")
+	write := func(path, content string) {
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(versionRoot, "INSTALL_RECEIPT.json"), `{"homebrew_version":"7.0.2","source":{"tap":"owner/tap"}}`)
+	link := filepath.Join(root, "link")
+	if err := os.Symlink(versionRoot, link); err != nil {
+		t.Fatal(err)
+	}
+	if err := RequirePortableOwnership(filepath.Join(link, "bin", "aigw")); err == nil || !strings.Contains(err.Error(), "Homebrew") {
+		t.Fatalf("entry through a link into Homebrew = %v", err)
+	}
+	lower := filepath.Join(root, "cellar", "aigw", "1.2.3", "bin", "aigw")
+	if _, err := os.Stat(filepath.Dir(lower)); err == nil {
+		if err := RequirePortableOwnership(lower); err == nil || !strings.Contains(err.Error(), "Homebrew") {
+			t.Fatalf("lowercase layout spelling = %v", err)
+		}
+	}
+}

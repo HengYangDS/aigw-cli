@@ -1,6 +1,8 @@
 package self
 
 import (
+	"strconv"
+
 	"aigw-cli/internal/cli/invocation"
 	"aigw-cli/internal/program"
 	"aigw-cli/internal/terminal"
@@ -44,6 +46,7 @@ func newStatusCommand(runtime invocation.Context) *cobra.Command {
 				{Label: "Version", Value: result.Version},
 				{Label: "Command", Value: result.CommandPath},
 				{Label: "Program file", Value: result.Payload.Path},
+				{Label: "Bytes", Value: strconv.FormatInt(result.Payload.SizeBytes, 10)},
 				{Label: "SHA-256", Value: result.Payload.SHA256},
 			}
 			if result.Rollback == nil {
@@ -51,6 +54,7 @@ func newStatusCommand(runtime invocation.Context) *cobra.Command {
 			} else {
 				rows = append(rows,
 					terminal.Field{Label: "Rollback", Value: result.Rollback.Path},
+					terminal.Field{Label: "Bytes", Value: strconv.FormatInt(result.Rollback.SizeBytes, 10)},
 					terminal.Field{Label: "SHA-256", Value: result.Rollback.SHA256},
 				)
 			}

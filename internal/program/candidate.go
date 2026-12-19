@@ -23,8 +23,8 @@ func (u Updater) UpdateCandidate(ctx context.Context, currentVersion string, can
 	if err := ctx.Err(); err != nil {
 		return Transition{}, err
 	}
-	archivePath, checksumPath := strings.TrimSpace(candidate.ArchivePath), strings.TrimSpace(candidate.ChecksumsPath)
-	if archivePath == "" || checksumPath == "" {
+	archivePath, checksumPath := candidate.ArchivePath, candidate.ChecksumsPath
+	if strings.TrimSpace(archivePath) == "" || strings.TrimSpace(checksumPath) == "" {
 		return Transition{}, fmt.Errorf("verified local candidate requires both archive and checksums paths")
 	}
 	archiveName := filepath.Base(archivePath)

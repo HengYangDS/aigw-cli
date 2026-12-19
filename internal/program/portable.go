@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -44,7 +45,10 @@ func planInstall(source, target string) (InstallPlan, []byte, []byte, error) {
 		return InstallPlan{}, nil, nil, err
 	}
 	sourcePath := filepath.Clean(source)
-	targetPath := filepath.Clean(target)
+	targetPath, err := admittedPath(target)
+	if err != nil {
+		return InstallPlan{}, nil, nil, err
+	}
 	if sourcePath == targetPath {
 		return InstallPlan{}, nil, nil, samePathError{}
 	}
@@ -52,12 +56,27 @@ func planInstall(source, target string) (InstallPlan, []byte, []byte, error) {
 	if err != nil {
 		return InstallPlan{}, nil, nil, err
 	}
-	data, err := os.ReadFile(sourcePath)
+	if filepath.Base(targetPath) == rollbackName {
+		return InstallPlan{}, nil, nil, rollbackTargetError{}
+	}
+	sourceInfo, err := os.Stat(sourcePath)
 	if err != nil {
 		return InstallPlan{}, nil, nil, fmt.Errorf("read portable AIGW executable: %w", err)
 	}
-	if info, statErr := os.Stat(targetPath); statErr == nil && info.IsDir() {
-		return InstallPlan{}, nil, nil, &TargetDirectoryError{Path: target}
+	if !sourceInfo.Mode().IsRegular() {
+		return InstallPlan{}, nil, nil, fmt.Errorf("read portable AIGW executable %s: not a regular file", sourcePath)
+	}
+	targetInfo, statErr := os.Stat(targetPath)
+	if statErr == nil {
+		if err := admitInstallTargetFile(sourceInfo, targetInfo, target); err != nil {
+			return InstallPlan{}, nil, nil, err
+		}
+	} else if !errors.Is(statErr, os.ErrNotExist) {
+		return InstallPlan{}, nil, nil, fmt.Errorf("inspect installed portable AIGW executable: %w", statErr)
+	}
+	data, err := os.ReadFile(sourcePath)
+	if err != nil {
+		return InstallPlan{}, nil, nil, fmt.Errorf("read portable AIGW executable: %w", err)
 	}
 	previous, err := os.ReadFile(targetPath)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -76,6 +95,73 @@ func planInstall(source, target string) (InstallPlan, []byte, []byte, error) {
 		}
 	}
 	return plan, data, previous, nil
+}
+
+// admitInstallTargetFile refuses a directory, a non-regular file or the
+// source itself at the installation target.
+func admitInstallTargetFile(sourceInfo, targetInfo os.FileInfo, target string) error {
+	switch {
+	case targetInfo.IsDir():
+		return &TargetDirectoryError{Path: target}
+	case !targetInfo.Mode().IsRegular():
+		return notRegularFileError{path: target}
+	case os.SameFile(sourceInfo, targetInfo):
+		return samePathError{}
+	}
+	return nil
+}
+
+// rollbackName is the file name that AIGW reserves for the rollback copy.
+const rollbackName = ".aigw.previous"
+
+// admittedPath resolves symbolic links only when the path climbs through "..":
+// cleaning such a path first would interpret the traversal after a link where
+// the operating system interprets it through the link. Any other spelling is
+// cleaned as the operator gave it.
+func admittedPath(path string) (string, error) {
+	climbs := slices.Contains(strings.FieldsFunc(path, func(r rune) bool { return r == '/' || r == '\\' }), "..")
+	if !climbs {
+		return filepath.Clean(path), nil
+	}
+	// filepath.Abs cleans first, which would apply ".." before a link.
+	absolute := path
+	if !filepath.IsAbs(absolute) {
+		working, err := os.Getwd()
+		if err != nil {
+			return "", fmt.Errorf("resolve portable AIGW path: %w", err)
+		}
+		absolute = working + string(filepath.Separator) + absolute
+	}
+	resolved, err := filepath.EvalSymlinks(absolute)
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			return "", fmt.Errorf("resolve portable AIGW path: %w", err)
+		}
+		return resolveParentKeepingTraversal(absolute)
+	}
+	return resolved, nil
+}
+
+// resolveParentKeepingTraversal resolves a missing path's parent without
+// cleaning the path first, so ".." after a link follows the link.
+func resolveParentKeepingTraversal(path string) (string, error) {
+	cut := strings.LastIndexAny(path, `\/`)
+	if cut <= 0 {
+		return path, nil
+	}
+	parent, name := path[:cut], path[cut+1:]
+	resolved, err := filepath.EvalSymlinks(parent)
+	if err != nil {
+		if absent, refusal := platform.MissingAt(parent, platform.FolderExpected, err); refusal != nil {
+			return "", fmt.Errorf("resolve portable AIGW path: %w", refusal)
+		} else if absent {
+			resolved, err = resolveParentKeepingTraversal(parent)
+		}
+		if err != nil {
+			return "", fmt.Errorf("resolve portable AIGW path: %w", err)
+		}
+	}
+	return filepath.Join(resolved, name), nil
 }
 
 // Install atomically places the current executable at the requested portable target while retaining one rollback copy.
@@ -205,7 +291,8 @@ func (e rollbackDirectoryError) NextAction() string {
 }
 
 // admitUninstall refuses an uninstall target that AIGW does not own, that is
-// empty, or whose program or rollback copy path holds a directory.
+// empty, that names the reserved rollback file, or whose program or rollback
+// copy path holds a directory or a non-regular file.
 func admitUninstall(target string) error {
 	if err := RequirePortableOwnership(target); err != nil {
 		return err
@@ -213,7 +300,27 @@ func admitUninstall(target string) error {
 	if strings.TrimSpace(target) == "" {
 		return errors.New("portable uninstall target is empty")
 	}
-	return RefuseDirectories(target)
+	resolved, err := admittedPath(target)
+	if err != nil {
+		return err
+	}
+	if filepath.Base(filepath.Clean(target)) == rollbackName {
+		return rollbackTargetError{}
+	}
+	if err := RefuseDirectories(target); err != nil {
+		return err
+	}
+	rollback, err := RollbackPath(target)
+	if err != nil {
+		return err
+	}
+	for _, path := range []string{resolved, rollback} {
+		info, err := os.Lstat(path)
+		if err == nil && !info.IsDir() && info.Mode()&os.ModeSymlink == 0 && !info.Mode().IsRegular() {
+			return notRegularFileError{path: path}
+		}
+	}
+	return nil
 }
 
 // Uninstall removes the portable executable and its owned rollback copy while tolerating absence.
@@ -221,14 +328,34 @@ func Uninstall(target string) error {
 	if err := admitUninstall(target); err != nil {
 		return err
 	}
+	targetPath, err := admittedPath(target)
+	if err != nil {
+		return err
+	}
 	rollback, err := RollbackPath(target)
 	if err != nil {
 		return err
 	}
-	for _, path := range []string{target, rollback} {
+	for _, path := range []string{targetPath, rollback} {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("remove portable AIGW file %s: %w", path, err)
 		}
 	}
 	return nil
+}
+
+// notRegularFileError is a non-regular file, such as a pipe or a device, at a
+// portable program path; AIGW neither reads nor replaces it.
+type notRegularFileError struct{ path string }
+
+func (e notRegularFileError) Error() string {
+	return fmt.Sprintf("portable AIGW file %s is not a regular file; name the program file", e.path)
+}
+
+// rollbackTargetError is an installation or removal target that names the
+// rollback copy's reserved file name.
+type rollbackTargetError struct{}
+
+func (rollbackTargetError) Error() string {
+	return "portable AIGW file cannot be named " + rollbackName + ", which AIGW reserves for the rollback copy"
 }

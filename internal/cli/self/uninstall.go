@@ -59,7 +59,7 @@ type credentialReadersDocument struct {
 // the program through a link. The fix for a directory names no file:
 // uninstalling removes the client settings even when no program is at the
 // path, so it cannot guess.
-func admitUninstallTarget(target, running string) error {
+func admitUninstallTarget(target, running, configuration string) error {
 	if strings.TrimSpace(target) == "" {
 		return errors.New("portable uninstall target is empty")
 	}
@@ -76,7 +76,20 @@ func admitUninstallTarget(target, running string) error {
 		}
 		return homebrewManaged("brew uninstall --cask aigw", "No client file or program file changed; clients that AIGW configured still call it.", err)
 	}
-	err := program.RefuseDirectories(target)
+	rollback, err := program.RollbackPath(target)
+	if err != nil {
+		return err
+	}
+	for _, path := range []string{target, rollback} {
+		if platform.SameFile(path, configuration) {
+			return terminal.ProblemError(
+				"Uninstall keeps the AIGW configuration",
+				"The target "+path+" is the active AIGW configuration, "+configuration+".",
+				terminal.UnchangedImpact,
+				"Name the installed program file with --path; providers, models and stored Tokens stay.", nil)
+		}
+	}
+	err = program.RefuseDirectories(target)
 	if directory, refused := errors.AsType[*program.TargetDirectoryError](err); refused {
 		return terminal.ProblemError(err.Error(), "", "", "Run the same command with --path naming the program file inside "+directory.Path+".", err)
 	}
@@ -98,11 +111,11 @@ func newUninstallCommand(runtime invocation.Context) *cobra.Command {
 		Example: "aigw self uninstall --dry-run\naigw self uninstall\naigw self uninstall --path ~/bin/aigw --json",
 		// The target is the command's argument, refused before any client
 		// changes.
-		Args: cobra.MatchAll(cobra.NoArgs, func(*cobra.Command, []string) error {
-			if strings.TrimSpace(target) == "" {
+		Args: cobra.MatchAll(cobra.NoArgs, func(cmd *cobra.Command, _ []string) error {
+			if !cmd.Flags().Changed("path") {
 				target = runtime.Executable
 			}
-			return admitUninstallTarget(target, runtime.Executable)
+			return admitUninstallTarget(target, runtime.Executable, runtime.Config.Path())
 		}),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			removable, err := program.PlanUninstall(target)
@@ -158,10 +171,15 @@ func newUninstallCommand(runtime invocation.Context) *cobra.Command {
 			}
 			render := invocation.Renderer(runtime)
 			render.ProductTitle("Portable uninstall")
-			if changed {
+			switch {
+			case programFound && changed:
 				render.Success("Removed AIGW's client settings, the program and its rollback copy")
-			} else {
+			case programFound:
 				render.Success("No AIGW client settings were found; removed the program and its rollback copy")
+			case changed:
+				render.Success("Removed AIGW's client settings; no program file was found at " + target)
+			default:
+				render.Success("No AIGW client settings or program file were found at " + target)
 			}
 			if configured {
 				render.Text("The configuration and the stored Tokens were kept.")

@@ -2,6 +2,8 @@ package artifact
 
 import (
 	"fmt"
+	"io"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -50,10 +52,27 @@ func (target Target) programPath(version string) string {
 	return fmt.Sprintf("aigw_%s_%s_%s/aigw", version, target.OS, target.Arch)
 }
 
+// openArchiveFile opens the archive that ReadProgram hashes and extracts from one descriptor.
+var openArchiveFile = os.Open
+
 // ReadProgram verifies an archive and reads its unique platform-specific executable.
+// One open descriptor is hashed and then rewound and extracted, so the bytes
+// that passed the checksum are the bytes that are read.
 func (target Target) ReadProgram(archivePath, checksumsPath, version string) ([]byte, error) {
-	if _, err := VerifyChecksum(archivePath, checksumsPath, filepath.Base(archivePath)); err != nil {
+	expected, err := expectedChecksum(checksumsPath, filepath.Base(archivePath))
+	if err != nil {
 		return nil, err
 	}
-	return extractBinary(archivePath, target.programPath(version))
+	archive, err := openArchiveFile(archivePath)
+	if err != nil {
+		return nil, fmt.Errorf("open update archive: %w", err)
+	}
+	defer func() { _ = archive.Close() }()
+	if _, err := verifyArchiveDigest(archive, expected, filepath.Base(archivePath)); err != nil {
+		return nil, err
+	}
+	if _, err := archive.Seek(0, io.SeekStart); err != nil {
+		return nil, fmt.Errorf("rewind update archive: %w", err)
+	}
+	return extractBinaryFromReader(archive, target.programPath(version))
 }
