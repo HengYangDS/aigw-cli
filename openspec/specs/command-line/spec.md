@@ -210,6 +210,9 @@ Every command SHALL check its positional arguments, required flags, flag
 combinations and argument shapes before it takes the configuration lock, reads
 a Token, sends a request or runs its operation. A refusal SHALL name the
 missing argument or flag, or the command's help, never an unrelated command.
+An explicitly empty value of a text flag SHALL be refused as a missing value, a
+boolean flag SHALL count as an action only when it is true, and a path SHALL be
+used as given.
 
 #### Scenario: Self update receives invalid archive options
 
@@ -224,6 +227,14 @@ missing argument or flag, or the command's help, never an unrelated command.
 - **THEN** setup SHALL refuse before creating configuration storage, reading
   the team file or prompting.
 
+#### Scenario: A team file path carries surrounding space
+
+- **WHEN** `aigw setup --from` receives a path with a leading space, or a path
+  of spaces alone
+- **THEN** the path SHALL be used as given, so the first is not the file that
+  it resembles and the second is refused as a missing path before creating
+  configuration storage.
+
 #### Scenario: A client command receives invalid arguments
 
 - **WHEN** `aigw client enable` or `aigw client edit` names an unknown client, receives a blank `--program`,
@@ -231,6 +242,14 @@ missing argument or flag, or the command's help, never an unrelated command.
   Claude Desktop or Hermes
 - **THEN** the command SHALL refuse before creating configuration storage,
   reading credentials or discovering clients.
+
+#### Scenario: Enabling a client admits its declared targets
+
+- **WHEN** `aigw client enable <client>` runs without `--target` while the
+  client declares targets
+- **THEN** the targets it declares SHALL be the ones admitted and kept
+- **AND** a declared target that no client can read SHALL refuse the enable
+  before anything changes.
 
 #### Scenario: A provider or model command receives invalid arguments
 
@@ -248,6 +267,21 @@ missing argument or flag, or the command's help, never an unrelated command.
 - **THEN** it SHALL refuse before configuration access, naming its help
 - **AND** `aigw model edit <provider/model> --label ""` SHALL still clear the
   model's label.
+
+#### Scenario: An edit receives only a false boolean flag
+
+- **WHEN** `aigw client edit` receives `--direct=false` or `--native-retries=false`,
+  `aigw model edit` `--default-context-window=false`, or `aigw provider edit`
+  `--no-balance-token=false` or `--balance-token-stdin=false`
+- **THEN** it SHALL refuse as naming nothing to change, before configuration
+  access, naming its help.
+
+#### Scenario: Check receives an explicitly empty filter
+
+- **WHEN** `aigw check` receives `--depth=` or `--depth` with a blank value, or
+  `--model=` or `--model` with a blank value
+- **THEN** it SHALL refuse before reading configuration, credentials or sending
+  a request, naming `aigw check --help`.
 
 #### Scenario: Self uninstall names another program
 
@@ -289,6 +323,14 @@ a specific fact MAY stay.
 - **THEN** Hermes's Problem SHALL say that the provider rejected the Token
 - **AND** its Fix SHALL be `aigw provider rotate ucloud`, with no generic
   impact text.
+
+#### Scenario: A refused Token asks for the right input
+
+- **WHEN** a provider refuses a Token that a command read through
+  `--token-stdin`, or a command ran without `--token-stdin` or with
+  `--token-stdin=false`
+- **THEN** the first Fix SHALL ask to pipe a Token into the command
+- **AND** the second Fix SHALL ask to run the command again and enter a Token.
 
 #### Scenario: The Fix needs the user's choice
 

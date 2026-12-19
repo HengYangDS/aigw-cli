@@ -303,6 +303,14 @@ model, client, backend or endpoint and exactly one Fix.
 - **THEN** read-only commands SHALL report the exact deferred capability
 - **AND** SHALL NOT describe the whole installation as corrupt.
 
+#### Scenario: Status names what is still missing
+
+- **WHEN** `aigw status` reports the deferred state
+- **THEN** its detail SHALL say that models are added but no client's endpoint
+  or model has been checked
+- **AND** when the configuration holds no model it SHALL say that no models
+  have been added.
+
 #### Scenario: A team file activated no client
 
 - **WHEN** a team file was applied but no compatible provider Token or client
@@ -454,7 +462,7 @@ private path.
 ### Requirement: A check lists stored Tokens that no provider uses
 
 `aigw check` without a named client SHALL list, by provider ID, each stored
-Token that no provider uses, with the command that removes it. It SHALL read
+Token that no provider uses, with the action that removes it. It SHALL read
 item names only, prompt for nothing and widen no access, and the listing SHALL
 change no client's state, the exit status or the next action. A store that
 cannot list without a person SHALL be reported as unable to list.
@@ -464,6 +472,14 @@ cannot list without a person SHALL be reported as unable to list.
 - **WHEN** the store holds a Token for an ID that no provider has
 - **THEN** `aigw check` SHALL name that ID and `aigw provider remove <id>`
 - **AND** the document SHALL carry no value.
+
+#### Scenario: The credential backend is read-only
+
+- **WHEN** the environment backend holds a Token for an ID that no provider has
+- **THEN** `aigw check` SHALL name that ID and `Unset AIGW_TOKEN_<ID> in aigw's environment`
+- **AND** SHALL NOT name `aigw provider remove`
+- **AND** with several such Tokens the evidence SHALL say to unset each
+  provider's `AIGW_TOKEN_<ID>` variable in aigw's environment.
 
 #### Scenario: A check of named clients
 

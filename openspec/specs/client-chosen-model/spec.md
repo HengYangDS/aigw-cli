@@ -377,6 +377,15 @@ the refusal's Fix.
 - **THEN** it SHALL name Codex, the selection that it restores and the chosen model that this replaces
 - **AND** the run SHALL write the restored selection to Codex's file, and the preview SHALL write nothing.
 
+#### Scenario: A rollback changes the protocol of a selection
+
+- **WHEN** the restored configuration selects the same model for a client on another protocol than the current
+  selection
+- **THEN** the selection SHALL carry the restored protocol as `protocol` and the current one as
+  `replaces_protocol`
+- **AND** human output SHALL name each protocol after its model, as
+  `<model> (<protocol>), in place of <model> (<protocol>)`.
+
 #### Scenario: A rollback meets the model that the client's file shows
 
 - **GIVEN** a client's file selects a model whose provider has no Token that AIGW can use
@@ -521,3 +530,10 @@ store's failure and the fix that the failure names for itself.
 - **WHEN** `aigw sync` runs
 - **THEN** the result SHALL say that the client's files wait for its Token and SHALL NOT say that the client
   configuration is aligned.
+
+#### Scenario: A waiting client's sync preview names the reason
+
+- **GIVEN** an enabled client waits for its Token while the configuration is not deferred
+- **WHEN** `aigw sync --dry-run` plans no client file change
+- **THEN** the preview SHALL say that no client file changes until a waiting client's Token is stored
+- **AND** SHALL NOT say that no client file needs changing.

@@ -151,6 +151,16 @@ prompt or `--protocol`, and SHALL NOT infer one from a catalog or a name.
 - **THEN** validation SHALL probe only the chosen protocol and endpoint
 - **AND** a failed probe SHALL NOT store the Token or change the selection.
 
+#### Scenario: A protocol narrows the interactive choices
+
+- **WHEN** `aigw use --protocol <protocol>` prompts for a client, or prompts
+  for a model after a client
+- **THEN** the client list SHALL offer only clients that speak that protocol,
+  and the model list only added models that can serve the client on it
+- **AND** when none remains the command SHALL say that no client speaks that
+  protocol, or that no added model can serve the client on it, instead of
+  prompting.
+
 ### Requirement: Selection fails closed instead of guessing
 
 AIGW SHALL NOT infer a client, model or capability, or choose among protocols
@@ -318,7 +328,8 @@ or model.
 `aigw client list` SHALL list every client that AIGW supports, each with the program that it uses, as declared,
 resolved from its declared extensions directory or found by discovery, or that it is not installed; the extensions
 directory that it declares; whether it is enabled; and its selected `provider/model` or that it has none. Its JSON item
-SHALL carry the program as `program` and a declared directory as `extensions`.
+SHALL carry the program as `program`, a declared directory as `extensions` and an uninspectable program's problem
+as `problem`.
 
 #### Scenario: List the clients
 
@@ -340,6 +351,12 @@ SHALL carry the program as `program` and a declared directory as `extensions`.
 - **AND** its human row SHALL name the declared directory beside that program
 - **AND** when no installed version holds its program, the item SHALL carry `extensions` with `installed` false and no
   `program`.
+
+#### Scenario: A program cannot be inspected
+
+- **WHEN** a client's program path or extensions directory cannot be inspected, such as through a symbolic link loop
+- **THEN** its row SHALL report that problem, with the path when it has one, rather than saying the program is missing
+- **AND** its JSON item SHALL carry the problem as `problem` with `installed` false.
 
 ### Requirement: Disabling a client withdraws only what AIGW wrote
 

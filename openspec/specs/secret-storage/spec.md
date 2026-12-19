@@ -247,6 +247,13 @@ SHALL retain the exact owned resource and original failure without claiming rest
 - **AND** a receipt removal that reached disk is not restored; the installed
   reader is removed with it.
 
+#### Scenario: The report of an incomplete rollback
+
+- **WHEN** a command that stored a Token then fails to save its configuration
+  and the credential rollback does not complete
+- **THEN** the report SHALL say that the credential rollback did not complete
+- **AND** SHALL NOT claim where the Token stays stored.
+
 ### Requirement: Explicit host credential policy survives client file writes
 
 A client MAY select one trusted absolute `credential_command` using the existing
@@ -296,6 +303,14 @@ without being written to the prompt output.
   `--balance-token-stdin` at an interactive terminal
 - **THEN** it prompts for the balance token with terminal echo disabled
 - **AND** the prompt output contains only the prompt label and a line ending.
+
+#### Scenario: A hidden Token prompt keeps the input as typed
+
+- **WHEN** the operator types a Token at a hidden prompt
+- **THEN** the value SHALL be kept as typed without trimming
+- **AND** an empty value SHALL be refused as an empty token, and a character
+  outside visible ASCII SHALL be refused as a Token that must contain one
+  visible ASCII value.
 
 ### Requirement: A Token is stored only after its provider accepts it
 
