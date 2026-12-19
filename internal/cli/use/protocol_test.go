@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"aigw-cli/internal/adapter"
 	"aigw-cli/internal/adapter/codex"
 	"aigw-cli/internal/adapter/hermes"
 	"aigw-cli/internal/domain"
@@ -283,5 +284,33 @@ func TestNoninteractiveProtocolChoiceKeepsAModelThatNeedsQuotingInProse(t *testi
 	}
 	if want := "aigw use hermes <provider/model> --protocol <responses|anthropic>"; rendered.NextAction != "" || rendered.NextDetail != want {
 		t.Fatalf("next step = %q, %q; want %q", rendered.NextAction, rendered.NextDetail, want)
+	}
+}
+
+// --protocol narrows the offer to clients and added models that speak it, and
+// names the protocol as the cause when none does.
+func TestUseNarrowsClientAndModelChoicesToTheRequestedProtocol(t *testing.T) {
+	runtime, cfg, _ := configuredRuntime(t)
+	selector := &promptStub{selected: hermes.ID}
+	runtime.Prompt = selector
+	client, err := chooseClient(runtime, cfg, domain.NewModelRef("gateway", "gpt-test"), true, domain.ProtocolAnthropic)
+	if err != nil || client != hermes.ID {
+		t.Fatalf("client choice = %q, %v", client, err)
+	}
+	if slices.ContainsFunc(selector.choices, func(choice terminal.Choice) bool { return choice.Value == codex.ID }) {
+		t.Fatalf("a client that does not speak Anthropic Messages was offered: %#v", selector.choices)
+	}
+	codexOnly, err := adapter.NewRegistry(codex.New())
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtime.Clients = codexOnly
+	runtime.Prompt = &promptStub{err: errors.New("the client prompt must not run")}
+	if _, err := chooseClient(runtime, cfg, domain.NewModelRef("gateway", "gpt-test"), true, domain.ProtocolAnthropic); terminal.ProblemFor(err).Title != "no client speaks Anthropic Messages" || terminal.ProblemFor(err).Fix != "aigw use --help" {
+		t.Fatalf("a protocol no client can use = %+v", terminal.ProblemFor(err))
+	}
+	codexSpec, _ := runtime.Clients.Admission().Spec(codex.ID)
+	if _, err := chooseModel(runtime, cfg, codexSpec, domain.ProtocolAnthropic); terminal.ProblemFor(err).Title != "no added model can serve Codex on Anthropic Messages" {
+		t.Fatalf("a protocol no added model can serve = %v", err)
 	}
 }

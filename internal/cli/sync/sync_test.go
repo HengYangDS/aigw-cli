@@ -14,6 +14,7 @@ import (
 	"aigw-cli/internal/adapter/codex"
 	"aigw-cli/internal/adapter/discovery"
 	"aigw-cli/internal/app"
+	domainreadiness "aigw-cli/internal/app/readiness"
 	"aigw-cli/internal/app/synchronization"
 	"aigw-cli/internal/cli/invocation"
 	"aigw-cli/internal/clients"
@@ -340,4 +341,19 @@ func environmentBackend(getenv func(string) string) secret.Store {
 		panic(err)
 	}
 	return store
+}
+
+// A preview that plans no client file names why when a selected client's
+// files wait for its Token.
+func TestSyncPreviewSaysAWaitingClientNeedsItsToken(t *testing.T) {
+	var out bytes.Buffer
+	renderer := terminal.NewRenderer(&out, false)
+	cfg := domain.NewConfig(clients.Admission())
+	renderSyncPreview(renderer, cfg, syncResult{EnabledClients: 1, State: string(domainreadiness.Configured), waiting: true})
+	if err := renderer.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "No client file changes until a waiting client's Token is stored") {
+		t.Fatalf("preview = %q", out.String())
+	}
 }
