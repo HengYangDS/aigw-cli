@@ -262,6 +262,34 @@ func TestDownloadGitHubReleaseAssetsSkipsInvalidMetadataEntries(t *testing.T) {
 	}
 }
 
+// Release metadata that carries both URLs is downloaded from the API asset
+// URL, which asks for the octet stream.
+func TestDownloadGitHubReleaseAssetsPrefersTheAPIAssetURL(t *testing.T) {
+	var requested, accept string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requested, accept = r.URL.Path, r.Header.Get("Accept")
+		_, _ = w.Write([]byte("asset-bytes"))
+	}))
+	defer server.Close()
+	release := githubRelease{}
+	release.Assets = append(release.Assets, struct {
+		Name               string `json:"name"`
+		URL                string `json:"url"`
+		BrowserDownloadURL string `json:"browser_download_url"`
+	}{Name: "asset.tar.gz", URL: server.URL + "/api/asset", BrowserDownloadURL: server.URL + "/browser/asset"})
+	directory := t.TempDir()
+	u := Updater{HTTPClient: server.Client()}
+	if err := u.downloadGitHubReleaseAssets(context.Background(), release, directory, "asset.tar.gz"); err != nil {
+		t.Fatal(err)
+	}
+	if requested != "/api/asset" || accept != "application/octet-stream" {
+		t.Fatalf("request = %s with Accept %q", requested, accept)
+	}
+	if data, err := os.ReadFile(filepath.Join(directory, "asset.tar.gz")); err != nil || string(data) != "asset-bytes" {
+		t.Fatalf("downloaded asset = %q, %v", data, err)
+	}
+}
+
 func TestDownloadGitHubReleaseAssetsRejectsInvalidRequestedName(t *testing.T) {
 	u := Updater{}
 	if err := u.downloadGitHubReleaseAssets(context.Background(), githubRelease{}, t.TempDir(), "nested/name"); err == nil || !strings.Contains(err.Error(), "invalid release asset name") {

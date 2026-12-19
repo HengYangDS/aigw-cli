@@ -4,11 +4,24 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
+
+// extractBinaryForTest opens an archive and extracts one entry, as ReadProgram
+// does from the descriptor it verified.
+func extractBinaryForTest(t *testing.T, archivePath, expectedPath string) ([]byte, error) {
+	t.Helper()
+	archive, err := os.Open(archivePath)
+	if err != nil {
+		return nil, fmt.Errorf("open update archive: %w", err)
+	}
+	defer func() { _ = archive.Close() }()
+	return extractBinaryFromReader(archive, expectedPath)
+}
 
 type tarEntryForTest struct {
 	name string
@@ -59,7 +72,7 @@ func tarGzWithEntriesForTest(t *testing.T, entries []tarEntryForTest) []byte {
 }
 
 func TestExtractBinaryRejectsUnreadableArchive(t *testing.T) {
-	if _, err := extractBinary(filepath.Join(t.TempDir(), "missing.tar.gz"), "a"); err == nil || !strings.Contains(err.Error(), "open update archive") {
+	if _, err := extractBinaryForTest(t, filepath.Join(t.TempDir(), "missing.tar.gz"), "a"); err == nil || !strings.Contains(err.Error(), "open update archive") {
 		t.Fatalf("error = %v", err)
 	}
 }
@@ -69,7 +82,7 @@ func TestExtractBinaryRejectsInvalidGzip(t *testing.T) {
 	if err := os.WriteFile(path, []byte("not-gzip"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := extractBinary(path, "a"); err == nil || !strings.Contains(err.Error(), "open gzip archive") {
+	if _, err := extractBinaryForTest(t, path, "a"); err == nil || !strings.Contains(err.Error(), "open gzip archive") {
 		t.Fatalf("error = %v", err)
 	}
 }
@@ -81,7 +94,7 @@ func TestExtractBinaryRejectsCorruptTarStream(t *testing.T) {
 	if err := os.WriteFile(path, gzipBytesForTest(t, []byte("not-a-tar-stream-but-long-enough-to-parse-partially")), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := extractBinary(path, "a"); err == nil {
+	if _, err := extractBinaryForTest(t, path, "a"); err == nil {
 		t.Fatal("extractBinary accepted a corrupt tar stream")
 	}
 }
@@ -96,7 +109,7 @@ func TestExtractBinarySkipsNonMatchingEntriesAndDirectories(t *testing.T) {
 	if err := os.WriteFile(path, archive, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	binary, err := extractBinary(path, "aigw_1.2.3/aigw")
+	binary, err := extractBinaryForTest(t, path, "aigw_1.2.3/aigw")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +127,7 @@ func TestExtractBinaryRejectsMultipleMatches(t *testing.T) {
 	if err := os.WriteFile(path, archive, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := extractBinary(path, "aigw_1.2.3/aigw"); err == nil || !strings.Contains(err.Error(), "multiple expected AIGW binaries") {
+	if _, err := extractBinaryForTest(t, path, "aigw_1.2.3/aigw"); err == nil || !strings.Contains(err.Error(), "multiple expected AIGW binaries") {
 		t.Fatalf("error = %v", err)
 	}
 }
@@ -127,7 +140,7 @@ func TestExtractBinaryRejectsMissingEntry(t *testing.T) {
 	if err := os.WriteFile(path, archive, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := extractBinary(path, "aigw_1.2.3/aigw"); err == nil || !strings.Contains(err.Error(), "is missing from update archive") {
+	if _, err := extractBinaryForTest(t, path, "aigw_1.2.3/aigw"); err == nil || !strings.Contains(err.Error(), "is missing from update archive") {
 		t.Fatalf("error = %v", err)
 	}
 }
@@ -146,7 +159,7 @@ func TestExtractBinaryRejectsEntryLargerThanTheLimit(t *testing.T) {
 	if err := os.WriteFile(path, output.Bytes(), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := extractBinary(path, "aigw_1.2.3/aigw"); err == nil || !strings.Contains(err.Error(), "larger than 128 MiB") {
+	if _, err := extractBinaryForTest(t, path, "aigw_1.2.3/aigw"); err == nil || !strings.Contains(err.Error(), "larger than 128 MiB") {
 		t.Fatalf("error = %v", err)
 	}
 }

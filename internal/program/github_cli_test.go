@@ -115,13 +115,13 @@ func TestLatestTagFromGitHubCLIRejectsMalformedListJSON(t *testing.T) {
 	}
 }
 
-func TestLatestTagFromGitHubCLIReturnsOriginalErrorWithoutPublishedPrerelease(t *testing.T) {
+func TestLatestTagFromGitHubCLIReportsNoReleaseWithoutPublishedPrerelease(t *testing.T) {
 	source := ReleaseSource{Origin: "https://github.com", Repository: "o/r"}
 	original := errors.New("gh: Not Found (HTTP 404)")
 	u := Updater{Runner: &githubCLIRunner{latestErr: original, listOutput: []byte(`[]`)}}
 	_, err := u.latestTagFromGitHubCLI(context.Background(), source)
-	if !errors.Is(err, original) {
-		t.Fatalf("error = %v, want %v", err, original)
+	if !errors.Is(err, errNoRelease) {
+		t.Fatalf("error = %v, want no release", err)
 	}
 }
 

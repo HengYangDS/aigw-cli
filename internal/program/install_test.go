@@ -85,6 +85,27 @@ func assertProgramFiles(t *testing.T, want map[string]string) {
 	}
 }
 
+// A replacement after a failed backup rotation reuses the same staging path
+// instead of failing on the copy that the failed rotation left behind.
+func TestProgramReplacementRetriesAfterAFailedBackupRotation(t *testing.T) {
+	root, _, err := runProgramReplacement(t, "backup")
+	if err == nil || !strings.Contains(err.Error(), "backup denied") {
+		t.Fatalf("first replacement = %v", err)
+	}
+	current, previous := filepath.Join(root, "current"), filepath.Join(root, "previous")
+	next := filepath.Join(root, "next")
+	if err := os.WriteFile(next, []byte("next"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := commitProgramReplacement(next, current, previous, os.Rename); err != nil {
+		t.Fatalf("retry = %v", err)
+	}
+	assertProgramFiles(t, map[string]string{current: "next", previous: "candidate"})
+	if _, err := os.Stat(previous + ".replaced"); !os.IsNotExist(err) {
+		t.Fatalf("retry left the staged copy behind: %v", err)
+	}
+}
+
 func TestReplacementPreservesForeignRollbackDirectory(t *testing.T) {
 	root := t.TempDir()
 	executable := filepath.Join(root, "aigw")
@@ -315,18 +336,23 @@ func TestRollbackRejectsMissingCurrentExecutable(t *testing.T) {
 }
 
 func TestRollbackRejectsUnreadableBackup(t *testing.T) {
-	directory := t.TempDir()
-	executable := filepath.Join(directory, "aigw")
+	// A directory at the backup path is not a regular file.
+	assertRollbackRefusesRetained(t, func(path string) error { return os.Mkdir(path, 0o700) })
+}
+
+// assertRollbackRefusesRetained places place's entry at the rollback path and
+// checks that rollback refuses it before reading it.
+func assertRollbackRefusesRetained(t *testing.T, place func(string) error) {
+	t.Helper()
+	executable := filepath.Join(t.TempDir(), "aigw")
 	if err := os.WriteFile(executable, []byte("current"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	// A directory at the backup path makes os.ReadFile fail with an error
-	// other than os.ErrNotExist.
-	if err := os.Mkdir(mustRollbackPath(t, executable), 0o700); err != nil {
+	if err := place(mustRollbackPath(t, executable)); err != nil {
 		t.Fatal(err)
 	}
 	u := Updater{Executable: executable}
-	if _, err := u.Rollback(context.Background(), nil); err == nil || !strings.Contains(err.Error(), "read previous AIGW executable") {
+	if _, err := u.Rollback(context.Background(), nil); err == nil || !strings.Contains(err.Error(), "read previous AIGW executable") || !strings.Contains(err.Error(), "not a regular file") {
 		t.Fatalf("error = %v", err)
 	}
 }

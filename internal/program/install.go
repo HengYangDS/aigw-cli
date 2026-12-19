@@ -162,6 +162,11 @@ func (u Updater) replacePortableBinary(ctx context.Context, binary []byte) (acti
 // previous copy survives a failed activation.
 func commitProgramReplacement(candidate, current, previous string, rename func(string, string) error) error {
 	staged := previous + ".replaced"
+	// A staged copy left by an interrupted rotation is replaced, so the next
+	// replacement uses the same path.
+	if err := os.Remove(staged); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("replace AIGW executable: clear staged program: %w", err)
+	}
 	if err := os.Link(current, staged); err != nil {
 		return fmt.Errorf("replace AIGW executable: stage replaced program: %w", err)
 	}
@@ -193,11 +198,18 @@ func (u Updater) Rollback(ctx context.Context, config []byte) (Transition, error
 	if err != nil {
 		return Transition{}, err
 	}
-	previous, err := os.ReadFile(backup)
+	info, err := os.Stat(backup)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return Transition{}, fmt.Errorf("no previous portable AIGW binary is available")
 		}
+		return Transition{}, fmt.Errorf("read previous AIGW executable: %w", err)
+	}
+	if !info.Mode().IsRegular() {
+		return Transition{}, fmt.Errorf("read previous AIGW executable %s: not a regular file", backup)
+	}
+	previous, err := os.ReadFile(backup)
+	if err != nil {
 		return Transition{}, fmt.Errorf("read previous AIGW executable: %w", err)
 	}
 	if _, err := os.Stat(u.Executable); err != nil {

@@ -9,21 +9,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"path"
 )
 
 // maxProgramSize bounds the executable entry that ReadProgram extracts.
 const maxProgramSize = 128 << 20
-
-func extractBinary(archivePath, expectedPath string) ([]byte, error) {
-	archive, err := os.Open(archivePath)
-	if err != nil {
-		return nil, fmt.Errorf("open update archive: %w", err)
-	}
-	defer func() { _ = archive.Close() }()
-	return extractBinaryFromReader(archive, expectedPath)
-}
 
 func extractBinaryFromReader(archive io.Reader, expectedPath string) ([]byte, error) {
 	gz, err := gzip.NewReader(archive)

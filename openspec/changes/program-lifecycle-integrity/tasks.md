@@ -31,5 +31,5 @@
 ## 4. Specifications and verification
 
 - [x] 4.1 Delta specs modify `program-lifecycle` and `command-line`; `openspec validate
-    program-lifecycle-integrity --strict` passes.
+program-lifecycle-integrity --strict` passes.
 - [ ] 4.2 `mise run check` and `ethos prove --full` pass on the change head.
