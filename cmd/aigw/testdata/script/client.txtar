@@ -16,7 +16,7 @@ stdout 'Claude Desktop +No model selected · Disabled · '
 normalize stdout list.out 'Claude Desktop .*'
 cmp list.out list.txt
 exec aigw client list --json
-stdout '"schema_version": 3'
+stdout '"schema_version": 4'
 stdout '"id": "claude",\n\s+"installed": true,\n\s+"program": "[^"]+",\n\s+"enabled": true,\n\s+"model": "team/team-model"\n'
 stdout '"id": "claude-desktop",\n\s+"installed": (?:false|true,\n\s+"program": "[^"]+"),\n\s+"enabled": false\n'
 stdout '"id": "codex",\n\s+"installed": false,\n\s+"enabled": false\n'
