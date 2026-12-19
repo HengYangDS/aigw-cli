@@ -131,3 +131,22 @@ func TestExtractBinaryRejectsMissingEntry(t *testing.T) {
 		t.Fatalf("error = %v", err)
 	}
 }
+
+func TestExtractBinaryRejectsEntryLargerThanTheLimit(t *testing.T) {
+	var output bytes.Buffer
+	gzipWriter := gzip.NewWriter(&output)
+	tarWriter := tar.NewWriter(gzipWriter)
+	header := &tar.Header{Name: "aigw_1.2.3/aigw", Mode: 0o755, Size: maxProgramSize + 1, Typeflag: tar.TypeReg}
+	if err := tarWriter.WriteHeader(header); err != nil {
+		t.Fatal(err)
+	}
+	_ = tarWriter.Close()
+	_ = gzipWriter.Close()
+	path := filepath.Join(t.TempDir(), "a.tar.gz")
+	if err := os.WriteFile(path, output.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := extractBinary(path, "aigw_1.2.3/aigw"); err == nil || !strings.Contains(err.Error(), "larger than 128 MiB") {
+		t.Fatalf("error = %v", err)
+	}
+}

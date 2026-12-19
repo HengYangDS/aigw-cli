@@ -97,12 +97,17 @@ func previewRollback(runtime invocation.Context, jsonMode bool) error {
 		return programProblem("Program rollback preview did not complete", "AIGW could not name the retained program beside the running program.",
 			"Nothing changed.", "aigw self status", err)
 	}
-	if _, err := os.Lstat(retained); err != nil {
+	info, err := os.Stat(retained)
+	if err != nil {
 		if failure := platform.ClassifyPath(retained, platform.FileExpected, err); !failure.Absent() {
 			return failure
 		}
 		return terminal.ProblemError("No previous program to roll back to", "No retained program is beside "+runtime.Executable+".",
 			"Nothing changed.", "aigw self status", err)
+	}
+	if !info.Mode().IsRegular() {
+		return terminal.ProblemError("Program rollback preview did not complete", "The retained program path "+retained+" is not a regular file.",
+			"Nothing changed.", "aigw self status", nil)
 	}
 	version, unread := retainedVersion(retained)
 	document := rollbackPreview{DryRun: true, Program: retained, Version: version, VersionUnread: unread,

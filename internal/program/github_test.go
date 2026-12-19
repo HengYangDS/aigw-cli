@@ -103,8 +103,8 @@ func TestLatestPrereleaseTagFromGitHubReturnsOriginalErrorOnOtherFailureStatus(t
 	defer server.Close()
 	u := Updater{HTTPClient: server.Client()}
 	source := ReleaseSource{Origin: server.URL, Repository: "o/r"}
-	if _, err := u.latestPrereleaseTagFromGitHub(context.Background(), source, original); !errors.Is(err, original) {
-		t.Fatalf("error = %v, want %v", err, original)
+	if _, err := u.latestPrereleaseTagFromGitHub(context.Background(), source, original); err == nil || !strings.Contains(err.Error(), "403") {
+		t.Fatalf("error = %v, want the 403 status", err)
 	}
 }
 
@@ -128,8 +128,8 @@ func TestLatestPrereleaseTagFromGitHubReturnsOriginalErrorWhenNoPublishedPrerele
 	defer server.Close()
 	u := Updater{HTTPClient: server.Client()}
 	source := ReleaseSource{Origin: server.URL, Repository: "o/r"}
-	if _, err := u.latestPrereleaseTagFromGitHub(context.Background(), source, original); !errors.Is(err, original) {
-		t.Fatalf("error = %v, want %v", err, original)
+	if _, err := u.latestPrereleaseTagFromGitHub(context.Background(), source, original); !errors.Is(err, errNoRelease) {
+		t.Fatalf("error = %v, want no release", err)
 	}
 }
 
@@ -176,8 +176,8 @@ func TestLatestTagFromGitHubReleaseReturnsPrereleaseErrorWhenCLIFallbackFails(t 
 	u := Updater{HTTPClient: server.Client(), Runner: &recordingRunner{err: errors.New("gh missing")}}
 	source := ReleaseSource{Origin: server.URL, Repository: "o/r"}
 	_, err := u.latestTagFromGitHubRelease(context.Background(), source)
-	if err == nil || !strings.Contains(err.Error(), "404") {
-		t.Fatalf("error = %v", err)
+	if !errors.Is(err, errNoRelease) {
+		t.Fatalf("error = %v, want no release", err)
 	}
 }
 
@@ -248,10 +248,12 @@ func TestDownloadGitHubReleaseAssetsSkipsInvalidMetadataEntries(t *testing.T) {
 	release := githubRelease{}
 	release.Assets = append(release.Assets, struct {
 		Name               string `json:"name"`
+		URL                string `json:"url"`
 		BrowserDownloadURL string `json:"browser_download_url"`
 	}{Name: "nested/name", BrowserDownloadURL: "https://example.test/a"})
 	release.Assets = append(release.Assets, struct {
 		Name               string `json:"name"`
+		URL                string `json:"url"`
 		BrowserDownloadURL string `json:"browser_download_url"`
 	}{Name: "asset.tar.gz", BrowserDownloadURL: ""})
 	u := Updater{}
@@ -275,6 +277,7 @@ func TestDownloadGitHubReleaseAssetsPropagatesDownloadFailure(t *testing.T) {
 	release := githubRelease{}
 	release.Assets = append(release.Assets, struct {
 		Name               string `json:"name"`
+		URL                string `json:"url"`
 		BrowserDownloadURL string `json:"browser_download_url"`
 	}{Name: "asset.tar.gz", BrowserDownloadURL: server.URL + "/asset.tar.gz"})
 	u := Updater{HTTPClient: server.Client()}

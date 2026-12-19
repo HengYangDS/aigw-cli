@@ -30,7 +30,19 @@ func CanonicalPublicKey(publicKey string) (string, error) {
 }
 
 func parseReleasePublicKey(publicKey string) (ssh.PublicKey, error) {
-	key, _, options, rest, err := ssh.ParseAuthorizedKey([]byte(publicKey))
+	lines := strings.Split(strings.ReplaceAll(publicKey, "\r\n", "\n"), "\n")
+	keys := make([]string, 0, len(lines))
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		keys = append(keys, trimmed)
+	}
+	if len(keys) != 1 {
+		return nil, errors.New("release signer must contain exactly one SSH public key without options")
+	}
+	key, _, options, rest, err := ssh.ParseAuthorizedKey([]byte(keys[0]))
 	if err != nil {
 		return nil, fmt.Errorf("release signer must be a valid SSH public key: %w", err)
 	}
@@ -75,8 +87,19 @@ func verifyEnvelope(manifestPath, signaturePath string) error {
 // unarmorExact decodes one bare signature block, with no text or headers around
 // it and no bytes after the signature that it holds.
 func unarmorExact(armored []byte) (*sshsig.Signature, error) {
+	begin := []byte("-----BEGIN " + sshsig.PEMType + "-----")
+	if !bytes.HasPrefix(armored, begin) {
+		return nil, errors.New("decode release signature: not one bare SSH signature block")
+	}
+	_, afterFirst, found := bytes.Cut(armored, []byte("\n"))
+	if !found {
+		return nil, errors.New("decode release signature: not one bare SSH signature block")
+	}
+	if bytes.Contains(afterFirst, []byte("-----BEGIN ")) {
+		return nil, errors.New("decode release signature: not one bare SSH signature block")
+	}
 	block, rest := pem.Decode(armored)
-	if block == nil || block.Type != sshsig.PEMType || len(block.Headers) != 0 || !bytes.HasPrefix(armored, []byte("-----BEGIN ")) || len(bytes.TrimSpace(rest)) != 0 {
+	if block == nil || block.Type != sshsig.PEMType || len(block.Headers) != 0 || len(bytes.TrimSpace(rest)) != 0 {
 		return nil, errors.New("decode release signature: not one bare SSH signature block")
 	}
 	signature, err := sshsig.ParseSignature(block.Bytes)
@@ -98,9 +121,9 @@ func readSignedManifest(manifestPath, signaturePath string) ([]byte, *sshsig.Sig
 	if err != nil {
 		return nil, nil, fmt.Errorf("read release signature: %w", err)
 	}
-	signature, err := sshsig.Unarmor(armored)
+	signature, err := unarmorExact(armored)
 	if err != nil {
-		return nil, nil, fmt.Errorf("decode release signature: %w", err)
+		return nil, nil, err
 	}
 	return manifest, signature, nil
 }

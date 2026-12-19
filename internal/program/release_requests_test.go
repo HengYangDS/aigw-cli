@@ -60,12 +60,11 @@ func releaseCalls() []releaseCall {
 				_, err := u.latestPrereleaseTagFromGitHub(t.Context(), github(origin), githubNotFoundError())
 				return err
 			},
-			// Only a rate limit or a server failure replaces the original 404.
-			status: githubNotFoundError().Error(), transfer: "query GitHub prerelease metadata: Get ",
+			status: "github query prerelease metadata: 418 I'm a teapot", transfer: "query GitHub prerelease metadata: Get ",
 			parse: "parse GitHub prerelease metadata: invalid character '<' looking for beginning of value",
 		},
 		{
-			name: "GitHub asset", authorization: "Bearer github-fixture",
+			name: "GitHub asset", accept: "application/octet-stream", authorization: "Bearer github-fixture",
 			run: func(t *testing.T, u Updater, origin, directory string) error {
 				return downloadListedAsset(t, u, origin+"/asset.tar.gz", filepath.Join(directory, "asset.tar.gz"))
 			},
@@ -83,6 +82,7 @@ func downloadListedAsset(t *testing.T, u Updater, assetURL, destination string) 
 	listed := githubRelease{}
 	listed.Assets = append(listed.Assets, struct {
 		Name               string `json:"name"`
+		URL                string `json:"url"`
 		BrowserDownloadURL string `json:"browser_download_url"`
 	}{Name: filepath.Base(destination), BrowserDownloadURL: assetURL})
 	return u.downloadGitHubReleaseAssets(t.Context(), listed, filepath.Dir(destination), filepath.Base(destination))

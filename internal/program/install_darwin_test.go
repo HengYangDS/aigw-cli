@@ -175,7 +175,7 @@ func TestRollbackPropagatesRestoreWriteFailure(t *testing.T) {
 	}
 }
 
-func TestRollbackPropagatesBackupReplacementFailure(t *testing.T) {
+func TestRollbackReportsBackupThatCannotBeReplaced(t *testing.T) {
 	directory := t.TempDir()
 	executable := filepath.Join(directory, "aigw")
 	if err := os.WriteFile(executable, []byte("current"), 0o755); err != nil {
@@ -188,12 +188,15 @@ func TestRollbackPropagatesBackupReplacementFailure(t *testing.T) {
 	makeImmutable(t, backup)
 	u := Updater{Executable: executable, Runner: &recordingRunner{output: []byte("aigw version 1.2.3\n")}}
 	_, err := u.Rollback(context.Background(), nil)
-	if err == nil || !strings.Contains(err.Error(), "restore previous AIGW executable") {
+	if err == nil || !strings.Contains(err.Error(), "replace AIGW executable") || !strings.Contains(err.Error(), "keep the replaced program") {
 		t.Fatalf("error = %v", err)
 	}
 	got, readErr := os.ReadFile(executable)
-	if readErr != nil || string(got) != "current" {
-		t.Fatalf("current executable was not restored: got=%q err=%v", got, readErr)
+	if readErr != nil || string(got) != "previous" {
+		t.Fatalf("rollback did not activate the previous program: got=%q err=%v", got, readErr)
+	}
+	if data, readErr := os.ReadFile(backup + ".replaced"); readErr != nil || string(data) != "current" {
+		t.Fatalf("replaced program was not kept: got=%q err=%v", data, readErr)
 	}
 }
 

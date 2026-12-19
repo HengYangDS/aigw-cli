@@ -169,6 +169,9 @@ func verifiedDigests(directory string, wanted []string) (map[string]string, erro
 	var manifest []byte
 	for _, name := range wanted {
 		data, readErr := os.ReadFile(filepath.Join(directory, name))
+		if readErr != nil && !errors.Is(readErr, os.ErrNotExist) {
+			return nil, fmt.Errorf("release artifact matrix: read artifact %s: %w", name, readErr)
+		}
 		if readErr != nil || len(data) == 0 {
 			return nil, fmt.Errorf("release artifact matrix: missing or empty artifact: %s", name)
 		}

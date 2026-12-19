@@ -485,3 +485,15 @@ func mustRollbackPath(t testing.TB, executable string) string {
 	}
 	return path
 }
+
+// A directory at the retained program path is not a program to preview.
+func TestRollbackPreviewRefusesANonRegularRetainedProgram(t *testing.T) {
+	runtime, out := lifecycleRuntime(t, &fakeUpdater{})
+	if err := os.MkdirAll(mustRollbackPath(t, runtime.Executable), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	problem := terminal.ProblemFor(runSelf(runtime, "rollback", "--dry-run"))
+	if problem.Title != "Program rollback preview did not complete" || !strings.Contains(problem.Evidence, "is not a regular file") || out.Len() != 0 {
+		t.Fatalf("preview over a directory = %+v, output %q", problem, out)
+	}
+}

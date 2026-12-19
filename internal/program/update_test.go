@@ -451,3 +451,45 @@ func TestUpdateRejectsUnauthenticatedReleaseBeforeExecution(t *testing.T) {
 		})
 	}
 }
+
+// TestDownloadAssetRefusesBytesPastTheLimit rejects a body that continues
+// past the limit instead of truncating it into a valid-looking asset.
+func TestDownloadAssetRefusesBytesPastTheLimit(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("12345"))
+	}))
+	defer server.Close()
+	original := maxDownloadedAssetBytes
+	maxDownloadedAssetBytes = 4
+	t.Cleanup(func() { maxDownloadedAssetBytes = original })
+	u := Updater{HTTPClient: server.Client()}
+	destination := filepath.Join(t.TempDir(), "asset.tar.gz")
+	request := releaseRequest{provider: ReleaseProviderGitHub, address: server.URL + "/asset.tar.gz", status: "download release asset"}
+	if err := u.downloadAsset(context.Background(), request, destination, "asset.tar.gz"); err == nil || err.Error() != "downloaded asset.tar.gz is larger than 1 GiB" {
+		t.Fatalf("oversize download = %v", err)
+	}
+	if _, err := os.Stat(destination); err != nil {
+		t.Fatalf("oversize download left no file: %v", err)
+	}
+}
+
+// TestDownloadPeerAssetsReportsALocalDestinationFailureAsItsOwn refuses a
+// destination that cannot be written without naming the release sources as
+// unavailable.
+func TestDownloadPeerAssetsReportsALocalDestinationFailureAsItsOwn(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/releases/tags/v1.0.0"):
+			_, _ = w.Write([]byte(`{"tag_name":"v1.0.0","assets":[{"name":"bad\u0000name","url":"` + "http://" + r.Host + `/asset"}]}`))
+		default:
+			_, _ = w.Write([]byte("asset"))
+		}
+	}))
+	defer server.Close()
+	u := Updater{HTTPClient: server.Client()}
+	releases := []resolvedRelease{{Source: ReleaseSource{Provider: ReleaseProviderGitHub, Origin: server.URL, Repository: "team/product"}, Tag: "v1.0.0"}}
+	_, err := u.downloadPeerAssets(context.Background(), releases, "bad\x00name", t.TempDir())
+	if err == nil || !strings.Contains(err.Error(), "create downloaded") || strings.Contains(err.Error(), "release sources failed") || strings.Contains(err.Error(), "release assets failed") {
+		t.Fatalf("local destination error = %v", err)
+	}
+}

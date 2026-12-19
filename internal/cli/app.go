@@ -279,8 +279,7 @@ func credentialInvocation(args []string) bool {
 }
 
 func requiresConfigurationLock(command *cobra.Command) bool {
-	// Bare aigw is aigw status, which writes nothing; self install writes the
-	// program file, never the configuration.
+	// Bare aigw is aigw status, which writes nothing.
 	path := strings.TrimPrefix(command.CommandPath(), command.Root().Name()+" ")
 	switch path {
 	case "provider rotate":
@@ -289,7 +288,7 @@ func requiresConfigurationLock(command *cobra.Command) bool {
 		"model add", "model edit", "model remove", "client enable", "client disable", "client edit",
 		"provider add", "provider edit", "provider remove",
 		"use", "sync",
-		"config rollback", "self update", "self rollback", "self uninstall":
+		"config rollback", "self install", "self update", "self rollback", "self uninstall":
 		dryRun, err := command.Flags().GetBool("dry-run")
 		return err != nil || !dryRun
 	default:

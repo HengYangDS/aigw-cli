@@ -104,3 +104,67 @@ func TestVerifySignatureAcceptsNativeOpenSSHWithoutVerificationExecutable(t *tes
 		t.Fatal(err)
 	}
 }
+
+// The signer file holds exactly one public key; blank lines and comments do
+// not count, and a second key is refused.
+func TestVerifySignatureAcceptsOneKeyAmongBlankAndCommentLines(t *testing.T) {
+	_, private, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, err := ssh.NewSignerFromKey(private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	public := string(ssh.MarshalAuthorizedKey(signer.PublicKey()))
+	directory := t.TempDir()
+	path := filepath.Join(directory, "checksums.txt")
+	manifest := []byte("release checksum manifest\n")
+	signature, err := sshsig.Sign(bytes.NewReader(manifest), signer, sshsig.HashSHA512, SignatureNamespace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for file, data := range map[string][]byte{path: manifest, path + ".sig": sshsig.Armor(signature)} {
+		if err := os.WriteFile(file, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	key := "# release signer\n\n" + public + "\n"
+	if err := VerifySignature(path, path+".sig", key); err != nil {
+		t.Fatalf("key among comments = %v", err)
+	}
+	if err := VerifySignature(path, path+".sig", public+public); err == nil {
+		t.Fatal("two keys were accepted")
+	}
+}
+
+// A signature file that carries two blocks is refused even though each block
+// alone would decode.
+func TestVerifySignatureRejectsTwoSignatureBlocks(t *testing.T) {
+	_, private, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, err := ssh.NewSignerFromKey(private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	public := string(ssh.MarshalAuthorizedKey(signer.PublicKey()))
+	directory := t.TempDir()
+	path := filepath.Join(directory, "checksums.txt")
+	manifest := []byte("release checksum manifest\n")
+	signature, err := sshsig.Sign(bytes.NewReader(manifest), signer, sshsig.HashSHA512, SignatureNamespace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	armored := sshsig.Armor(signature)
+	if err := os.WriteFile(path, manifest, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path+".sig", append(append([]byte{}, armored...), armored...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := VerifySignature(path, path+".sig", public); err == nil {
+		t.Fatal("two signature blocks were accepted")
+	}
+}

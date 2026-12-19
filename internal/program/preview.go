@@ -2,6 +2,7 @@ package program
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -10,6 +11,9 @@ import (
 
 	"aigw-cli/internal/program/artifact"
 )
+
+// errNoRelease means a release source answered and has no published release.
+var errNoRelease = errors.New("no AIGW release is available")
 
 // TransitionAvailable is the state of an update preview that found a newer
 // release, which Update or UpdateCandidate would install.
@@ -51,8 +55,8 @@ func (u Updater) PreviewCandidate(currentVersion string, candidate CandidateArch
 	if err := RequirePortableOwnership(u.Executable); err != nil {
 		return Transition{}, err
 	}
-	archivePath, checksumsPath := strings.TrimSpace(candidate.ArchivePath), strings.TrimSpace(candidate.ChecksumsPath)
-	if archivePath == "" || checksumsPath == "" {
+	archivePath, checksumsPath := candidate.ArchivePath, candidate.ChecksumsPath
+	if strings.TrimSpace(archivePath) == "" || strings.TrimSpace(checksumsPath) == "" {
 		return Transition{}, fmt.Errorf("verified local candidate requires both archive and checksums paths")
 	}
 	for _, path := range []string{archivePath, checksumsPath} {
@@ -129,13 +133,13 @@ func (u Updater) publicLatestTag(ctx context.Context, source ReleaseSource) (str
 			if tag := latestPublishedGitHubPrerelease(releases); tag != "" {
 				return tag, nil
 			}
-			return "", err
+			return "", errNoRelease
 		}
 		if err != nil {
 			return "", err
 		}
 		if release.TagName == "" {
-			return "", fmt.Errorf("no AIGW release is available")
+			return "", errNoRelease
 		}
 		return release.TagName, nil
 	default:
