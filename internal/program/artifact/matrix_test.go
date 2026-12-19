@@ -191,6 +191,24 @@ func TestMatrixRejectsMissingExtraAndCorruptFiles(t *testing.T) {
 	}
 }
 
+// An artifact that exists but cannot be read fails with its cause, not as a
+// missing artifact.
+func TestMatrixReportsAnUnreadableArtifact(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a file regardless of its mode")
+	}
+	version := "1.2.3"
+	directory := writeMatrix(t, version, matrixSigner(t))
+	unreadable := filepath.Join(directory, Names(version)[0])
+	if err := os.Chmod(unreadable, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(unreadable, 0o600) })
+	if err := ValidateMatrix(directory, version); err == nil || !strings.Contains(err.Error(), "read artifact") {
+		t.Fatalf("unreadable artifact=%v", err)
+	}
+}
+
 func TestCompareMatrices(t *testing.T) {
 	version := "1.2.3"
 	signer := matrixSigner(t)

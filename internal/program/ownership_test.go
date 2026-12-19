@@ -133,3 +133,31 @@ func TestPortableOwnershipChecksTheEntryPathAndLayoutCase(t *testing.T) {
 		}
 	}
 }
+
+// A ".." after a symbolic link follows the link, so a path that cleans to a
+// folder outside Homebrew still reaches the installation that owns it.
+func TestPortableOwnershipResolvesTraversalThroughALink(t *testing.T) {
+	root := t.TempDir()
+	homebrew := filepath.Join(root, "hb")
+	nested := filepath.Join(homebrew, "real", "nested")
+	if err := os.MkdirAll(nested, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	receipt := filepath.Join(homebrew, "real", "Cellar", "aigw", "1.2.3", "INSTALL_RECEIPT.json")
+	if err := os.MkdirAll(filepath.Dir(receipt), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(receipt, []byte(`{"homebrew_version":"7.0.2","source":{"tap":"owner/tap"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(homebrew, "link")
+	if err := os.Symlink(nested, link); err != nil {
+		t.Fatal(err)
+	}
+	// Cleaning this path gives <hb>/Cellar/..., which no receipt owns; the
+	// operating system resolves it to <hb>/real/Cellar/...
+	traversal := link + "/../Cellar/aigw/1.2.3/bin/aigw"
+	if err := RequirePortableOwnership(traversal); err == nil || !strings.Contains(err.Error(), "Homebrew") {
+		t.Fatalf("traversal into a Homebrew installation = %v", err)
+	}
+}

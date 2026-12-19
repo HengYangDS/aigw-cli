@@ -176,19 +176,26 @@ func Install(source, target string) error {
 	if plan.Unchanged {
 		return os.Chmod(plan.Path, 0o755)
 	}
+	var previousMode os.FileMode = 0o755
 	if plan.Rollback != "" {
-		mode := os.FileMode(0o755)
 		if current, statErr := os.Stat(plan.Path); statErr == nil {
-			mode = current.Mode().Perm()
-		}
-		if err := writeFileAtomic(plan.Rollback, previous, mode); err != nil {
-			return fmt.Errorf("save previous portable AIGW executable: %w", err)
+			previousMode = current.Mode().Perm()
 		}
 	}
+	// The new program is activated before the rollback copy is rotated, so a
+	// failed activation keeps the earlier rollback copy that it would restore.
 	if err := writeFileAtomic(plan.Path, data, 0o755); err != nil {
 		return err
 	}
-	return os.Chmod(plan.Path, 0o755)
+	if err := os.Chmod(plan.Path, 0o755); err != nil {
+		return err
+	}
+	if plan.Rollback != "" {
+		if err := writeFileAtomic(plan.Rollback, previous, previousMode); err != nil {
+			return fmt.Errorf("save previous portable AIGW executable: %w", err)
+		}
+	}
+	return nil
 }
 
 // lstatProgramFile reads a program file's own entry. A test replaces it to

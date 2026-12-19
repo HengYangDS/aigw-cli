@@ -192,6 +192,32 @@ func TestAMissingFileIsOneFileByItsExistingFolder(t *testing.T) {
 	}
 }
 
+// A ".." after a symbolic link follows the link, so a path that cleans to one
+// file can name another, and a path that cleans to another can name the file.
+func TestSameFileResolvesTraversalThroughALink(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "dir")
+	elsewhere := filepath.Join(root, "elsewhere")
+	local := realFile(t, filepath.Join(dir, "aigw"))
+	foreign := realFile(t, filepath.Join(elsewhere, "aigw"))
+	if err := os.MkdirAll(filepath.Join(dir, "nested"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(elsewhere, "nested"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	out := linkTo(t, filepath.Join(elsewhere, "nested"), filepath.Join(dir, "sub"))
+	back := linkTo(t, filepath.Join(dir, "nested"), filepath.Join(elsewhere, "back"))
+	throughOut := out + "/../aigw"
+	throughBack := back + "/../aigw"
+	if SameFile(throughOut, local) || !SameFile(throughOut, foreign) {
+		t.Error("a traversal out through a link was taken for the file it cleans to")
+	}
+	if SameFile(throughBack, foreign) || !SameFile(throughBack, local) {
+		t.Error("a traversal back through a link was taken for the file it cleans to")
+	}
+}
+
 // A path whose links do not resolve up to its root, as on a share that does
 // not answer, ends at the root with a classified failure at the path as
 // given, and never climbs past the root.

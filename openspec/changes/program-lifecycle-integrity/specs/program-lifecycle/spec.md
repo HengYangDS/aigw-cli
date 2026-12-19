@@ -1,7 +1,5 @@
 ## MODIFIED Requirements
 
-## MODIFIED Requirements
-
 ### Requirement: Portable installation describes its own current files
 
 `aigw self status` SHALL describe the invoked portable program from current
@@ -245,12 +243,12 @@ block with no bytes after it.
 
 ### Requirement: Release source failures follow confirmed evidence
 
-A 403 response SHALL be source unavailability only when `X-RateLimit-Remaining`
-is `0` or `Retry-After` is present; another 403 SHALL be reported as itself. The
+A 403 response to a release request SHALL be source unavailability only when
+`X-RateLimit-Remaining` is `0` or `Retry-After` is present; another 403 SHALL be
+reported as itself. A preview SHALL treat a source whose public metadata
+answers 401 or 403 as not publicly readable and try the next source. The
 prerelease fallback SHALL run only for a confirmed 404. A source with no
-published release SHALL report that no release is available. A release asset
-SHALL be downloaded from its API asset URL accepting `application/octet-stream`,
-and an unreadable release artifact matrix file SHALL fail with its cause.
+published release SHALL report that no release is available.
 
 #### Scenario: A 403 lacks rate-limit evidence
 
@@ -266,8 +264,20 @@ and an unreadable release artifact matrix file SHALL fail with its cause.
 - **AND** when no published release exists, it SHALL report that no release is
   available.
 
+### Requirement: Release assets and artifacts report their failures
+
+A release asset SHALL be downloaded from its API asset URL accepting
+`application/octet-stream`, and an unreadable release artifact matrix file
+SHALL fail with its cause.
+
 #### Scenario: A GitHub asset is downloaded
 
 - **WHEN** release metadata lists an asset with its API URL
 - **THEN** the updater SHALL request that URL with an `application/octet-stream`
   accept header.
+
+#### Scenario: A matrix artifact cannot be read
+
+- **WHEN** a release artifact matrix file exists but cannot be read
+- **THEN** validation SHALL fail with an error that names the artifact and its
+  cause.

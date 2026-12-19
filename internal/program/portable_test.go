@@ -240,6 +240,32 @@ func TestInstallReportsAtomicTargetReplacementFailure(t *testing.T) {
 	}
 }
 
+// A failed activation keeps the rollback copy that it would restore, instead
+// of rotating it to the current program before the new one is in place.
+func TestInstallKeepsTheRollbackCopyWhenTargetWriteFails(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, "source")
+	target := filepath.Join(root, "aigw")
+	rollback := filepath.Join(root, ".aigw.previous")
+	for path, content := range map[string]string{source: "current", target: "installed", rollback: "older"} {
+		if err := os.WriteFile(path, []byte(content), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	original := writeFileAtomic
+	writeFileAtomic = func(path string, data []byte, mode os.FileMode) error {
+		if path == target {
+			return errors.New("replace failed")
+		}
+		return original(path, data, mode)
+	}
+	t.Cleanup(func() { writeFileAtomic = original })
+	if err := Install(source, target); err == nil || !strings.Contains(err.Error(), "replace failed") {
+		t.Fatalf("atomic replacement error = %v", err)
+	}
+	assertProgramFiles(t, map[string]string{target: "installed", rollback: "older"})
+}
+
 // A target whose path runs through a file is refused by planning, on every
 // platform, so a preview does not pass where the write would fail. The error
 // names the file that stands where a folder is needed.

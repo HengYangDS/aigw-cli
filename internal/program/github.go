@@ -135,7 +135,7 @@ func (u Updater) latestTagFromGitHubCLI(ctx context.Context, source ReleaseSourc
 	if tag := latestPublishedGitHubPrerelease(releases); tag != "" {
 		return tag, nil
 	}
-	return "", err
+	return "", errNoRelease
 }
 
 func (u Updater) latestGitHubReleaseWithCLI(ctx context.Context, source ReleaseSource) (githubRelease, error) {

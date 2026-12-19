@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 )
 
 // statTarget reads the identity that SameFile compares. A test replaces it to
@@ -94,6 +95,10 @@ func parentPath(path string) string {
 	return parent
 }
 
+// ParentPath is [filepath.Dir] without cleaning the path first: a parent that
+// holds ".." keeps the link it follows, which a lexical clean would drop.
+func ParentPath(path string) string { return parentPath(path) }
+
 // WriteTarget is the file that a write at path replaces: path itself, or, when
 // path is a symbolic link, the file that the link names, in the one canonical
 // form. A write replaces its file by a rename, which would replace the link
@@ -120,12 +125,9 @@ func WriteTarget(path string) (string, error) {
 // that ignores case, and the names below those parts, of files and folders
 // that do not exist yet, are equal; for two paths that both exist, that is
 // the file itself. The part that exists must be a folder when names follow
-// it. Two spellings that clean to one path are one file, whatever their
-// condition.
+// it. A path is resolved as the operating system resolves it: ".." after a
+// symbolic link follows the link, not the folder that holds it.
 func SameFile(left, right string) bool {
-	if filepath.Clean(left) == filepath.Clean(right) {
-		return true
-	}
 	leftEntry, leftNames, leftFound := deepestEntry(left)
 	rightEntry, rightNames, rightFound := deepestEntry(right)
 	return leftFound && rightFound && slices.Equal(leftNames, rightNames) && os.SameFile(leftEntry, rightEntry)
@@ -134,24 +136,52 @@ func SameFile(left, right string) bool {
 // deepestEntry returns what the operating system reports, through links, for
 // the deepest part of path that exists, and the names below it, outermost
 // first. found is false when no part exists, or when the part that exists is
-// not a folder and names follow it.
+// not a folder and names follow it. The path is peeled without cleaning it
+// first, so ".." after a symbolic link follows the link, and the names below
+// the existing part are cleaned only once the existing part is found.
 func deepestEntry(path string) (entry os.FileInfo, names []string, found bool) {
-	current, err := filepath.Abs(path)
-	if err != nil {
-		return nil, nil, false
+	absolute := path
+	if !filepath.IsAbs(absolute) {
+		working, err := os.Getwd()
+		if err != nil {
+			return nil, nil, false
+		}
+		absolute = working + string(filepath.Separator) + absolute
 	}
+	current := absolute
 	for {
 		info, err := statTarget(current)
 		if err == nil {
+			names, ok := cleanTrailingNames(names)
+			if !ok {
+				return nil, nil, false
+			}
 			return info, names, len(names) == 0 || info.IsDir()
 		}
-		parent := filepath.Dir(current)
-		if parent == current {
+		parent, name := splitLast(current)
+		if name == "" || parent == current {
 			return nil, nil, false
 		}
-		names = slices.Insert(names, 0, filepath.Base(current))
+		names = slices.Insert(names, 0, name)
 		current = parent
 	}
+}
+
+// cleanTrailingNames cleans the names below the existing part of a path; ok
+// is false when they climb past that part.
+func cleanTrailingNames(names []string) ([]string, bool) {
+	if len(names) == 0 {
+		return nil, true
+	}
+	cleaned := filepath.Clean(strings.Join(names, string(filepath.Separator)))
+	if cleaned == "." {
+		return nil, true
+	}
+	cleanedNames := strings.Split(cleaned, string(filepath.Separator))
+	if cleanedNames[0] == ".." {
+		return nil, false
+	}
+	return cleanedNames, true
 }
 
 // DroppedFiles returns the paths of before that name no file of after

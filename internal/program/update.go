@@ -184,8 +184,12 @@ func (u Updater) downloadAsset(ctx context.Context, release releaseRequest, dest
 		return downloadDestinationError{fmt.Errorf("close downloaded %s: %w", asset, closeErr)}
 	}
 	var probe [1]byte
-	if n, readErr := response.Body.Read(probe[:]); n > 0 || (readErr != nil && !errors.Is(readErr, io.EOF)) {
+	n, readErr := response.Body.Read(probe[:])
+	if n > 0 {
 		return fmt.Errorf("downloaded %s is larger than 1 GiB", asset)
+	}
+	if readErr != nil && !errors.Is(readErr, io.EOF) {
+		return fmt.Errorf("read downloaded %s: %w", asset, readErr)
 	}
 	return nil
 }

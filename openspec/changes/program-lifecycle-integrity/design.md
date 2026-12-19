@@ -86,3 +86,5 @@ A missing published release returns `errNoRelease`. A matrix artifact read error
 - A failed backup rotation leaves `<previous>.replaced` on disk; the error names it and the next replacement uses
   the same path.
 - The archive and download limits are fixed constants; a future larger artifact needs a deliberate edit.
+- Replacement links the current program beside the target before activation, so a filesystem without hard links
+  cannot replace the program.

@@ -324,6 +324,31 @@ func TestDownloadPeerAssetsPropagatesNonUnavailableFailure(t *testing.T) {
 	}
 }
 
+// A 403 whose headers confirm a rate limit is source unavailability; the
+// same status without them is reported as itself.
+func TestDownloadPeerAssetsTreatsOnlyConfirmedRateLimitsAsUnavailable(t *testing.T) {
+	for name, headers := range map[string]map[string]string{
+		"remaining zero": {"X-Ratelimit-Remaining": "0"},
+		"retry after":    {"Retry-After": "60"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				for key, value := range headers {
+					w.Header().Set(key, value)
+				}
+				w.WriteHeader(http.StatusForbidden)
+			}))
+			defer server.Close()
+			u := Updater{HTTPClient: server.Client()}
+			releases := []resolvedRelease{{Source: ReleaseSource{Provider: ReleaseProviderGitHub, Origin: server.URL, Repository: "team/product"}, Tag: "v1.0.0"}}
+			_, err := u.downloadPeerAssets(context.Background(), releases, "asset.tar.gz", t.TempDir())
+			if err == nil || !strings.Contains(err.Error(), "all reachable release sources failed") {
+				t.Fatalf("error = %v", err)
+			}
+		})
+	}
+}
+
 func TestDownloadPeerAssetsFailsWhenAllSourcesAreUnavailable(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusServiceUnavailable)

@@ -133,6 +133,34 @@ func TestUninstallRefusesAnEmptyPath(t *testing.T) {
 	}
 }
 
+// A path that cleans to the running program but follows a link elsewhere is
+// not the running program, so uninstall refuses it before touching either.
+func TestUninstallResolvesTraversalThroughALinkBeforeComparing(t *testing.T) {
+	runtime, _ := lifecycleRuntime(t, nil)
+	elsewhere := filepath.Join(t.TempDir(), "nested")
+	if err := os.MkdirAll(elsewhere, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	foreign := filepath.Join(filepath.Dir(elsewhere), "aigw")
+	if err := os.WriteFile(foreign, []byte("foreign"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(filepath.Dir(runtime.Executable), "sub")
+	if err := os.Symlink(elsewhere, link); err != nil {
+		t.Fatal(err)
+	}
+	traversal := link + "/../aigw"
+	err := runSelf(runtime, "uninstall", "--path", traversal)
+	if problem := terminal.ProblemFor(err); problem.Title != "Uninstall removes only the running program" {
+		t.Fatalf("traversal target = %v: %+v", err, problem)
+	}
+	for path, want := range map[string]string{runtime.Executable: "current", foreign: "foreign"} {
+		if data, readErr := os.ReadFile(path); readErr != nil || string(data) != want {
+			t.Fatalf("%s = %q, %v; want %q", path, data, readErr, want)
+		}
+	}
+}
+
 // The active configuration file is never removed as the program.
 func TestUninstallRefusesTheActiveConfigurationPath(t *testing.T) {
 	runtime, _ := lifecycleRuntime(t, nil)

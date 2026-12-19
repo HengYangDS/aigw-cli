@@ -34,14 +34,22 @@ func RequirePortableOwnership(executable string) error {
 	if strings.TrimSpace(executable) == "" {
 		return nil
 	}
-	absolute, err := filepath.Abs(executable)
-	if err != nil {
-		return fmt.Errorf("resolve installation ownership: %w", err)
+	// The path is not cleaned before the links are resolved: the operating
+	// system resolves "link/.." through the link, and a lexical clean would
+	// drop it to the folder that holds the link instead.
+	absolute := executable
+	if !filepath.IsAbs(absolute) {
+		working, err := os.Getwd()
+		if err != nil {
+			return fmt.Errorf("resolve installation ownership: %w", err)
+		}
+		absolute = working + string(filepath.Separator) + absolute
 	}
-	entry, err := resolveExistingParent(absolute)
+	parent, err := platform.CanonicalPath(platform.ParentPath(absolute))
 	if err != nil {
-		return err
+		return fmt.Errorf("resolve installation parent: %w", err)
 	}
+	entry := filepath.Join(parent, filepath.Base(absolute))
 	candidates := []string{entry}
 	resolved, err := filepath.EvalSymlinks(absolute)
 	if err != nil {
@@ -88,23 +96,6 @@ func checkHomebrewAncestors(resolved string) error {
 			return nil
 		}
 	}
-}
-
-func resolveExistingParent(path string) (string, error) {
-	parent := filepath.Dir(path)
-	if parent == path {
-		return path, nil
-	}
-	resolved, err := filepath.EvalSymlinks(parent)
-	if absent, refusal := platform.MissingAt(parent, platform.FolderExpected, err); refusal != nil {
-		return "", fmt.Errorf("resolve installation parent: %w", refusal)
-	} else if absent {
-		resolved, err = resolveExistingParent(parent)
-	}
-	if err != nil {
-		return "", fmt.Errorf("resolve installation parent: %w", err)
-	}
-	return filepath.Join(resolved, filepath.Base(path)), nil
 }
 
 func checkHomebrewReceipt(path string) error {
