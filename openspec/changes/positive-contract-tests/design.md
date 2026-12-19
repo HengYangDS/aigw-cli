@@ -95,19 +95,19 @@ are the three providers; the MiMo test asserts that the routes of family `mimo-v
 
 ### Converted to positive contracts
 
-| Location | Previous form | Positive contract |
-| --- | --- | --- |
-| `internal/cli/acceptance/preview_test.go` `TestRemovedSpellingsAreUnknownFlags` | `--target` refused on `self install` and `self uninstall` | `TestSelfCommandsDeclareTheirFlagSurface`: exact flag set plus a synthetic undeclared flag |
-| `internal/cli/mutation_test.go` `--executable` row | former flag refused | synthetic undeclared flag refused |
-| `cmd/aigw/testdata/script/root.txtar` lines 42-103 | 17 former commands refused | deleted; closed tree owned by `TestTheCommandTreeIsTheDesignedOne`, generic refusal already covered |
-| `cmd/aigw/testdata/script/setup.txtar` `--prune` block | former flag refused | deleted; generic unknown-flag refusal already covered |
-| `internal/program/source.go` `RetiredReleaseSourceVariables` | list of retired names | `ReleaseSourceVariables` allowlist and `UndeclaredReleaseSourceVariable` |
-| `internal/program/source_test.go` `TestForgeSourcesRefuseRetiredGitLabVariables` | retired names refused | allowlist equality plus boundary refusal over undeclared names |
-| `internal/program/update_test.go` `TestRetiredReleaseSourceVariablesAreRefused` | retired names refused | boundary refusal over undeclared names |
-| `tools/release/construction/build_test.go` `TestReleaseBuildRefusesAGitLabReleaseSource`, GitLab prefix check | retired names refused and absent from GoReleaser environment | boundary refusal over undeclared names; the positive GoReleaser entries stay |
-| `tools/release/construction/boundary_test.go`, `build_identity_test.go`, `command_test.go`, `internal/program/preview_test.go` | cleared the two GitLab variables by name | clear every inherited release source variable through one helper that uses the shared matcher |
-| `internal/store/team_test.go` | absent retired families and routes | exact family and route sets; derivation equality stays in `tools/team` |
-| `openspec/specs/*` requirements named above | retired command, flag, variable and route names | accepted sets stated positively |
+| Location                                                                                                                       | Previous form                                                | Positive contract                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `internal/cli/acceptance/preview_test.go` `TestRemovedSpellingsAreUnknownFlags`                                                | `--target` refused on `self install` and `self uninstall`    | `TestSelfCommandsDeclareTheirFlagSurface`: exact flag set plus a synthetic undeclared flag          |
+| `internal/cli/mutation_test.go` `--executable` row                                                                             | former flag refused                                          | synthetic undeclared flag refused                                                                   |
+| `cmd/aigw/testdata/script/root.txtar` lines 42-103                                                                             | 17 former commands refused                                   | deleted; closed tree owned by `TestTheCommandTreeIsTheDesignedOne`, generic refusal already covered |
+| `cmd/aigw/testdata/script/setup.txtar` `--prune` block                                                                         | former flag refused                                          | deleted; generic unknown-flag refusal already covered                                               |
+| `internal/program/source.go` `RetiredReleaseSourceVariables`                                                                   | list of retired names                                        | `ReleaseSourceVariables` allowlist and `UndeclaredReleaseSourceVariable`                            |
+| `internal/program/source_test.go` `TestForgeSourcesRefuseRetiredGitLabVariables`                                               | retired names refused                                        | allowlist equality plus boundary refusal over undeclared names                                      |
+| `internal/program/update_test.go` `TestRetiredReleaseSourceVariablesAreRefused`                                                | retired names refused                                        | boundary refusal over undeclared names                                                              |
+| `tools/release/construction/build_test.go` `TestReleaseBuildRefusesAGitLabReleaseSource`, GitLab prefix check                  | retired names refused and absent from GoReleaser environment | boundary refusal over undeclared names; the positive GoReleaser entries stay                        |
+| `tools/release/construction/boundary_test.go`, `build_identity_test.go`, `command_test.go`, `internal/program/preview_test.go` | cleared the two GitLab variables by name                     | clear every inherited release source variable through one helper that uses the shared matcher       |
+| `internal/store/team_test.go`                                                                                                  | absent retired families and routes                           | exact family and route sets; derivation equality stays in `tools/team`                              |
+| `openspec/specs/*` requirements named above                                                                                    | retired command, flag, variable and route names              | accepted sets stated positively                                                                     |
 
 ### Kept as refusal boundaries, migration or positive behavior
 
