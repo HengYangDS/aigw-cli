@@ -5,17 +5,23 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
 	"testing"
 )
 
 // clearReleaseSourceEnvironment isolates a test from release source variables
-// inherited from the host: the declared variables and the historical GitLab
-// names, which the boundary refuses.
+// inherited from the host.
 func clearReleaseSourceEnvironment(t *testing.T) {
 	t.Helper()
-	for _, name := range append(slices.Clone(ReleaseSourceVariables), "AIGW_GITLAB_RELEASE_ORIGIN", "AIGW_GITLAB_RELEASE_REPOSITORY") {
+	for _, entry := range os.Environ() {
+		name, _, _ := strings.Cut(entry, "=")
+		if IsReleaseSourceVariable(name) {
+			t.Setenv(name, "")
+		}
+	}
+	for _, name := range ReleaseSourceVariables {
 		t.Setenv(name, "")
 	}
 }
@@ -33,10 +39,34 @@ func TestReleaseSourceVariablesAreTheGitHubSource(t *testing.T) {
 	}
 }
 
+func TestIsReleaseSourceVariableNamesSourcesOnly(t *testing.T) {
+	cases := map[string]bool{
+		"AIGW_GITHUB_RELEASE_ORIGIN":        true,
+		"AIGW_GITHUB_RELEASE_REPOSITORY":    true,
+		"AIGW_GITLAB_RELEASE_ORIGIN":        true,
+		"AIGW_GITEA_RELEASE_REPOSITORY":     true,
+		"AIGW_RELEASE_ORIGIN":               false,
+		"AIGW__RELEASE_ORIGIN":              false,
+		"AIGW_CHANGELOG_RELEASE_TAG":        false,
+		"AIGW_TEST_RELEASE_IMAGE":           false,
+		"AIGW_RELEASE_ARTIFACT_SIGNER":      false,
+		"AIGW_RELEASE_ALLOWED_SIGNERS_FILE": false,
+		"AIGW_GITHUB_TOKEN":                 false,
+		"GITLAB_TOKEN":                      false,
+	}
+	for name, want := range cases {
+		if got := IsReleaseSourceVariable(name); got != want {
+			t.Errorf("IsReleaseSourceVariable(%q) = %t, want %t", name, got, want)
+		}
+	}
+}
+
 func TestUndeclaredReleaseSourceVariableNamesOnlyUndeclaredSources(t *testing.T) {
 	environ := []string{
 		"AIGW_GITHUB_RELEASE_ORIGIN=https://github.example",
 		"AIGW_GITHUB_RELEASE_REPOSITORY=org/aigw-cli",
+		"AIGW_CHANGELOG_RELEASE_TAG=v9.9.9",
+		"AIGW_TEST_RELEASE_IMAGE=image",
 		"AIGW_RELEASE_EPOCH=1784246400",
 		"AIGW_RELEASE_SIGNING_KEY=key",
 		"AIGW_GITHUB_TOKEN=token",
@@ -46,8 +76,10 @@ func TestUndeclaredReleaseSourceVariableNamesOnlyUndeclaredSources(t *testing.T)
 	if got := UndeclaredReleaseSourceVariable(environ); got != "" {
 		t.Fatalf("UndeclaredReleaseSourceVariable = %q, want none", got)
 	}
-	if got := UndeclaredReleaseSourceVariable(append(slices.Clone(environ), "AIGW_GITLAB_RELEASE_ORIGIN=https://gitlab.example")); got != "AIGW_GITLAB_RELEASE_ORIGIN" {
-		t.Fatalf("UndeclaredReleaseSourceVariable = %q, want AIGW_GITLAB_RELEASE_ORIGIN", got)
+	for _, name := range []string{"AIGW_GITLAB_RELEASE_ORIGIN", "AIGW_GITEA_RELEASE_REPOSITORY"} {
+		if got := UndeclaredReleaseSourceVariable(append(slices.Clone(environ), name+"=https://forge.example")); got != name {
+			t.Errorf("UndeclaredReleaseSourceVariable with %s = %q, want %q", name, got, name)
+		}
 	}
 }
 

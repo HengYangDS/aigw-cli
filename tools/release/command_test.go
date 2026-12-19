@@ -16,7 +16,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -121,7 +120,13 @@ func TestRunBuildCIAndTagReadinessInputBoundaries(t *testing.T) {
 }
 
 func TestRunBuildUsesPublicArgumentContract(t *testing.T) {
-	for _, name := range append(slices.Clone(program.ReleaseSourceVariables), "AIGW_GITLAB_RELEASE_ORIGIN", "AIGW_GITLAB_RELEASE_REPOSITORY") {
+	for _, entry := range os.Environ() {
+		name, _, _ := strings.Cut(entry, "=")
+		if program.IsReleaseSourceVariable(name) {
+			t.Setenv(name, "")
+		}
+	}
+	for _, name := range program.ReleaseSourceVariables {
 		t.Setenv(name, "")
 	}
 	t.Setenv("AIGW_GITHUB_RELEASE_ORIGIN", "https://github.example")

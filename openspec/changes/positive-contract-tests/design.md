@@ -37,8 +37,10 @@ Semantic owners: `internal/program/source.go` (`ReleaseSourceVariables`, `Undecl
 two callers, `Updater.forgeSources` and `tools/release/construction/build.go` `validateSources`.
 
 `ReleaseSourceVariables` lists exactly `AIGW_GITHUB_RELEASE_ORIGIN` and `AIGW_GITHUB_RELEASE_REPOSITORY`.
-`UndeclaredReleaseSourceVariable(environ)` returns the first non-empty variable whose name is `AIGW_<segment>_RELEASE_<suffix>`
-and is not in that list; `AIGW_RELEASE_EPOCH` and `AIGW_GITHUB_TOKEN` do not match the shape. Both callers refuse
+`IsReleaseSourceVariable(name)` matches exactly the `AIGW_<provider>_RELEASE_ORIGIN` and
+`AIGW_<provider>_RELEASE_REPOSITORY` shapes; `AIGW_CHANGELOG_RELEASE_TAG`, `AIGW_TEST_RELEASE_IMAGE`,
+`AIGW_RELEASE_EPOCH` and `AIGW_GITHUB_TOKEN` are not release sources. `UndeclaredReleaseSourceVariable(environ)` returns
+the first non-empty release source variable not in that list. Both callers refuse
 a non-empty result, naming the variable to unset, before any network or tool work. A variable set to an empty
 string is unset. The previous `RetiredReleaseSourceVariables` list and its two callers are deleted.
 
@@ -103,7 +105,7 @@ are the three providers; the MiMo test asserts that the routes of family `mimo-v
 | `internal/program/source_test.go` `TestForgeSourcesRefuseRetiredGitLabVariables` | retired names refused | allowlist equality plus boundary refusal over undeclared names |
 | `internal/program/update_test.go` `TestRetiredReleaseSourceVariablesAreRefused` | retired names refused | boundary refusal over undeclared names |
 | `tools/release/construction/build_test.go` `TestReleaseBuildRefusesAGitLabReleaseSource`, GitLab prefix check | retired names refused and absent from GoReleaser environment | boundary refusal over undeclared names; the positive GoReleaser entries stay |
-| `tools/release/construction/boundary_test.go`, `build_identity_test.go`, `command_test.go`, `internal/program/preview_test.go` | cleared the two GitLab variables by name | clear the declared variables and the two real-world undeclared names through one helper |
+| `tools/release/construction/boundary_test.go`, `build_identity_test.go`, `command_test.go`, `internal/program/preview_test.go` | cleared the two GitLab variables by name | clear every inherited release source variable through one helper that uses the shared matcher |
 | `internal/store/team_test.go` | absent retired families and routes | exact family and route sets; derivation equality stays in `tools/team` |
 | `openspec/specs/*` requirements named above | retired command, flag, variable and route names | accepted sets stated positively |
 

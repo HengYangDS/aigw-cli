@@ -66,7 +66,8 @@ reader; acceptance owns scratch, never the input artifact directory.
 Construction owns validation of the embedded release source. An official build
 embeds only the public GitHub source: the release source variables are exactly
 `AIGW_GITHUB_RELEASE_ORIGIN` and `AIGW_GITHUB_RELEASE_REPOSITORY`, and the
-standalone source check and build admission refuse any other `AIGW_*_RELEASE_*`
+standalone source check and build admission refuse any other
+`AIGW_<provider>_RELEASE_ORIGIN` or `AIGW_<provider>_RELEASE_REPOSITORY`
 variable in the environment, naming the variable to unset, before running
 tools. A program update refuses the same variables through the same matcher, so
 an undeclared source cannot rejoin a run. Both check the GitHub source, which is
