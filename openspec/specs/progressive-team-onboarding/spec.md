@@ -119,13 +119,13 @@ or `--dry-run`, it SHALL refuse and name `aigw setup --from <file>`.
 
 ### Requirement: A team file merges without redirecting providers or clients
 
-`aigw setup --from <file>` SHALL apply a team file in one transaction. The
-models, families and recommendations that it names SHALL replace the local ones,
-and local-only entries SHALL stay unless `--prune` removes the unused ones. It
-SHALL add new providers, take the file's provider labels and fill in a missing
-balance probe, but SHALL NOT change an existing provider's endpoints or Token or
-replace a client's selection; a differing endpoint or balance probe SHALL stay
-local and be reported.
+`aigw setup --from <file>` SHALL apply a team file in one transaction: the
+models, families and recommendations it names replace the local ones, and
+local-only entries stay unless the import requirement removes the unused ones.
+It SHALL add new providers, take the file's provider labels and fill in a
+missing balance probe, and SHALL NOT change an existing provider's endpoints or
+Token or a client's selection; a differing value SHALL stay local and be
+reported.
 
 #### Scenario: The file and the configuration define the same model
 
@@ -192,12 +192,13 @@ local and be reported.
 
 #### Scenario: Prune unused local entries
 
-- **WHEN** `aigw setup --from <file> --prune` runs
-- **THEN** the local-only models that no client selects and no remaining
-  recommendation names SHALL be removed in the same transaction as the merge
+- **WHEN** `aigw setup --from <file>` runs
+- **THEN** the local-only models that no client selects and no recommendation
+  names SHALL be removed in the same transaction as the merge
 - **AND** so SHALL families that neither a remaining model nor the file names
 - **AND** providers, their endpoints and Tokens, and every client's selection
-  SHALL stay unchanged.
+  SHALL stay unchanged
+- **AND** with `--keep-local` the local-only models and families SHALL stay.
 
 #### Scenario: The file lists providers or models in another order
 
@@ -572,7 +573,7 @@ SHALL compensate the stored Token through the shared replacement owner.
 - **AND** the original failure and any compensation error SHALL be preserved
 - **AND** failed compensation SHALL NOT be reported as restored storage.
 
-### Requirement: Importing a team file keeps only what something uses
+### Requirement: Importing a team file keeps only the models and families something uses
 
 `aigw setup --from <file>` SHALL remove, in the same transaction as the merge, every local-only model that no
 client selects and no recommendation names, and then every family that neither a remaining model nor the file
@@ -619,10 +620,3 @@ names. Providers, their endpoints and Tokens, and every client's selection SHALL
 - **GIVEN** a configuration in which every client's selection is a model that the file names
 - **WHEN** `aigw setup --from <file>` runs
 - **THEN** every client's selection, every provider's endpoints and every Token SHALL be what it was.
-
-#### Scenario: The removed flag is not accepted
-
-- **WHEN** `aigw setup --prune` runs
-- **THEN** the command SHALL refuse it as an unknown flag, like any flag that the command surface does not
-  declare
-- **AND** nothing SHALL change.
