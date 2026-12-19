@@ -255,3 +255,25 @@ func TestRestoredSelectionsReportAProtocolChange(t *testing.T) {
 		t.Fatalf("the rendered selection = %q", out.String())
 	}
 }
+
+// A protocol that a selection does not resolve to is empty: a client without
+// a selection, or no selection at all, names no protocol.
+func TestResolvedProtocolIsEmptyWhenSelectionDoesNotResolve(t *testing.T) {
+	cfg := domain.NewConfig(clients.Admission())
+	cfg.Providers["local"] = domain.Provider{Label: "Local", Endpoints: domain.Endpoints{Anthropic: "https://local.test"}}
+	cfg.Models[domain.NewModelRef("local", "only")] = domain.Model{
+		Label: "Only", Provider: "local", Family: "only", ID: "only",
+		Protocols: map[domain.EndpointProtocol][]domain.Capability{domain.ProtocolAnthropic: {}},
+	}
+	ref := domain.NewModelRef("local", "only")
+	if got := resolvedProtocol(cfg, hermes.ID, domain.ModelRef{}); got != "" {
+		t.Fatalf("a zero selection resolved to %q", got)
+	}
+	if got := resolvedProtocol(cfg, hermes.ID, ref); got != "" {
+		t.Fatalf("an unselected client resolved to %q", got)
+	}
+	cfg.SetSelectedModel(hermes.ID, ref, "")
+	if got := resolvedProtocol(cfg, hermes.ID, ref); got != string(domain.ProtocolAnthropic) {
+		t.Fatalf("a selected model resolved to %q", got)
+	}
+}

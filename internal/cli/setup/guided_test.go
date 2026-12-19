@@ -2,6 +2,7 @@ package setup
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -526,3 +527,16 @@ func TestGuidedSetupReportsTheCredentialRollbackThatDidNotComplete(t *testing.T)
 type undeletableSecrets struct{ secret.Store }
 
 func (undeletableSecrets) Delete(string) error { return errors.New("backend is read-only") }
+
+// Guided setup stops reading the catalog when its context ends.
+func TestGuidedModelStopsWhenTheContextIsCancelled(t *testing.T) {
+	home := newGuidedHome(t, claude.ID)
+	spec, _ := home.runtime.Clients.Admission().Spec(claude.ID)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	provider := guidedProvider{Label: "Team", Endpoints: domain.Endpoints{Anthropic: "https://team.test/"}, token: "sk-team"}
+	_, _, err := (guidedSetup{runtime: home.runtime, before: domain.NewConfig(clients.Admission())}).model(ctx, provider, spec)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("guided model error = %v, want context.Canceled", err)
+	}
+}
