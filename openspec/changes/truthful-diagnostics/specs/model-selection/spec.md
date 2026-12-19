@@ -95,17 +95,3 @@ alternative recommendation SHALL be resolved by the protocol that it declares.
   outside every recommendation, and the operator runs `aigw config export`
 - **THEN** the team file SHALL carry the declared recommendations unchanged
 - **AND** SHALL NOT contain a recommendation derived from those selections.
-
-## ADDED Requirements
-
-### Requirement: Model labels remain distinct after shortening
-
-The short label of a listed model SHALL be used only when it is unique among
-the listed models; two models whose short labels collide SHALL keep their full
-labels. Two model labels that differ only by Unicode case folding SHALL be
-treated as the same label.
-
-#### Scenario: Two families share a short model name
-
-- **WHEN** two listed models of different families shorten to the same name
-- **THEN** both SHALL keep their full labels.
