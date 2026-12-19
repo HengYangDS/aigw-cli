@@ -116,3 +116,22 @@ func TestModelNameDropsOnlyItsProvider(t *testing.T) {
 		}
 	}
 }
+
+// Labels that differ only under Unicode case folding (a Greek final sigma
+// against a sigma) are one label for a provider, as strings.EqualFold reads
+// them.
+func TestTwoLabelsThatFoldTogetherAreShared(t *testing.T) {
+	cfg := teamFileConfig(t)
+	first := anthropicModel("team", "sigma-one")
+	first.Family = "opus"
+	first.Label = "ΟΣ"
+	cfg.Models[first.Ref()] = first
+	second := anthropicModel("team", "sigma-two")
+	second.Family = "opus"
+	second.Label = "Ος"
+	cfg.Models[second.Ref()] = second
+	err := cfg.Validate()
+	if shared, ok := errors.AsType[*SharedModelLabelError](err); !ok || shared.Label != "Ος" {
+		t.Fatalf("labels that fold together = %v", err)
+	}
+}

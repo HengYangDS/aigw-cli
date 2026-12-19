@@ -127,6 +127,13 @@ func applyCredentialFacts(facts *domainreadiness.ClientFacts, activation *client
 	if !facts.CredentialRequired {
 		return
 	}
+	// A disabled binding is not activated. While other clients are enabled,
+	// the activation's credential observation covers only those, so a
+	// disabled client sharing a provider must not inherit their failure.
+	if !facts.ProjectionEnabled && activation.EnabledClients > 0 {
+		facts.CredentialRequired = false
+		return
+	}
 	available, observationErr, observed := activation.CredentialAvailability(accountID)
 	if !observed {
 		if !facts.ProjectionEnabled {

@@ -65,7 +65,7 @@ func auxiliaryReport(admission domain.Admission, client string, runtime domain.R
 		left = append(left, "the user's own value stays in "+strings.Join(inspected.UserSlots, ", "))
 	}
 	for _, withheld := range inspected.Withheld {
-		left = append(left, fmt.Sprintf("%s stays as the file holds it, because the auxiliary model's window of %d tokens is below its threshold of %d tokens", withheld.Slot, withheld.Window, withheld.Threshold))
+		left = append(left, fmt.Sprintf("%s will not use the selected auxiliary model because its window of %d tokens is below the slot's threshold of %d tokens", withheld.Slot, withheld.Window, withheld.Threshold))
 	}
 	report := AuxiliaryReport{Model: auxiliary.Model.String(), Detail: strings.Join(left, "; ")}
 	switch {

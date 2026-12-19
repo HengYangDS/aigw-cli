@@ -12,10 +12,12 @@ import (
 
 	"aigw-cli/internal/adapter/claude"
 	"aigw-cli/internal/adapter/codex"
+	"aigw-cli/internal/adapter/discovery"
 	"aigw-cli/internal/app/synchronization"
 	"aigw-cli/internal/cli/invocation"
 	"aigw-cli/internal/clients"
 	"aigw-cli/internal/domain"
+	"aigw-cli/internal/platform/processtest"
 	"aigw-cli/internal/secret"
 	"aigw-cli/internal/store"
 	"aigw-cli/internal/terminal"
@@ -158,10 +160,21 @@ func TestRollbackRestoresTheLastChange(t *testing.T) {
 // TestRollbackPrefersTheVerifiedSnapshot restores the latest fully verified
 // configuration, which a check to the client depth wrote, unless
 // --last-change asks for the backup.
+type rollbackDiscovery struct{}
+
+func (rollbackDiscovery) Discover(...string) discovery.Result {
+	return discovery.Result{Executables: map[string]string{}}
+}
+
 func TestRollbackPrefersTheVerifiedSnapshot(t *testing.T) {
 	runtime, _ := rollbackRuntime(t)
+	runtime.Discovery = rollbackDiscovery{}
 	current, err := runtime.Config.Load()
 	if err != nil {
+		t.Fatal(err)
+	}
+	current.SetClientActivation(codex.ID, true, processtest.Program(t, "/opt/codex"), nil)
+	if err := runtime.Config.Save(current); err != nil {
 		t.Fatal(err)
 	}
 	if err := runtime.Config.SaveVerifiedCheckpoint(t.Context(), current, []store.VerifiedClient{{Client: codex.ID, Depth: "client"}}, nil); err != nil {

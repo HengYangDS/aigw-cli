@@ -1,6 +1,7 @@
 package cli_test
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -61,7 +62,7 @@ func TestSyncAndCheckTreatDirectAndLoopbackEndpointsAsOrdinaryProviderChoices(t 
 			var requestURL string
 			httpClient.handler = func(request *http.Request) (*http.Response, error) {
 				requestURL = request.URL.String()
-				return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody, Request: request}, nil
+				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"data":[]}`)), Request: request}, nil
 			}
 			out.Reset()
 			if err := cli.Execute(app, []string{"check", "--depth", "endpoint"}); err != nil {
@@ -141,7 +142,9 @@ func TestEndpointOnlyCheckUsesSelectedTLSOrLoopbackProvider(t *testing.T) {
 			requests := make(chan *http.Request, 2)
 			server := test.newServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 				requests <- request
+				writer.Header().Set("Content-Type", "application/json")
 				writer.WriteHeader(http.StatusOK)
+				_, _ = writer.Write([]byte(`{"data":[]}`))
 			}))
 			t.Cleanup(server.Close)
 			app, _, secrets, runner, _ := testApp(t, "")
@@ -186,7 +189,9 @@ func TestSelectedProviderWorksWithoutInstalledClient(t *testing.T) {
 	requests := make(chan *http.Request, 1)
 	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		requests <- request
+		writer.Header().Set("Content-Type", "application/json")
 		writer.WriteHeader(http.StatusOK)
+		_, _ = writer.Write([]byte(`{"data":[]}`))
 	}))
 	t.Cleanup(server.Close)
 

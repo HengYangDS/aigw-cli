@@ -438,7 +438,7 @@ func TestRestoreSnapshotPreservesConflictsAndRestoresEveryOwnedFile(t *testing.T
 			if err := store.Save(cfg); err != nil {
 				t.Fatal(err)
 			}
-			if err := store.SaveVerifiedCheckpoint(t.Context(), cfg, sessions(ClientClaude), nil); err != nil {
+			if err := store.SaveVerifiedCheckpoint(t.Context(), cfg, sessions(ClientCodex), nil); err != nil {
 				t.Fatal(err)
 			}
 			before, err := store.CaptureSnapshot()

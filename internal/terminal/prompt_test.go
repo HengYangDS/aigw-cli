@@ -462,3 +462,18 @@ func TestPromptRemainingValidationBranches(t *testing.T) {
 		}
 	})
 }
+
+// An answer made only of delimiters selects nothing only if it is blank; a
+// nonempty answer that names no number is asked again.
+func TestTerminalPromptAccessibleSelectRetriesDelimiterOnlyAnswer(t *testing.T) {
+	choices := []Choice{{Value: "a", Label: "Alpha"}, {Value: "b", Label: "Beta"}}
+	out := &bytes.Buffer{}
+	p := Prompt{in: strings.NewReader(", ,\n2\n"), out: out, accessible: true}
+	value, err := p.Select("Pick: ", choices)
+	if err != nil || value != "b" {
+		t.Fatalf("Select() = %q, %v, want b", value, err)
+	}
+	if strings.Count(out.String(), "Choose a number from 1 to 2.") != 1 {
+		t.Fatalf("Select() output = %q", out.String())
+	}
+}

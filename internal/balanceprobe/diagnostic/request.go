@@ -49,15 +49,15 @@ func GetJSON(sender Sender, request *http.Request, platform string, secrets []st
 // the credentials; it is never a balance of zero.
 func AccountQuota(sender Sender, request *http.Request, platform string, secrets []string) (int64, error) {
 	var user struct {
-		Success *bool  `json:"success"`
-		Message string `json:"message"`
-		Data    *struct {
-			Quota *int64 `json:"quota"`
-		} `json:"data"`
+		Success *bool           `json:"success"`
+		Message string          `json:"message"`
+		Data    json.RawMessage `json:"data"`
 	}
 	if err := GetJSON(sender, request, platform, secrets, &user); err != nil {
 		return 0, err
 	}
+	// The success field is read before data is parsed: a refusal may carry
+	// data in any shape, such as an empty array, and is still a refusal.
 	switch {
 	case user.Success == nil:
 		return 0, fmt.Errorf("%s answered the balance query without its success field; the balance probe's base URL may not be the account API", platform)
@@ -67,8 +67,13 @@ func AccountQuota(sender Sender, request *http.Request, platform string, secrets
 			message = "no reason given"
 		}
 		return 0, &RefusedError{Text: platform + " balance query failed: " + message}
-	case user.Data == nil || user.Data.Quota == nil:
+	}
+	var data struct {
+		Quota *int64 `json:"quota"`
+	}
+	dataText := strings.TrimSpace(string(user.Data))
+	if dataText == "" || dataText == "null" || json.Unmarshal(user.Data, &data) != nil || data.Quota == nil {
 		return 0, fmt.Errorf("%s answered the balance query without the account's quota; the balance probe's base URL may not be the account API", platform)
 	}
-	return *user.Data.Quota, nil
+	return *data.Quota, nil
 }

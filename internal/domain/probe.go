@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 )
@@ -66,12 +67,23 @@ func CatalogRequestKey(endpoint string, protocol EndpointProtocol) string {
 }
 
 func modelsEndpoint(endpoint string, protocol EndpointProtocol) string {
-	endpoint = strings.TrimRight(endpoint, "/")
-	if strings.HasSuffix(endpoint, "/models") {
-		return endpoint
+	parsed, err := url.Parse(strings.TrimSpace(endpoint))
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+		trimmed := strings.TrimRight(endpoint, "/")
+		if strings.HasSuffix(trimmed, "/models") {
+			return trimmed
+		}
+		if protocol == ProtocolAnthropic && !strings.HasSuffix(trimmed, "/v1") {
+			return trimmed + "/v1/models"
+		}
+		return trimmed + "/models"
 	}
-	if protocol == ProtocolAnthropic && !strings.HasSuffix(endpoint, "/v1") {
-		return endpoint + "/v1/models"
+	parsed.Path = strings.TrimRight(parsed.Path, "/")
+	if strings.HasSuffix(parsed.Path, "/models") {
+		return parsed.String()
 	}
-	return endpoint + "/models"
+	if protocol == ProtocolAnthropic && !strings.HasSuffix(parsed.Path, "/v1") {
+		return parsed.JoinPath("/v1/models").String()
+	}
+	return parsed.JoinPath("/models").String()
 }

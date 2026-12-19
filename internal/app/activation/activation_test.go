@@ -505,3 +505,26 @@ func TestDisabledClientWithASelectionNamesClientEnable(t *testing.T) {
 		}
 	}
 }
+
+// A recommendation's alternative keeps its own protocol: an alternative on a
+// provider with two compatible endpoints is resolved by its declared protocol
+// and is seen as connected, even when the primary's model is ambiguous.
+func TestAssessActivationResolvesAnAlternativeByItsOwnProtocol(t *testing.T) {
+	cfg := domain.NewConfig(builtinclients.Admission())
+	cfg.Providers["multi"] = domain.Provider{Endpoints: domain.Endpoints{Responses: "https://multi.test/v1", Chat: "https://multi.test/v1"}}
+	cfg.Providers["team"] = domain.Provider{Endpoints: domain.Endpoints{Responses: "https://team.test/v1"}}
+	cfg.Models[domain.NewModelRef("multi", "gpt")] = domain.Model{Provider: "multi", Family: "gpt", ID: "gpt", Protocols: map[domain.EndpointProtocol][]domain.Capability{domain.ProtocolResponses: {}, domain.ProtocolChat: {}}}
+	cfg.Models[domain.NewModelRef("team", "gpt")] = domain.Model{Provider: "team", Family: "gpt", ID: "gpt", Protocols: map[domain.EndpointProtocol][]domain.Capability{domain.ProtocolResponses: {}}}
+	cfg.Recommendations[hermes.ID] = domain.ClientRecommendation{
+		Primary:      domain.ClientSelection{Model: domain.NewModelRef("multi", "gpt")},
+		Alternatives: []domain.ClientSelection{{Model: domain.NewModelRef("team", "gpt"), Protocol: domain.ProtocolResponses}},
+	}
+	store := secret.NewMemoryStore()
+	if err := store.Set("team", "available-token"); err != nil {
+		t.Fatal(err)
+	}
+	got := AssessActivation(cfg, store)
+	if got.NextActionFor(nil) != "aigw setup --from <file>" {
+		t.Fatalf("the alternative with its own protocol was not seen as connected: %+v", got)
+	}
+}

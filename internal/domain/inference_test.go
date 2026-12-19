@@ -109,3 +109,16 @@ func TestModelInferenceRequestRejectsMissingModelAndUnknownProtocol(t *testing.T
 		t.Fatalf("unknown protocol error = %v", err)
 	}
 }
+
+// An endpoint's query is kept as written and its path is joined, so a
+// gateway that selects a region by query still receives the request.
+func TestModelInferenceRequestKeepsTheEndpointQuery(t *testing.T) {
+	t.Parallel()
+	request, err := ModelInferenceRequest(context.Background(), "https://gateway.example/v1/?region=west", ProtocolResponses, "fixture-token", "gpt-6-sol")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := request.URL.String(), "https://gateway.example/v1/responses?region=west"; got != want {
+		t.Fatalf("URL = %q, want %q", got, want)
+	}
+}

@@ -387,7 +387,7 @@ func configureUninstallClients(t *testing.T, app *cli.App, codexTarget string) {
 	if err := cli.Execute(app, []string{"sync"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := app.Config.SaveVerifiedCheckpoint(t.Context(), cfg, sessions(clients.Admission().IDs()...), nil); err != nil {
+	if err := app.Config.SaveVerifiedCheckpoint(t.Context(), cfg, sessions(cfg.EnabledClientIDs()...), nil); err != nil {
 		t.Fatal(err)
 	}
 }

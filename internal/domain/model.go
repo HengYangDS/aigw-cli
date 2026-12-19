@@ -508,10 +508,26 @@ func (c *Config) resolveSelection(client string, selection ClientSelection) (Run
 // with each model's Window where windows is set.
 func (c *Config) listedModels(selected ModelRef, protocol EndpointProtocol, provider Provider, windows bool) []ListedModel {
 	refs := c.FamilyModels(selected, protocol)
-	listed := make([]ListedModel, 0, len(refs))
-	for _, ref := range refs {
+	labels := make([]string, len(refs))
+	short := make([]string, len(refs))
+	shortCount := map[string]int{}
+	for index, ref := range refs {
 		model := c.Models[ref]
-		entry := ListedModel{ID: model.ID, Family: model.FamilyID(), Name: withoutProvider(modelLabel(model, provider, c.Families[model.Family]), provider)}
+		labels[index] = modelLabel(model, provider, c.Families[model.Family])
+		short[index] = withoutProvider(labels[index], provider)
+		shortCount[strings.ToLower(short[index])]++
+	}
+	listed := make([]ListedModel, 0, len(refs))
+	for index, ref := range refs {
+		model := c.Models[ref]
+		// Two labels that differ only in the provider prefix would read as one
+		// model in a client that lists them, so a colliding name keeps its
+		// whole label.
+		name := short[index]
+		if shortCount[strings.ToLower(name)] > 1 {
+			name = labels[index]
+		}
+		entry := ListedModel{ID: model.ID, Family: model.FamilyID(), Name: name}
 		if windows {
 			entry.Window = model.Window()
 		}

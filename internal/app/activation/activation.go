@@ -373,11 +373,14 @@ type inactiveClientAssessment struct {
 	backendMissing bool
 }
 
-func (assessment *inactiveClientAssessment) consider(client string, ref domain.ModelRef, selected bool) bool {
-	if ref.IsZero() {
+func (assessment *inactiveClientAssessment) consider(client string, selection domain.ClientSelection, selected bool) bool {
+	if selection.Model.IsZero() {
 		return false
 	}
-	candidate, err := assessment.cfg.ResolveRuntime(client, ref)
+	// A recommendation carries its own protocol; resolving its model alone
+	// would infer the primary's protocol and could call an alternative that
+	// has an explicit one ambiguous.
+	candidate, err := assessment.cfg.ResolveModelProtocol(client, selection.Model, selection.Protocol)
 	if err != nil {
 		return false
 	}
@@ -497,7 +500,8 @@ func assessInactiveClients(cfg domain.Config, store secret.Store, result Activat
 		cfg: cfg, store: store, result: result, readOnly: secret.IsReadOnly(store), seen: map[string]bool{},
 	}
 	for _, client := range cfg.Admission().IDs() {
-		if assessment.consider(client, cfg.SelectedModel(client), true) {
+		selected := domain.ClientSelection{Model: cfg.SelectedModel(client), Protocol: cfg.Clients[client].Protocol}
+		if assessment.consider(client, selected, true) {
 			return assessment.result
 		}
 	}
@@ -506,11 +510,11 @@ func assessInactiveClients(cfg domain.Config, store secret.Store, result Activat
 			continue
 		}
 		recommendation := cfg.Recommendations[client]
-		if assessment.consider(client, recommendation.Primary.Model, false) {
+		if assessment.consider(client, recommendation.Primary, false) {
 			return assessment.result
 		}
 		for _, alternative := range recommendation.Alternatives {
-			if assessment.consider(client, alternative.Model, false) {
+			if assessment.consider(client, alternative, false) {
 				return assessment.result
 			}
 		}

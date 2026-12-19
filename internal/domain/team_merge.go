@@ -148,7 +148,17 @@ func MergeTeamFile(cfg Config, incoming Config, keepLocal bool) (Config, TeamMer
 // fileFirst is the display order of a merge: the file's entries in its
 // order, then the local-only ones in theirs.
 func fileFirst[K comparable](file, local []K) []K {
-	return append(slices.Clone(file), slices.DeleteFunc(slices.Clone(local), func(key K) bool { return slices.Contains(file, key) })...)
+	ordered := slices.Clone(file)
+	seen := make(map[K]bool, len(file))
+	for _, key := range file {
+		seen[key] = true
+	}
+	for _, key := range local {
+		if !seen[key] {
+			ordered = append(ordered, key)
+		}
+	}
+	return ordered
 }
 
 // mergeProviders adds the file's new providers and gives each existing one
@@ -264,9 +274,13 @@ func removableLocalEntries(merged *Config, incoming Config) ([]ModelRef, []strin
 		}
 		models = append(models, ref)
 	}
+	removable := make(map[ModelRef]bool, len(models))
+	for _, ref := range models {
+		removable[ref] = true
+	}
 	used := map[string]bool{}
 	for ref, model := range merged.Models {
-		if slices.Contains(models, ref) {
+		if removable[ref] {
 			continue
 		}
 		used[model.Family] = true

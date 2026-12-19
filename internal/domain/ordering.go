@@ -115,16 +115,47 @@ func (c *Config) AppendFamily(id string, family Family) error {
 // among its provider's models in display order, under its reference. A
 // provider's model ID that it has already is refused.
 func (c *Config) AppendModel(model Model) error {
-	ref := model.Ref()
-	if _, exists := c.Models[ref]; exists {
-		return fmt.Errorf("provider %q defines model %q twice", model.Provider, model.ID)
+	if _, err := c.AppendModels([]Model{model}); err != nil {
+		return err
 	}
-	c.order.models = append(c.ModelRefs(), ref)
+	return nil
+}
+
+// AppendModels adds models that the configuration does not have yet, in the
+// given order, as AppendModel adds one. A configuration being built from its
+// file records its order once here instead of copying and reconciling the
+// whole order for every model. It refuses a model that the configuration or
+// an earlier model of the batch already has, applies nothing in that case and
+// returns that model's reference.
+func (c *Config) AppendModels(models []Model) (ModelRef, error) {
+	if len(models) == 0 {
+		return ModelRef{}, nil
+	}
+	pending := make(map[ModelRef]bool, len(models))
+	for _, model := range models {
+		ref := model.Ref()
+		if _, exists := c.Models[ref]; exists || pending[ref] {
+			return ref, fmt.Errorf("provider %q defines model %q twice", model.Provider, model.ID)
+		}
+		pending[ref] = true
+	}
+	order := c.order.models
+	if len(order) != len(c.Models) || slices.ContainsFunc(order, func(ref ModelRef) bool {
+		_, exists := c.Models[ref]
+		return !exists
+	}) {
+		order = c.ModelRefs()
+	}
 	if c.Models == nil {
 		c.Models = map[ModelRef]Model{}
 	}
-	c.Models[ref] = model
-	return nil
+	for _, model := range models {
+		ref := model.Ref()
+		order = append(order, ref)
+		c.Models[ref] = model
+	}
+	c.order.models = order
+	return ModelRef{}, nil
 }
 
 // normalizeOrder records the display order of every entry, so that two

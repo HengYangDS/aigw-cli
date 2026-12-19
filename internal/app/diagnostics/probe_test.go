@@ -97,7 +97,7 @@ func TestProbeUsesModelsEndpointAndNeverReturnsCredential(t *testing.T) {
 	result := diagnostics.Probe(context.Background(), clientFunc(func(req *http.Request) (*http.Response, error) {
 		requestURL = req.URL.String()
 		authorization = req.Header.Get("Authorization")
-		return response(200, `{"data":"provider-private-marker"}`), nil
+		return response(200, `{"data":["provider-private-marker"]}`), nil
 	}), runtime(), secret, diagnostics.ScopeEndpoint)
 	if result.Kind != diagnostics.Healthy || requestURL != "https://service.test/v1/models" || authorization != "Bearer "+secret {
 		t.Fatalf("result=%#v url=%q auth=%q", result, requestURL, authorization)
@@ -268,4 +268,69 @@ type countingReadCloser struct {
 func (c *countingReadCloser) Close() error {
 	*c.closed++
 	return nil
+}
+
+// A 403 that refuses permission is a restriction, not an exhausted quota;
+// the same status naming quota or balance stays an exhausted quota.
+func TestProbeSeparatesInsufficientPermissionsFromQuota(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		body string
+		kind diagnostics.Kind
+	}{
+		{"insufficient permissions", `{"error":{"code":"insufficient_permissions","message":"insufficient permissions"}}`, diagnostics.TokenRestricted},
+		{"insufficient quota", `{"error":{"code":"insufficient_quota","message":"quota exceeded"}}`, diagnostics.QuotaExhausted},
+		{"insufficient balance", `{"message":"insufficient balance"}`, diagnostics.QuotaExhausted},
+		{"insufficient credits", `{"message":"insufficient credits"}`, diagnostics.QuotaExhausted},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			result := diagnostics.Probe(t.Context(), clientFunc(func(*http.Request) (*http.Response, error) {
+				return response(http.StatusForbidden, test.body), nil
+			}), runtime(), "secret", diagnostics.ScopeEndpoint)
+			if result.Kind != test.kind {
+				t.Fatalf("Probe() = %#v, want %s", result, test.kind)
+			}
+		})
+	}
+}
+
+// A successful status is healthy for an endpoint probe only when the answer
+// is a model catalog: an HTML landing page or a JSON error envelope at 200 is
+// not, and a large catalog cut at the read limit still is.
+func TestProbeEndpointSuccessRequiresACatalogResponse(t *testing.T) {
+	for _, test := range []struct {
+		name        string
+		contentType string
+		body        string
+		want        diagnostics.Kind
+	}{
+		{"html page", "text/html; charset=utf-8", `<!doctype html><html><body>Welcome</body></html>`, diagnostics.Unexpected},
+		{"html labeled json", "text/html", `{"data":[]}`, diagnostics.Unexpected},
+		{"json error envelope", "application/json", `{"error":{"code":"invalid_request","message":"ok"}}`, diagnostics.Unexpected},
+		{"data not an array", "application/json", `{"data":"none"}`, diagnostics.Unexpected},
+		{"plain text", "text/plain", `ok`, diagnostics.Unexpected},
+		{"empty catalog", "application/json", `{"data":[]}`, diagnostics.Healthy},
+		{"catalog without content type", "", `{"data":[{"id":"gpt"}]}`, diagnostics.Healthy},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			result := diagnostics.Probe(t.Context(), clientFunc(func(*http.Request) (*http.Response, error) {
+				resp := response(http.StatusOK, test.body)
+				if test.contentType != "" {
+					resp.Header = http.Header{"Content-Type": []string{test.contentType}}
+				}
+				return resp, nil
+			}), runtime(), "secret", diagnostics.ScopeEndpoint)
+			if result.Kind != test.want {
+				t.Fatalf("Probe() = %#v, want %s", result, test.want)
+			}
+		})
+	}
+
+	large := `{"data":[{"id":"gpt","object":"model","owned_by":"provider","detail":"` + strings.Repeat("x", 80<<10) + `"}]}`
+	result := diagnostics.Probe(t.Context(), clientFunc(func(*http.Request) (*http.Response, error) {
+		return response(http.StatusOK, large), nil
+	}), runtime(), "secret", diagnostics.ScopeEndpoint)
+	if result.Kind != diagnostics.Healthy {
+		t.Fatalf("a large catalog = %#v, want Healthy", result)
+	}
 }

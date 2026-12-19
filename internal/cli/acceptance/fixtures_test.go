@@ -262,7 +262,7 @@ func fixtureResponseBody(req *http.Request) string {
 	case req.Method == http.MethodPost && strings.HasSuffix(req.URL.Path, "/chat/completions"):
 		return `{"choices":[{"message":{"role":"assistant","content":"pong"},"finish_reason":"stop"}]}`
 	default:
-		return "{}"
+		return `{"data":[]}`
 	}
 }
 

@@ -192,6 +192,7 @@ func TestRollbackRestoresVerifiedCheckpointBeforeLastChangeBackup(t *testing.T) 
 	verified.Providers["dmx"] = domain.Provider{Label: "DMX", Endpoints: domain.Endpoints{Responses: "https://example.test/v1"}}
 	verified.Models[domain.NewModelRef("dmx", "gpt-stable")] = qualifiedModel("Stable", "dmx", "gpt-stable", domain.ProtocolResponses)
 	verified.SetSelectedModel(codex.ID, domain.NewModelRef("dmx", "gpt-stable"), "")
+	verified.SetClientActivation(codex.ID, true, "", nil)
 	if err := app.Config.Save(verified); err != nil {
 		t.Fatal(err)
 	}

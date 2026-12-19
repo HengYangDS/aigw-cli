@@ -249,8 +249,14 @@ func (p Prompt) accessibleMultiSelect(label string, choices []Choice) ([]string,
 // numberedChoices returns the values of the choices that answer numbers, in
 // the order of choices, and whether every word of answer is such a number.
 func numberedChoices(choices []Choice, answer string) ([]string, bool) {
+	words := strings.FieldsFunc(answer, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' })
+	// Only a blank answer selects nothing; an answer of delimiters alone is
+	// malformed and is asked again.
+	if len(words) == 0 && strings.TrimSpace(answer) != "" {
+		return nil, false
+	}
 	picked := make([]bool, len(choices))
-	for _, word := range strings.FieldsFunc(answer, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' }) {
+	for _, word := range words {
 		number, err := strconv.Atoi(word)
 		if err != nil || number < 1 || number > len(choices) {
 			return nil, false
