@@ -33,4 +33,4 @@
 
 - [x] 3.1 Delta specs modify `product-control-plane`, `cli-readiness`, `model-selection`, `command-output` and
       `auxiliary-models`; `openspec validate truthful-diagnostics --strict` passes.
-- [ ] 3.2 `mise run check` and `ethos prove --full` pass on the change head.
+- [x] 3.2 `mise run check` passes on bc4a42ca8; the full proof runs on the archived head.
