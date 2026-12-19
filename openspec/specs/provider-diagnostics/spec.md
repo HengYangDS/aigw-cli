@@ -38,6 +38,20 @@ failed probe SHALL NOT hide the others.
 - **THEN** it SHALL report the balance and say that the provider reports no
   Token quota, and that report SHALL NOT be a failure.
 
+#### Scenario: A token query page is capped by the server
+
+- **WHEN** a DMXAPI token query returns the server's `page_size` items
+- **THEN** AIGW SHALL request the next page until a page holds fewer items than
+  that size
+- **AND** a token on a later page SHALL be found.
+
+#### Scenario: The account quota answer has an unexpected shape
+
+- **WHEN** the quota endpoint answers `success: false` with a data value that
+  is not an object, or answers success with no quota
+- **THEN** the refusal SHALL remain a refusal, and a successful answer with no
+  quota SHALL be reported as a malformed answer.
+
 ### Requirement: Diagnostic quota and throttling remain distinct
 
 An authenticated diagnostic SHALL use explicit provider error evidence, not
@@ -58,3 +72,31 @@ client's model or retry a request automatically.
   concurrency-quota evidence
 - **THEN** AIGW SHALL report retryable throttling rather than exhausted credit
 - **AND** the diagnostic SHALL have made only its single permitted request.
+
+#### Scenario: A provider refuses a permission with HTTP 403
+
+- **WHEN** a provider diagnostic receives HTTP 403 whose message names
+  `insufficient_permissions` and no quota, balance, credit or exhaustion
+- **THEN** AIGW SHALL report the credential refusal, not exhausted quota
+- **AND** SHALL NOT retry the request.
+
+### Requirement: Diagnostic text masks credential tokens in one pass
+
+Diagnostic text that includes provider-supplied or client-supplied content
+SHALL mask every secret by its token pattern over the whole text in one pass.
+Masking SHALL NOT depend on the order of replacements, SHALL mask an
+unterminated quoted secret to the end of the text, and SHALL mask a literal
+secret that appears inside a prefixed key token as part of that token.
+
+#### Scenario: A quoted secret is unterminated
+
+- **WHEN** diagnostic text holds an opening quote followed by a secret and no
+  closing quote
+- **THEN** the output SHALL contain no part of the secret.
+
+#### Scenario: A literal secret appears inside a prefixed token
+
+- **WHEN** the same text holds a literal secret and an `sk-` token containing it
+- **THEN** the output SHALL mask the whole `sk-` token and the literal secret
+- **AND** the result SHALL be the same regardless of which pattern is applied
+  first.

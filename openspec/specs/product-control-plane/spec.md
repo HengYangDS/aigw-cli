@@ -242,6 +242,16 @@ readiness.
 - **AND** an empty list, the supported identifier shapes and other provider
   fields SHALL still produce a successful observation.
 
+#### Scenario: The catalog spans several pages
+
+- **WHEN** a catalog page reports `has_more` with a `last_id`
+- **THEN** AIGW SHALL request the next page with that cursor until `has_more` is
+  false, within one 15-second bound and a bounded total response size
+- **AND** the observation SHALL list every model of every page once, with the
+  first page's URL as its source
+- **AND** a page whose cursor cannot advance SHALL fail the observation instead
+  of repeating a request.
+
 ### Requirement: Catalog observation owns an isolated and bounded probe lifetime
 
 Bundled and effective catalog readers SHALL execute with an operation-owned
@@ -621,3 +631,35 @@ until its own CI passes for those exact objects.
 - **THEN** its pipeline SHALL fail before any product job
 - **AND** the peer SHALL remain incomplete; publishing branches alone SHALL NOT
   claim its recovery.
+
+### Requirement: Provider endpoints admit only a host, a valid port and a query that requests keep
+
+A provider endpoint and forwarding root SHALL carry a host; a bracketed host
+SHALL parse as an IPv6 address; a port SHALL be numeric and within
+1 to 65535; and a hostname SHALL use ASCII host characters before it is
+lowercased. Request builders SHALL keep the endpoint's query on the request they
+construct.
+
+#### Scenario: An authority has no host or an invalid port
+
+- **WHEN** an endpoint is `https://:8443/v1`, or its port is `65536` or not
+  numeric, or its bracketed host is not IPv6
+- **THEN** validation SHALL refuse it before any write.
+
+#### Scenario: An endpoint carries a query
+
+- **WHEN** an endpoint is `https://gateway.example/v1/?region=west`
+- **THEN** the models request and the inference request SHALL keep
+  `region=west`.
+
+### Requirement: Model labels stay distinct after shortening
+
+The short label of a model SHALL be used only when it is unique among the
+listed models; two models whose short labels collide SHALL keep their full
+labels, and two labels that differ only by Unicode case folding SHALL be
+treated as the same label.
+
+#### Scenario: Two families share a short model name
+
+- **WHEN** two listed models of different families shorten to the same name
+- **THEN** both SHALL keep their full labels.

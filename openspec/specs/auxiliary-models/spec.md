@@ -206,7 +206,9 @@ the file sets none.
 - **WHEN** the auxiliary model's declared context window is smaller than the selected model's compression
   threshold at Hermes's default ratio
 - **THEN** AIGW SHALL write `approval` and `title_generation` and leave `compression` as the file holds it
-- **AND** `auxiliary_detail` SHALL give both numbers.
+- **AND** `auxiliary_detail` SHALL give both numbers
+- **AND** the withheld message SHALL name the selected auxiliary model, its window in tokens and the slot's
+  threshold in tokens.
 
 #### Scenario: The threshold is a YAML alias
 

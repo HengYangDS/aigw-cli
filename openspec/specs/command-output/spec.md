@@ -91,6 +91,14 @@ shell syntax.
   available display width and use stacked rows where necessary
 - **AND** colored and plain output SHALL preserve the same layout.
 
+#### Scenario: A stacked state row is wider than the terminal
+
+- **WHEN** a state row stacks in a narrow terminal
+- **THEN** its state symbol SHALL stay on the label line and the value SHALL
+  continue within the width after the symbol
+- **AND** a symbol wider than the terminal SHALL be dropped rather than pushing
+  the value past the width.
+
 #### Scenario: Inspect the complete public command tree
 
 - **WHEN** every public command renders help at supported narrow and wide widths
@@ -250,3 +258,15 @@ unchanged. When a model name or another value would need quoting in a shell, the
 - **WHEN** a check fails for a model whose name would need quoting in a shell
 - **THEN** `next_action` SHALL be absent
 - **AND** `next_detail` SHALL carry `aigw model show <provider/model>`
+
+### Requirement: A numbered selection retries an answer with no words
+
+An interactive numbered selection SHALL read the answer's whitespace-separated
+words; an answer that contains only delimiters and no word SHALL re-prompt
+instead of choosing or cancelling.
+
+#### Scenario: The operator answers only commas
+
+- **WHEN** a numbered selection reads an answer such as `, ,`
+- **THEN** it SHALL show its retry message and ask again
+- **AND** the next valid number SHALL select its choice.

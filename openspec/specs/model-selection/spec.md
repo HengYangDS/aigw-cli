@@ -74,6 +74,15 @@ read no catalog.
   transaction
 - **AND** the result SHALL report the addition.
 
+#### Scenario: The model is listed on a later page
+
+- **WHEN** the provider's first catalog page reports `has_more` with a
+  `last_id` and the named model ID is on a later page
+- **THEN** AIGW SHALL follow the cursor and add the model as if the first page
+  listed it
+- **AND** a catalog whose page repeats its cursor SHALL be refused before any
+  write, naming `--unlisted`.
+
 #### Scenario: The catalog does not list the model
 
 - **WHEN** the provider's catalog does not list the named model ID
@@ -243,7 +252,8 @@ A recommendation MAY order compatible models for a client without a selection.
 Its order SHALL be declared, stable and visible. A model outside every
 recommendation SHALL stay available to `aigw use` but SHALL NOT be selected
 automatically, an explicit selection SHALL outrank every recommendation, and
-`aigw config export` SHALL write the declared recommendations unchanged.
+`aigw config export` SHALL write the declared recommendations unchanged. An
+alternative recommendation SHALL be resolved by the protocol that it declares.
 
 #### Scenario: A preferred provider is unavailable before activation
 
@@ -252,6 +262,13 @@ automatically, an explicit selection SHALL outrank every recommendation, and
 - **THEN** setup or sync MAY select that usable model without requiring the
   higher-ranked provider
 - **AND** SHALL report the choice and keep every unrelated client's selection.
+
+#### Scenario: An alternative recommendation declares its protocol
+
+- **WHEN** a client's primary recommendation is ambiguous across protocols and
+  an alternative recommendation declares one protocol
+- **THEN** the next action SHALL resolve the alternative by its own protocol
+- **AND** SHALL NOT refuse it because the primary is ambiguous.
 
 #### Scenario: A provider is outside every recommendation
 
