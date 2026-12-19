@@ -8,7 +8,7 @@
 ### Requirement: Official archives embed only the declared public release source
 
 **Reason**: Its scenarios named the retired GitLab variables instead of the declared release source variables.
-**Migration**: Added as 'Official archives embed only the declared release source variables', which names the two allowed variables and refuses any other `AIGW_*_RELEASE_*` variable.
+**Migration**: Added as 'Official archives embed only the declared release source variables', which names the two allowed variables and refuses any other `AIGW_<provider>_RELEASE_ORIGIN` or `AIGW_<provider>_RELEASE_REPOSITORY` variable.
 
 ## ADDED Requirements
 

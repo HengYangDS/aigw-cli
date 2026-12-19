@@ -11,7 +11,8 @@ than what the product accepts, so the accepted contract is not written down anyw
 ## What Changes
 
 - The release source environment becomes a declared allowlist, `AIGW_GITHUB_RELEASE_ORIGIN` and
-  `AIGW_GITHUB_RELEASE_REPOSITORY`. A build or a run that sets any other `AIGW_*_RELEASE_*` variable is refused by a
+  `AIGW_GITHUB_RELEASE_REPOSITORY`. A build or a run that sets any other `AIGW_<provider>_RELEASE_ORIGIN` or
+  `AIGW_<provider>_RELEASE_REPOSITORY` variable is refused by a
   boundary contract naming the variable to unset; `RetiredReleaseSourceVariables` is removed.
 - The self commands' flag surface is tested as a closed set: `aigw self install` and `aigw self uninstall` declare
   exactly `--dry-run`, `--json` and `--path`, and an undeclared flag is refused before any read or write.
@@ -46,7 +47,7 @@ None.
 ## Impact
 
 Product behavior is unchanged for the declared commands, flags and the GitHub release source. A build or a run that
-sets an `AIGW_*_RELEASE_*` variable outside the allowlist is now refused; before, only the two GitLab variable
+sets a release source variable outside the allowlist is now refused; before, only the two GitLab variable
 names were refused and any other name was ignored. No data format, command, flag or client file changes. Tests and
 specifications change; the guard over the product vocabulary in output stays as it is.
 

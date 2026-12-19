@@ -86,7 +86,7 @@ are the three providers; the MiMo test asserts that the routes of family `mimo-v
   retired-flag scenario is removed.
 - `program-lifecycle`: the lifecycle is reachable only through the five `self` commands, and an undeclared command
   or flag is refused; the release source requirement states the two declared variables and the refusal of any
-  other `AIGW_*_RELEASE_*` variable.
+  other `AIGW_<provider>_RELEASE_ORIGIN` or `AIGW_<provider>_RELEASE_REPOSITORY` variable.
 - `progressive-team-onboarding`: the import flags are the command's declared flags; the retired-flag scenario is
   removed, and the team merge requirement no longer names a `--prune` flag the command does not declare.
 - `product-quality`: a new requirement makes the positive-contract rule a repository obligation.
@@ -137,6 +137,6 @@ are the three providers; the MiMo test asserts that the routes of family `mimo-v
 
 ## Risks / Trade-offs
 
-The generalized release-source refusal now refuses any undeclared `AIGW_*_RELEASE_*` variable a developer or CI
+The generalized release-source refusal now refuses any undeclared release source variable a developer or CI
 job might set, where before only the two GitLab names were refused. This is the declared boundary and the error
 names the variable to unset.
