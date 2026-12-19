@@ -147,7 +147,7 @@ func connect(cmd *cobra.Command, runtime invocation.Context, args []string, opti
 	if err != nil {
 		return false, err
 	}
-	change := credentialChange{undone: "the Token was deleted again", kept: "the Token stays stored", undo: restore}
+	change := credentialChange{undone: "the Token was deleted again", kept: "the credential rollback did not complete", undo: restore}
 	if previous {
 		change.undone = "the previous Token was put back"
 	}

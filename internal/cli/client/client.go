@@ -133,11 +133,11 @@ func newEnableCommand(runtime invocation.Context) *cobra.Command {
 		if current.Enabled && (current.DeclaresProgram() || len(current.Targets) > 0) {
 			return terminal.ProblemError(spec.Label+" is already enabled, so its program and configuration files change through client edit", "", "", editInstead(spec, declaration, targets), nil)
 		}
-		if err := admitEnablement(runtime, cfg, client, targets); err != nil {
-			return err
-		}
 		if len(targets) == 0 {
 			targets = current.Targets
+		}
+		if err := admitEnablement(runtime, cfg, client, targets); err != nil {
+			return err
 		}
 		// The client keeps the program that it declares unless a flag
 		// declares another; one that declares none adopts the program that

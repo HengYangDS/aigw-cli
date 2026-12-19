@@ -356,3 +356,11 @@ func TestEditNamesAModelThatNeedsQuotingInProse(t *testing.T) {
 		t.Fatalf("the fix's next step = %q, %q", action, detail)
 	}
 }
+
+// A boolean flag that is only false asks for no edit.
+func TestEditRefusesABooleanFlagThatIsOnlyFalse(t *testing.T) {
+	f := newFixture(t)
+	if err := f.run("edit", "mixed/Chat-Only", "--default-context-window=false"); err == nil || !strings.Contains(err.Error(), "model edit needs --protocol") {
+		t.Fatalf("a false-only edit = %v", err)
+	}
+}

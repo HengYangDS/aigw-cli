@@ -33,9 +33,13 @@ func renderStatus(runtime invocation.Context, cfg domain.Config, result statusRe
 		if result.EnabledClients != 0 {
 			message = "AIGW has not written the enabled clients' files yet"
 		}
+		detail := "Models are added, but no client's endpoint or model has been checked"
+		if result.Models == 0 {
+			detail = "No models have been added"
+		}
 		r.Rows(terminal.Field{
 			State: terminal.Info, Label: "Client activation", Value: message,
-			Details: []string{"Models are added, but no client's endpoint or model has been checked"},
+			Details: []string{detail},
 		})
 	}
 	renderAuxiliaryStatus(r, admission, result, clientIDs)

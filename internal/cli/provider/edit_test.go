@@ -146,6 +146,8 @@ func TestEditRefusals(t *testing.T) {
 		want string
 	}{
 		{[]string{"edit", "team"}, "provider edit needs --label, --endpoint, --balance-token-stdin, or --no-balance-token"},
+		{[]string{"edit", "team", "--no-balance-token=false"}, "provider edit needs --label, --endpoint, --balance-token-stdin, or --no-balance-token"},
+		{[]string{"edit", "team", "--balance-token-stdin=false"}, "provider edit needs --label, --endpoint, --balance-token-stdin, or --no-balance-token"},
 		{[]string{"edit", "team", "--label", ""}, "--label requires a non-empty value"},
 		{[]string{"edit", "team", "--balance-token-stdin"}, "the dmxapi balance probe of provider team reads a user ID with the balance token"},
 		{[]string{"edit", "team", "--balance-user-id", "7"}, "--balance-user-id needs --balance-token-stdin"},

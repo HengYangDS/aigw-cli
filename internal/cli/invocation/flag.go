@@ -37,3 +37,33 @@ func (textFlag) Type() string { return "string" }
 func BindText(cmd *cobra.Command, target *string, name, usage string) {
 	cmd.Flags().Var(textFlag{target: target, given: new(bool)}, name, usage)
 }
+
+// GivenText returns a text flag's value and whether it was given. A flag
+// given with an empty value is given, so a command refuses it instead of
+// reading the flag as omitted.
+func GivenText(cmd *cobra.Command, name string) (string, bool) {
+	flag := cmd.Flags().Lookup(name)
+	if flag == nil || !flag.Changed {
+		return "", false
+	}
+	return flag.Value.String(), true
+}
+
+// ActionGiven reports whether any named flag asks for a change: a flag that
+// takes a value asks when it is given, and a boolean flag only when it is
+// true. A boolean flag given as false asks for nothing.
+func ActionGiven(cmd *cobra.Command, names ...string) bool {
+	for _, name := range names {
+		flag := cmd.Flags().Lookup(name)
+		if flag == nil || !flag.Changed {
+			continue
+		}
+		if flag.Value.Type() == "bool" {
+			if value, err := cmd.Flags().GetBool(name); err != nil || !value {
+				continue
+			}
+		}
+		return true
+	}
+	return false
+}

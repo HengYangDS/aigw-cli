@@ -275,8 +275,10 @@ func (g guidedSetup) stopWithoutClient(ctx context.Context, provider guidedProvi
 }
 
 // undoStoredToken removes the Token that a failed commit leaves behind, as
-// `aigw provider add` does, and says what became of it. Running `aigw setup`
-// again, which adds the provider and selects a model, is the fix.
+// `aigw provider add` does, and says what became of it. A rollback that
+// cannot be completed is named as such, since the Token's state then depends
+// on the failed step. Running `aigw setup` again, which adds the provider and
+// selects a model, is the fix.
 func (g guidedSetup) undoStoredToken(err error, provider guidedProvider, replaced bool, undo error) error {
 	problem := terminal.ProblemFor(err)
 	fix := invocation.Retry(g.cmd, nil)
@@ -291,9 +293,9 @@ func (g guidedSetup) undoStoredToken(err error, provider guidedProvider, replace
 	evidence := strings.Join(slices.DeleteFunc([]string{
 		"Saving the configuration failed: " + problem.Title + ".",
 		problem.Impact,
-		"The Token stays stored: " + terminal.ProblemFor(undo).Title + ".",
+		"The credential rollback did not complete: " + terminal.ProblemFor(undo).Title + ".",
 	}, func(part string) bool { return part == "" }), " ")
-	return terminal.ProblemError("provider "+provider.ID+" was not added, and the Token stays stored", evidence, "", fix, errors.Join(err, undo))
+	return terminal.ProblemError("provider "+provider.ID+" was not added, and the credential rollback did not complete", evidence, "", fix, errors.Join(err, undo))
 }
 
 // client asks for one of the installed clients, and takes the only one
@@ -335,6 +337,9 @@ func (g guidedSetup) model(ctx context.Context, provider guidedProvider, spec do
 				listed[model.ID] = append(listed[model.ID], observation.Source.Protocol)
 			}
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.ModelRef{}, nil, err
 	}
 	id := typeModelID
 	if len(listed) > 0 {

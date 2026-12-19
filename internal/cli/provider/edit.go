@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
-	"slices"
 	"strings"
 
 	"aigw-cli/internal/cli/invocation"
@@ -73,7 +72,7 @@ func newEditCommand(runtime invocation.Context) *cobra.Command {
 func checkEdit(cmd *cobra.Command, options editOptions) error {
 	path, changed := cmd.CommandPath(), cmd.Flags().Changed
 	switch {
-	case !slices.ContainsFunc([]string{"label", "endpoint", "balance-token-stdin", "balance-user-id", "no-balance-token"}, changed):
+	case !invocation.ActionGiven(cmd, "label", "endpoint", "balance-token-stdin", "balance-user-id", "no-balance-token"):
 		return fmt.Errorf("provider edit needs --label, --endpoint, --balance-token-stdin, or --no-balance-token; run `%s --help`", path)
 	case changed("label") && strings.TrimSpace(options.label) == "":
 		return fmt.Errorf("--label requires a non-empty value; run `%s --help`", path)

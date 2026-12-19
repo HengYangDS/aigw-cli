@@ -122,12 +122,13 @@ func removeLeftover(cmd *cobra.Command, runtime invocation.Context, args []strin
 	if !domain.ValidIdentifier(id) {
 		return false, nil
 	}
-	if err := refuseUnobservedSlots(runtime, id); err != nil {
+	token, balance, err := observeSlots(runtime, id)
+	if err != nil {
 		return false, err
 	}
 	document := removeDocument{
 		DryRun: dryRun, Status: removalDone, ID: id, Models: []string{},
-		Token: credentialState(runtime.Secrets.Exists, id), BalanceCredential: credentialState(runtime.Providers.Exists, id),
+		Token: token, BalanceCredential: balance,
 		Recommendations: []string{}, ClientFiles: []invocation.ClientFile{},
 	}
 	if document.Token != credentialPresent && document.BalanceCredential != credentialPresent {
@@ -155,16 +156,24 @@ func removeLeftover(cmd *cobra.Command, runtime invocation.Context, args []strin
 	return true, renderLeftover(runtime, document, next, readOnly)
 }
 
-// refuseUnobservedSlots refuses an ID when the store cannot tell whether it
-// holds either slot, with why, and deletes nothing.
-func refuseUnobservedSlots(runtime invocation.Context, id string) error {
+// observeSlots reports whether the store holds the Token and the balance
+// credentials for id, without reading a value, and refuses when it cannot
+// tell.
+func observeSlots(runtime invocation.Context, id string) (string, string, error) {
+	states := make([]string, 0, 2)
 	for _, exists := range []func(string) (bool, error){runtime.Secrets.Exists, runtime.Providers.Exists} {
-		if _, err := exists(id); err != nil {
+		present, err := exists(id)
+		if err != nil {
 			cause, fix := secret.ObservationFailure(err, platform.PathContext{Home: invocation.Home(runtime.Dependencies)})
-			return terminal.ProblemError("the credential store could not tell whether it holds credentials for "+id, cause, "Nothing was deleted.", fix, err)
+			return "", "", terminal.ProblemError("the credential store could not tell whether it holds credentials for "+id, cause, "Nothing was deleted.", fix, err)
 		}
+		state := credentialAbsent
+		if present {
+			state = credentialPresent
+		}
+		states = append(states, state)
 	}
-	return nil
+	return states[0], states[1], nil
 }
 
 // deleteLeftover deletes the slots that the document reports present, without

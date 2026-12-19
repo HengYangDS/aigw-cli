@@ -3,7 +3,9 @@ package store
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 
 	"aigw-cli/internal/domain"
 
@@ -53,7 +55,8 @@ func ParseTeamFile(data []byte, admission domain.Admission) (domain.Config, erro
 func findCredentialKey(value any, prefix string) string {
 	switch typed := value.(type) {
 	case map[string]any:
-		for key, child := range typed {
+		for _, key := range slices.Sorted(maps.Keys(typed)) {
+			child := typed[key]
 			path := key
 			if prefix != "" {
 				path = prefix + "." + key

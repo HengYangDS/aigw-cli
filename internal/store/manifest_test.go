@@ -128,6 +128,28 @@ func TestTeamFileRefusesADeprecatedRecommendation(t *testing.T) {
 	}
 }
 
+// A value with more than one credential-like key names the same one on every
+// run, in key order, never by map iteration order.
+func TestCredentialDetectionNamesTheSameKeyEveryRun(t *testing.T) {
+	value := map[string]any{
+		"providers": map[string]any{
+			"b": map[string]any{"auth_token": "one", "api_token": "two"},
+			"a": map[string]any{"secret": "three"},
+		},
+	}
+	for range 100 {
+		if got := findCredentialKey(value, ""); got != "providers.a.secret" {
+			t.Fatalf("credential path = %q, want providers.a.secret", got)
+		}
+	}
+	both := map[string]any{"auth_token": "one", "api_token": "two"}
+	for range 100 {
+		if got := findCredentialKey(both, "providers"); got != "providers.api_token" {
+			t.Fatalf("credential path = %q, want providers.api_token", got)
+		}
+	}
+}
+
 func TestCredentialDetectionDescendsIntoArrays(t *testing.T) {
 	value := []any{map[string]any{"metadata": map[string]any{"api_token": "secret"}}}
 	if got := findCredentialKey(value, "providers"); got != "providers.metadata.api_token" {

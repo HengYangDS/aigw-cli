@@ -54,6 +54,9 @@ func describe(cfg domain.Config, discovered discovery.Result, host discovery.Hos
 	program, stop := adapter.ClientProgram(cfg, id, discovered, host)
 	item := clientItem{ID: id, Program: program.Path, Extensions: binding.Extensions, Enabled: binding.Enabled}
 	item.Installed = program.Path != "" && stop == nil
+	if stop != nil && stop.Unwrap() != nil {
+		item.Problem = stop.Error()
+	}
 	// A loaded configuration is valid, so a selection names a model.
 	if model, selected := cfg.Models[cfg.SelectedModel(id)]; selected {
 		item.Model = model.Ref().String()
@@ -80,6 +83,11 @@ func renderList(runtime invocation.Context, document listDocument) error {
 		}
 		if !item.Installed {
 			switch {
+			case item.Problem != "":
+				installed = item.Problem
+				if item.Program != "" {
+					installed += ": " + item.Program
+				}
 			case item.Program != "":
 				installed = "Missing " + item.Program
 			case item.Extensions != "":

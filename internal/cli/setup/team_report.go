@@ -318,7 +318,7 @@ func (t teamSetup) write(document teamDocument, ok bool) error {
 	}
 	if !changed {
 		r.Section("Team file")
-		r.Rows(terminal.Field{State: terminal.OK, Label: "Configuration", Value: "Already holds everything that the team file sets"})
+		r.Rows(terminal.Field{State: terminal.Info, Label: "Configuration", Value: "No entries to add, change or prune"})
 	}
 	renderKept(r, document)
 	r.Section("Tokens")

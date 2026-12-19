@@ -73,7 +73,7 @@ func TestUseSelectsExplicitHermesProtocol(t *testing.T) {
 	selector := &promptStub{selected: "gateway/shared-model"}
 	runtime.Prompt = selector
 	hermesSpec, _ := runtime.Clients.Admission().Spec(hermes.ID)
-	if _, err := chooseModel(runtime, cfg, hermesSpec); err != nil ||
+	if _, err := chooseModel(runtime, cfg, hermesSpec, ""); err != nil ||
 		!slices.ContainsFunc(selector.choices, func(choice terminal.Choice) bool { return choice.Value == "gateway/shared-model" }) {
 		t.Fatalf("Hermes model choice = %#v, %v", selector.choices, err)
 	}

@@ -40,7 +40,7 @@ func newEditCommand(runtime invocation.Context) *cobra.Command {
 			if err := modelArgument(cmd, args); err != nil {
 				return err
 			}
-			if !slices.ContainsFunc([]string{"protocol", "family", "capability", "label", "context-window", "default-context-window"}, cmd.Flags().Changed) {
+			if !invocation.ActionGiven(cmd, "protocol", "family", "capability", "label", "context-window", "default-context-window") {
 				return fmt.Errorf("model edit needs --protocol, --family, --capability, --label, --context-window or --default-context-window; run `%s --help`", cmd.CommandPath())
 			}
 			if options.window.given && options.defaultWindow {

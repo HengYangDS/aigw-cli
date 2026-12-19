@@ -15,7 +15,7 @@ import (
 // predecessor, is at 3 since its program and extensions replaced its
 // executable and its forwarding became the root of a forwarding service.
 const (
-	listSchemaVersion    = 3
+	listSchemaVersion    = 4
 	enableSchemaVersion  = 3
 	disableSchemaVersion = 3
 	editSchemaVersion    = 3
@@ -64,7 +64,8 @@ type listDocument struct {
 
 // clientItem is one client as list reports it: whether its program is there
 // and where, the extensions directory that it declares, whether it is
-// enabled, and its model as provider/model, absent when it selects none. A
+// enabled, its model as provider/model, absent when it selects none, and the
+// problem of a program or extensions directory that cannot be inspected. A
 // declared program that is gone keeps its path, with installed false; an
 // extensions directory that resolves to no program has no program, with
 // installed false.
@@ -75,6 +76,7 @@ type clientItem struct {
 	Extensions string `json:"extensions,omitempty"`
 	Enabled    bool   `json:"enabled"`
 	Model      string `json:"model,omitempty"`
+	Problem    string `json:"problem,omitempty"`
 }
 
 // projectionDocument is the JSON document of `aigw client enable` and

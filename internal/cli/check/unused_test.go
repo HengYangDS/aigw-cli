@@ -161,3 +161,44 @@ func TestUnusedTokensOfAConfiguredFileOfferSetupFrom(t *testing.T) {
 		t.Fatalf("reuseConfigured = %q", reuseConfigured)
 	}
 }
+
+// The read-only environment backend keeps its variables, so the listing
+// names the variable to unset and never offers a removal command that the
+// backend cannot perform.
+func TestCheckUnusedTokensOnTheEnvironmentBackendNameTheVariable(t *testing.T) {
+	runtime, cfg, out := configuredRuntime(t)
+	enable(t, runtime, &cfg, codex.ID)
+	tokens := map[string]string{secret.EnvironmentKey("one"): "sk-one-0001", secret.EnvironmentKey("orphan"): "sk-orphan-0001"}
+	store, err := secret.Select(secret.Selection{Backend: "env", Getenv: func(key string) string { return tokens[key] },
+		Environ: func() []string { return []string{"AIGW_TOKEN_ONE=sk-one-0001", "AIGW_TOKEN_ORPHAN=sk-orphan-0001"} }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtime.Secrets = store
+	if err := execute(runtime, "--depth", "local", "--json"); err != nil {
+		t.Fatalf("check: %v\n%s", err, out)
+	}
+	doc := decode(t, out)
+	want := unusedToken{Provider: "orphan", NextDetail: reuseConfigured, RemoveAction: "Unset " + secret.EnvironmentKey("orphan") + " in aigw's environment"}
+	if doc.UnusedTokens == nil || len(doc.UnusedTokens.Providers) != 1 || doc.UnusedTokens.Providers[0] != want {
+		t.Fatalf("the document = %+v, unused %+v", doc, doc.UnusedTokens)
+	}
+	out.Reset()
+	if err := execute(runtime, "--depth", "local"); err != nil {
+		t.Fatal(err)
+	}
+	if text := out.String(); !strings.Contains(text, "Unset "+secret.EnvironmentKey("orphan")+" in aigw's environment") || strings.Contains(text, "aigw provider remove") {
+		t.Fatalf("the human check = %q", text)
+	}
+	one := unusedReport{readOnly: true, Providers: []unusedToken{want}}
+	if evidence := one.evidence(); !strings.Contains(evidence, "Unset "+secret.EnvironmentKey("orphan")+" in aigw's environment.") || strings.Contains(evidence, "aigw provider remove") {
+		t.Fatalf("the evidence = %q", evidence)
+	}
+	several := unusedReport{readOnly: true, Providers: []unusedToken{
+		{Provider: "a", NextDetail: reuseEmpty, RemoveAction: "Unset " + secret.EnvironmentKey("a") + " in aigw's environment"},
+		{Provider: "b", NextDetail: reuseEmpty, RemoveAction: "Unset " + secret.EnvironmentKey("b") + " in aigw's environment"},
+	}}
+	if got := several.evidence(); !strings.Contains(got, "unset each provider's AIGW_TOKEN_<ID> variable in aigw's environment") || strings.Contains(got, "aigw provider remove") {
+		t.Fatalf("the evidence for several = %q", got)
+	}
+}

@@ -155,7 +155,7 @@ func checkEdit(cmd *cobra.Command, admission domain.Admission, spec domain.Clien
 	path, changed := cmd.CommandPath(), cmd.Flags().Changed
 	budgets := options.request.given || options.stream.given
 	switch {
-	case !slices.ContainsFunc(editFlags, changed):
+	case !invocation.ActionGiven(cmd, editFlags...):
 		return fmt.Errorf("client edit needs --program, --extensions, --target, --via, --direct, --request-retries, --stream-retries or --native-retries; run `%s --help`", path)
 	case slices.ContainsFunc(options.targets, func(target string) bool { return strings.TrimSpace(target) == "" }):
 		return fmt.Errorf("--target requires a non-empty path; run `%s --help`", path)

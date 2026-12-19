@@ -45,15 +45,15 @@ func TestAddReportsTheTokenThatAFailedSaveLeavesStored(t *testing.T) {
 		t.Fatalf("a previous Token = %+v, %q", p, f.token("fresh"))
 	}
 	// A backend that does not keep what it is given cannot take the Token
-	// back out, so the failure says that it stays, and the same command
-	// converges.
+	// back out, so the failure names the rollback that did not complete and
+	// never claims where the Token is, and the same command converges.
 	f = newFixture(t)
 	f.runtime.Secrets = &stubSecrets{}
 	f.runtime.Interactive = true
 	f.runtime.Prompt = &prompter{values: []string{"sk-fresh-0001"}, before: f.changeConfiguration(t)}
 	p = problem(f.run("", "add", "fresh", "--endpoint", "anthropic=https://fresh.test"))
-	if p.Title != "provider fresh was not added, and the Token stays stored" || p.Fix != "aigw provider add fresh --endpoint anthropic=https://fresh.test" ||
-		!strings.HasPrefix(p.Evidence, "Saving the configuration failed: ") || !strings.Contains(p.Evidence, "The Token stays stored: ") {
+	if p.Title != "provider fresh was not added, and the credential rollback did not complete" || p.Fix != "aigw provider add fresh --endpoint anthropic=https://fresh.test" ||
+		!strings.HasPrefix(p.Evidence, "Saving the configuration failed: ") || !strings.Contains(p.Evidence, "The credential rollback did not complete: ") {
 		t.Fatalf("an unrestored Token = %+v", p)
 	}
 }

@@ -37,6 +37,8 @@ type syncResult struct {
 	NextDetail     string `json:"next_detail,omitempty"`
 	// next is the follow-up before it is split.
 	next string
+	// waiting marks a selected client whose files wait for its Token.
+	waiting bool
 }
 
 // NewCommand constructs the command that writes each enabled client's files
@@ -90,6 +92,7 @@ func NewCommand(runtime invocation.Context) *cobra.Command {
 			// Token is absent or cannot tell: both end alike, and neither is
 			// aligned.
 			waiting := unobserved != nil || len(activation.ClientCredentialPrerequisites) > 0
+			result.waiting = waiting
 			result.EnabledClients = activation.EnabledClients
 			result.State = string(activation.State)
 			for _, client := range runtime.Clients.Admission().IDs() {
@@ -199,6 +202,8 @@ func renderSyncPreview(r *terminal.Renderer, after domain.Config, result syncRes
 	switch {
 	case len(plans) == 0 && result.EnabledClients != 0 && result.State == string(domainreadiness.Deferred):
 		targets = append(targets, terminal.Field{State: terminal.Info, Label: "Client files", Value: "No selected client's files can be written yet"})
+	case len(plans) == 0 && result.EnabledClients != 0 && result.waiting:
+		targets = append(targets, terminal.Field{State: terminal.Info, Label: "Client files", Value: "No client file changes until a waiting client's Token is stored"})
 	case len(plans) == 0:
 		targets = append(targets, terminal.Field{State: terminal.OK, Label: "Client files", Value: "No client file needs changing"})
 	}

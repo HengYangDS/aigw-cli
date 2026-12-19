@@ -22,6 +22,7 @@ const (
 type unusedReport struct {
 	State     string        `json:"state"`
 	Providers []unusedToken `json:"providers"`
+	readOnly  bool
 }
 
 // The fixes that reuse a stored Token. After an upgrade, the Tokens that no
@@ -56,8 +57,13 @@ func listUnused(runtime invocation.Context, cfg domain.Config) *unusedReport {
 	if len(cfg.Providers) == 0 {
 		reuse = reuseEmpty
 	}
+	report.readOnly = secret.IsReadOnly(runtime.Secrets)
 	for _, id := range ids {
-		report.Providers = append(report.Providers, unusedToken{Provider: id, NextDetail: reuse, RemoveAction: "aigw provider remove " + id})
+		action := "aigw provider remove " + id
+		if report.readOnly {
+			action = "Unset " + secret.EnvironmentKey(id) + " in aigw's environment"
+		}
+		report.Providers = append(report.Providers, unusedToken{Provider: id, NextDetail: reuse, RemoveAction: action})
 	}
 	return report
 }
@@ -73,8 +79,14 @@ func (report *unusedReport) evidence() string {
 	case 0:
 		return ""
 	case 1:
+		if report.readOnly {
+			return " A Token is stored for " + ids[0] + ", which no provider uses; " + report.Providers[0].NextDetail + "; " + report.Providers[0].RemoveAction + "."
+		}
 		return " A Token is stored for " + ids[0] + ", which no provider uses; " + report.Providers[0].NextDetail + ", or `" + report.Providers[0].RemoveAction + "` deletes it."
 	default:
+		if report.readOnly {
+			return " Tokens are stored for " + joined(ids, "and") + ", which no provider uses; " + report.Providers[0].NextDetail + "; unset each provider's AIGW_TOKEN_<ID> variable in aigw's environment."
+		}
 		return " Tokens are stored for " + joined(ids, "and") + ", which no provider uses; " + report.Providers[0].NextDetail + ", or `aigw provider remove <id>` deletes each."
 	}
 }
@@ -93,7 +105,11 @@ func (report *unusedReport) render(r *terminal.Renderer) {
 	}
 	rows := make([]terminal.Field, 0, len(report.Providers))
 	for _, token := range report.Providers {
-		rows = append(rows, terminal.Field{State: terminal.Info, Label: token.Provider, Value: token.NextDetail, Details: []string{"or `" + token.RemoveAction + "` deletes it"}})
+		detail := "or `" + token.RemoveAction + "` deletes it"
+		if report.readOnly {
+			detail = token.RemoveAction
+		}
+		rows = append(rows, terminal.Field{State: terminal.Info, Label: token.Provider, Value: token.NextDetail, Details: []string{detail}})
 	}
 	r.Rows(rows...)
 }

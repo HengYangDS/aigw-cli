@@ -30,17 +30,20 @@ func readHiddenToken(out io.Writer, confirm bool, input passwordInput) (string, 
 	if !input.isTerminal() {
 		return "", fmt.Errorf("hidden token input requires an interactive terminal; use --token-stdin")
 	}
-	value, err := readHiddenLine(out, "Token: ", "token", input)
+	value, err := readHiddenRaw(out, "Token: ", "token", input)
 	if err != nil {
 		return "", err
 	}
 	if value == "" {
 		return "", fmt.Errorf("empty token is not accepted")
 	}
+	if !validToken(value) {
+		return "", fmt.Errorf("Token input must contain one visible ASCII value")
+	}
 	if !confirm {
 		return value, nil
 	}
-	second, err := readHiddenLine(out, "Confirm token: ", "token confirmation", input)
+	second, err := readHiddenRaw(out, "Confirm token: ", "token confirmation", input)
 	if err != nil {
 		return "", err
 	}
@@ -50,8 +53,30 @@ func readHiddenToken(out io.Writer, confirm bool, input passwordInput) (string, 
 	return value, nil
 }
 
-// readHiddenLine renders label, reads one terminal line with echo disabled and ends the prompt line.
+// validToken reports whether value is the Token input that every path
+// accepts: one non-empty value of visible ASCII characters, with no space.
+func validToken(value string) bool {
+	for _, character := range value {
+		if character < '!' || character > '~' {
+			return false
+		}
+	}
+	return true
+}
+
+// readHiddenLine renders label, reads one terminal line with echo disabled,
+// ends the prompt line and trims the value.
 func readHiddenLine(out io.Writer, label, subject string, input passwordInput) (string, error) {
+	value, err := readHiddenRaw(out, label, subject, input)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(value), nil
+}
+
+// readHiddenRaw renders label, reads one terminal line with echo disabled and
+// ends the prompt line, keeping the value as it was entered.
+func readHiddenRaw(out io.Writer, label, subject string, input passwordInput) (string, error) {
 	if _, err := fmt.Fprint(out, label); err != nil {
 		return "", fmt.Errorf("prompt for %s: %w", subject, err)
 	}
@@ -62,5 +87,5 @@ func readHiddenLine(out io.Writer, label, subject string, input passwordInput) (
 	if err != nil {
 		return "", fmt.Errorf("read hidden %s: %w", subject, err)
 	}
-	return strings.TrimSpace(string(value)), nil
+	return string(value), nil
 }

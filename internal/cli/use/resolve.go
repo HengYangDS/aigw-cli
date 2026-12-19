@@ -49,7 +49,7 @@ func (c choice) command() string {
 // in a terminal for the one that is missing, and then the protocol. A model
 // argument without a slash is refused with the models that it could mean, and
 // an unknown provider with the closest ones.
-func resolve(runtime invocation.Context, cfg domain.Config, given arguments, requested domain.EndpointProtocol) (choice, error) {
+func resolve(runtime invocation.Context, cfg domain.Config, given arguments, requested domain.EndpointProtocol, restore func(domain.Config, string) domain.Config) (choice, error) {
 	var ref domain.ModelRef
 	if given.model != "" {
 		parsed, err := invocation.ParseModelArgument(cfg, given.model)
@@ -64,14 +64,15 @@ func resolve(runtime invocation.Context, cfg domain.Config, given arguments, req
 	client := given.client
 	if client == "" {
 		var err error
-		if client, err = chooseClient(runtime, cfg, ref, given.model != ""); err != nil {
+		if client, err = chooseClient(runtime, cfg, ref, given.model != "", requested); err != nil {
 			return choice{}, err
 		}
+		cfg = restore(cfg, client)
 	}
 	spec, _ := runtime.Clients.Admission().Spec(client)
 	if given.model == "" {
 		var err error
-		if ref, err = chooseModel(runtime, cfg, spec); err != nil {
+		if ref, err = chooseModel(runtime, cfg, spec, requested); err != nil {
 			return choice{}, err
 		}
 	}
@@ -79,16 +80,23 @@ func resolve(runtime invocation.Context, cfg domain.Config, given arguments, req
 }
 
 // chooseClient asks for the client: any client, or for a named model one that
-// speaks a protocol that the model's provider serves.
-func chooseClient(runtime invocation.Context, cfg domain.Config, ref domain.ModelRef, named bool) (string, error) {
+// speaks a protocol that the model's provider serves. A --protocol narrows
+// the clients to those that speak it.
+func chooseClient(runtime invocation.Context, cfg domain.Config, ref domain.ModelRef, named bool, requested domain.EndpointProtocol) (string, error) {
 	provider := cfg.Providers[ref.Provider()]
 	choices := []terminal.Choice{}
 	for _, spec := range runtime.Clients.Admission().Specs() {
+		if requested != "" && !slices.Contains(spec.EndpointProtocols, requested) {
+			continue
+		}
 		if !named || len(spec.CompatibleProtocols(provider)) > 0 {
 			choices = append(choices, terminal.Choice{Value: spec.ID, Label: spec.Label})
 		}
 	}
 	if len(choices) == 0 {
+		if requested != "" {
+			return "", terminal.ProblemError(fmt.Sprintf("no client speaks %s", domain.ProtocolLabel(requested)), "", "", "aigw use --help", nil)
+		}
 		return "", terminal.ProblemError(fmt.Sprintf("no client speaks a protocol that provider %s serves", ref.Provider()), "", "", "aigw provider show "+ref.Provider(), nil)
 	}
 	client, err := runtime.Prompt.Select("Select the client: ", choices)
@@ -96,10 +104,11 @@ func chooseClient(runtime invocation.Context, cfg domain.Config, ref domain.Mode
 }
 
 // chooseModel asks for one of the added models that the client can use, those
-// whose provider serves a protocol that the client speaks: the models that
-// the client's recommendation names first, in its order, and then the others
-// in configuration order. Each model is offered once, by its name.
-func chooseModel(runtime invocation.Context, cfg domain.Config, spec domain.ClientSpec) (domain.ModelRef, error) {
+// whose provider serves a protocol that the client speaks and, with
+// --protocol, that protocol: the models that the client's recommendation
+// names first, in its order, and then the others in configuration order. Each
+// model is offered once, by its name.
+func chooseModel(runtime invocation.Context, cfg domain.Config, spec domain.ClientSpec, requested domain.EndpointProtocol) (domain.ModelRef, error) {
 	refs := []domain.ModelRef{}
 	for _, selection := range cfg.Recommendations[spec.ID].Selections() {
 		refs = append(refs, selection.Model)
@@ -109,7 +118,11 @@ func chooseModel(runtime invocation.Context, cfg domain.Config, spec domain.Clie
 	choices, offered := []terminal.Choice{}, map[domain.ModelRef]bool{}
 	for index, ref := range refs {
 		model, added := cfg.Models[ref]
-		if !added || offered[ref] || len(spec.CompatibleProtocols(cfg.Providers[model.Provider])) == 0 {
+		if !added || offered[ref] {
+			continue
+		}
+		served := spec.CompatibleProtocols(cfg.Providers[model.Provider])
+		if len(served) == 0 || requested != "" && !slices.Contains(served, requested) {
 			continue
 		}
 		offered[ref] = true
@@ -121,6 +134,10 @@ func chooseModel(runtime invocation.Context, cfg domain.Config, spec domain.Clie
 		choices = append(choices, terminal.Choice{Value: name, Label: label})
 	}
 	if len(choices) == 0 {
+		if requested != "" {
+			return domain.ModelRef{}, terminal.ProblemError("no added model can serve "+spec.Label+" on "+domain.ProtocolLabel(requested),
+				"", "", "aigw model search", nil)
+		}
 		return domain.ModelRef{}, terminal.ProblemError("no added model can serve "+spec.Label+": no provider of an added model serves a protocol that it speaks",
 			"", "", "aigw model search", nil)
 	}
