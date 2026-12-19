@@ -259,6 +259,20 @@ missing argument or flag, or the command's help, never an unrelated command.
 - **AND** a symbolic or hard link that names the running executable SHALL be
   admitted.
 
+#### Scenario: Self uninstall receives an empty path or the configuration path
+
+- **WHEN** `aigw self uninstall --path ""` runs, or `--path` names the active
+  configuration file or a path that resolves to it
+- **THEN** it SHALL refuse before withdrawing any client, reading credentials or
+  removing any file.
+
+#### Scenario: Self install runs while another mutation holds the lock
+
+- **WHEN** `aigw self install` runs without `--dry-run` while another AIGW
+  mutation holds the configuration lock
+- **THEN** it SHALL report the busy configuration and SHALL NOT write the
+  program file.
+
 ### Requirement: Every failure names one fix
 
 Every failure SHALL say what happened as its Problem and give one Fix: an exact

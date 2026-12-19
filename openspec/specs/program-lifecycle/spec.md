@@ -13,10 +13,10 @@ the program and reconciling clients.
 `aigw self status` SHALL describe the invoked portable program from current
 files without mutation, credential reads, valid configuration, or executing a
 retained program. Versioned JSON SHALL bind absolute command and payload paths,
-version, size, and SHA-256. A rollback copy SHALL use the same identity model;
-absence SHALL be explicit. Unreadable or nonregular files SHALL fail at their
-boundary. No persisted registry or checkout-only receipt SHALL supply the
-result.
+version, size, and SHA-256; human output SHALL report each file's byte size. A
+rollback copy SHALL use the same identity model; absence SHALL be explicit.
+Unreadable or nonregular files SHALL fail at their boundary. No persisted
+registry SHALL supply the result.
 
 #### Scenario: Observe an installed program without source or configuration
 
@@ -31,6 +31,8 @@ result.
 
 - **WHEN** the operator observes an installation after update or rollback
 - **THEN** the result reflects the files actually present at those paths
+- **AND** human output reports the byte size of the current program and of the
+  rollback copy when one is present
 - **AND** install, update, rollback, uninstall and observation use one rollback
   path rule rather than parallel naming implementations.
 
@@ -68,11 +70,12 @@ and comparison SHALL preserve the current executable and retained predecessor.
 ### Requirement: Repeated portable installation preserves rollback identity
 
 Portable installation SHALL compare executable bytes before rotating the
-predecessor. Identical reinstall SHALL preserve both program identities and MAY
-restore executable permission; a fresh install SHALL create no predecessor.
-Installation SHALL preserve shell configuration and `PATH`, identify the
-installed executable, and explain direct-path invocation before assuming name
-resolution.
+predecessor. Identical reinstall SHALL preserve both identities and MAY restore
+executable permission; a fresh install SHALL create no predecessor. Admission
+SHALL refuse non-regular paths and the reserved rollback name and resolve links
+before cleaning `..`. Replacement SHALL keep the current program until
+activation, then rotate the backup. Installation SHALL preserve shell
+configuration and `PATH`.
 
 #### Scenario: Install outside the command search path
 
@@ -89,6 +92,26 @@ resolution.
 - **WHEN** the same executable bytes are installed again
 - **THEN** the current program remains in place
 - **AND** the predecessor retains its prior bytes or remains absent.
+
+#### Scenario: A program path is not a regular file
+
+- **WHEN** install or uninstall names a path that holds a named pipe or another
+  non-regular file, or names the reserved rollback file
+- **THEN** it SHALL refuse without reading, replacing or removing that file.
+
+#### Scenario: A path climbs through a symbolic link
+
+- **WHEN** an installation target climbs through `..` after a symbolic link
+- **THEN** the program SHALL be placed where the operating system resolves the
+  link, not where cleaning the path first would place it.
+
+#### Scenario: The backup rotation fails after activation
+
+- **WHEN** the candidate is activated and the replaced program cannot be moved
+  to the rollback path
+- **THEN** the candidate SHALL stay active
+- **AND** the replaced program SHALL remain beside the rollback path and the
+  error SHALL name it.
 
 ### Requirement: Program replacement has an explicit client reconciliation boundary
 
@@ -153,6 +176,12 @@ checksums, extraction, or execution.
 - **THEN** the updater SHALL reject it before any candidate execution
 - **AND** the current program and retained rollback bytes SHALL stay unchanged
 - **AND** its exact owned download workspace SHALL be removed.
+
+#### Scenario: A download destination cannot be written
+
+- **WHEN** a peer's asset downloads but the local destination cannot be created
+- **THEN** the updater SHALL report the local failure as itself and SHALL NOT
+  treat the peer as unavailable.
 
 #### Scenario: Signing inputs change after release admission
 
@@ -251,7 +280,9 @@ program, its version and the configuration file that it would stage.
 - **WHEN** `aigw self rollback --dry-run` runs
 - **THEN** it SHALL report the retained program, its version and the
   configuration file that it would stage, without running that program
-- **AND** no file or Keychain item SHALL change.
+- **AND** no file or Keychain item SHALL change
+- **AND** when the retained path is not a regular file, the preview SHALL
+  refuse and report that nothing changed.
 
 #### Scenario: An uninstall meets a directory
 
@@ -330,3 +361,80 @@ release source is resolved, and the error SHALL name the variable to unset.
 - **WHEN** `aigw self update` runs with `AIGW_GITHUB_RELEASE_ORIGIN` and
   `AIGW_GITHUB_RELEASE_REPOSITORY` set
 - **THEN** it SHALL read that GitHub source and no other.
+
+### Requirement: Release archive verification and extraction share one descriptor
+
+A release archive SHALL be checksummed and its program extracted from the same
+open descriptor, so a path replaced after opening is never extracted unverified.
+An archive entry larger than 128 MiB or a downloaded asset larger than 1 GiB
+SHALL fail the update rather than be truncated.
+
+#### Scenario: The archive is replaced between verification and extraction
+
+- **WHEN** another writer replaces the archive path after the updater opened it
+- **THEN** the updater SHALL extract the program from the descriptor it verified
+  and SHALL NOT open the path again.
+
+#### Scenario: An archive entry exceeds its limit
+
+- **WHEN** the expected program entry declares more than 128 MiB
+- **THEN** extraction SHALL fail without producing a truncated program.
+
+#### Scenario: A downloaded asset continues past its limit
+
+- **WHEN** a downloaded asset continues past 1 GiB
+- **THEN** the update SHALL fail instead of keeping the truncated bytes.
+
+### Requirement: Release signature and signer have one form
+
+A release signer file SHALL hold exactly one SSH public key among blank and
+comment lines, and a detached signature SHALL be exactly one bare signature
+block with no bytes after it.
+
+#### Scenario: The signer or signature names more than one item
+
+- **WHEN** the signer file holds two keys, or the signature file holds two
+  signature blocks or trailing bytes
+- **THEN** the updater SHALL reject the release before checksums, extraction or
+  execution.
+
+### Requirement: Release source failures follow confirmed evidence
+
+A 403 response to a release request SHALL be source unavailability only when
+`X-RateLimit-Remaining` is `0` or `Retry-After` is present; another 403 SHALL be
+reported as itself. A preview SHALL treat a source whose public metadata
+answers 401 or 403 as not publicly readable and try the next source. The
+prerelease fallback SHALL run only for a confirmed 404. A source with no
+published release SHALL report that no release is available.
+
+#### Scenario: A 403 lacks rate-limit evidence
+
+- **WHEN** a release request receives 403 without rate-limit headers
+- **THEN** the updater SHALL report the 403 status and SHALL NOT treat the
+  source as unavailable.
+
+#### Scenario: A transient lookup failure meets a prerelease
+
+- **WHEN** the latest release lookup fails with a status other than 404
+- **THEN** the updater SHALL report that failure and SHALL NOT select a
+  prerelease
+- **AND** when no published release exists, it SHALL report that no release is
+  available.
+
+### Requirement: Release assets and artifacts report their failures
+
+A release asset SHALL be downloaded from its API asset URL accepting
+`application/octet-stream`, and an unreadable release artifact matrix file
+SHALL fail with its cause.
+
+#### Scenario: A GitHub asset is downloaded
+
+- **WHEN** release metadata lists an asset with its API URL
+- **THEN** the updater SHALL request that URL with an `application/octet-stream`
+  accept header.
+
+#### Scenario: A matrix artifact cannot be read
+
+- **WHEN** a release artifact matrix file exists but cannot be read
+- **THEN** validation SHALL fail with an error that names the artifact and its
+  cause.
