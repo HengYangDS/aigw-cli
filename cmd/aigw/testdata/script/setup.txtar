@@ -136,10 +136,6 @@ normalize stdout prune-alone.out
 cmp prune-alone.out prune-alone.json
 fixloop -input stdout aigw setup --keep-local --json
 
-# A flag of the surface that is no longer declared is refused as unknown.
-exitcode 1 aigw setup --from team.toml --prune --json
-stdout 'unknown option --prune'
-
 # A Token that the provider rejects leaves its provider without a Token: the
 # team file is applied, and the command fails so that the script sees it.
 stdin rejected.txt

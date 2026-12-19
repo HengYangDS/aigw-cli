@@ -2,6 +2,7 @@ package main
 
 import (
 	"aigw-cli/internal/adapter/claude"
+	"aigw-cli/internal/program"
 	"aigw-cli/internal/program/artifact"
 	"aigw-cli/internal/secret"
 	"aigw-cli/tools/release/provenance"
@@ -15,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -119,8 +121,9 @@ func TestRunBuildCIAndTagReadinessInputBoundaries(t *testing.T) {
 }
 
 func TestRunBuildUsesPublicArgumentContract(t *testing.T) {
-	t.Setenv("AIGW_GITLAB_RELEASE_ORIGIN", "")
-	t.Setenv("AIGW_GITLAB_RELEASE_REPOSITORY", "")
+	for _, name := range append(slices.Clone(program.ReleaseSourceVariables), "AIGW_GITLAB_RELEASE_ORIGIN", "AIGW_GITLAB_RELEASE_REPOSITORY") {
+		t.Setenv(name, "")
+	}
 	t.Setenv("AIGW_GITHUB_RELEASE_ORIGIN", "https://github.example")
 	t.Setenv("AIGW_GITHUB_RELEASE_REPOSITORY", "org/aigw-cli")
 	root := t.TempDir()

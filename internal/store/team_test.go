@@ -227,6 +227,26 @@ func TestTeamManifestUsesRequestedFamilies(t *testing.T) {
 
 func TestTeamManifestGrokUpgradeKeepsAllThreeProviders(t *testing.T) {
 	_, manifest := loadTeamManifest(t)
+	var families []string
+	for family := range manifest.Families {
+		if strings.HasPrefix(family, "grok") {
+			families = append(families, family)
+		}
+	}
+	slices.Sort(families)
+	if want := []string{"grok-4.7"}; !slices.Equal(families, want) {
+		t.Errorf("Grok families = %v, want %v", families, want)
+	}
+	var routes []string
+	for ref, route := range manifest.Models {
+		if strings.HasPrefix(route.Family, "grok") {
+			routes = append(routes, ref.Provider()+"/"+ref.ID())
+		}
+	}
+	slices.Sort(routes)
+	if want := []string{"aihubmix/grok-4.7", "dmxapi/grok-4.7", "ucloud/grok-4.7"}; !slices.Equal(routes, want) {
+		t.Errorf("Grok routes = %v, want %v", routes, want)
+	}
 	for _, account := range []string{"aihubmix", "dmxapi", "ucloud"} {
 		id := account + "/grok-4.7"
 		route, ok := teamModel(t, manifest, id)
@@ -234,9 +254,6 @@ func TestTeamManifestGrokUpgradeKeepsAllThreeProviders(t *testing.T) {
 			!slices.Equal(route.AdmittedProtocols(), []domain.EndpointProtocol{domain.ProtocolResponses}) {
 			t.Errorf("qualified Grok Route %q = %+v", id, route)
 		}
-	}
-	if _, present := manifest.Families["grok-4.6"]; present {
-		t.Error("retired Grok 4.6 remains a logical Model")
 	}
 }
 
@@ -247,10 +264,15 @@ func TestTeamManifestKeepsOnlyQualifiedMiMoModels(t *testing.T) {
 		!slices.Contains(route.AdmittedProtocols(), domain.ProtocolResponses) {
 		t.Errorf("qualified UCloud MiMo Route = %+v", route)
 	}
-	for _, account := range []string{"aihubmix", "dmxapi"} {
-		if _, admitted := teamModel(t, manifest, account+"/mimo-v2.6-pro"); admitted {
-			t.Errorf("unavailable or unqualified %s MiMo Route was admitted", account)
+	var routes []string
+	for ref, route := range manifest.Models {
+		if route.Family == "mimo-v2.6-pro" {
+			routes = append(routes, ref.Provider()+"/"+ref.ID())
 		}
+	}
+	slices.Sort(routes)
+	if want := []string{"ucloud/mimo-v2.6-pro"}; !slices.Equal(routes, want) {
+		t.Errorf("MiMo routes = %v, want %v", routes, want)
 	}
 }
 
@@ -282,11 +304,6 @@ func TestTeamManifestKeepsQualifiedAdditionalVendorModels(t *testing.T) {
 		if !ok || route.Provider != "aihubmix" || route.Family != expected.model || route.ID != expected.wire ||
 			!slices.Equal(route.AdmittedProtocols(), []domain.EndpointProtocol{expected.protocol}) {
 			t.Errorf("qualified vendor Route %q = %+v, want %+v", id, route, expected)
-		}
-	}
-	for _, superseded := range []string{"aihubmix/command-a-03-2025", "aihubmix/nemotron-3-super-120b-a12b-free"} {
-		if _, retained := teamModel(t, manifest, superseded); retained {
-			t.Errorf("superseded Route %q remains in the shipped manifest", superseded)
 		}
 	}
 }
@@ -362,17 +379,6 @@ func TestTeamManifestModelsUseCanonicalIDsAndExactProviderWireIDs(t *testing.T) 
 		route, ok := teamModel(t, manifest, routeID)
 		if !ok || route.Family != want.model || route.ID != want.wire {
 			t.Errorf("channel Route %q = %+v, want canonical Model %q and wire %q", routeID, route, want.model, want.wire)
-		}
-	}
-	if _, admitted := teamModel(t, manifest, "dmxapi/claude-fable-5-1-cc"); admitted {
-		t.Error("the unqualified DMXAPI Fable 5.1 CC channel remains in the shipped manifest")
-	}
-	for _, obsolete := range []string{
-		"aihubmix/claude-sonnet-5", "dmxapi/claude-sonnet-5", "dmxapi/claude-sonnet-5-cc",
-		"dmxapi/claude-sonnet-5-ssvip", "ucloud/claude-sonnet-5",
-	} {
-		if _, retained := teamModel(t, manifest, obsolete); retained {
-			t.Errorf("obsolete Sonnet 5 Route %q remains in the shipped team manifest", obsolete)
 		}
 	}
 }

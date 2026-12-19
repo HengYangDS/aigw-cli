@@ -64,11 +64,12 @@ does not import repository tools. Both built and published inputs use that
 reader; acceptance owns scratch, never the input artifact directory.
 
 Construction owns validation of the embedded release source. An official build
-embeds only the public GitHub source: the standalone source check and build
-admission refuse an environment that sets `AIGW_GITLAB_RELEASE_ORIGIN` or
-`AIGW_GITLAB_RELEASE_REPOSITORY`, naming the variable to unset, before running
-tools. A program update refuses the same variables through the same validator,
-so the retired peer cannot rejoin a run. Both check the GitHub source, which is
+embeds only the public GitHub source: the release source variables are exactly
+`AIGW_GITHUB_RELEASE_ORIGIN` and `AIGW_GITHUB_RELEASE_REPOSITORY`, and the
+standalone source check and build admission refuse any other `AIGW_*_RELEASE_*`
+variable in the environment, naming the variable to unset, before running
+tools. A program update refuses the same variables through the same matcher, so
+an undeclared source cannot rejoin a run. Both check the GitHub source, which is
 optional, with the [release-source validator](../../internal/program/source.go):
 a selected source requires an admitted origin and an owner/repository pair
 together. HTTPS is required except for localhost, `.test` names, and literal

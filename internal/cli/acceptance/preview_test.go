@@ -5,6 +5,7 @@ import (
 	"aigw-cli/internal/adapter/codex"
 	"aigw-cli/internal/adapter/discovery"
 	"aigw-cli/internal/cli"
+	"aigw-cli/internal/clients"
 	"aigw-cli/internal/program"
 	"aigw-cli/internal/secret"
 	"bytes"
@@ -17,6 +18,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/spf13/pflag"
 )
 
 // Preview and PreviewCandidate report the fake's preview result; neither
@@ -400,24 +403,38 @@ func TestUninstallPreviewNamesTheWithdrawal(t *testing.T) {
 	}
 }
 
-// TestRemovedSpellingsAreUnknownFlags shows that each spelling that 0.5.0
-// hid now fails as an unknown flag, naming the command's help, before the
-// command reads a Token or writes anything.
-func TestRemovedSpellingsAreUnknownFlags(t *testing.T) {
+// TestSelfCommandsDeclareTheirFlagSurface pins the closed flag set of the
+// self commands and shows that an undeclared flag is refused, naming the
+// command's help, before the command reads a Token or writes anything.
+func TestSelfCommandsDeclareTheirFlagSurface(t *testing.T) {
 	t.Parallel()
+	root := cli.NewRoot(&cli.App{Clients: clients.Registry()})
+	want := []string{"dry-run", "json", "path"}
+	for _, path := range [][]string{{"self", "install"}, {"self", "uninstall"}} {
+		command, _, err := root.Find(path)
+		if err != nil || command == root {
+			t.Fatalf("command %v: %v", path, err)
+		}
+		var flags []string
+		command.LocalFlags().VisitAll(func(flag *pflag.Flag) { flags = append(flags, flag.Name) })
+		slices.Sort(flags)
+		if !slices.Equal(flags, want) {
+			t.Fatalf("%s flags = %v, want %v", strings.Join(path, " "), flags, want)
+		}
+	}
 	installed := filepath.Join(t.TempDir(), "aigw")
 	writeFile(t, installed, []byte("installed"), 0o700)
 	destination := filepath.Join(t.TempDir(), "aigw")
 	for _, test := range []struct {
-		args       []string
-		path, flag string
+		args []string
+		path string
 	}{
-		{[]string{"self", "install", "--target", destination}, "self install", "--target"},
-		{[]string{"self", "uninstall", "--target", installed}, "self uninstall", "--target"},
+		{[]string{"self", "install", "--undeclared", destination}, "self install"},
+		{[]string{"self", "uninstall", "--undeclared", installed}, "self uninstall"},
 	} {
 		t.Run(test.path, func(t *testing.T) {
 			app, out, _, _, _ := testApp(t, "")
-			want := "unknown option " + test.flag + "; run `aigw " + test.path + " --help`"
+			want := "unknown option --undeclared; run `aigw " + test.path + " --help`"
 			if err := cli.Execute(app, test.args); err == nil || !strings.Contains(out.String(), want) {
 				t.Fatalf("%v: %v\n%s", test.args, err, out.String())
 			}

@@ -361,12 +361,13 @@ func TestUnavailableSourcePreservesItsCause(t *testing.T) {
 	})
 }
 
-// TestRetiredReleaseSourceVariablesAreRefused shows that a run which still
-// names the retired GitLab peer fails by that name instead of updating from
-// GitHub alone.
-func TestRetiredReleaseSourceVariablesAreRefused(t *testing.T) {
-	for _, name := range RetiredReleaseSourceVariables {
+// TestUndeclaredReleaseSourceVariablesAreRefused shows that a run with a
+// release source variable outside the allowlist fails by that name instead of
+// updating from GitHub alone.
+func TestUndeclaredReleaseSourceVariablesAreRefused(t *testing.T) {
+	for _, name := range []string{"AIGW_GITLAB_RELEASE_ORIGIN", "AIGW_GITLAB_RELEASE_REPOSITORY", "AIGW_GITEA_RELEASE_REPOSITORY"} {
 		t.Run(name, func(t *testing.T) {
+			clearReleaseSourceEnvironment(t)
 			t.Setenv(name, "https://gitlab.example.test")
 			executable := filepath.Join(t.TempDir(), "aigw")
 			if err := os.WriteFile(executable, []byte("program"), 0o700); err != nil {

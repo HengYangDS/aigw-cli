@@ -5,11 +5,54 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 )
 
+// clearReleaseSourceEnvironment isolates a test from release source variables
+// inherited from the host: the declared variables and the historical GitLab
+// names, which the boundary refuses.
+func clearReleaseSourceEnvironment(t *testing.T) {
+	t.Helper()
+	for _, name := range append(slices.Clone(ReleaseSourceVariables), "AIGW_GITLAB_RELEASE_ORIGIN", "AIGW_GITLAB_RELEASE_REPOSITORY") {
+		t.Setenv(name, "")
+	}
+}
+
+func TestReleaseSourceVariablesAreTheGitHubSource(t *testing.T) {
+	want := []string{"AIGW_GITHUB_RELEASE_ORIGIN", "AIGW_GITHUB_RELEASE_REPOSITORY"}
+	if !slices.Equal(ReleaseSourceVariables, want) {
+		t.Fatalf("ReleaseSourceVariables = %v, want %v", ReleaseSourceVariables, want)
+	}
+	prefix := "AIGW_" + strings.ToUpper(string(ReleaseProviderGitHub)) + "_RELEASE_"
+	for _, name := range ReleaseSourceVariables {
+		if !strings.HasPrefix(name, prefix) {
+			t.Fatalf("%s does not name the %s release source", name, ReleaseProviderGitHub)
+		}
+	}
+}
+
+func TestUndeclaredReleaseSourceVariableNamesOnlyUndeclaredSources(t *testing.T) {
+	environ := []string{
+		"AIGW_GITHUB_RELEASE_ORIGIN=https://github.example",
+		"AIGW_GITHUB_RELEASE_REPOSITORY=org/aigw-cli",
+		"AIGW_RELEASE_EPOCH=1784246400",
+		"AIGW_RELEASE_SIGNING_KEY=key",
+		"AIGW_GITHUB_TOKEN=token",
+		"GITLAB_TOKEN=token",
+		"AIGW_GITLAB_RELEASE_ORIGIN=",
+	}
+	if got := UndeclaredReleaseSourceVariable(environ); got != "" {
+		t.Fatalf("UndeclaredReleaseSourceVariable = %q, want none", got)
+	}
+	if got := UndeclaredReleaseSourceVariable(append(slices.Clone(environ), "AIGW_GITLAB_RELEASE_ORIGIN=https://gitlab.example")); got != "AIGW_GITLAB_RELEASE_ORIGIN" {
+		t.Fatalf("UndeclaredReleaseSourceVariable = %q, want AIGW_GITLAB_RELEASE_ORIGIN", got)
+	}
+}
+
 func TestForgeSourcesNameTheOneEmbeddedSource(t *testing.T) {
+	clearReleaseSourceEnvironment(t)
 	t.Setenv("AIGW_GITHUB_RELEASE_ORIGIN", "https://selected.example.test")
 	t.Setenv("AIGW_GITHUB_RELEASE_REPOSITORY", "owner/project")
 	u := Updater{}
@@ -25,10 +68,11 @@ func TestForgeSourcesNameTheOneEmbeddedSource(t *testing.T) {
 	}
 }
 
-func TestForgeSourcesRefuseRetiredGitLabVariables(t *testing.T) {
-	for _, name := range RetiredReleaseSourceVariables {
+func TestForgeSourcesRefuseUndeclaredReleaseSourceVariables(t *testing.T) {
+	for _, name := range []string{"AIGW_GITLAB_RELEASE_ORIGIN", "AIGW_GITLAB_RELEASE_REPOSITORY", "AIGW_GITEA_RELEASE_ORIGIN"} {
 		t.Run(name, func(t *testing.T) {
-			t.Setenv(name, "retired")
+			clearReleaseSourceEnvironment(t)
+			t.Setenv(name, "https://example.test")
 			if _, err := (Updater{}).forgeSources(); err == nil || !strings.Contains(err.Error(), name) {
 				t.Fatalf("error = %v, want a refusal naming %s", err, name)
 			}
