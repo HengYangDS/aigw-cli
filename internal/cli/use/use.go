@@ -171,7 +171,7 @@ func run(cmd *cobra.Command, runtime invocation.Context, args []string, options 
 	if given.client != "" {
 		saved = synchronizer.FromStoredBinding(cfg, given.client)
 	}
-	chosen, err := resolve(operation, saved, given, options.protocol)
+	chosen, err := resolve(operation, saved, given, options.protocol, synchronizer.FromStoredBinding)
 	if err != nil {
 		return invocation.CancelledPrompt(cmd, args, err)
 	}

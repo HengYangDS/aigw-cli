@@ -17,7 +17,7 @@ import (
 
 // rollbackSchemaVersion is the version of `aigw config rollback`'s JSON
 // document, which continues from `aigw rollback`'s 1.
-const rollbackSchemaVersion = 3
+const rollbackSchemaVersion = 4
 
 // rollbackDocument is `aigw config rollback`'s JSON document: the source that
 // the configuration was restored from. A preview names the source that it
@@ -35,12 +35,14 @@ type rollbackDocument struct {
 
 // restoredSelection is one client whose selection a rollback changes: the
 // model that the restored configuration selects, absent when it selects
-// none, and the model that the client uses now, a model chosen in the client
-// included.
+// none, its resolved protocol, the model that the client uses now, a model
+// chosen in the client included, and its resolved protocol.
 type restoredSelection struct {
-	Client   string `json:"client"`
-	Model    string `json:"model,omitempty"`
-	Replaces string `json:"replaces,omitempty"`
+	Client           string `json:"client"`
+	Model            string `json:"model,omitempty"`
+	Protocol         string `json:"protocol,omitempty"`
+	Replaces         string `json:"replaces,omitempty"`
+	ReplacesProtocol string `json:"replaces_protocol,omitempty"`
 }
 
 // restoredSelections lists, in admission order, the clients for which the
@@ -58,28 +60,53 @@ func restoredSelections(runtime invocation.Context, current, restored domain.Con
 		selection := restoredSelection{Client: client}
 		if then := restored.Clients[client].Model; !then.IsZero() {
 			selection.Model = then.String()
+			selection.Protocol = resolvedProtocol(restored, client, then)
 		}
 		if now := current.Clients[client].Model; !now.IsZero() {
 			selection.Replaces = now.String()
+			selection.ReplacesProtocol = resolvedProtocol(current, client, now)
 		}
 		selections = append(selections, selection)
 	}
 	return selections
 }
 
-// renderRestoredSelections names the selections that a rollback restores.
+// resolvedProtocol is the protocol that cfg resolves for the client's
+// selection of ref, or empty when the selection does not resolve.
+func resolvedProtocol(cfg domain.Config, client string, ref domain.ModelRef) string {
+	if ref.IsZero() {
+		return ""
+	}
+	resolved, err := cfg.ResolveRuntime(client, domain.ModelRef{})
+	if err != nil {
+		return ""
+	}
+	return string(resolved.Protocol)
+}
+
+// renderRestoredSelections names the selections that a rollback restores,
+// with each protocol when the restored and the current protocol differ.
 func renderRestoredSelections(r *terminal.Renderer, runtime invocation.Context, selections []restoredSelection) {
 	if len(selections) == 0 {
 		return
 	}
 	rows := make([]terminal.Field, 0, len(selections))
 	for _, selection := range selections {
-		value := selection.Model
+		then, now := selection.Model, selection.Replaces
+		if selection.Protocol != selection.ReplacesProtocol {
+			if selection.Protocol != "" {
+				then += " (" + selection.Protocol + ")"
+			}
+			if selection.ReplacesProtocol != "" {
+				now += " (" + selection.ReplacesProtocol + ")"
+			}
+		}
+		value := then
 		switch {
-		case value == "":
-			value = "No model, in place of " + selection.Replaces
+		case then == "":
+			value = "No model, in place of " + now
 		case selection.Replaces != "":
-			value += ", in place of " + selection.Replaces
+			value += ", in place of " + now
 		}
 		rows = append(rows, terminal.Field{Label: runtime.Clients.Admission().Label(selection.Client), Value: value})
 	}

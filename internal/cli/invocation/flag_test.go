@@ -45,3 +45,41 @@ func TestBindTextTakesOneValue(t *testing.T) {
 		t.Fatalf("type = %q", usage)
 	}
 }
+
+// GivenText reports a text flag as given even when its value is empty, and
+// ActionGiven counts a boolean flag only when it is true.
+func TestGivenTextAndActionGivenReadTheParsedFlags(t *testing.T) {
+	for _, test := range []struct {
+		args    []string
+		given   string
+		givenOK bool
+		action  bool
+	}{
+		{args: nil},
+		{args: []string{"--model", "one/gpt"}, given: "one/gpt", givenOK: true},
+		{args: []string{"--model="}, given: "", givenOK: true},
+		{args: []string{"--model", " "}, given: " ", givenOK: true},
+		{args: []string{"--direct"}, action: true},
+		{args: []string{"--direct=false"}},
+		{args: []string{"--direct=false", "--model", "one/gpt"}, given: "one/gpt", givenOK: true},
+	} {
+		var model string
+		var direct bool
+		cmd := &cobra.Command{Use: "demo", RunE: func(*cobra.Command, []string) error { return nil }, SilenceErrors: true, SilenceUsage: true}
+		BindText(cmd, &model, "model", "Model")
+		cmd.Flags().BoolVar(&direct, "direct", false, "Direct")
+		cmd.SetArgs(test.args)
+		if err := cmd.Execute(); err != nil {
+			t.Fatalf("%q: %v", test.args, err)
+		}
+		if value, ok := GivenText(cmd, "model"); value != test.given || ok != test.givenOK {
+			t.Errorf("%q: GivenText = %q, %v; want %q, %v", test.args, value, ok, test.given, test.givenOK)
+		}
+		if got := ActionGiven(cmd, "direct"); got != test.action {
+			t.Errorf("%q: ActionGiven(direct) = %v; want %v", test.args, got, test.action)
+		}
+		if got := ActionGiven(cmd, "model", "direct"); got != (test.givenOK || test.action) {
+			t.Errorf("%q: ActionGiven(model, direct) = %v", test.args, got)
+		}
+	}
+}

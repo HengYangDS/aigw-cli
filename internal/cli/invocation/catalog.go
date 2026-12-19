@@ -39,6 +39,9 @@ func CheckCatalog(ctx context.Context, runtime Context, cfg domain.Config, ref d
 		}
 	}
 	report := app.DiscoverCatalog(ctx, runtime.Secrets, runtime.HTTP, scoped)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	var listed []string
 	read := false
 	for _, observation := range report.Observations {

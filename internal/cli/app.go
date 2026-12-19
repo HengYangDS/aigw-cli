@@ -245,19 +245,22 @@ func refusal(root, command *cobra.Command, args []string, err error) error {
 // jsonRequested reports that the arguments, up to a "--" that ends the flags,
 // ask for --json.
 func jsonRequested(args []string) bool {
+	requested := false
 	for _, arg := range args {
 		if arg == "--" {
-			return false
+			break
 		}
 		if value, found := strings.CutPrefix(arg, "--json="); found {
-			requested, err := strconv.ParseBool(value)
-			return err == nil && requested
+			if parsed, err := strconv.ParseBool(value); err == nil {
+				requested = parsed
+			}
+			continue
 		}
 		if arg == "--json" {
-			return true
+			requested = true
 		}
 	}
-	return false
+	return requested
 }
 
 func finishExecution(commandErr error, unlock func() error) error {

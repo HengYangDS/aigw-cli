@@ -46,7 +46,6 @@ func NewCommand(runtime invocation.Context) *cobra.Command {
 			"aigw setup --from team.toml --dry-run\n" +
 			"aigw setup --from team.toml --provider dmxapi --token-stdin",
 		Args: cobra.MatchAll(cobra.NoArgs, func(cmd *cobra.Command, _ []string) error {
-			request.From = strings.TrimSpace(request.From)
 			// A provider that the command names again asks for nothing new.
 			var named []string
 			for _, id := range request.Providers {
@@ -126,7 +125,7 @@ func admitGuided(runtime invocation.Context, request setupRequest) error {
 // stored one needs no prompt.
 func admitTeamRequest(cmd *cobra.Command, runtime invocation.Context, request setupRequest) error {
 	path := cmd.CommandPath()
-	if request.From == "" {
+	if strings.TrimSpace(request.From) == "" {
 		return fmt.Errorf("--from requires a team file path; run `%s --help`", path)
 	}
 	for _, id := range request.Providers {

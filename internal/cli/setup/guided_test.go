@@ -494,9 +494,10 @@ func TestGuidedSetupRemovesTheTokenWhenSavingTheProviderFails(t *testing.T) {
 	}
 }
 
-// A Token that a failed save cannot take back out stays stored, and the
-// failure says so, with guided setup again as its fix.
-func TestGuidedSetupReportsTheTokenThatStaysStoredWhenSavingFails(t *testing.T) {
+// A Token that a failed save cannot take back out is named with the
+// rollback that did not complete, never with a claim about where it is, and
+// guided setup again is the fix.
+func TestGuidedSetupReportsTheCredentialRollbackThatDidNotComplete(t *testing.T) {
 	home := newGuidedHome(t)
 	home.runtime.Secrets = undeletableSecrets{home.secrets}
 	prompt := newTeamAnswers()
@@ -511,9 +512,9 @@ func TestGuidedSetupReportsTheTokenThatStaysStoredWhenSavingFails(t *testing.T) 
 		}
 	}
 	p := terminal.ProblemFor(home.run(t, prompt))
-	if p.Title != "provider team was not added, and the Token stays stored" || p.Impact != "" || p.Fix != "aigw setup" ||
+	if p.Title != "provider team was not added, and the credential rollback did not complete" || p.Impact != "" || p.Fix != "aigw setup" ||
 		!strings.HasPrefix(p.Evidence, "Saving the configuration failed: configuration preimage changed") ||
-		!strings.Contains(p.Evidence, "The Token stays stored: ") {
+		!strings.Contains(p.Evidence, "The credential rollback did not complete: ") {
 		t.Fatalf("the failure = %+v", p)
 	}
 	if present, _ := home.secrets.Exists("team"); !present {

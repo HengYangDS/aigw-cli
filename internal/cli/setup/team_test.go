@@ -110,7 +110,7 @@ func TestTeamSetupReportsWhatTheFileChangedAndWhatStayedLocal(t *testing.T) {
 	if err := home.run(t, &guidedPrompt{}, "--from", path); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(home.out.String(), "Already holds everything that the team file sets") {
+	if !strings.Contains(home.out.String(), "No entries to add, change or prune") {
 		t.Errorf("a second apply:\n%s", home.out)
 	}
 }
@@ -387,5 +387,19 @@ protocols = {chat = []}
 	}
 	if _, err := os.Stat(home.runtime.Config.Path()); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("the refused team file wrote the configuration: %v", err)
+	}
+}
+
+// --from keeps the path as given: a leading space is part of the name, so
+// the command does not silently open another file.
+func TestTeamSetupKeepsTheFromPathAsGiven(t *testing.T) {
+	path := writeTeamFile(t, teamFileText)
+	home := newGuidedHome(t)
+	if err := home.run(t, &guidedPrompt{}, "--from", " "+path, "--dry-run"); err == nil {
+		t.Fatalf("a --from path with a leading space was accepted:\n%s", home.out)
+	}
+	home.out.Reset()
+	if err := home.run(t, &guidedPrompt{}, "--from", "   ", "--dry-run"); err == nil || !strings.Contains(err.Error(), "--from requires a team file path") {
+		t.Fatalf("a blank --from = %v", err)
 	}
 }

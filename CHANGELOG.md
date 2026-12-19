@@ -28,6 +28,8 @@ signing, and GA status remain separate evidence.
 
 ### Fixed
 
+- `aigw client list` reports a client whose program or extensions directory cannot be inspected as that problem instead of a missing program, and its JSON item carries the problem as `problem` (schema_version 4).
+- `aigw config rollback` names the protocol of each restored selection and of the selection it replaces when they differ, in its report and as `protocol` and `replaces_protocol` in JSON (schema_version 4).
 - A setup or a client selection that fails after a client file could not be restored keeps each Token it stored whose
   provider the restored configuration still names, and names those providers; the client file may still read that Token
   through the credential entrypoint, which AIGW already keeps in that case. It no longer reports the credentials as

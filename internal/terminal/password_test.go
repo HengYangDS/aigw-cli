@@ -54,13 +54,14 @@ func TestReadHiddenTokenFlowAndFailures(t *testing.T) {
 		{name: "prompt write", out: &passwordWriter{failAt: 1}, input: scriptedPasswordInput(nil, "token"), message: "prompt for token"},
 		{name: "prompt newline", out: &passwordWriter{failAt: 2}, input: scriptedPasswordInput(nil, "token"), message: "finish token prompt"},
 		{name: "first read", out: &passwordWriter{}, input: scriptedPasswordInput(errors.New("read failed")), message: "read hidden token"},
-		{name: "empty", out: &passwordWriter{}, input: scriptedPasswordInput(nil, "   "), message: "empty token"},
-		{name: "single", out: &passwordWriter{}, input: scriptedPasswordInput(nil, " token "), want: "token"},
+		{name: "empty", out: &passwordWriter{}, input: scriptedPasswordInput(nil, ""), message: "empty token"},
+		{name: "space", out: &passwordWriter{}, input: scriptedPasswordInput(nil, " token "), message: "visible ASCII"},
+		{name: "single", out: &passwordWriter{}, input: scriptedPasswordInput(nil, "token"), want: "token"},
 		{name: "confirm prompt", out: &passwordWriter{failAt: 3}, confirm: true, input: scriptedPasswordInput(nil, "token", "token"), message: "prompt for token confirmation"},
 		{name: "confirm newline", out: &passwordWriter{failAt: 4}, confirm: true, input: scriptedPasswordInput(nil, "token", "token"), message: "finish token confirmation"},
 		{name: "confirm read", out: &passwordWriter{}, confirm: true, input: scriptedPasswordInput(errors.New("read failed"), "token"), message: "read hidden token confirmation"},
 		{name: "mismatch", out: &passwordWriter{}, confirm: true, input: scriptedPasswordInput(nil, "one", "two"), message: "do not match"},
-		{name: "confirmed", out: &passwordWriter{}, confirm: true, input: scriptedPasswordInput(nil, " token ", "token"), want: "token"},
+		{name: "confirmed", out: &passwordWriter{}, confirm: true, input: scriptedPasswordInput(nil, "token", "token"), want: "token"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

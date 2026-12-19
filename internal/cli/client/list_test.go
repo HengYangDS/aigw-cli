@@ -3,6 +3,7 @@ package client
 import (
 	"bytes"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -48,7 +49,7 @@ func listed(t *testing.T) (int, []clientItem) {
 // A disabled client keeps its selection, and the list reads no Token.
 func TestListReportsEveryClientsExecutableStateAndModel(t *testing.T) {
 	version, items := listed(t)
-	if version != 3 {
+	if version != 4 {
 		t.Fatalf("schema_version = %d", version)
 	}
 	ids := make([]string, 0, len(items))
@@ -156,4 +157,42 @@ func listRuntime(t *testing.T) (invocation.Context, *bytes.Buffer) {
 	out := &bytes.Buffer{}
 	runtime.Out = out
 	return runtime, out
+}
+
+// A declared program that cannot be inspected is reported with its problem,
+// never as missing.
+func TestListReportsAProgramThatCannotBeInspected(t *testing.T) {
+	runtime, out := listRuntime(t)
+	cfg, err := runtime.Config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	loop := filepath.Join(t.TempDir(), "loop")
+	if err := os.Symlink(loop, loop); err != nil {
+		t.Fatal(err)
+	}
+	cfg.SetClientActivation(codex.ID, false, loop, nil)
+	if err := runtime.Config.Save(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := executeAdapter(t, runtime, "list", "--json"); err != nil {
+		t.Fatal(err)
+	}
+	var document struct {
+		Clients []clientItem `json:"clients"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &document); err != nil {
+		t.Fatal(err)
+	}
+	found := slices.IndexFunc(document.Clients, func(item clientItem) bool { return item.ID == codex.ID })
+	if found < 0 || document.Clients[found].Installed || document.Clients[found].Problem != "Codex program cannot be inspected" {
+		t.Fatalf("a program that cannot be inspected = %+v", document.Clients)
+	}
+	out.Reset()
+	if err := executeAdapter(t, runtime, "list"); err != nil {
+		t.Fatal(err)
+	}
+	if text := out.String(); !strings.Contains(text, "Codex program cannot be inspected: "+loop) || strings.Contains(text, "Missing "+loop) {
+		t.Fatalf("the human list = %q", text)
+	}
 }

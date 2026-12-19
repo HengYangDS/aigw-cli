@@ -137,7 +137,7 @@ func acceptedTokenFix(cmd *cobra.Command, args []string, provider string) string
 	if line, isPlain := commandLine(cmd, args); isPlain {
 		command = "`" + line + "`"
 	}
-	if flag := cmd.Flags().Lookup("token-stdin"); flag != nil && flag.Changed {
+	if tokenStdin, err := cmd.Flags().GetBool("token-stdin"); err == nil && tokenStdin {
 		return "Pipe a Token that " + provider + " accepts into " + command + "."
 	}
 	return "Run " + command + " again and enter a Token that " + provider + " accepts."

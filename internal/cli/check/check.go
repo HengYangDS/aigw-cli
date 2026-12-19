@@ -43,7 +43,12 @@ func NewCommand(runtime invocation.Context) *cobra.Command {
 			"failed depth, and a depth that a client cannot run is skipped with the reason.\n" +
 			"Without a named client it also lists, by provider ID, the stored Tokens that no provider uses.",
 		Example: examples(admission),
-		Args: func(_ *cobra.Command, args []string) error {
+		Args: func(cmd *cobra.Command, args []string) error {
+			for _, name := range []string{"depth", "model"} {
+				if value, given := invocation.GivenText(cmd, name); given && strings.TrimSpace(value) == "" {
+					return fmt.Errorf("--%s requires a non-empty value; run `%s --help`", name, cmd.CommandPath())
+				}
+			}
 			_, err := admit(admission, args, opts)
 			return err
 		},

@@ -488,3 +488,28 @@ func TestCommandHelpLeavesConfigurationStorageAbsent(t *testing.T) {
 	}
 	visit(NewRoot(&App{Clients: clients.Registry(), Out: io.Discard, Err: io.Discard}), nil)
 }
+
+// jsonRequested follows the last valid --json setting before "--", so a later
+// explicit false wins over an earlier true, and a flag after "--" is not one.
+func TestJSONRequestedFollowsTheLastSettingBeforeTheSeparator(t *testing.T) {
+	for _, test := range []struct {
+		args []string
+		want bool
+	}{
+		{args: nil, want: false},
+		{args: []string{"--json"}, want: true},
+		{args: []string{"--json=false"}, want: false},
+		{args: []string{"--json=true"}, want: true},
+		{args: []string{"--json=notabool"}, want: false},
+		{args: []string{"--json", "--json=false"}, want: false},
+		{args: []string{"--json=false", "--json"}, want: true},
+		{args: []string{"--json=false", "--json=notabool"}, want: false},
+		{args: []string{"--json", "--", "--json=false"}, want: true},
+		{args: []string{"--", "--json"}, want: false},
+		{args: []string{"check", "--json=false", "--model", "one/gpt"}, want: false},
+	} {
+		if got := jsonRequested(test.args); got != test.want {
+			t.Errorf("jsonRequested(%q) = %v; want %v", test.args, got, test.want)
+		}
+	}
+}

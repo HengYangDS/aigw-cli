@@ -7,12 +7,14 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"aigw-cli/internal/adapter/claude"
 	"aigw-cli/internal/adapter/codex"
 	"aigw-cli/internal/adapter/discovery"
+	"aigw-cli/internal/adapter/hermes"
 	"aigw-cli/internal/app/synchronization"
 	"aigw-cli/internal/cli/invocation"
 	"aigw-cli/internal/clients"
@@ -226,5 +228,30 @@ func TestRollbackThatCannotWriteReportsWhatChanged(t *testing.T) {
 	problem := terminal.ProblemFor(err)
 	if problem.Title != "Configuration rollback did not complete" || problem.Fix != "aigw check --depth local" || problem.Impact == "" {
 		t.Fatalf("a rollback that cannot write = %+v", problem)
+	}
+}
+
+// A rollback that restores the same model on another protocol names both
+// protocols, so the selection is not reported as one model replacing itself.
+func TestRestoredSelectionsReportAProtocolChange(t *testing.T) {
+	runtime := invocation.Context{Clients: clients.Registry(), Width: 120}
+	cfg := domain.NewConfig(clients.Admission())
+	cfg.Providers["local"] = domain.Provider{Label: "Local", Endpoints: domain.Endpoints{Anthropic: "https://local.example", Responses: "https://local.example/v1"}}
+	cfg.Models[domain.NewModelRef("local", "both")] = domain.Model{
+		Label: "Both", Provider: "local", Family: "both", ID: "both",
+		Protocols: map[domain.EndpointProtocol][]domain.Capability{domain.ProtocolAnthropic: {}, domain.ProtocolResponses: {}},
+	}
+	cfg.SetSelectedModel(hermes.ID, domain.NewModelRef("local", "both"), domain.ProtocolAnthropic)
+	restored := cfg.Clone()
+	restored.SetSelectedModel(hermes.ID, domain.NewModelRef("local", "both"), domain.ProtocolResponses)
+	selections := restoredSelections(runtime, cfg, restored)
+	want := []restoredSelection{{Client: hermes.ID, Model: "local/both", Protocol: "responses", Replaces: "local/both", ReplacesProtocol: "anthropic"}}
+	if !slices.Equal(selections, want) {
+		t.Fatalf("selections = %+v, want %+v", selections, want)
+	}
+	var out bytes.Buffer
+	renderRestoredSelections(terminal.NewRenderer(&out, false), runtime, selections)
+	if !strings.Contains(out.String(), "local/both (responses), in place of local/both (anthropic)") {
+		t.Fatalf("the rendered selection = %q", out.String())
 	}
 }
