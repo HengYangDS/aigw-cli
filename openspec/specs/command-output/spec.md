@@ -226,6 +226,14 @@ protocol, SHALL NOT accept `--json`.
 - **WHEN** `aigw completion zsh --json` runs
 - **THEN** the command SHALL refuse the flag.
 
+#### Scenario: A script turns JSON off
+
+- **WHEN** a command receives `--json=false`, alone or after `--json`
+- **THEN** its output SHALL be human, and a later `--json` SHALL select JSON
+  again
+- **AND** a flag after `--` SHALL not count as `--json`, and a value that does
+  not parse as a boolean SHALL leave the setting before it.
+
 ### Requirement: Output speaks the product's vocabulary
 
 Help, human output and JSON keys SHALL use the words provider, model, family,

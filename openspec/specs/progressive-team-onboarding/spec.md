@@ -210,6 +210,13 @@ reported.
 - **AND** the merge SHALL change only that display order, never an endpoint, a
   Token or a client's selection.
 
+#### Scenario: The file changes nothing
+
+- **WHEN** `aigw setup --from <file>` runs and the merged configuration equals
+  the current one
+- **THEN** the Team file section SHALL report, as an information row, that
+  there are no entries to add, change or prune.
+
 #### Scenario: Preview a team file
 
 - **WHEN** `aigw setup --from <file> --dry-run --json` runs
