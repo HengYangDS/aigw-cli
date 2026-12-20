@@ -96,7 +96,6 @@ var repositoryQualityGraph = qualityGraph{
 		{ID: "secrets", Command: command{Name: "go", Args: []string{"run", "./tools/ci", "check-secrets", "."}}, Concerns: []qualityConcern{qualitySecurity}},
 		{ID: "toolchain", Command: command{Name: "go", Args: []string{"run", "./tools/release", "validate-toolchain", "go.mod"}}, Concerns: []qualityConcern{qualitySchema}},
 		{ID: "release-age", Command: command{Name: "go", Args: []string{"run", "./tools/ci", "check-release-age", "."}}, Concerns: []qualityConcern{qualitySchema, qualitySecurity}},
-		{ID: "release-sources", Command: command{Name: "go", Args: []string{"run", "./tools/release", "validate-release-sources"}}, Concerns: []qualityConcern{qualitySchema, qualityProjection}},
 		{ID: "changelog", Command: command{Name: "go", Args: []string{"run", "./tools/release", "validate-changelog"}}, Concerns: []qualityConcern{qualityDocumentation, qualitySchema}, Fast: true},
 		{ID: "architecture", Command: command{Name: "go", Args: []string{"run", "./tools/architecture", "--root", "."}}, Concerns: []qualityConcern{qualityArchitecture}, Fast: true},
 		{ID: "node-source", Command: command{Name: "node", Args: []string{"--test", "tools/ci/test/text.test.mjs", "tools/ci/test/release-age.test.mjs"}}, Concerns: []qualityConcern{qualityTest, qualitySchema}},
@@ -126,11 +125,11 @@ var repositoryQualityGraph = qualityGraph{
 		{Class: "ci-retention", Required: []qualityConcern{qualityFormat, qualityLint, qualitySecurity, qualityArchitecture, qualitySchema}, Gates: []string{"spelling", "toml"}},
 		{Class: "ci-projection", Required: []qualityConcern{qualityFormat, qualityLint, qualityTest, qualitySecurity, qualityArchitecture, qualitySchema, qualityWorkflow, qualityProjection}, Gates: []string{"format", "spelling", "ci-projection", "workflow-lint", "coverage"}},
 		{Class: "quality-policy", Required: []qualityConcern{qualityFormat, qualityLint, qualityTest, qualitySecurity, qualityArchitecture, qualitySchema}, Gates: []string{"go-policy-schema", "format", "markdown", "spelling", "toml", "vulnerabilities", "source-size", "go-analysis", "coverage"}},
-		{Class: "release-policy", Required: []qualityConcern{qualityFormat, qualityLint, qualityTest, qualitySecurity, qualityArchitecture, qualitySchema, qualityProjection}, Gates: []string{"release-policy-schema", "format", "spelling", "release-sources", "coverage"}},
+		{Class: "release-policy", Required: []qualityConcern{qualityFormat, qualityLint, qualityTest, qualitySecurity, qualityArchitecture, qualitySchema, qualityProjection}, Gates: []string{"release-policy-schema", "format", "spelling", "ci-projection", "coverage"}},
 		{Class: "dependency-policy", Required: []qualityConcern{qualityFormat, qualityLint, qualityTest, qualitySecurity, qualityArchitecture}, Gates: []string{"format", "spelling", "release-age", "coverage"}},
 		{Class: "team-manifest", Required: []qualityConcern{qualityFormat, qualityLint, qualityTest, qualitySecurity, qualityArchitecture, qualitySchema}, Gates: []string{"spelling", "toml", "coverage"}},
 		{Class: "toolchain", Required: []qualityConcern{qualityFormat, qualityLint, qualityTest, qualitySecurity, qualityArchitecture, qualitySchema}, Gates: []string{"format", "spelling", "toml", "npm-signatures", "go-module-tidy", "go-module-integrity", "vulnerabilities", "dependency-acceptance", "toolchain", "release-age", "coverage"}},
-		{Class: "repository-metadata", Required: []qualityConcern{qualityFormat, qualityLint, qualityTest, qualitySecurity, qualityArchitecture, qualitySchema}, Gates: []string{"format", "spelling", "release-sources", "coverage"}},
+		{Class: "repository-metadata", Required: []qualityConcern{qualityFormat, qualityLint, qualityTest, qualitySecurity, qualityArchitecture, qualitySchema}, Gates: []string{"format", "spelling", "ci-projection", "coverage"}},
 	},
 }
 

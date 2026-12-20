@@ -440,8 +440,8 @@ func TestWorkflowGateQualifiesNativeLargeShellInputAndRefusesShellDefects(t *tes
 				t.Fatalf("workflow native shell admission: invalid=%v error=%v", test.invalid, err)
 			}
 			ledgers, err := filepath.Glob(filepath.Join(root, "build", "verification", "workflows", "check-*", "scripts.json"))
-			if err != nil || len(ledgers) == 0 {
-				t.Fatalf("workflow failure lost the complete input identity ledger: %v %v", ledgers, err)
+			if err != nil || (len(ledgers) > 0) != test.invalid {
+				t.Fatalf("workflow check evidence: invalid=%v ledgers=%v error=%v", test.invalid, ledgers, err)
 			}
 		})
 	}
