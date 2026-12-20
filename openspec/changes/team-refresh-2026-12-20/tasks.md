@@ -21,6 +21,10 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mise run check` on the lane head under one host ticket. Done when it exits 0.
+- [x] 2.1 Run `mise run check` on the lane head under one host ticket. Done when it exits 0 and this task names
+      the head and the counts.
+      Evidence: `mise run check` on head `ad84e3267` exited 0 (ticket
+      `01797732227059625000-17655-4929a91019ad6695`, queued 2026-12-20T02:03:47Z, admitted 02:05:17Z, released
+      02:18:48Z); statement coverage 95.14% (24349/25594 statements, required > 95.00%).
 - [ ] 2.2 Read one independent review of the whole Change. Done when a receipt covers the range and its findings are
       answered.
