@@ -1,15 +1,23 @@
 ## 1. Refresh
 
-- [ ] 1.1 Re-observe the four declared providers with `go run ./tools/team observe`. Done when
+- [x] 1.1 Re-observe the four declared providers with `go run ./tools/team observe`. Done when
       `manifests/team-observation.toml` carries a new `observed` time and names every provider that answered; an
       incomplete read writes nothing and names the provider whose catalog could not be read.
-- [ ] 1.2 Judge every curated line against its vendor's release notes. Done when each line's family on each provider
+      Evidence: observed 4 providers at 2026-12-20T01:18:21Z; dmxapi 588 listed (+7, -1), ucloud 315 (+3, -0),
+      aihubmix 630 (+1, -1), suheai 128 (+2, -0).
+- [x] 1.2 Judge every curated line against its vendor's release notes. Done when each line's family on each provider
       is either unchanged with the reason or named as moving, and the judgement is written in the design's
       "Observation" section with the note read.
-- [ ] 1.3 Move the families that judgement moves in `manifests/curation.toml` and derive `manifests/team.toml` with
+      Evidence: design.md "Observation" names one moved line (DeepSeek V4.1 Flash 1214 on suheai) and every
+      addition that stays out with its reason, including Gemini Helium from Google's 2026-12-18 release notes.
+- [x] 1.3 Move the families that judgement moves in `manifests/curation.toml` and derive `manifests/team.toml` with
       `go run ./tools/team build`. Done when `--strict --check` passes and `tools/team verify` exits 0.
-- [ ] 1.4 Record the outcome in `CHANGELOG.md` under `[Unreleased]`. Done when the entry names what moved, what
+      Evidence: `tools/team build --strict --check` passed; `tools/team verify` exit 0 with no stale model and no
+      failed qualification; `suheai/deepseek-v4.1-flash-1214` qualified with hermes at the client depth; team.toml
+      stays at 109 model entries and 34 families (35 before). The undated `deepseek-v4.1-flash` family leaves.
+- [x] 1.4 Record the outcome in `CHANGELOG.md` under `[Unreleased]`. Done when the entry names what moved, what
       stayed, and why.
+      Evidence: the CHANGELOG [Unreleased] entry names the Suhe.AI move and the models that stay out.
 
 ## 2. Gates
 
