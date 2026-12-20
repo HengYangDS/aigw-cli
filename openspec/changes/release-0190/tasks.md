@@ -9,5 +9,7 @@
 
 ## 2. Verification
 
-- [ ] 2.1 `mise run check` passes on the lane head under one host ticket; record the head, ticket, coverage and
-      `dependencies:check`.
+- [x] 2.1 `mise run check` passes on the lane head under one host ticket; record the head, ticket, coverage and
+      `dependencies:check`. `b27b55b1a`: `check=0` at 21:43:43, coverage 95.13% (24356/25602) over the 95.00%
+      floor, `dependencies:check=0`; ticket `check-rel0190` queued 13:30:37Z, admitted 13:31:43Z, released
+      13:43:43Z.
