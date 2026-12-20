@@ -260,4 +260,5 @@ exact_paths = [
   ".gitignore",
   "LICENSE",
   "VERSION",
+  "system/surfaces.toml",
 ]
