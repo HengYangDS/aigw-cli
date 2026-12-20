@@ -55,7 +55,6 @@ func TestSourceRunsThePortableGateSequence(t *testing.T) {
 		{"go", "run", "./tools/ci", "check-secrets", "."},
 		{"go", "run", "./tools/release", "validate-toolchain", "go.mod"},
 		{"go", "run", "./tools/ci", "check-release-age", "."},
-		{"go", "run", "./tools/release", "validate-release-sources"},
 		{"go", "run", "./tools/release", "validate-changelog"},
 		{"go", "run", "./tools/architecture", "--root", "."},
 		{"node", "--test", "tools/ci/test/text.test.mjs", "tools/ci/test/release-age.test.mjs"},

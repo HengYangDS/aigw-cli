@@ -301,7 +301,7 @@ func checkSecrets(root string, runner commandRunner) (err error) {
 	}})
 }
 
-func checkWorkflows(root string, runner commandRunner) error {
+func checkWorkflows(root string, runner commandRunner) (result error) {
 	relative, err := currentRepositoryFiles(root, "GitHub workflows", ".github/workflows/*.yml", ".github/workflows/*.yaml")
 	if err != nil {
 		return err
@@ -318,6 +318,17 @@ func checkWorkflows(root string, runner commandRunner) error {
 	if err != nil {
 		return err
 	}
+	// A passing check leaves no scratch directory; a failure keeps it as evidence.
+	defer func() {
+		if result != nil {
+			return
+		}
+		if err := os.RemoveAll(evidence); err != nil {
+			result = err
+			return
+		}
+		_ = os.Remove(parent)
+	}()
 	records := make([]workflowScript, 0)
 	for _, file := range files {
 		scripts, err := workflowScripts(file)

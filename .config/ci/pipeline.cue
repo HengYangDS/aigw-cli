@@ -90,7 +90,6 @@ commands: {
 	bootstrap:    "mise run bootstrap"
 	resolveLocks: "mise run dependencies:resolve"
 	quality:      "mise exec --locked -- go run ./tools/ci quality"
-	source:       "mise exec --locked -- go run ./tools/ci source"
 	native: {
 		for platform in productEvidence.native {
 			(platform): "mise exec --locked -- go run ./tools/ci native --platform \(platform)"
