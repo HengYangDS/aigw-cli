@@ -23,7 +23,15 @@
 
 ## 3. Verification
 
-- [ ] 3.1 Run `mise run check` on the lane head. Done when it exits 0 and this task names the
+- [x] 3.1 Run `mise run check` on the lane head. Done when it exits 0 and this task names the
       head and the statement coverage.
-- [ ] 3.2 Record one independent review and answer its findings. Done when a review covers the
+      Evidence: `mise run check` on head `4239ae78d` exited 0 (ticket `check-oneforge2`, queued
+      2026-12-20T08:56:33Z, admitted 08:57:24Z, released 09:14:30Z); statement coverage 95.14%
+      (24357/25602 statements, required > 95.00%).
+- [x] 3.2 Record one independent review and answer its findings. Done when a review covers the
       whole Change.
+      Evidence: fresh subagent review of `52e101bba..4239ae78d`; its five findings (proposal/design
+      spelling contradiction, two-Forge pipeline comments, usage line neither generated nor
+      tested, empty parent directory not asserted gone, history-rebuild review date) are
+      answered in `4239ae78d` and `44b128bf8`, and it confirmed the answers with no blocking
+      issue. Receipt `oneforge` is written on this head.
