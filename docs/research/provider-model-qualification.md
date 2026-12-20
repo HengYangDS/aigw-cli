@@ -75,7 +75,7 @@ listings of Argon and Hydrogen, and DMXAPI's and AIHubMix's, leave with them.
 | Model                                        | Admitted provider / protocol | Note                       |
 | -------------------------------------------- | ---------------------------- | -------------------------- |
 | Gemini Helium, and its ANT channel on DMXAPI | DMXAPI / Responses           | Succeeds Gemini 4 Hydrogen |
-| Gemini Helium                                | AIHubMix / Responses         | Listed there since release |
+| Gemini Helium                                | AIHubMix / Responses         | Listed there on 2026-12-20 |
 
 The recommended primary model of Codex and Hermes moves from GPT-6.2 Sol to GPT-6.3 Astra, the curated Astra line on all four
 providers: DMXAPI is primary (Codex its CDX channel, Hermes Responses), with UCloud, AIHubMix and Suhe.AI as alternatives. Claude Code

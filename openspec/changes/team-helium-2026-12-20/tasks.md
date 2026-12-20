@@ -27,7 +27,15 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mise run check` on the lane head under one host ticket. Done when it exits 0 and this task names
+- [x] 2.1 Run `mise run check` on the lane head under one host ticket. Done when it exits 0 and this task names
       the head and the counts.
-- [ ] 2.2 Read one independent review of the whole Change. Done when a receipt covers the range and its findings
+      Evidence: passed on `cbde05d0` under ticket `01797755261371320000-80972-8cdc112a19e42e1d` (queued
+      08:27:41Z, admitted 16:36:56, released 16:49:16, exit 0); statement coverage 95.13% (24348/25594,
+      required > 95.00%).
+- [x] 2.2 Read one independent review of the whole Change. Done when a receipt covers the range and its findings
       are answered.
+      Evidence: fresh read-only subagent on a copy in `/tmp/aigw-review-helium` covered
+      `52e101bba..cbde05d0`; no must-fix or should-fix findings. It noted two nice-to-have items: the
+      qualification table said AIHubMix listed Helium "since release", which the observation cannot show,
+      fixed to "on 2026-12-20"; the Hermes and Codex examples keep GPT-6.2 Sol because it stays in the file
+      as the daily main line.
