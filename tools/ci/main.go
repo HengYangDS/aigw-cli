@@ -24,6 +24,22 @@ import (
 
 var qualityCommands = repositoryQualityGraph.commands(nil)
 
+// ciCommands lists every ci subcommand in usage order; the usage line is built from it.
+var ciCommands = []string{
+	"project", "source", "quality", "gate", "fast", "openspec", "links", "check-go",
+	"check-source-size", "check-spelling", "check-toml", "check-markdown", "check-workflows",
+	"check-secrets", "release-age", "check-release-age", "native", "native-tests",
+	"native-clients", "release-evidence", "trust-input",
+}
+
+var checkCommands = map[string]func(string, commandRunner) error{
+	"links": checkLinks, "check-go": checkGo, "check-workflows": checkWorkflows,
+	"check-toml": checkTOML, "check-secrets": checkSecrets, "release-age": fillReleaseAge, "check-release-age": checkReleaseAge,
+	"check-source-size": checkSourceSize,
+	"check-spelling":    checkSpelling,
+	"check-markdown":    checkMarkdown,
+}
+
 func main() {
 	if err := run(os.Args[1:], os.Stdout, systemRunner); err != nil {
 		_, _ = fmt.Fprintln(os.Stderr, err)
@@ -33,16 +49,9 @@ func main() {
 
 func run(args []string, stdout io.Writer, runner commandRunner) error {
 	if len(args) == 0 {
-		return errors.New("usage: ci <project|source|quality|gate|fast|openspec|links|check-go|check-source-size|check-spelling|check-toml|check-markdown|check-workflows|check-secrets|release-age|check-release-age|native|native-tests|native-clients|release-evidence|trust-input>")
+		return errors.New("usage: ci <" + strings.Join(ciCommands, "|") + ">")
 	}
-	checks := map[string]func(string, commandRunner) error{
-		"links": checkLinks, "check-go": checkGo, "check-workflows": checkWorkflows,
-		"check-toml": checkTOML, "check-secrets": checkSecrets, "release-age": fillReleaseAge, "check-release-age": checkReleaseAge,
-		"check-source-size": checkSourceSize,
-		"check-spelling":    checkSpelling,
-		"check-markdown":    checkMarkdown,
-	}
-	if check := checks[args[0]]; check != nil {
+	if check := checkCommands[args[0]]; check != nil {
 		if len(args) != 2 {
 			return fmt.Errorf("usage: ci %s <root>", args[0])
 		}

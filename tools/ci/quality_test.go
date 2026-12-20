@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"os"
@@ -356,5 +357,31 @@ func TestWorkflowGateResourceBoundaryIsNativeAndExact(t *testing.T) {
 	write(strings.ReplaceAll(valid, "shell: bash", "shell: sh"))
 	if err := checkWorkflows(root, systemRunner); err != nil {
 		t.Fatalf("native sh workflow rejected: %v", err)
+	}
+}
+
+func TestUsageListsEveryCommandAndEveryCommandDispatches(t *testing.T) {
+	err := run(nil, &bytes.Buffer{}, nil)
+	want := "usage: ci <" + strings.Join(ciCommands, "|") + ">"
+	if err == nil || err.Error() != want {
+		t.Fatalf("usage = %v, want %s", err, want)
+	}
+	listed := make(map[string]bool, len(ciCommands))
+	for _, name := range ciCommands {
+		if listed[name] {
+			t.Errorf("usage lists %q twice", name)
+		}
+		listed[name] = true
+	}
+	for name := range checkCommands {
+		if !listed[name] {
+			t.Errorf("check command %q is missing from the usage line", name)
+		}
+	}
+	for _, name := range ciCommands {
+		err := run([]string{name, "unexpected"}, &bytes.Buffer{}, nil)
+		if err == nil || strings.Contains(err.Error(), "unknown ci command") {
+			t.Errorf("command %q = %v, want its own refusal, not an unknown command", name, err)
+		}
 	}
 }

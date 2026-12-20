@@ -164,11 +164,11 @@ lifecycle: {
 	checkoutRemote: "origin"
 }
 
-// Product evidence is declared once; each Forge projects the complete matrix.
+// Product evidence is declared once; the declared Forge projects the complete matrix.
 productEvidence: native: ["darwin", "linux"]
 
-// Both Forges' quality jobs run the whole quality graph on this platform's
-// runners; their toolchain setup is written for Linux.
+// The declared Forge's quality jobs run the whole quality graph on this
+// platform's runners; the toolchain setup is written for Linux.
 qualityPlatform: #OperatingSystem & "linux"
 
 // Every other native platform runs the quality graph's selection-matrix gate

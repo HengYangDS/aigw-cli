@@ -10,12 +10,13 @@
 
 ## 2. Tools
 
-- [x] 2.1 Delete the unused `commands.source` from `.config/ci/pipeline.cue` and add
-      `check-workflows` to the `ci` usage line. Done when `go run ./tools/ci project --check` and
-      the usage tests pass.
-- [x] 2.2 Make `checkWorkflows` remove its `build/verification/workflows/check-*` directory on
-      success and keep it on failure. Done when the workflow tests pass and a passing run leaves
-      no `build/verification/workflows/` entry.
+- [x] 2.1 Delete the unused `commands.source` from `.config/ci/pipeline.cue`, rewrite its
+      two-Forge comments for the declared peer, and build the `ci` usage line from one command
+      list. Done when `go run ./tools/ci project --check` passes and a test asserts the usage
+      line lists every command and every command dispatches.
+- [x] 2.2 Make `checkWorkflows` remove its `build/verification/workflows/check-*` directory and
+      its empty parent on success, and keep them on failure. Done when the workflow tests pass
+      and a passing run leaves no `build/verification/workflows/` directory.
 - [x] 2.3 Record why `check-spelling` keeps its two `typos` passes: the passes cover different
       file sets and configurations, so a single merged pass would weaken one of them. Done when
       `design.md` states the rejection and the spelling and glossary tests pass unchanged.
