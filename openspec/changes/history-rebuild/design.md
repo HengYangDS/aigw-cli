@@ -84,8 +84,9 @@ history, tags and Releases.
   every tag is published.
 - The rewrite is one-way once published → the record names the ref set and each
   ref's disposition before the rewrite, and the census and readiness run first.
-- The work waits on an ETHOS release after 0.2.0 → task 1.1 carries the review
-  on 2026-12-19, and nothing else here runs before it.
+- The work waits on an ETHOS release after 0.2.0 → task 1.1's 2026-12-19 review
+  found the installed `0.2.0-beta.15` has no `history-rebuild-map` command and
+  set its next review to 2027-01-02, and nothing else here runs before it.
 - The release gate requires tag, `VERSION`, first released section and `HEAD` to
   agree → the retag set keeps every released section's tag on its rebuilt
   commit, so the gate reads the same agreement.
