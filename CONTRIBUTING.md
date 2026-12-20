@@ -19,7 +19,9 @@ assumptions. Reproduce the failure, retain a distinguishing regression and repai
 the owner. Retire superseded mechanics; review source, tests, schemas and guidance.
 
 For admission and hooked Git, set `ETHOS_ACTOR` to the current Lease holder and
-`ETHOS_CHANGE` to the selected Change's logical ID. Derive fixture expectations
+`ETHOS_CHANGE` to the selected Change's logical ID. `mise run fix` runs
+`ethos lane format --apply`, which resolves the Change the same way, so while more
+than one Change is active set `ETHOS_CHANGE` for it too. Derive fixture expectations
 from actual consumers/locks; isolate configuration discovery. Run the changed
 package's format, static and size checks before the native matrix.
 
