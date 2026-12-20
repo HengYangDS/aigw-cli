@@ -92,8 +92,8 @@ func TestTeamFileIsReviewedVersionNine(t *testing.T) {
 	}{
 		ClientClaude:        {model: "claude-opus-5-5"},
 		ClientClaudeDesktop: {model: "claude-opus-5-5"},
-		ClientCodex:         {model: "gpt-6.2-sol"},
-		ClientHermes:        {model: "gpt-6.2-sol", storedProtocol: domain.ProtocolResponses},
+		ClientCodex:         {model: "gpt-6.3-astra"},
+		ClientHermes:        {model: "gpt-6.3-astra", storedProtocol: domain.ProtocolResponses},
 	}
 	if len(parsedManifest.Recommendations) != len(recommendations) {
 		t.Fatalf("team manifest recommended routes = %#v", parsedManifest.Recommendations)
@@ -183,8 +183,8 @@ func TestTeamManifestUsesRequestedFamilies(t *testing.T) {
 	want := []string{
 		"amazon.ergo-1.0", "claude-fable-5-2", "claude-haiku-5-5", "claude-opus-5-5", "claude-sonnet-5-5",
 		"cohere-command-a", "daisyrose-27b",
-		"deepseek-v4.1-flash-1214", "doubao-seed-2-1-pro-260915", "ernie-5.1", "gemini-4-argon",
-		"gemini-4-carbon", "gemini-4-hydrogen", "gemini-4-neon", "glm-5.2", "glm-5.4", "gpt-6-luna", "gpt-6.1-terra",
+		"deepseek-v4.1-flash-1214", "doubao-seed-2-1-pro-260915", "ernie-5.1", "gemini-4-carbon",
+		"gemini-4-neon", "gemini-helium", "glm-5.2", "glm-5.4", "gpt-6-luna", "gpt-6.1-terra",
 		"gpt-6.2-sol", "gpt-6.3-astra", "grok-4.7", "hy4", "kimi-k3.1-pro", "ling-3.2-flash",
 		"longcat-2.5", "mimo-v2.6-pro", "minimax-m2.5", "minimax-m4", "mistral-large-3", "muse-spark-1.3",
 		"nemotron-3-ultra-550b-a55b", "qwen4-max", "solar-pro4", "step-5",
@@ -399,7 +399,7 @@ func TestTeamManifestModelsUseCanonicalIDsAndExactProviderWireIDs(t *testing.T) 
 		"dmxapi/gpt-6.1-terra":           {"gpt-6.1-terra", "gpt-6.1-terra"},
 		"dmxapi/gpt-6.1-terra-cdx":       {"gpt-6.1-terra", "gpt-6.1-terra-cdx"},
 		"dmxapi/gpt-6.1-terra-ssvip":     {"gpt-6.1-terra", "gpt-6.1-terra-ssvip"},
-		"dmxapi/gemini-4-argon-ssvip":    {"gemini-4-argon", "gemini-4-argon-ssvip"},
+		"dmxapi/gemini-helium-ant":       {"gemini-helium", "gemini-helium-ant"},
 	}
 	for routeID, want := range wireIdentities {
 		route, ok := teamModel(t, manifest, routeID)
