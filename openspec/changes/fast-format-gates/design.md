@@ -77,3 +77,6 @@ reports no gap for `docs/guides/team-rollout.md` once `system/surfaces.toml` adm
 - `ETHOS_CHANGE=fast-format-gates mise run fix` in the lane clears both gaps and reports `formatted` or `ready`;
   without the variable the ambiguity gap remains.
 - The full `mise run check` runs the `format` and `cue-format` gates as before, now also inside `fast`.
+- The lane check ran on `acc7db206`: `check=0` at 19:45:52, statement coverage 95.13% (24356/25602
+  statements) over the 95.00% floor, `dependencies:check=0`, under ticket `check-fastformat` (queued
+  2026-12-20T11:32:42Z, admitted 11:33:48Z, released 11:45:52Z).
