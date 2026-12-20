@@ -129,12 +129,6 @@ family = 'doubao-seed-2-1-pro-260915'
 protocols = { responses = [] }
 
 [[providers.models]]
-id = 'gemini-4-argon-ssvip'
-family = 'gemini-4-argon'
-label = 'DMXAPI · Gemini 4 Argon · SSVIP'
-protocols = { responses = [] }
-
-[[providers.models]]
 id = 'gemini-4-carbon'
 family = 'gemini-4-carbon'
 protocols = { responses = [] }
@@ -152,23 +146,6 @@ label = 'DMXAPI · Gemini 4 Carbon · SSVIP'
 protocols = { responses = [] }
 
 [[providers.models]]
-id = 'gemini-4-hydrogen'
-family = 'gemini-4-hydrogen'
-protocols = { responses = [] }
-
-[[providers.models]]
-id = 'gemini-4-hydrogen-ant'
-family = 'gemini-4-hydrogen'
-label = 'DMXAPI · Gemini 4 Hydrogen · ANT'
-protocols = { responses = [] }
-
-[[providers.models]]
-id = 'gemini-4-hydrogen-ssvip'
-family = 'gemini-4-hydrogen'
-label = 'DMXAPI · Gemini 4 Hydrogen · SSVIP'
-protocols = { responses = [] }
-
-[[providers.models]]
 id = 'gemini-4-neon'
 family = 'gemini-4-neon'
 protocols = { responses = [] }
@@ -183,6 +160,17 @@ protocols = { responses = [] }
 id = 'gemini-4-neon-ssvip'
 family = 'gemini-4-neon'
 label = 'DMXAPI · Gemini 4 Neon · SSVIP'
+protocols = { responses = [] }
+
+[[providers.models]]
+id = 'gemini-helium'
+family = 'gemini-helium'
+protocols = { responses = [] }
+
+[[providers.models]]
+id = 'gemini-helium-ant'
+family = 'gemini-helium'
+label = 'DMXAPI · Gemini Helium · ANT'
 protocols = { responses = [] }
 
 [[providers.models]]
@@ -290,11 +278,6 @@ protocols = { responses = [] }
 id = 'doubao-seed-2-1-pro-260915'
 family = 'doubao-seed-2-1-pro-260915'
 protocols = { responses = [] }
-
-[[providers.models]]
-id = 'gemini-4-argon'
-family = 'gemini-4-argon'
-protocols = { chat = [] }
 
 [[providers.models]]
 id = 'glm-5.4'
@@ -412,23 +395,18 @@ protocols = { responses = [] }
 context_window = 128000
 
 [[providers.models]]
-id = 'gemini-4-argon'
-family = 'gemini-4-argon'
-protocols = { responses = [] }
-
-[[providers.models]]
 id = 'gemini-4-carbon'
 family = 'gemini-4-carbon'
 protocols = { responses = [] }
 
 [[providers.models]]
-id = 'gemini-4-hydrogen'
-family = 'gemini-4-hydrogen'
-protocols = { chat = [] }
-
-[[providers.models]]
 id = 'gemini-4-neon'
 family = 'gemini-4-neon'
+protocols = { responses = [] }
+
+[[providers.models]]
+id = 'gemini-helium'
+family = 'gemini-helium'
 protocols = { responses = [] }
 
 [[providers.models]]
@@ -667,23 +645,18 @@ id = 'ernie-5.1'
 label = 'ERNIE 5.1'
 
 [[families]]
-id = 'gemini-4-argon'
-label = 'Gemini 4 Argon'
-auxiliary = 'gemini-4-hydrogen'
-
-[[families]]
 id = 'gemini-4-carbon'
 label = 'Gemini 4 Carbon'
-auxiliary = 'gemini-4-hydrogen'
-
-[[families]]
-id = 'gemini-4-hydrogen'
-label = 'Gemini 4 Hydrogen'
+auxiliary = 'gemini-helium'
 
 [[families]]
 id = 'gemini-4-neon'
 label = 'Gemini 4 Neon'
-auxiliary = 'gemini-4-hydrogen'
+auxiliary = 'gemini-helium'
+
+[[families]]
+id = 'gemini-helium'
+label = 'Gemini Helium'
 
 [[families]]
 id = 'glm-5.4'
@@ -766,17 +739,17 @@ alternatives = [
 ]
 
 [recommendations.codex]
-primary = { model = 'dmxapi/gpt-6.2-sol-cdx' }
+primary = { model = 'dmxapi/gpt-6.3-astra-cdx' }
 alternatives = [
-  { model = 'ucloud/gpt-6.2-sol' },
-  { model = 'aihubmix/gpt-6.2-sol' },
-  { model = 'suheai/codex-gpt-6.2-sol' },
+  { model = 'ucloud/gpt-6.3-astra' },
+  { model = 'aihubmix/gpt-6.3-astra' },
+  { model = 'suheai/codex-gpt-6.3-astra' },
 ]
 
 [recommendations.hermes]
-primary = { model = 'dmxapi/gpt-6.2-sol', protocol = 'responses' }
+primary = { model = 'dmxapi/gpt-6.3-astra', protocol = 'responses' }
 alternatives = [
-  { model = 'ucloud/gpt-6.2-sol', protocol = 'responses' },
-  { model = 'aihubmix/gpt-6.2-sol', protocol = 'responses' },
-  { model = 'suheai/gpt-6.2-sol', protocol = 'responses' },
+  { model = 'ucloud/gpt-6.3-astra', protocol = 'responses' },
+  { model = 'aihubmix/gpt-6.3-astra', protocol = 'responses' },
+  { model = 'suheai/gpt-6.3-astra', protocol = 'responses' },
 ]

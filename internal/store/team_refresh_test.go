@@ -41,7 +41,7 @@ func TestTeamManifestKeepsOnlyQualifiedRefreshModels(t *testing.T) {
 		"kimi-k3": "kimi-k3.1-pro", "minimax-m3": "minimax-m4",
 		"muse-wonder": "muse-spark-1.3", "qwen3.8-max": "qwen4-max", "qwen3.8-max-0902": "qwen4-max",
 		"glm-5.2": "glm-5.4", "glm-5.3": "glm-5.4", "minimax-m2.5": "minimax-m4", "minimax-m3.1-flash": "minimax-m4",
-		"step-3.7-flash": "step-5",
+		"step-3.7-flash": "step-5", "gemini-4-hydrogen": "gemini-helium", "gemini-4-argon": "gemini-4-carbon",
 	} {
 		families := map[string]map[string]bool{}
 		for _, model := range manifest.Models {
