@@ -11,6 +11,8 @@ signing, and GA status remain separate evidence.
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-20
+
 ### Changed
 
 - The shipped team file follows the 2026-12-20 catalog reading. DeepSeek V4.1 Flash 1214 replaces the undated
