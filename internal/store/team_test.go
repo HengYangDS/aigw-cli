@@ -183,7 +183,7 @@ func TestTeamManifestUsesRequestedFamilies(t *testing.T) {
 	want := []string{
 		"amazon.ergo-1.0", "claude-fable-5-2", "claude-haiku-5-5", "claude-opus-5-5", "claude-sonnet-5-5",
 		"cohere-command-a", "daisyrose-27b",
-		"deepseek-v4.1-flash", "deepseek-v4.1-flash-1214", "doubao-seed-2-1-pro-260915", "ernie-5.1", "gemini-4-argon",
+		"deepseek-v4.1-flash-1214", "doubao-seed-2-1-pro-260915", "ernie-5.1", "gemini-4-argon",
 		"gemini-4-carbon", "gemini-4-hydrogen", "gemini-4-neon", "glm-5.2", "glm-5.4", "gpt-6-luna", "gpt-6.1-terra",
 		"gpt-6.2-sol", "gpt-6.3-astra", "grok-4.7", "hy4", "kimi-k3.1-pro", "ling-3.2-flash",
 		"longcat-2.5", "mimo-v2.6-pro", "minimax-m2.5", "minimax-m4", "mistral-large-3", "muse-spark-1.3",
@@ -208,7 +208,8 @@ func TestTeamManifestUsesRequestedFamilies(t *testing.T) {
 			}
 		}
 		// Doubao keeps one family, Volcengine's recommended 260915 build, which DMXAPI and UCloud serve.
-		// DeepSeek V4.1 Flash: dmxapi, ucloud and aihubmix hold the 1214 build; suheai keeps the undated ID.
+		// DeepSeek V4.1 Flash: the dated 1214 build is held on all four providers; Suhe.AI's hold moved there
+		// on 2026-12-20 and the undated ID left the file.
 		models := []string{"deepseek-v4.1-flash-1214"}
 		if account != "aihubmix" {
 			models = append(models, "doubao-seed-2-1-pro-260915")
@@ -242,8 +243,15 @@ func TestTeamManifestUsesRequestedFamilies(t *testing.T) {
 	}; !slices.Equal(suheaiGPT, want) {
 		t.Errorf("Suhe.AI GPT routes = %v, want %v", suheaiGPT, want)
 	}
-	if route, ok := teamModel(t, manifest, "suheai/deepseek-v4.1-flash"); !ok || route.Family != "deepseek-v4.1-flash" {
-		t.Errorf("suheai/deepseek-v4.1-flash should be retained: %+v", route)
+	if route, ok := teamModel(t, manifest, "suheai/deepseek-v4.1-flash-1214"); !ok || route.Family != "deepseek-v4.1-flash-1214" ||
+		!slices.Equal(route.AdmittedProtocols(), []domain.EndpointProtocol{domain.ProtocolChat}) {
+		t.Errorf("suheai/deepseek-v4.1-flash-1214 should be admitted on Chat Completions: %+v", route)
+	}
+	suheaiDeepSeek := teamRoutesWhere(manifest, func(ref domain.ModelRef, route domain.Model) bool {
+		return ref.Provider() == "suheai" && strings.HasPrefix(route.Family, "deepseek")
+	})
+	if want := []string{"suheai/deepseek-v4.1-flash-1214"}; !slices.Equal(suheaiDeepSeek, want) {
+		t.Errorf("Suhe.AI DeepSeek routes = %v, want %v", suheaiDeepSeek, want)
 	}
 }
 
