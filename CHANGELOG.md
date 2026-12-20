@@ -14,10 +14,14 @@ signing, and GA status remain separate evidence.
 ### Changed
 
 - The shipped team file follows the 2026-12-20 catalog reading. DeepSeek V4.1 Flash 1214 replaces the undated
-  DeepSeek V4.1 Flash on Suhe.AI, and the undated family leaves the file. The catalogs were re-read on
-  2026-12-20T01:18:21Z. Gemini Helium, which Google made generally available on 2026-12-18, stays out until the
-  owner names it as a curated Google line; other new entries are older, preview, thinking-variant, channel,
-  decision, video or smaller sibling models and stay out. The released program does not change.
+  DeepSeek V4.1 Flash on Suhe.AI, and the undated family leaves the file. Gemini Helium, which Google made generally
+  available on 2026-12-18 as the successor of Gemini 4 Hydrogen, joins the Gemini line on DMXAPI, with its ANT
+  channel, and AIHubMix; Gemini 4 Hydrogen and the deprecated Gemini 4 Argon leave the file, and Gemini Helium
+  becomes the auxiliary model of Gemini 4 Carbon and Gemini 4 Neon. Codex and Hermes recommend GPT-6.3 Astra as
+  their primary model, with UCloud, AIHubMix and Suhe.AI as alternatives; Claude Code and Claude Desktop keep
+  Claude Opus 5.5. Other new entries are older, preview, thinking-variant, channel, decision, video or smaller
+  sibling models and stay out. The catalogs were re-read on 2026-12-20T01:18:21Z. The released program does not
+  change.
 - The shipped team file follows the vendors' December releases read on 2026-12-17: GPT-6.3 Astra replaces GPT-6.2
   Astra on Suhe.AI, DeepSeek V4.1 Flash 1214 replaces the 1017 build on DMXAPI, and DMXAPI no longer lists plain
   Gemini 4 Argon, so its SSVIP channel is the only DMXAPI entry for that line. The catalogs were re-read on

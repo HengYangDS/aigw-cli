@@ -308,27 +308,9 @@ provider = 'aihubmix'
 protocols = ['responses']
 
 [[families]]
-id = 'gemini-4-argon'
-label = 'Gemini 4 Argon'
-auxiliary = 'gemini-4-hydrogen'
-
-[[families.holds]]
-provider = 'dmxapi'
-protocols = ['responses']
-channels = { 'ssvip' = 'SSVIP' }
-
-[[families.holds]]
-provider = 'ucloud'
-protocols = ['chat']
-
-[[families.holds]]
-provider = 'aihubmix'
-protocols = ['responses']
-
-[[families]]
 id = 'gemini-4-carbon'
 label = 'Gemini 4 Carbon'
-auxiliary = 'gemini-4-hydrogen'
+auxiliary = 'gemini-helium'
 
 [[families.holds]]
 provider = 'dmxapi'
@@ -338,29 +320,29 @@ channels = { 'ant' = 'ANT', 'ssvip' = 'SSVIP' }
 [[families.holds]]
 provider = 'aihubmix'
 protocols = ['responses']
-
-[[families]]
-id = 'gemini-4-hydrogen'
-label = 'Gemini 4 Hydrogen'
-
-[[families.holds]]
-provider = 'dmxapi'
-protocols = ['responses']
-channels = { 'ant' = 'ANT', 'ssvip' = 'SSVIP' }
-
-[[families.holds]]
-provider = 'aihubmix'
-protocols = ['chat']
 
 [[families]]
 id = 'gemini-4-neon'
 label = 'Gemini 4 Neon'
-auxiliary = 'gemini-4-hydrogen'
+auxiliary = 'gemini-helium'
 
 [[families.holds]]
 provider = 'dmxapi'
 protocols = ['responses']
 channels = { 'ant' = 'ANT', 'ssvip' = 'SSVIP' }
+
+[[families.holds]]
+provider = 'aihubmix'
+protocols = ['responses']
+
+[[families]]
+id = 'gemini-helium'
+label = 'Gemini Helium'
+
+[[families.holds]]
+provider = 'dmxapi'
+protocols = ['responses']
+channels = { 'ant' = 'ANT' }
 
 [[families.holds]]
 provider = 'aihubmix'
@@ -584,17 +566,17 @@ alternatives = [
 ]
 
 [recommendations.codex]
-primary = { provider = 'dmxapi', family = 'gpt-6.2-sol', channel = 'CDX' }
+primary = { provider = 'dmxapi', family = 'gpt-6.3-astra', channel = 'CDX' }
 alternatives = [
-  { provider = 'ucloud', family = 'gpt-6.2-sol' },
-  { provider = 'aihubmix', family = 'gpt-6.2-sol' },
-  { provider = 'suheai', family = 'gpt-6.2-sol', channel = 'CDX' },
+  { provider = 'ucloud', family = 'gpt-6.3-astra' },
+  { provider = 'aihubmix', family = 'gpt-6.3-astra' },
+  { provider = 'suheai', family = 'gpt-6.3-astra', channel = 'CDX' },
 ]
 
 [recommendations.hermes]
-primary = { provider = 'dmxapi', family = 'gpt-6.2-sol', protocol = 'responses' }
+primary = { provider = 'dmxapi', family = 'gpt-6.3-astra', protocol = 'responses' }
 alternatives = [
-  { provider = 'ucloud', family = 'gpt-6.2-sol', protocol = 'responses' },
-  { provider = 'aihubmix', family = 'gpt-6.2-sol', protocol = 'responses' },
-  { provider = 'suheai', family = 'gpt-6.2-sol', protocol = 'responses' },
+  { provider = 'ucloud', family = 'gpt-6.3-astra', protocol = 'responses' },
+  { provider = 'aihubmix', family = 'gpt-6.3-astra', protocol = 'responses' },
+  { provider = 'suheai', family = 'gpt-6.3-astra', protocol = 'responses' },
 ]

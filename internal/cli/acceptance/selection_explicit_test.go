@@ -30,7 +30,7 @@ func TestSelectionAnExplicitReturnWithoutAProtocolAfterAChoiceOnAnotherProtocol(
 			}
 		}
 		if choice {
-			hermesNativeSelection(t, target, "aigw-ucloud-chat", "gemini-4-argon", nil)
+			hermesNativeSelection(t, target, "aigw-ucloud-chat", "glm-5.4", nil)
 			if got := followedIn(t, app, output, "status", "--json"); len(got) != 1 {
 				t.Fatalf("the fixture's choice is not followed: %+v", got)
 			}

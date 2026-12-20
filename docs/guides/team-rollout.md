@@ -45,7 +45,7 @@ provider's catalog, and what admits, deprecates and retires a model.
 The tracked [team file](../../manifests/team.toml) is the current model
 inventory. It keeps the newest qualified model of every Claude line (Fable,
 Opus, Sonnet, Haiku), GPT line (Astra, Sol, Terra, Luna) and Gemini line
-(Carbon, Argon, Hydrogen), plus one reviewed general family per other
+(Carbon, Neon, Helium), plus one reviewed general family per other
 qualified vendor. A newer model of a line replaces the older one.
 The [dated qualification
 evidence](../research/provider-model-qualification.md) explains the observed
@@ -54,7 +54,7 @@ model or native-client availability guarantee.
 
 Each client recommends one model on every provider that serves its family, in
 the file's provider order: Claude Code and Claude Desktop Opus 5.5, Codex and
-Hermes GPT-6.2 Sol (Codex DMXAPI's CDX and Suhe.AI's `codex-` model). A Token of
+Hermes GPT-6.3 Astra (Codex DMXAPI's CDX and Suhe.AI's `codex-` model). A Token of
 any one provider configures every client. A shared family does not make every
 provider and client pair interchangeable. Display order never creates automatic
 recovery when the selected provider fails.
@@ -98,19 +98,18 @@ schema. Choose a level supported by the selected model through Codex's
 any document. Applying the team file does not set these preferences.
 
 For daily work the team uses each vendor's main line, the line below its
-flagship. GPT-6.2 Sol and Claude Opus 5.5 run at `xhigh`. Gemini 4 Argon has
-three levels, and its top, `high`, is the closest to `xhigh`, so Argon runs at
-`high`. Every provider of the file serves these lines, so the same choice holds
-for DMXAPI, UCloud and AIHubMix. Set the level explicitly: the defaults differ
-by layer. Anthropic's API runs Opus 5.5 at `medium` when a request names no
-level; OpenAI recommends `medium` to start with GPT-6.2; and Codex's bundled
-catalog makes `low` the default of GPT-6.2 Sol and Astra.
+flagship. GPT-6.2 Sol, Claude Opus 5.5 and Gemini 4 Neon all run at `xhigh`.
+Every provider of the file serves Sol and Opus; DMXAPI and AIHubMix serve
+Neon, and UCloud and Suhe.AI hold no Gemini model. Set the level explicitly:
+the defaults differ by layer. Anthropic's API runs Opus 5.5 at `medium` when a
+request names no level; OpenAI recommends `medium` to start with GPT-6.2; and
+Codex's bundled catalog makes `low` the default of GPT-6.2 Sol and Astra.
 
-| Vendor    | Flagship | Daily main line | Daily effort | API effort levels                 |
-| --------- | -------- | --------------- | ------------ | --------------------------------- |
-| OpenAI    | Astra    | GPT-6.2 Sol     | `xhigh`      | `low` to `max`                    |
-| Anthropic | Fable    | Claude Opus 5.5 | `xhigh`      | `low` to `max`                    |
-| Google    | Carbon   | Gemini 4 Argon  | `high`       | `low`, `medium`, `high` (its top) |
+| Vendor    | Flagship | Daily main line | Daily effort | API effort levels                   |
+| --------- | -------- | --------------- | ------------ | ----------------------------------- |
+| OpenAI    | Astra    | GPT-6.2 Sol     | `xhigh`      | `low` to `max`                      |
+| Anthropic | Fable    | Claude Opus 5.5 | `xhigh`      | `low` to `max`                      |
+| Google    | Carbon   | Gemini 4 Neon   | `xhigh`      | `low`, `medium`, `high`, `xhigh`    |
 
 Every other vendor keeps one family in the team file, its strongest generally
 available model; use it at the level below its top, or at its only level.

@@ -54,6 +54,34 @@ Stable tool admission does not make inference models GA. Qualified general-agent
 Previews may remain explicitly named, non-default models; unqualified ones remain
 discovery-only. Preserve this distinction and explicit local selections.
 
+## December 20 refresh: Gemini Helium and recommended primary models
+
+The owner asked on December 20 to admit Gemini Helium and to align the recommended primary models with the curated table. Google's
+[Gemini API changelog](https://aistudio.google.com/docs/changelog) made `gemini-helium` generally available on December 18, "Succeeding
+`gemini-4-hydrogen`", with a unified 1M-token context, a 64K default output per request and five thinking levels: minimal, low,
+medium, high (the default) and xhigh. Its entries of December 1 and 15 deprecated `gemini-4-argon`: it is no longer selectable in AI
+Studio, and requests route to `gemini-4-carbon`, with Neon suggested for faster work. The
+[models page](https://aistudio.google.com/docs/models) describes Carbon as the strongest reasoning line, Neon as fast and Helium for
+speed and efficiency. The curated Gemini line therefore holds Carbon, Neon and Helium; Hydrogen and Argon leave the file. Gemini 4
+Neon's [model page](https://aistudio.google.com/docs/models/gemini-4-neon) lists the thinking levels `low`, `medium`, `high` and
+`xhigh`, so it joins Sol and Opus 5.5 as the daily main line at `xhigh`.
+
+Provider catalogs read on 2026-12-20T01:18:21Z list `gemini-helium` and `gemini-helium-ant` on DMXAPI, and `gemini-helium` on AIHubMix;
+UCloud and Suhe.AI list no Helium. Three routes passed `aigw check codex --depth client` on the installed AIGW 0.18.3 in a temporary
+home, from 2026-12-20T08:11:51Z to 08:12:05Z: DMXAPI's Responses routes `gemini-helium` and `gemini-helium-ant`, and AIHubMix's
+Responses route `gemini-helium`. Gemini Helium is the auxiliary model of Gemini 4 Carbon and Gemini 4 Neon. UCloud's and Suhe.AI's
+listings of Argon and Hydrogen, and DMXAPI's and AIHubMix's, leave with them.
+
+| Model                                        | Admitted provider / protocol | Note                       |
+| -------------------------------------------- | ---------------------------- | -------------------------- |
+| Gemini Helium, and its ANT channel on DMXAPI | DMXAPI / Responses           | Succeeds Gemini 4 Hydrogen |
+| Gemini Helium                                | AIHubMix / Responses         | Listed there since release |
+
+The recommended primary model of Codex and Hermes moves from GPT-6.2 Sol to GPT-6.3 Astra, the curated Astra line on all four
+providers: DMXAPI is primary (Codex its CDX channel, Hermes Responses), with UCloud, AIHubMix and Suhe.AI as alternatives. Claude Code
+and Claude Desktop keep Claude Opus 5.5. AIGW's own qualification used Codex on Responses; the other native clients remain unrun for
+these three routes.
+
 ## December 4 refresh: GLM-5.4, MiniMax M4, Step 5, Amazon and RadixArk
 
 The owner asked on December 4 whether the file should be updated, and to ship it with release 0.15.1. The providers'

@@ -19,7 +19,7 @@ func TestTeamManifestKeepsOneFamilyPerCuratedLine(t *testing.T) {
 	// newer one qualifies there.
 	// A family of those vendors that names no line fails too: skipping it would
 	// let gpt-7, or a dated gpt-6.2-astra-1120, stand beside the line it replaces.
-	line := regexp.MustCompile(`^(?:(claude)-([a-z]+)-\d|(gpt)-\d[\d.]*-([a-z]+)(?:-|$)|(gemini)-\d[\d.]*-([a-z]+)(?:-|$))`)
+	line := regexp.MustCompile(`^(?:(claude)-([a-z]+)-\d|(gpt)-\d[\d.]*-([a-z]+)(?:-|$)|(gemini)-(?:\d[\d.]*-)?([a-z]+)(?:-|$))`)
 	// The vendor word counts wherever it stands and however it is spelled, so
 	// GPT-6.2-astra, gpt_6.2-astra or openai-gpt-6.2-astra cannot slip past.
 	curated := regexp.MustCompile(`(?i)claude|gpt|gemini`)
@@ -54,7 +54,7 @@ func TestTeamManifestKeepsOneFamilyPerCuratedLine(t *testing.T) {
 	}
 	want := []string{
 		"claude/fable", "claude/haiku", "claude/opus", "claude/sonnet",
-		"gemini/argon", "gemini/carbon", "gemini/hydrogen", "gemini/neon",
+		"gemini/carbon", "gemini/helium", "gemini/neon",
 		"gpt/astra", "gpt/luna", "gpt/sol", "gpt/terra",
 	}
 	if got := slices.Sorted(maps.Keys(lines)); !slices.Equal(got, want) {
@@ -115,16 +115,12 @@ func TestTeamManifestFrontierRefreshUsesQualifiedProviderProtocols(t *testing.T)
 		wire     string
 		protocol domain.EndpointProtocol
 	}{
-		"aihubmix/gemini-4-argon":     {"gemini-4-argon", "gemini-4-argon", domain.ProtocolResponses},
-		"dmxapi/gemini-4-argon-ssvip": {"gemini-4-argon", "gemini-4-argon-ssvip", domain.ProtocolResponses},
-		"ucloud/gemini-4-argon":       {"gemini-4-argon", "gemini-4-argon", domain.ProtocolChat},
-		// AIHubMix's Responses relay returned empty output on Hydrogen's resumed
-		// tool turn on 2026-11-13, while its Chat Completions passed all three turns.
-		"dmxapi/gemini-4-hydrogen":   {"gemini-4-hydrogen", "gemini-4-hydrogen", domain.ProtocolResponses},
-		"aihubmix/gemini-4-hydrogen": {"gemini-4-hydrogen", "gemini-4-hydrogen", domain.ProtocolChat},
-		"dmxapi/hy4":                 {"hy4", "hy4", domain.ProtocolResponses},
-		"aihubmix/hy4":               {"hy4", "hy4", domain.ProtocolChat},
-		"dmxapi/LongCat-2.5":         {"longcat-2.5", "LongCat-2.5", domain.ProtocolResponses},
+		"dmxapi/gemini-helium":     {"gemini-helium", "gemini-helium", domain.ProtocolResponses},
+		"dmxapi/gemini-helium-ant": {"gemini-helium", "gemini-helium-ant", domain.ProtocolResponses},
+		"aihubmix/gemini-helium":   {"gemini-helium", "gemini-helium", domain.ProtocolResponses},
+		"dmxapi/hy4":               {"hy4", "hy4", domain.ProtocolResponses},
+		"aihubmix/hy4":             {"hy4", "hy4", domain.ProtocolChat},
+		"dmxapi/LongCat-2.5":       {"longcat-2.5", "LongCat-2.5", domain.ProtocolResponses},
 	}
 	for id, expected := range want {
 		route, ok := teamModel(t, manifest, id)
@@ -134,13 +130,12 @@ func TestTeamManifestFrontierRefreshUsesQualifiedProviderProtocols(t *testing.T)
 		}
 	}
 	for _, superseded := range []string{"aihubmix/gemini-3.8-flash", "dmxapi/gemini-3.8-flash", "ucloud/gemini-3.8-flash",
-		"dmxapi/hy4-preview", "dmxapi/longcat-2.5-preview", "dmxapi/doubao-seed-2-1-pro-260628", "dmxapi/step-5-preview"} {
+		"dmxapi/hy4-preview", "dmxapi/longcat-2.5-preview", "dmxapi/doubao-seed-2-1-pro-260628", "dmxapi/step-5-preview",
+		"aihubmix/gemini-4-argon", "dmxapi/gemini-4-argon", "dmxapi/gemini-4-argon-ssvip", "ucloud/gemini-4-argon",
+		"aihubmix/gemini-4-hydrogen", "dmxapi/gemini-4-hydrogen", "dmxapi/gemini-4-hydrogen-ant", "dmxapi/gemini-4-hydrogen-ssvip",
+		"ucloud/gemini-4-hydrogen"} {
 		if _, retained := teamModel(t, manifest, superseded); retained {
 			t.Errorf("superseded Route %q remains in the shipped manifest", superseded)
 		}
-	}
-	// DMXAPI delisted plain Gemini 4 Argon on 2026-12-17; its SSVIP channel remains.
-	if _, retained := teamModel(t, manifest, "dmxapi/gemini-4-argon"); retained {
-		t.Error("delisted Route dmxapi/gemini-4-argon remains in the shipped manifest")
 	}
 }
