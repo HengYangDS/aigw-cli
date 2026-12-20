@@ -13,8 +13,9 @@
 - [x] 1.3 Move the families that judgement moves in `manifests/curation.toml` and derive `manifests/team.toml` with
       `go run ./tools/team build`. Done when `--strict --check` passes and `tools/team verify` exits 0.
       Evidence: `tools/team build --strict --check` passed; `tools/team verify` exit 0 with no stale model and no
-      failed qualification; `suheai/deepseek-v4.1-flash-1214` qualified with hermes at the client depth; team.toml
-      stays at 109 model entries and 34 families (35 before). The undated `deepseek-v4.1-flash` family leaves.
+      failed qualification, and 108 unqualified entries (the historical gap of models with no local qualification
+      record); `suheai/deepseek-v4.1-flash-1214` qualified with hermes at the client depth; team.toml stays at 109
+      model entries and 34 families (35 before). The undated `deepseek-v4.1-flash` family leaves.
 - [x] 1.4 Record the outcome in `CHANGELOG.md` under `[Unreleased]`. Done when the entry names what moved, what
       stayed, and why.
       Evidence: the CHANGELOG [Unreleased] entry names the Suhe.AI move and the models that stay out.

@@ -81,13 +81,14 @@ derivation changes only the entry judged below.
 
 - **Rests on:** `tools/team qualify` resolves the model from the installed configuration, so it runs the installed
   `aigw check` with `HOME` pointing at a temporary home that carries the new team file.
-- **Chosen because:** the real configuration is not edited by a refresh, and the installed aigw reads the user's
-  Keychain items only when the temporary home's `Library/Keychains` reaches the user's Keychains directory; a
-  temporary home without that link reports the provider's Token as absent.
+- **Chosen because:** the real configuration is not edited by a refresh. Observed on 2026-12-20: with `HOME` at
+  a temporary home and no link, `aigw provider show suheai` reported the provider's Token as absent; after
+  linking the temporary home's `Library/Keychains` to the user's Keychains directory, the qualification passed.
 
 ## Risks / Trade-offs
 
-- Removing a family from a provider is visible to anyone who applies the file. The accepted scenario "The owner
-  names a curated vendor's families" allows a line to move to its successor; users of the undated Suhe.AI ID are
-  now pointed at the dated 1214 build.
+- Removing a family from a provider is visible to anyone who applies the file. Under the accepted scenario "A
+  vendor's more capable general model becomes available", the file replaces the undated DeepSeek V4.1 Flash
+  family with the dated 1214 build on Suhe.AI, and applying the file keeps explicit client selections of the
+  replaced model; new selections from the file see only the 1214 build.
 - The observation is a point-in-time reading; a model listed after it is next refresh's work.
