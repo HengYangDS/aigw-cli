@@ -105,11 +105,11 @@ the defaults differ by layer. Anthropic's API runs Opus 5.5 at `medium` when a
 request names no level; OpenAI recommends `medium` to start with GPT-6.2; and
 Codex's bundled catalog makes `low` the default of GPT-6.2 Sol and Astra.
 
-| Vendor    | Flagship | Daily main line | Daily effort | API effort levels                   |
-| --------- | -------- | --------------- | ------------ | ----------------------------------- |
-| OpenAI    | Astra    | GPT-6.2 Sol     | `xhigh`      | `low` to `max`                      |
-| Anthropic | Fable    | Claude Opus 5.5 | `xhigh`      | `low` to `max`                      |
-| Google    | Carbon   | Gemini 4 Neon   | `xhigh`      | `low`, `medium`, `high`, `xhigh`    |
+| Vendor    | Flagship | Daily main line | Daily effort | API effort levels                |
+| --------- | -------- | --------------- | ------------ | -------------------------------- |
+| OpenAI    | Astra    | GPT-6.2 Sol     | `xhigh`      | `low` to `max`                   |
+| Anthropic | Fable    | Claude Opus 5.5 | `xhigh`      | `low` to `max`                   |
+| Google    | Carbon   | Gemini 4 Neon   | `xhigh`      | `low`, `medium`, `high`, `xhigh` |
 
 Every other vendor keeps one family in the team file, its strongest generally
 available model; use it at the level below its top, or at its only level.
