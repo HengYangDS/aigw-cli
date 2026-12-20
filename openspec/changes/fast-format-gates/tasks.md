@@ -16,8 +16,11 @@
 
 - [x] 2.1 Run `mise run fix` in the lane without and with `ETHOS_CHANGE=fast-format-gates`; record in the
       design that the ambiguity gap clears and that the `aigw` reference gap is gone. Without the variable it
-      stopped at `openspec_active_change_ambiguous: fast-format-gates,history-rebuild`; with it, `formatted`.
-- [x] 2.2 Run the lane check on the final head; record the ticket and result in the design. `acc7db206`:
+      stopped at `openspec_active_change_ambiguous:fast-format-gates,history-rebuild`; with it, `formatted`.
+- [x] 2.2 Run the lane check on the implementation head; record the ticket and result in the design. `acc7db206`:
       `check=0` at 19:45:52, statement coverage 95.13%, `dependencies:check=0`; ticket `check-fastformat`
-      queued 11:32:42Z, admitted 11:33:48Z, released 11:45:52Z.
-- [ ] 2.3 Obtain an independent review of the Change's range and answer its findings in code or in the design.
+      queued 11:32:42Z, admitted 11:33:48Z, released 11:45:52Z. The later `tasks.md`/`design.md` edits passed
+      `format`, `markdown`, `spelling` and `openspec` in the commit step at `684fc4edf` (`fast gates ok`).
+- [x] 2.3 Obtain an independent review of the Change's range and answer its findings in code or in the design.
+      A fresh read-only reviewer read `951c08aa2..684fc4edf` and approved; its two findings (task 2.2 wording,
+      the gap string's missing space after the colon) are answered in these documents.

@@ -65,7 +65,7 @@ None: no stored state, schema or released program changes. The lane driver needs
 
 ## Open Questions
 
-None. `mise run fix` in this lane stopped at `openspec_active_change_ambiguous: fast-format-gates,history-rebuild`
+None. `mise run fix` in this lane stopped at `openspec_active_change_ambiguous:fast-format-gates,history-rebuild`
 without `ETHOS_CHANGE` and reported `formatted` with `ETHOS_CHANGE=fast-format-gates`; ETHOS's reference closure
 reports no gap for `docs/guides/team-rollout.md` once `system/surfaces.toml` admits `aigw`.
 
@@ -79,4 +79,5 @@ reports no gap for `docs/guides/team-rollout.md` once `system/surfaces.toml` adm
 - The full `mise run check` runs the `format` and `cue-format` gates as before, now also inside `fast`.
 - The lane check ran on `acc7db206`: `check=0` at 19:45:52, statement coverage 95.13% (24356/25602
   statements) over the 95.00% floor, `dependencies:check=0`, under ticket `check-fastformat` (queued
-  2026-12-20T11:32:42Z, admitted 11:33:48Z, released 11:45:52Z).
+  2026-12-20T11:32:42Z, admitted 11:33:48Z, released 11:45:52Z). The only later change is `tasks.md` and
+  `design.md`, which passed `format`, `markdown`, `spelling` and `openspec` in the commit step at `684fc4edf`.
