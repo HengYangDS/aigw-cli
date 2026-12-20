@@ -20,7 +20,9 @@
 - [x] 2.2 Run the lane check on the implementation head; record the ticket and result in the design. `acc7db206`:
       `check=0` at 19:45:52, statement coverage 95.13%, `dependencies:check=0`; ticket `check-fastformat`
       queued 11:32:42Z, admitted 11:33:48Z, released 11:45:52Z. The later `tasks.md`/`design.md` edits passed
-      `format`, `markdown`, `spelling` and `openspec` in the commit step at `684fc4edf` (`fast gates ok`).
+      `format`, `markdown`, `spelling` and `openspec` in the commit steps at `684fc4edf` and `3377a6310` (`fast
+      gates ok`).
 - [x] 2.3 Obtain an independent review of the Change's range and answer its findings in code or in the design.
-      A fresh read-only reviewer read `951c08aa2..684fc4edf` and approved; its two findings (task 2.2 wording,
-      the gap string's missing space after the colon) are answered in these documents.
+      A fresh read-only reviewer read `951c08aa2..3377a6310` and approved; its findings (the task 2.2 wording, the
+      extra space after the colon in the quoted gap, the commit-step evidence covering both later commits) are
+      answered in these documents.
