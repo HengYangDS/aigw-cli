@@ -243,6 +243,10 @@ func TestTeamManifestUsesRequestedFamilies(t *testing.T) {
 	}; !slices.Equal(suheaiGPT, want) {
 		t.Errorf("Suhe.AI GPT routes = %v, want %v", suheaiGPT, want)
 	}
+}
+
+func TestTeamManifestMovesSuheAIDeepSeekTo1214(t *testing.T) {
+	_, manifest := loadTeamManifest(t)
 	if route, ok := teamModel(t, manifest, "suheai/deepseek-v4.1-flash-1214"); !ok || route.Family != "deepseek-v4.1-flash-1214" ||
 		!slices.Equal(route.AdmittedProtocols(), []domain.EndpointProtocol{domain.ProtocolChat}) {
 		t.Errorf("suheai/deepseek-v4.1-flash-1214 should be admitted on Chat Completions: %+v", route)
