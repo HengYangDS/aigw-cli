@@ -24,8 +24,13 @@
 
 - [x] 2.1 Run `mise run check` on the lane head under one host ticket. Done when it exits 0 and this task names
       the head and the counts.
-      Evidence: `mise run check` on head `ad84e3267` exited 0 (ticket
-      `01797732227059625000-17655-4929a91019ad6695`, queued 2026-12-20T02:03:47Z, admitted 02:05:17Z, released
-      02:18:48Z); statement coverage 95.14% (24349/25594 statements, required > 95.00%).
-- [ ] 2.2 Read one independent review of the whole Change. Done when a receipt covers the range and its findings are
+      Evidence: `mise run check` on head `150dab8d6` exited 0 (ticket
+      `01797734257180898000-34604-056da49db59b6129`, queued 2026-12-20T02:37:37Z, admitted 02:40:42Z, released
+      02:52:22Z); statement coverage 95.14% (24349/25594 statements, required > 95.00%).
+- [x] 2.2 Read one independent review of the whole Change. Done when a receipt covers the range and its findings are
       answered.
+      Evidence: review receipt `team20` covers `e26b02290..150dab8d6` (fresh subagent). Its one Should fix
+      (design.md cited the wrong accepted scenario and said existing explicit selections move to 1214) and four
+      Nits (task 1.3 omitted the 108 unqualified entries; task 2.1 named an earlier head; a vacuous retired
+      DeepSeek pair in team_refresh_test.go; an unsourced Keychain note) are answered in `d66c3cb5b` and
+      `150dab8d6`.
