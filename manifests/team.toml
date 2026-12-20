@@ -579,6 +579,11 @@ label = 'Suhe.AI · GPT-6 Luna · CDX'
 protocols = { responses = [] }
 
 [[providers.models]]
+id = 'deepseek-v4.1-flash-1214'
+family = 'deepseek-v4.1-flash-1214'
+protocols = { chat = [] }
+
+[[providers.models]]
 id = 'kimi-k3.1-pro'
 family = 'kimi-k3.1-pro'
 protocols = { responses = [] }
@@ -586,11 +591,6 @@ protocols = { responses = [] }
 [[providers.models]]
 id = 'qwen4-max'
 family = 'qwen4-max'
-protocols = { chat = [] }
-
-[[providers.models]]
-id = 'deepseek-v4.1-flash'
-family = 'deepseek-v4.1-flash'
 protocols = { chat = [] }
 
 [[providers.models]]
@@ -740,10 +740,6 @@ label = 'Solar Pro 4'
 [[families]]
 id = 'step-5'
 label = 'Step 5'
-
-[[families]]
-id = 'deepseek-v4.1-flash'
-label = 'DeepSeek V4.1 Flash'
 
 [[families]]
 id = 'glm-5.2'
