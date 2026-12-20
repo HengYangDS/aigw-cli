@@ -327,7 +327,12 @@ func checkWorkflows(root string, runner commandRunner) (result error) {
 			result = err
 			return
 		}
-		_ = os.Remove(parent)
+		if err := os.Remove(parent); err != nil && !os.IsNotExist(err) {
+			// Another writer may have put its own check under the parent; only an empty parent is this check's residue.
+			if entries, readErr := os.ReadDir(parent); readErr == nil && len(entries) == 0 {
+				result = err
+			}
+		}
 	}()
 	records := make([]workflowScript, 0)
 	for _, file := range files {

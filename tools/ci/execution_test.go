@@ -439,9 +439,11 @@ func TestWorkflowGateQualifiesNativeLargeShellInputAndRefusesShellDefects(t *tes
 			if (err != nil) != test.invalid {
 				t.Fatalf("workflow native shell admission: invalid=%v error=%v", test.invalid, err)
 			}
-			ledgers, err := filepath.Glob(filepath.Join(root, "build", "verification", "workflows", "check-*", "scripts.json"))
-			if err != nil || (len(ledgers) > 0) != test.invalid {
-				t.Fatalf("workflow check evidence: invalid=%v ledgers=%v error=%v", test.invalid, ledgers, err)
+			parent := filepath.Join(root, "build", "verification", "workflows")
+			ledgers, err := filepath.Glob(filepath.Join(parent, "check-*", "scripts.json"))
+			_, statErr := os.Stat(parent)
+			if err != nil || (len(ledgers) > 0) != test.invalid || os.IsNotExist(statErr) == test.invalid {
+				t.Fatalf("workflow check evidence: invalid=%v ledgers=%v parent=%v glob=%v", test.invalid, ledgers, statErr, err)
 			}
 		})
 	}
