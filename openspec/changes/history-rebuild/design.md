@@ -12,7 +12,9 @@ The constraints that shape the approach:
   needed.
 - The repository binds ETHOS `0.2.0-beta.15`. The rewrite needs the second
   landing of `history-rebuild-map`, planned after 0.2.0, so no rewrite can run
-  yet; task 1.1 binds that release and carries its review on 2026-12-19.
+  yet; task 1.1 binds that release. Its 2026-12-19 review found
+  `0.2.0-beta.15` has no `history-rebuild-map` command; the next review is
+  2027-01-02.
 - Every commit, tag and Release identity changes, so the work has one order:
   the record is landed and its readiness reports no gap before anything is
   rewritten, and publication into the re-created project runs with CI off until
