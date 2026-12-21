@@ -78,8 +78,8 @@
    with a `Problem` section carrying the error text, exit 1. Colour follows `terminal.ColorEnabled` over
    `terminal.Environment(os.Environ())` and `terminal.Interactive` on standard output. `parseFlags` sends the
    flag package's output to a buffer, so a flag error returns through the failure frame instead of writing
-   usage to standard error; for any parse error, including `-h`, the frame carries the usage line, the flag
-   package's own message and the buffered flag listing. The four
+   usage to standard error; for a parse error the frame carries the usage line and the flag package's output
+   (its message, if any, followed by the listing), so `-h` and an invalid flag both show the listing. The four
    message texts keep their wording (`product commit provenance: N verified commit(s)`, `product release tag
    signature: verified (TAG)`, `product release tag set: verified`, `remote branch objects verified: REMOTE
    (N ref(s))`).
@@ -123,7 +123,12 @@
   (24384/25631 statements), `dependencies:check=0`, under ticket `check-screen-surface-2` (queued
   2026-12-21T02:27:40Z, admitted 02:32:26Z, released 02:45:15Z; swap used 80.0 MB, pressure level 1).
 - The reviewer's first nit is answered in `fe4f95e5d`, which changes `tools/forge/main.go` and its test again;
-  the lane check and the full proof run on the final head after the review-answer commit.
+  the lane check runs on the head that carries it.
+- The third lane check ran on `c7fa4d263`: `check=0` at 11:51:55, statement coverage 95.13%
+  (24384/25631 statements), `dependencies:check=0`, under ticket `check-screen-surface-3` (queued
+  2026-12-21T03:10:34Z, admitted 03:38:22Z, released 03:51:55Z; swap used 80.0 MB, pressure level 1).
+- The wording correction after the follow-up read changes only this design document; the lane check and the
+  full proof run on the final head.
 
 ## Review answers
 
@@ -154,6 +159,12 @@ A follow-up read of `e9a2227bd..cb9850494` approved the answers and reported thr
 - **Nit, reused commit messages:** `ff579164d` and `cb9850494` repeated the implementation subject; they
   stay as committed. Each later commit has its own message.
 - **Nit, task 2.3 unchecked:** ticked now that the review is answered.
+
+A further read of `cb9850494..c7fa4d263` approved the flag error fix and reported one wording nit:
+
+- **Nit, `-h` wording:** Decision 3 said the frame carries the flag package's message for any parse error,
+  including `-h`; the flag package prints no message for `-h`. Decision 3 now states the usage line and the
+  flag package's output (its message, if any, followed by the listing).
 
 ## Risks / Trade-offs
 
