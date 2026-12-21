@@ -124,6 +124,30 @@ func TestExecuteHelpCarriesTheFlagListing(t *testing.T) {
 	}
 }
 
+func TestExecuteFlagErrorCarriesTheReason(t *testing.T) {
+	for _, scenario := range []struct {
+		name      string
+		arguments []string
+		reason    string
+	}{
+		{"unknown flag", []string{"commits", "--bogus"}, "flag provided but not defined: -bogus"},
+		{"missing flag value", []string{"commits", "--email"}, "flag needs an argument: -email"},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			var stdout bytes.Buffer
+			if code := execute(scenario.arguments, &stdout); code != 1 {
+				t.Fatalf("code=%d", code)
+			}
+			frame := stdout.String()
+			for _, want := range []string{"forge  commits  failed\n", "usage: forge commits", scenario.reason} {
+				if !strings.Contains(frame, want) {
+					t.Fatalf("stdout=%q lacks %q", frame, want)
+				}
+			}
+		})
+	}
+}
+
 func TestEmptyInvocationAndSuccessfulExecute(t *testing.T) {
 	if _, err := run(nil); err == nil || !strings.Contains(err.Error(), "usage") {
 		t.Fatalf("empty invocation: %v", err)
