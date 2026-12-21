@@ -23,6 +23,8 @@
 
 ## 2. Local gates
 
-- [ ] 2.1 Run the repository fast gates in the lane; record the result.
-- [ ] 2.2 Run the lane check on the implementation head; record the ticket and result in the design.
+- [x] 2.1 Run the repository fast gates in the lane; record the result. (Evidence: `fast gates ok` in the
+      commit step of `e9a2227bd`.)
+- [x] 2.2 Run the lane check on the implementation head; record the ticket and result in the design.
+      (Evidence: ticket `check-screen-surface`, `check=0`, coverage 95.13%; recorded under Verification.)
 - [ ] 2.3 Obtain an independent review of the Change's range and answer its findings in code or in the design.

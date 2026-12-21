@@ -107,6 +107,11 @@
 - `go test ./internal/terminal ./internal/cli/... ./tools/architecture ./tools/forge ./tools/ci/...
   ./tools/team ./tools/gitfixture -count=1` passed under the locked mise toolchain; `node --test
   tools/ci/test/text.test.mjs tools/ci/test/release-age.test.mjs` passed 50 of 50.
+- The lane check ran on `e9a2227bd`: `check=0` at 09:54:40, statement coverage 95.13% (24376/25623
+  statements) over the 95.00% floor, `dependencies:check=0`, under ticket `check-screen-surface` (queued
+  2026-12-21T01:42:13Z, admitted 01:42:14Z, released 01:54:40Z; swap used 80.0 MB, pressure level 1). The
+  readiness proof before it reported only `full_proof_requires_execute`. The commit before it passed the
+  fast gates; the only later change is `design.md` and `tasks.md`.
 
 ## Risks / Trade-offs
 
