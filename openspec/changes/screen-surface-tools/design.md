@@ -78,7 +78,8 @@
    with a `Problem` section carrying the error text, exit 1. Colour follows `terminal.ColorEnabled` over
    `terminal.Environment(os.Environ())` and `terminal.Interactive` on standard output. `parseFlags` sends the
    flag package's output to a buffer, so a flag error returns through the failure frame instead of writing
-   usage to standard error; `-h` returns the usage line and the buffered flag listing in that frame. The four
+   usage to standard error; for any parse error, including `-h`, the frame carries the usage line, the flag
+   package's own message and the buffered flag listing. The four
    message texts keep their wording (`product commit provenance: N verified commit(s)`, `product release tag
    signature: verified (TAG)`, `product release tag set: verified`, `remote branch objects verified: REMOTE
    (N ref(s))`).
@@ -117,7 +118,12 @@
   2026-12-21T01:42:13Z, admitted 01:42:14Z, released 01:54:40Z; swap used 80.0 MB, pressure level 1). The
   readiness proof before it reported only `full_proof_requires_execute`. The commit before it passed the
   fast gates. The later review-answer commit changes the policy floor, `tools/forge/main.go`,
-  `internal/terminal/terminal.go` and tests; the lane check and the full proof run again on that head.
+  `internal/terminal/terminal.go` and tests; the lane check runs again on that head.
+- The second lane check ran on `cb9850494`: `check=0` at 10:45:15, statement coverage 95.13%
+  (24384/25631 statements), `dependencies:check=0`, under ticket `check-screen-surface-2` (queued
+  2026-12-21T02:27:40Z, admitted 02:32:26Z, released 02:45:15Z; swap used 80.0 MB, pressure level 1).
+- The reviewer's first nit is answered in `fe4f95e5d`, which changes `tools/forge/main.go` and its test again;
+  the lane check and the full proof run on the final head after the review-answer commit.
 
 ## Review answers
 
@@ -139,6 +145,15 @@ answers:
   `markdown-lint  ok` frame; the forge write-failure test keeps the same valid fixture arguments and checks
   the non-zero exit.
 - **Count:** the design now states the eight installed runtimes read on 2026-12-21.
+
+A follow-up read of `e9a2227bd..cb9850494` approved the answers and reported three nits:
+
+- **Nit, flag error reason discarded:** `parseFlags` returned only the usage line for a non-help parse error.
+  Answered in code in `fe4f95e5d`: the frame carries the usage, the flag package's message and the listing,
+  pinned by `TestExecuteFlagErrorCarriesTheReason` for an unknown flag and a missing flag value.
+- **Nit, reused commit messages:** `ff579164d` and `cb9850494` repeated the implementation subject; they
+  stay as committed. Each later commit has its own message.
+- **Nit, task 2.3 unchecked:** ticked now that the review is answered.
 
 ## Risks / Trade-offs
 
