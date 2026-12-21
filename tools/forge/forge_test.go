@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -31,13 +30,8 @@ func TestForgeCommandsReportOutputFailure(t *testing.T) {
 		{"verify refs", []string{"refs", "--remote", "peer", "--expect", "main=" + commit}},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
-			original := os.Stdout
-			t.Cleanup(func() { os.Stdout = original })
-			os.Stdout = closed
-			err := run(append(scenario.arguments, "--repository", fixture.repository))
-			os.Stdout = original
-			if !errors.Is(err, os.ErrClosed) {
-				t.Fatalf("result output failure = %v", err)
+			if code := execute(append(scenario.arguments, "--repository", fixture.repository), closed); code != 1 {
+				t.Fatalf("result output failure code = %d", code)
 			}
 		})
 	}
@@ -54,13 +48,13 @@ func TestReferenceVerificationRequiresEveryExpectedRemoteObject(t *testing.T) {
 		"refs", "--repository", fixture.repository, "--remote", "peer",
 		"--expect", "main=" + want, "--expect", "dev=" + want,
 	}
-	if err := run(arguments); err != nil {
+	if _, err := run(arguments); err != nil {
 		t.Fatal(err)
 	}
 
 	writeCommitForTest(t, fixture.repository, "next", "next\n")
 	newer := gitOutputForTest(t, fixture.repository, "rev-parse", "main")
-	if err := run([]string{
+	if _, err := run([]string{
 		"refs", "--repository", fixture.repository, "--remote", "peer",
 		"--expect", "main=" + newer, "--expect", "dev=" + newer,
 	}); err == nil || !strings.Contains(err.Error(), "remote ") {
@@ -83,7 +77,7 @@ func TestReferenceVerificationRejectsInvalidInput(t *testing.T) {
 		"not a commit": {"refs", "--repository", fixture.repository, "--remote", "peer", "--expect", "main=deadbeef"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if err := run(arguments); err == nil {
+			if _, err := run(arguments); err == nil {
 				t.Fatal("invalid reference verification accepted")
 			}
 		})
@@ -93,7 +87,7 @@ func TestReferenceVerificationRejectsInvalidInput(t *testing.T) {
 func TestQualifiedTagNamespaceIsRejected(t *testing.T) {
 	fixture := newForgeFixture(t)
 	gitTest(t, fixture.repository, "tag", "-s", "-a", "github/v1.2.4", "-m", "obsolete")
-	if err := run([]string{
+	if _, err := run([]string{
 		"tags", "--repository", fixture.repository,
 		"--allowed-signers", fixture.allowedSigners,
 	}); err == nil || !strings.Contains(err.Error(), "release tag is malformed") {
@@ -102,19 +96,15 @@ func TestQualifiedTagNamespaceIsRejected(t *testing.T) {
 }
 
 func TestExecuteAndGitFailureSurfaces(t *testing.T) {
-	var stderr bytes.Buffer
-	read, write, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if code := execute([]string{"unknown"}, write); code != 1 {
+	var stdout bytes.Buffer
+	if code := execute([]string{"unknown"}, &stdout); code != 1 {
 		t.Fatalf("code=%d", code)
 	}
-	_ = write.Close()
-	_, _ = stderr.ReadFrom(read)
-	_ = read.Close()
-	if !strings.Contains(stderr.String(), "unknown forge command") {
-		t.Fatalf("stderr=%q", stderr.String())
+	frame := stdout.String()
+	for _, want := range []string{"forge  unknown  failed\n", "\nProblem\n", "  unknown forge command: unknown\n"} {
+		if !strings.Contains(frame, want) {
+			t.Fatalf("stdout=%q lacks %q", frame, want)
+		}
 	}
 	if _, err := gitBytes(t.TempDir(), "not-a-command"); err == nil {
 		t.Fatal("Git failure hidden")
@@ -122,19 +112,20 @@ func TestExecuteAndGitFailureSurfaces(t *testing.T) {
 }
 
 func TestEmptyInvocationAndSuccessfulExecute(t *testing.T) {
-	if err := run(nil); err == nil || !strings.Contains(err.Error(), "usage") {
+	if _, err := run(nil); err == nil || !strings.Contains(err.Error(), "usage") {
 		t.Fatalf("empty invocation: %v", err)
 	}
 	fixture := newForgeFixture(t)
-	read, write, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	code := execute([]string{"commits", "--repository", fixture.repository, "--email", fixture.email, "--allowed-signers", fixture.allowedSigners}, write)
-	_ = write.Close()
-	_ = read.Close()
+	var stdout bytes.Buffer
+	code := execute([]string{"commits", "--repository", fixture.repository, "--email", fixture.email, "--allowed-signers", fixture.allowedSigners}, &stdout)
 	if code != 0 {
 		t.Fatalf("code=%d", code)
+	}
+	frame := stdout.String()
+	for _, want := range []string{"forge  commits  verified\n", "\n  ✓ product commit provenance: 1 verified commit(s)\n"} {
+		if !strings.Contains(frame, want) {
+			t.Fatalf("stdout=%q lacks %q", frame, want)
+		}
 	}
 }
 

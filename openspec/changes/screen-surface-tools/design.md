@@ -1,0 +1,131 @@
+# Design: Screen Surface For Repository Tools
+
+## Context
+
+- The Screen Surface contract lives in ETHOS's `docs/governance/product-design-contract.md`. Its machine
+  form in the repository paradigm (ETHOS dev source `2dca279f2`) reports two obligations: `screen-output` for
+  a direct standard-output write outside `[screen] modules`, and `structured-logging` for a direct
+  standard-error write outside them. Comments and string literals are blanked before a form matches; Go reads
+  `fmt.Print*`, `fmt.Fprint*(os.Stdout|os.Stderr, ...)`, `os.Stdout.Write`, `os.Stderr.Write` and `log.Print*`;
+  JavaScript reads `console.log`, `console.error`, `console.warn`, `process.stdout.write` and
+  `process.stderr.write`.
+- The contract's declaration, `[screen] modules` in `.ethos/profile.toml`, is read by the Screen Surface
+  profile schema. This repository is bound to ETHOS 0.2.0-beta.15 (`.git/ethos/runtime/CURRENT`), whose
+  `RepositoryProfileDeclaration` forbids unknown keys: run with the bound runtime's own Python, today's
+  profile validates and the profile plus `[screen]\nmodules = ["internal/terminal/"]` returns
+  `invalid ('extra_forbidden:screen',)`. None of the twelve installed runtimes (through beta.17) contains
+  `screen_output.py`, and ETHOS dev `2dca279f2` is untagged. The declaration is therefore a follow-up.
+- The reference implementation is `internal/terminal`: `Renderer` writes through its own `out` writer, so no
+  raw write form appears in it, and `cmd/aigw/main.go` renders through it. Repository tools could not import
+  it: `layer_floors."tools" = "internal/adapter"` refuses every row above `internal/adapter`, and tools may
+  not import a same-row sibling without a declared seam.
+- aigw-cli has no `log/slog` user yet. `tools/ci` and `tools/team` write their results through the `stdout`
+  writer passed to `run`; their `main` wrote the returned error with `fmt.Fprintln(os.Stderr, err)`.
+- `tools/forge` printed its four verification results with `fmt.Printf`/`fmt.Println` inside `run`, and
+  `execute` wrote the error to standard error. Its flag sets used `flag.ContinueOnError` without
+  `SetOutput(io.Discard)`, so the `flag` package wrote usage text to standard error beside the returned error.
+- The Node checkers `tools/ci/markdown/lint.mjs` and `tools/ci/release-age.mjs` printed with `console.log`,
+  `console.error` and `process.stderr.write`. `tools/ci/test/text.test.mjs` copies `lint.mjs` alone into a
+  fixture in its missing-dependency case; `tools/ci/test/release-age.test.mjs` expects the reader's verdict on
+  standard error and an empty standard output.
+- Survey: `tool-survey` on 2026-12-21 for Go `log/slog` handler selection and a Node human-frame renderer
+  found no installed capability covering either. Both use the language's own facility, Go's `log/slog` and
+  Node's `node:console` `Console` class, inside the two presentation modules.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- The seven reported gaps disappear: every result goes through a presentation module to standard output and
+  every diagnostic goes through the configured structured logger to standard error.
+- The repair survives without the `[screen] modules` declaration, and stays consistent with it once it lands.
+
+**Non-Goals:**
+
+- Adding `[screen] modules` to `.ethos/profile.toml`, which the bound runtime rejects, or installing and
+  rebinding another ETHOS runtime (the ETHOS session owns the host runtime store).
+- Adding `--json` machine documents to repository tools that have no machine consumer; the contract's
+  machine rendering is added when one exists.
+- Converting the result text of `tools/ci` and `tools/team` that they write through a passed `stdout` writer
+  into frames: the scan reports no gap there, their operators and tests read that text, and `tools/team`'s
+  output is the team-file projection they check.
+- Changing product command behavior.
+
+## Decisions
+
+1. **Reuse `internal/terminal` as the Go presentation module.** The contract's repair text names it as the
+   reference implementation; a second tools-only renderer would duplicate frames, problems and colour rules.
+   A seam cannot open it to tools: `validateLayers` accepts a seam only inside the declaring subtree at or
+   below its row, and `layer_seams."tools" = ["internal/terminal"]` is refused with "may name only its own
+   subtree's packages at or below its row". Instead the policy places `internal/terminal` in its own row
+   below the `internal/app` rows (it imports only `internal/adapter` and rows below) and sets
+   `layer_floors."tools" = "internal/terminal"`, so tools reach the presentation module and the rows below
+   it while `internal/app`, `internal/cli` and `cmd/aigw` stay refused. The comment states this. The
+   admission is used by `tools/forge`, `tools/ci`, `tools/team` and `tools/gitfixture`.
+2. **Configure the Go logger once in `internal/terminal`.** `terminal.Logger(out io.Writer) *slog.Logger`
+   returns a `slog.Logger` whose handler is `slog.NewTextHandler` when `out` is a terminal file and
+   `slog.NewJSONHandler` otherwise; `LOG_FORMAT=human` or `LOG_FORMAT=json` overrides the choice, and any
+   other value is read as unset. The level is `info`. Diagnostics call it per invocation with the stream they
+   were given: `tools/ci` and `tools/team` log `"ci command failed"` / `"team command failed"` with the
+   returned error as the `error` attribute; `tools/gitfixture` logs `"isolate host Git policy"` and
+   `"remove isolated Git policy"` with the error. A refusal that is a command's result is not logged.
+3. **`tools/forge` separates its result from its rendering.** `run(arguments) (string, error)` returns the
+   verified message; `execute(arguments []string, stdout io.Writer) int` renders it. Success is the frame
+   `forge  <command> verified` with one `✓` row carrying the message; failure is `forge  <command> failed`
+   with a `Problem` section carrying the error text, exit 1. Colour follows `terminal.ColorEnabled` over
+   `terminal.Environment(os.Environ())` and `terminal.Interactive` on standard output. Every flag set calls
+   `SetOutput(io.Discard)`, so a flag error returns through the refusal frame instead of writing usage to
+   standard error. The four message texts keep their wording (`product commit provenance: N verified
+   commit(s)`, `product release tag signature: verified (TAG)`, `product release tag set: verified`, `remote
+   branch objects verified: REMOTE (N ref(s))`).
+4. **Move the environment map into `internal/terminal`.** `terminal.Environment(values []string)
+   map[string]string` is the one reader of `NAME=value` entries for presentation decisions;
+   `internal/cli/app.go` calls it instead of its private `environmentMap`, and `tools/forge` uses it for
+   colour.
+5. **Give the Node tools a presentation module, `tools/ci/presentation.mjs`.** It binds Node's `Console` to
+   `process.stdout` (with `colorMode: false`) and exports `writeFrame(command, outcome, reasons)`: the line
+   `command  outcome`, a 40-column rule, then one indented line per reason prefixed `✓` for `ok` and `✗` for
+   `failed`; multi-line reasons are split and every line is indented. `lint.mjs` writes
+   `markdown-lint  ok` with `checked N Markdown files`, or `markdown-lint  failed` with the markdownlint
+   diagnostics, on standard output, and keeps its exit status. `release-age.mjs` writes
+   `release-age  failed` with its problems on standard output and stays silent on success, as its test
+   expects. Neither checker emits a diagnostic log, so the module names no logger yet; a diagnostic the
+   runtime itself prints for a thrown error stays Node's own.
+6. **Update the tests to the new contract.** `tools/forge` tests pass a stdout buffer to `execute` and read
+   the frame there; `run` call sites take the two returned values. The Node text test asserts the missing
+   dependency fixture with `presentation.mjs` copied beside `lint.mjs`, and a failing lint check leaves
+   standard error empty and holds the diagnostics on standard output. The release-age test reads the verdict
+   on standard output and asserts an empty standard error. `internal/terminal/log_test.go` covers the JSON
+   default, the `LOG_FORMAT=human` override and the record attributes.
+
+## Verification
+
+- The ETHOS dev Screen Surface scan (`scan_screen_gaps.py` on ETHOS `2dca279f2`, filtering `screen-output`
+  and `structured-logging`) run on this lane's worktree after the implementation reported `[]` and
+  `total 0`: all seven reported gaps are gone.
+- `go run ./tools/architecture --root .` reported `ok: true`, `total: 0`.
+- `go test ./internal/terminal ./internal/cli/... ./tools/architecture ./tools/forge ./tools/ci/...
+  ./tools/team ./tools/gitfixture -count=1` passed under the locked mise toolchain; `node --test
+  tools/ci/test/text.test.mjs tools/ci/test/release-age.test.mjs` passed 50 of 50.
+
+## Risks / Trade-offs
+
+- `tools/forge`'s console text changes from `product release tag set: verified` to a frame carrying the same
+  message. No script parses its output: `.config/ci/pipeline.cue`, `.github/workflows/verify.yml` and the
+  guides invoke it and read the exit status; the tests assert the frame.
+- A failing `node tools/ci/markdown/lint.mjs` or `release-age.mjs` under `tools/ci`'s `systemRunner` no longer
+  puts its details into the wrapped error text, because its details are now the result on standard output,
+  which `systemRunner` leaves live on the operator's terminal; `systemOutputRunner`, which the Go tests use,
+  captures both streams together.
+- `LOG_FORMAT` with any value other than `human` or `json` behaves as unset.
+- The Node `Console` writes to the process streams through their own buffering and drains because both
+  checkers set `process.exitCode` instead of calling `process.exit`; a future checker that calls
+  `process.exit` directly could truncate a frame.
+
+## Follow-up
+
+When a runtime that contains the Screen Surface check is installed and this repository is rebound to it, add
+`[screen] modules` to `.ethos/profile.toml` naming `internal/terminal/`, `tools/ci/presentation.mjs` and the
+tool modules that write screen streams through `internal/terminal` or their passed writer, then confirm
+`ethos status --json` reports no `repository_paradigm_screen_output` or
+`repository_paradigm_structured_logging` gap.

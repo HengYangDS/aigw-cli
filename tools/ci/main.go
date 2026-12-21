@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"aigw-cli/internal/terminal"
 	"aigw-cli/tools/ci/evidence"
 	"aigw-cli/tools/ci/projection"
 	"aigw-cli/tools/release/construction"
@@ -42,7 +43,7 @@ var checkCommands = map[string]func(string, commandRunner) error{
 
 func main() {
 	if err := run(os.Args[1:], os.Stdout, systemRunner); err != nil {
-		_, _ = fmt.Fprintln(os.Stderr, err)
+		terminal.Logger(os.Stderr).Error("ci command failed", "error", err)
 		os.Exit(1)
 	}
 }

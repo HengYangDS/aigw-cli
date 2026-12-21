@@ -43,6 +43,18 @@ func presentationWidth(out io.Writer, env map[string]string, interactive func(*o
 	return width
 }
 
+// Environment reads NAME=value environment entries into the map the
+// presentation decisions take.
+func Environment(values []string) map[string]string {
+	env := map[string]string{}
+	for _, value := range values {
+		if key, v, ok := strings.Cut(value, "="); ok {
+			env[key] = v
+		}
+	}
+	return env
+}
+
 // ColorEnabled decides whether color is safe for the environment and current output stream.
 func ColorEnabled(env map[string]string, interactive bool) bool {
 	return interactive && env["NO_COLOR"] == ""

@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 
+	"aigw-cli/internal/terminal"
+
 	"github.com/rogpeppe/go-internal/robustio"
 )
 
@@ -27,19 +29,20 @@ func Run(tests interface{ Run() int }) int {
 	if inherited() {
 		return tests.Run()
 	}
+	logger := terminal.Logger(os.Stderr)
 	directory, err := os.MkdirTemp("", directoryPrefix)
 	if err != nil {
-		_, _ = fmt.Fprintln(os.Stderr, "isolate host Git policy:", err)
+		logger.Error("isolate host Git policy", "error", err)
 		return 1
 	}
 	code := 1
 	if err := isolate(directory); err != nil {
-		_, _ = fmt.Fprintln(os.Stderr, "isolate host Git policy:", err)
+		logger.Error("isolate host Git policy", "error", err)
 	} else {
 		code = tests.Run()
 	}
 	if err := robustio.RemoveAll(directory); err != nil {
-		_, _ = fmt.Fprintln(os.Stderr, "remove isolated Git policy:", err)
+		logger.Error("remove isolated Git policy", "error", err)
 		code = 1
 	}
 	return code
