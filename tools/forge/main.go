@@ -64,16 +64,16 @@ func run(arguments []string) (string, error) {
 }
 
 // parseFlags parses arguments into flags and returns the usage error when the
-// arguments or required flags are invalid; help keeps the flag listing that -h
-// prints so the frame carries it.
+// arguments or required flags are invalid; the flag package's own message,
+// including the listing that -h prints, stays in the frame.
 func parseFlags(flags *flag.FlagSet, arguments []string, usage string, valid func() bool) error {
 	var listing bytes.Buffer
 	flags.SetOutput(&listing)
 	err := flags.Parse(arguments)
-	if errors.Is(err, flag.ErrHelp) {
+	if err != nil {
 		return fmt.Errorf("%s\n\n%s", usage, strings.TrimSpace(listing.String()))
 	}
-	if err != nil || !valid() {
+	if !valid() {
 		return errors.New(usage)
 	}
 	return nil
