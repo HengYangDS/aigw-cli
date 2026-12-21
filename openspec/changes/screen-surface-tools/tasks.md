@@ -27,4 +27,6 @@
       commit step of `5149a8886`.)
 - [x] 2.2 Run the lane check on the implementation head; record the ticket and result in the design.
       (Evidence: ticket `check-screen-surface`, `check=0`, coverage 95.13%; recorded under Verification.)
-- [ ] 2.3 Obtain an independent review of the Change's range and answer its findings in code or in the design.
+- [x] 2.3 Obtain an independent review of the Change's range and answer its findings in code or in the design.
+      (Evidence: first read `4e31187d9..5149a8886` and follow-up `5149a8886..b5f1baea6`, verdict approve;
+      answers in the design's Review answers; the flag-error nit is fixed in `b1dc74f52`.)
