@@ -24,9 +24,12 @@ is installed and this repository is rebound.
   `terminal.Logger(out)` returns a `log/slog` logger that writes a human-readable record when `out` is a
   terminal and one JSON object per line otherwise, with `LOG_FORMAT=human|json` overriding the choice. The
   environment map that colour and width decisions read moves there from `internal/cli`.
-- The architecture policy admits `internal/terminal` to repository tools as a declared seam.
+- The architecture policy places `internal/terminal` below the `internal/app` rows, keeps `internal/app` off it with a
+  floor at `internal/adapter`, and lowers the `tools` floor to `internal/terminal`, so repository tools reach the
+  presentation module.
 - `tools/forge` returns its result message from `run` and renders the result or refusal as a human frame on
-  standard output through `terminal.Renderer`; its flag sets stop writing usage directly to standard error.
+  standard output through `terminal.Renderer`; its flag sets stop writing usage directly to standard error, and
+  `-h` carries the flag listing in the frame.
 - `tools/ci`, `tools/team` and `tools/gitfixture` send their diagnostics to standard error through
   `terminal.Logger`.
 - `tools/ci/presentation.mjs` renders the Node tools' human frames on standard output; `lint.mjs` writes its

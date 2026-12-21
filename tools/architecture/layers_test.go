@@ -167,6 +167,25 @@ func TestLayerFloorsKeepToolsOffTheCommandTree(t *testing.T) {
 	}
 }
 
+func TestLayerFloorsKeepUseCasesOffThePresentationLayer(t *testing.T) {
+	p := policy{
+		Layers: [][]string{{"tools"}, {"internal/app"}, {"internal/terminal"}, {"internal/adapter"}},
+		LayerFloors: map[string]string{
+			"internal/app": "internal/adapter",
+			"tools":        "internal/terminal",
+		},
+	}
+	report := layerReport(t, p, map[string][]string{
+		"internal/app":     {"internal/terminal", "internal/adapter", "internal/app/sub"},
+		"internal/app/sub": {"internal/terminal"},
+		"tools/forge":      {"internal/terminal", "internal/app"},
+	})
+	want := []string{"internal/app -> internal/terminal", "internal/app/sub -> internal/terminal", "tools/forge -> internal/app"}
+	if got := refusedImports(report); !slices.Equal(got, want) {
+		t.Fatalf("refused = %v, want %v", got, want)
+	}
+}
+
 func TestLayersReportUnplacedPackagesAndUnusedEntries(t *testing.T) {
 	p := policy{
 		Layers:      [][]string{{"internal/domain"}, {"internal/retired"}},

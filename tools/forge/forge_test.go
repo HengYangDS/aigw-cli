@@ -111,6 +111,19 @@ func TestExecuteAndGitFailureSurfaces(t *testing.T) {
 	}
 }
 
+func TestExecuteHelpCarriesTheFlagListing(t *testing.T) {
+	var stdout bytes.Buffer
+	if code := execute([]string{"commits", "-h"}, &stdout); code != 1 {
+		t.Fatalf("code=%d", code)
+	}
+	frame := stdout.String()
+	for _, want := range []string{"forge  commits  failed\n", "usage: forge commits", "-allowed-signers string"} {
+		if !strings.Contains(frame, want) {
+			t.Fatalf("stdout=%q lacks %q", frame, want)
+		}
+	}
+}
+
 func TestEmptyInvocationAndSuccessfulExecute(t *testing.T) {
 	if _, err := run(nil); err == nil || !strings.Contains(err.Error(), "usage") {
 		t.Fatalf("empty invocation: %v", err)

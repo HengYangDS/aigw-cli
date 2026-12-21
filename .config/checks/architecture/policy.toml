@@ -150,7 +150,10 @@ layer_seams."tools/release" = [
 
 # Repository tools import internal/terminal, the shared presentation module,
 # and the rows below it, never the command tree or its use cases.
-# internal/terminal renders what the use cases return and imports none of them.
+# internal/terminal renders what the use cases return and imports none of them;
+# the use cases import from internal/adapter's row down and never the
+# presentation layer.
+layer_floors."internal/app" = "internal/adapter"
 layer_floors."internal/terminal" = "internal/adapter"
 layer_floors."tools" = "internal/terminal"
 
