@@ -118,10 +118,11 @@ layers = [
   ["tools"],
   ["cmd/aigw"],
   ["internal/cli", "internal/clients"],
-  ["internal/app", "internal/terminal"],
+  ["internal/app"],
   ["internal/app/activation", "internal/app/synchronization"],
   ["internal/app/readiness"],
   ["internal/app/diagnostics"],
+  ["internal/terminal"],
   ["internal/adapter", "internal/program"],
   ["internal/balanceprobe", "internal/secret", "internal/store"],
   ["internal/domain", "internal/platform"],
@@ -147,11 +148,11 @@ layer_seams."tools/release" = [
   "tools/release/provenance",
 ]
 
-# Repository tools import product packages from internal/adapter's row down,
-# never the command tree or its use cases. internal/terminal renders what the
-# use cases return and imports none of them.
+# Repository tools import internal/terminal, the shared presentation module,
+# and the rows below it, never the command tree or its use cases.
+# internal/terminal renders what the use cases return and imports none of them.
 layer_floors."internal/terminal" = "internal/adapter"
-layer_floors."tools" = "internal/adapter"
+layer_floors."tools" = "internal/terminal"
 
 # Top-level roots skipped entirely while walking the repository.
 ignore_roots = ["vendor", ".git", "build"]

@@ -103,7 +103,7 @@ func (a *App) outputWriter() io.Writer {
 
 // Renderer uses invocation output while measuring the original terminal writer.
 func (a *App) Renderer() *terminal.Renderer {
-	return terminal.NewRendererWithWidth(a.outputWriter(), a.Color, terminal.PresentationWidth(a.Out, environmentMap(a.Env)))
+	return terminal.NewRendererWithWidth(a.outputWriter(), a.Color, terminal.PresentationWidth(a.Out, terminal.Environment(a.Env)))
 }
 
 // beginReports starts the running invocation's reports of what it makes of
@@ -302,7 +302,7 @@ func requiresConfigurationLock(command *cobra.Command) bool {
 // NewDefault constructs an App from the current platform, environment, configuration, and credential backend,
 // operating clients only through the composition root's registry.
 func NewDefault(clients adapter.Registry) (*App, error) {
-	env := environmentMap(os.Environ())
+	env := terminal.Environment(os.Environ())
 	paths, err := platform.PathsFor(runtime.GOOS, env)
 	if err != nil {
 		return nil, err
@@ -376,17 +376,6 @@ func (a *App) UseExecutableIdentity(files secret.Files, installName string) {
 	})
 }
 
-func environmentMap(values []string) map[string]string {
-	out := map[string]string{}
-	for _, value := range values {
-		key, v, ok := strings.Cut(value, "=")
-		if ok {
-			out[key] = v
-		}
-	}
-	return out
-}
-
 // invocationContext builds the capabilities of one command execution. Its
 // Secrets and its Providers are the two views of one availability scope over
 // the App's credential stores, in which a command asks each fact of a
@@ -406,7 +395,7 @@ func (a *App) invocationContext() invocation.Context {
 		Env:                   a.Env,
 		Config:                a.Config, Secrets: secrets, Providers: providers, Out: a.outputWriter(),
 		In:    a.In,
-		Color: a.Color, Width: terminal.PresentationWidth(a.Out, environmentMap(a.Env)), Interactive: a.Interactive, OutputTerminal: a.OutputTerminal,
+		Color: a.Color, Width: terminal.PresentationWidth(a.Out, terminal.Environment(a.Env)), Interactive: a.Interactive, OutputTerminal: a.OutputTerminal,
 		Runner: a.Runner, HTTP: a.HTTP, Prompt: a.Prompt,
 		Discovery: a.Discovery, Clients: a.Clients, Updater: a.Updater,
 		Follows: a.follows, Followed: a.followed, Stops: a.stops, Adoptions: a.adoptions, Readers: a.readers,
@@ -580,7 +569,7 @@ func renderCommandHelp(app *App, command *cobra.Command) {
 		r.Rows(rows...)
 	}
 	// pflag owns the option layout and indents every line by the two-cell section indentation.
-	optionWidth := terminal.PresentationWidth(app.Out, environmentMap(app.Env))
+	optionWidth := terminal.PresentationWidth(app.Out, terminal.Environment(app.Env))
 	for _, group := range []struct {
 		title string
 		flags *pflag.FlagSet

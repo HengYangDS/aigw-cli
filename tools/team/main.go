@@ -11,11 +11,13 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+
+	"aigw-cli/internal/terminal"
 )
 
 func main() {
 	if err := run(os.Args[1:], os.Stdout); err != nil {
-		_, _ = fmt.Fprintln(os.Stderr, err)
+		terminal.Logger(os.Stderr).Error("team command failed", "error", err)
 		os.Exit(1)
 	}
 }

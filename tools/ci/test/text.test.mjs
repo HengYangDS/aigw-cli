@@ -32,7 +32,12 @@ function run(
     { cwd: root, input, encoding: "utf8", timeout },
   );
   assert.equal(result.error, undefined);
-  return { status: result.status, output: result.stdout + result.stderr };
+  return {
+    status: result.status,
+    stdout: result.stdout,
+    stderr: result.stderr,
+    output: result.stdout + result.stderr,
+  };
 }
 
 test("Markdown lint admits the canonical containers Prettier writes", async (t) => {
@@ -87,6 +92,10 @@ test("Markdown uses declared engine packages without the CLI or parent fallback"
   const content = "# Document\n\n## Details\n";
   await fs.mkdir(path.dirname(module), { recursive: true });
   await fs.copyFile(path.join(repository, "tools/ci/markdown/lint.mjs"), module);
+  await fs.copyFile(
+    path.join(repository, "tools/ci/presentation.mjs"),
+    path.join(root, "tools/ci/presentation.mjs"),
+  );
   await fs.writeFile(document, content);
   const dependencies = path.join(root, "node_modules");
   await fs.mkdir(dependencies);
@@ -223,10 +232,18 @@ test("Markdown rejects warnings and missing native inputs", async (t) => {
         module = path.join(root, "tools/ci/markdown/lint.mjs");
         await fs.mkdir(path.dirname(module), { recursive: true });
         await fs.copyFile(path.join(repository, "tools/ci/markdown/lint.mjs"), module);
+        await fs.copyFile(
+          path.join(repository, "tools/ci/presentation.mjs"),
+          path.join(root, "tools/ci/presentation.mjs"),
+        );
       }
       const result = run(root, module, [file]);
       assert.notEqual(result.status, 0, result.output);
       assert.ok(result.output.includes(diagnostic), result.output);
+      if (name === "warning") {
+        assert.equal(result.stderr, "", result.output);
+        assert.ok(result.stdout.includes("markdown-lint  failed"), result.output);
+      }
       assert.equal(await fs.readFile(file, "utf8"), content);
     });
   }

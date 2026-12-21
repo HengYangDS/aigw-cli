@@ -2,6 +2,8 @@
 import { text } from "node:stream/consumers";
 import { accessSync, readFileSync } from "node:fs";
 
+import { writeFrame } from "../presentation.mjs";
+
 // Bare package resolution must not substitute a parent checkout's installation.
 for (const name of ["markdownlint", "js-yaml"]) {
   accessSync(new URL(`../../../node_modules/${name}/package.json`, import.meta.url));
@@ -29,6 +31,6 @@ const config = carrier.config;
 const files = JSON.parse(await text(process.stdin));
 const results = await lint({ files, config, noInlineConfig: true });
 const diagnostics = helpers.formatLintResults(results).join("\n");
-if (diagnostics) console.error(diagnostics);
-console.log(`checked ${Object.keys(results).length} Markdown files`);
+if (diagnostics) writeFrame("markdown-lint", "failed", [diagnostics]);
+else writeFrame("markdown-lint", "ok", [`checked ${Object.keys(results).length} Markdown files`]);
 process.exitCode = diagnostics ? 1 : 0;

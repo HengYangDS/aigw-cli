@@ -1,9 +1,11 @@
 // Check that Renovate's policy holds the declared release age: the age at its root as the JSON5 parser
 // reads it, no buffer added to it, zero for a security fix, a strict internal-checks filter, a behaviour
 // that holds a release without a publish time, and no other rule that holds or admits releases.
-// Usage: release-age.mjs "<hours> hours" < renovate.json5; exit 1 names each difference on stderr.
+// Usage: release-age.mjs "<hours> hours" < renovate.json5; exit 1 names each difference on stdout.
 import { text } from "node:stream/consumers";
 import { parsers } from "prettier/plugins/babel";
+
+import { writeFrame } from "./presentation.mjs";
 
 const declared = process.argv[2];
 const { node } = await parsers.json5.parse(await text(process.stdin), {});
@@ -58,6 +60,6 @@ for (const path of Object.keys(found)) {
   if (!admitted.includes(path)) problems.push(`release_age_other_rule:${path}`);
 }
 if (problems.length > 0) {
-  process.stderr.write(`${problems.join("\n")}\n`);
+  writeFrame("release-age", "failed", problems);
   process.exitCode = 1;
 }

@@ -26,9 +26,9 @@ function read(text, declared = "0 hours") {
     timeout: 15_000,
   });
   assert.equal(result.error, undefined);
-  // The reader names its verdict on stderr; stdout stays empty.
-  assert.equal(result.stdout, "");
-  return { status: result.status, output: result.stderr };
+  // The reader names its verdict in a frame on stdout; stderr stays empty.
+  assert.equal(result.stderr, "");
+  return { status: result.status, output: result.stdout };
 }
 
 function refuses(text, expected, declared) {

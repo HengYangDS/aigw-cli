@@ -10,21 +10,21 @@ import (
 func TestProductObjectVerificationHasNoForgeIdentity(t *testing.T) {
 	fixture := newForgeFixture(t)
 
-	if err := run([]string{
+	if _, err := run([]string{
 		"commits", "--repository", fixture.repository,
 		"--email", fixture.email,
 		"--allowed-signers", fixture.allowedSigners,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := run([]string{
+	if _, err := run([]string{
 		"tag", "--repository", fixture.repository,
 		"--tag", "v1.2.3",
 		"--allowed-signers", fixture.allowedSigners,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := run([]string{
+	if _, err := run([]string{
 		"tags", "--repository", fixture.repository,
 		"--allowed-signers", fixture.allowedSigners,
 	}); err != nil {
@@ -47,13 +47,13 @@ func TestSelectedPeerDoesNotDependOnAnotherRemote(t *testing.T) {
 			want := gitOutputForTest(t, fixture.repository, "rev-parse", "main")
 			gitTest(t, fixture.repository, "push", "-q", selected, "main:main", "main:dev")
 
-			if err := run([]string{
+			if _, err := run([]string{
 				"refs", "--repository", fixture.repository, "--remote", selected,
 				"--expect", "main=" + want, "--expect", "dev=" + want,
 			}); err != nil {
 				t.Fatalf("selected peer parity: %v", err)
 			}
-			if err := run([]string{
+			if _, err := run([]string{
 				"refs", "--repository", fixture.repository, "--remote", other,
 				"--expect", "main=" + want,
 			}); err == nil {
@@ -62,7 +62,7 @@ func TestSelectedPeerDoesNotDependOnAnotherRemote(t *testing.T) {
 			if got := gitOutputForTest(t, fixture.repository, "rev-parse", "main"); got != want {
 				t.Fatalf("local object changed: %s, want %s", got, want)
 			}
-			if err := run([]string{
+			if _, err := run([]string{
 				"commits", "--repository", fixture.repository,
 				"--email", fixture.email, "--allowed-signers", fixture.allowedSigners,
 			}); err != nil {
@@ -88,7 +88,7 @@ func TestCommitVerificationRejectsInvalidInputsAndHistory(t *testing.T) {
 			if name == "repository" {
 				t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(arguments[2]))
 			}
-			err := run(arguments)
+			_, err := run(arguments)
 			if err == nil {
 				t.Fatal("invalid commit verification accepted")
 			}
@@ -98,7 +98,7 @@ func TestCommitVerificationRejectsInvalidInputsAndHistory(t *testing.T) {
 		})
 	}
 	writeCommitForTest(t, fixture.repository, ".mailmap", "x\n")
-	if err := run([]string{"commits", "--repository", fixture.repository, "--email", fixture.email, "--allowed-signers", fixture.allowedSigners}); err == nil || !strings.Contains(err.Error(), ".mailmap") {
+	if _, err := run([]string{"commits", "--repository", fixture.repository, "--email", fixture.email, "--allowed-signers", fixture.allowedSigners}); err == nil || !strings.Contains(err.Error(), ".mailmap") {
 		t.Fatalf("mailmap: %v", err)
 	}
 	if err := os.Remove(filepath.Join(fixture.repository, ".mailmap")); err != nil {
@@ -107,7 +107,7 @@ func TestCommitVerificationRejectsInvalidInputsAndHistory(t *testing.T) {
 	gitTest(t, fixture.repository, "add", ".mailmap")
 	gitTest(t, fixture.repository, "config", "user.email", "wrong@example.invalid")
 	writeCommitForTest(t, fixture.repository, "drift", "drift\n")
-	if err := run([]string{"commits", "--repository", fixture.repository, "--email", fixture.email, "--allowed-signers", fixture.allowedSigners}); err == nil || !strings.Contains(err.Error(), "must use") {
+	if _, err := run([]string{"commits", "--repository", fixture.repository, "--email", fixture.email, "--allowed-signers", fixture.allowedSigners}); err == nil || !strings.Contains(err.Error(), "must use") {
 		t.Fatalf("identity drift: %v", err)
 	}
 }
@@ -134,7 +134,7 @@ scopes = ["cli"]
 		"--email", fixture.email,
 		"--allowed-signers", fixture.allowedSigners,
 	}
-	if err := run(arguments); err != nil {
+	if _, err := run(arguments); err != nil {
 		t.Fatalf("valid range: %v", err)
 	}
 
@@ -146,7 +146,7 @@ scopes = ["cli"]
 		"--email", fixture.email,
 		"--allowed-signers", fixture.allowedSigners,
 	}
-	if err := run(arguments); err == nil || !strings.Contains(err.Error(), "subject") {
+	if _, err := run(arguments); err == nil || !strings.Contains(err.Error(), "subject") {
 		t.Fatalf("invalid subject: %v", err)
 	}
 }
@@ -162,7 +162,7 @@ scopes = ["source-tools"]
 	if err := os.WriteFile(filepath.Join(fixture.repository, ".mailmap"), []byte("untracked checkout metadata\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := run([]string{
+	if _, err := run([]string{
 		"commits", "--repository", fixture.repository,
 		"--base", base,
 		"--email", fixture.email,
@@ -180,7 +180,7 @@ func TestCommitVerificationRejectsMissingOrUnrelatedBase(t *testing.T) {
 		"unrelated": gitOutputForTest(t, other.repository, "rev-parse", "HEAD"),
 	} {
 		t.Run(name, func(t *testing.T) {
-			if err := run([]string{
+			if _, err := run([]string{
 				"commits", "--repository", fixture.repository,
 				"--base", base,
 				"--email", fixture.email,
@@ -201,7 +201,7 @@ func TestCommitVerificationUsesTheSelectedRevisionPolicy(t *testing.T) {
 scopes = ["other"]
 `
 	writeCommitWithSubjectForTest(t, fixture.repository, ".ethos/workspace.toml", policy, "chore: change another branch policy")
-	if err := run([]string{
+	if _, err := run([]string{
 		"commits", "--repository", fixture.repository, "--revision", selected,
 		"--email", fixture.email, "--allowed-signers", fixture.allowedSigners,
 	}); err != nil {
@@ -219,7 +219,7 @@ scopes = ["cli"]
 	if err := os.WriteFile(filepath.Join(fixture.repository, ".ethos", "workspace.toml"), []byte(policy), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := run([]string{
+	if _, err := run([]string{
 		"commits", "--repository", fixture.repository, "--base", base,
 		"--email", fixture.email, "--allowed-signers", fixture.allowedSigners,
 	}); err == nil || !strings.Contains(err.Error(), "subject") {
@@ -245,7 +245,7 @@ func TestCommitVerificationRequiresAUsableTrackedPolicy(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			base := gitOutputForTest(t, fixture.repository, "rev-parse", "HEAD")
 			writeCommitWithSubjectForTest(t, fixture.repository, ".ethos/workspace.toml", entry.policy, "test: exercise tracked policy admission")
-			if err := run([]string{
+			if _, err := run([]string{
 				"commits", "--repository", fixture.repository, "--base", base,
 				"--email", fixture.email, "--allowed-signers", fixture.allowedSigners,
 			}); err == nil || !strings.Contains(err.Error(), entry.want) {
@@ -259,14 +259,14 @@ func TestCommitVerificationUsesTheSharedPolicyWithoutAWorkspaceTable(t *testing.
 	fixture := newForgeFixture(t)
 	base := gitOutputForTest(t, fixture.repository, "rev-parse", "HEAD")
 	writeCommitWithSubjectForTest(t, fixture.repository, "file", "next\n", "fix: accepted under the shared grammar")
-	if err := run([]string{
+	if _, err := run([]string{
 		"commits", "--repository", fixture.repository, "--base", base,
 		"--email", fixture.email, "--allowed-signers", fixture.allowedSigners,
 	}); err != nil {
 		t.Fatalf("shared commit policy refused a conforming commit: %v", err)
 	}
 	writeCommitWithSubjectForTest(t, fixture.repository, "file", "again\n", "update everything")
-	if err := run([]string{
+	if _, err := run([]string{
 		"commits", "--repository", fixture.repository, "--base", base,
 		"--email", fixture.email, "--allowed-signers", fixture.allowedSigners,
 	}); err == nil || !strings.Contains(err.Error(), "subject") {
@@ -315,7 +315,7 @@ func TestReleaseTagUsesTheSharedSemanticVersionGrammar(t *testing.T) {
 			if (err == nil) != test.valid {
 				t.Fatalf("tag %q valid=%t: %v", test.tag, test.valid, err)
 			}
-			err = runTagSetVerification([]string{"--repository", fixture.repository, "--allowed-signers", fixture.allowedSigners})
+			_, err = runTagSetVerification([]string{"--repository", fixture.repository, "--allowed-signers", fixture.allowedSigners})
 			if (err == nil) != (test.valid || !strings.HasPrefix(test.tag, "v")) {
 				t.Fatalf("tag set containing %q valid=%t: %v", test.tag, test.valid, err)
 			}
@@ -336,17 +336,17 @@ func TestTagVerificationRejectsInvalidShapesAndTrust(t *testing.T) {
 		"tags usage": {[]string{"tags"}, "usage"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if err := run(test.arguments); err == nil || !strings.Contains(err.Error(), test.want) {
+			if _, err := run(test.arguments); err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Fatalf("invalid tag verification = %v, want %q", err, test.want)
 			}
 		})
 	}
 	gitTest(t, fixture.repository, "-c", "tag.gpgsign=false", "tag", "v1.2.4")
-	if err := run([]string{"tag", "--repository", fixture.repository, "--tag", "v1.2.4", "--allowed-signers", fixture.allowedSigners}); err == nil || !strings.Contains(err.Error(), "annotated") {
+	if _, err := run([]string{"tag", "--repository", fixture.repository, "--tag", "v1.2.4", "--allowed-signers", fixture.allowedSigners}); err == nil || !strings.Contains(err.Error(), "annotated") {
 		t.Fatalf("lightweight tag: %v", err)
 	}
 	rogue := newSigningIdentity(t, "rogue@example.invalid")
-	if err := run([]string{"tag", "--repository", fixture.repository, "--tag", "v1.2.3", "--allowed-signers", rogue.allowedSigners}); err == nil || !strings.Contains(err.Error(), "trusted signature") {
+	if _, err := run([]string{"tag", "--repository", fixture.repository, "--tag", "v1.2.3", "--allowed-signers", rogue.allowedSigners}); err == nil || !strings.Contains(err.Error(), "trusted signature") {
 		t.Fatalf("untrusted tag: %v", err)
 	}
 }
@@ -354,7 +354,7 @@ func TestTagVerificationRejectsInvalidShapesAndTrust(t *testing.T) {
 func TestCommitVerificationRejectsUntrustedSignature(t *testing.T) {
 	fixture := newForgeFixture(t)
 	rogue := newSigningIdentity(t, fixture.email)
-	if err := run([]string{"commits", "--repository", fixture.repository, "--email", fixture.email, "--allowed-signers", rogue.allowedSigners}); err == nil || !strings.Contains(err.Error(), "trusted signature") {
+	if _, err := run([]string{"commits", "--repository", fixture.repository, "--email", fixture.email, "--allowed-signers", rogue.allowedSigners}); err == nil || !strings.Contains(err.Error(), "trusted signature") {
 		t.Fatalf("untrusted commit: %v", err)
 	}
 }
@@ -362,12 +362,12 @@ func TestCommitVerificationRejectsUntrustedSignature(t *testing.T) {
 func TestEmptyTagSetAndUntrustedTagSet(t *testing.T) {
 	fixture := newForgeFixture(t)
 	gitTest(t, fixture.repository, "tag", "-d", "v1.2.3")
-	if err := run([]string{"tags", "--repository", fixture.repository, "--allowed-signers", fixture.allowedSigners}); err != nil {
+	if _, err := run([]string{"tags", "--repository", fixture.repository, "--allowed-signers", fixture.allowedSigners}); err != nil {
 		t.Fatalf("empty tag set: %v", err)
 	}
 	gitTest(t, fixture.repository, "tag", "-s", "-a", "v1.2.3", "-m", "release")
 	rogue := newSigningIdentity(t, fixture.email)
-	if err := run([]string{"tags", "--repository", fixture.repository, "--allowed-signers", rogue.allowedSigners}); err == nil || !strings.Contains(err.Error(), "trusted signature") {
+	if _, err := run([]string{"tags", "--repository", fixture.repository, "--allowed-signers", rogue.allowedSigners}); err == nil || !strings.Contains(err.Error(), "trusted signature") {
 		t.Fatalf("untrusted tag set: %v", err)
 	}
 }
@@ -375,7 +375,7 @@ func TestEmptyTagSetAndUntrustedTagSet(t *testing.T) {
 func TestProductTagSetIgnoresTagsThatAreNotProductReleases(t *testing.T) {
 	fixture := newForgeFixture(t)
 	gitTest(t, fixture.repository, "tag", "-s", "-a", "notes-"+strings.Repeat("a", 40), "-m", "other tag")
-	if err := run([]string{"tags", "--repository", fixture.repository, "--allowed-signers", fixture.allowedSigners}); err != nil {
+	if _, err := run([]string{"tags", "--repository", fixture.repository, "--allowed-signers", fixture.allowedSigners}); err != nil {
 		t.Fatalf("product tag qualification claimed a tag that is not a release: %v", err)
 	}
 }
