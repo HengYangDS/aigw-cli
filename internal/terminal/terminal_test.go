@@ -16,6 +16,7 @@ func TestColorEnabledFromEnvironment(t *testing.T) {
 	}{
 		{"non terminal", nil, false, false},
 		{"NO_COLOR", map[string]string{"NO_COLOR": "1"}, true, false},
+		{"TERM=dumb", map[string]string{"TERM": "dumb"}, true, false},
 		{"terminal", nil, true, true},
 	}
 	for _, tt := range tests {

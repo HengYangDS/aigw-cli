@@ -57,5 +57,5 @@ func Environment(values []string) map[string]string {
 
 // ColorEnabled decides whether color is safe for the environment and current output stream.
 func ColorEnabled(env map[string]string, interactive bool) bool {
-	return interactive && env["NO_COLOR"] == ""
+	return interactive && env["NO_COLOR"] == "" && env["TERM"] != "dumb"
 }

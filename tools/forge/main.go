@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"flag"
 	"fmt"
@@ -62,6 +63,22 @@ func run(arguments []string) (string, error) {
 	}
 }
 
+// parseFlags parses arguments into flags and returns the usage error when the
+// arguments or required flags are invalid; help keeps the flag listing that -h
+// prints so the frame carries it.
+func parseFlags(flags *flag.FlagSet, arguments []string, usage string, valid func() bool) error {
+	var listing bytes.Buffer
+	flags.SetOutput(&listing)
+	err := flags.Parse(arguments)
+	if errors.Is(err, flag.ErrHelp) {
+		return fmt.Errorf("%s\n\n%s", usage, strings.TrimSpace(listing.String()))
+	}
+	if err != nil || !valid() {
+		return errors.New(usage)
+	}
+	return nil
+}
+
 type repeatedFlag []string
 
 func (values *repeatedFlag) String() string { return strings.Join(*values, ",") }
@@ -72,14 +89,13 @@ func (values *repeatedFlag) Set(value string) error {
 
 func runCommitVerification(arguments []string) (string, error) {
 	flags := flag.NewFlagSet("forge commits", flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
 	repository := flags.String("repository", ".", "Git repository")
 	revision := flags.String("revision", "HEAD", "commit revision to verify")
 	base := flags.String("base", "", "exclusive base commit of the integration range")
 	email := flags.String("email", "", "required author and committer email")
 	allowedSigners := flags.String("allowed-signers", "", "SSH allowed signers file")
-	if err := flags.Parse(arguments); err != nil || flags.NArg() != 0 || *email == "" || *allowedSigners == "" {
-		return "", errors.New("usage: forge commits --email <email> --allowed-signers <path> [--repository <path>] [--revision <revision>] [--base <commit>]")
+	if err := parseFlags(flags, arguments, "usage: forge commits --email <email> --allowed-signers <path> [--repository <path>] [--revision <revision>] [--base <commit>]", func() bool { return flags.NArg() == 0 && *email != "" && *allowedSigners != "" }); err != nil {
+		return "", err
 	}
 	count, err := verifyCommits(*repository, *revision, *base, *email, *allowedSigners)
 	if err != nil {
@@ -90,12 +106,11 @@ func runCommitVerification(arguments []string) (string, error) {
 
 func runTagVerification(arguments []string) (string, error) {
 	flags := flag.NewFlagSet("forge tag", flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
 	repository := flags.String("repository", ".", "Git repository")
 	tag := flags.String("tag", "", "release tag")
 	allowedSigners := flags.String("allowed-signers", "", "SSH allowed signers file")
-	if err := flags.Parse(arguments); err != nil || flags.NArg() != 0 || *tag == "" || *allowedSigners == "" {
-		return "", errors.New("usage: forge tag --tag <tag> --allowed-signers <path> [--repository <path>]")
+	if err := parseFlags(flags, arguments, "usage: forge tag --tag <tag> --allowed-signers <path> [--repository <path>]", func() bool { return flags.NArg() == 0 && *tag != "" && *allowedSigners != "" }); err != nil {
+		return "", err
 	}
 	if err := verifyTag(*repository, *tag, *allowedSigners); err != nil {
 		return "", err
@@ -105,11 +120,10 @@ func runTagVerification(arguments []string) (string, error) {
 
 func runTagSetVerification(arguments []string) (string, error) {
 	flags := flag.NewFlagSet("forge tags", flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
 	repository := flags.String("repository", ".", "Git repository")
 	allowedSigners := flags.String("allowed-signers", "", "SSH allowed signers file")
-	if err := flags.Parse(arguments); err != nil || flags.NArg() != 0 || *allowedSigners == "" {
-		return "", errors.New("usage: forge tags --allowed-signers <path> [--repository <path>]")
+	if err := parseFlags(flags, arguments, "usage: forge tags --allowed-signers <path> [--repository <path>]", func() bool { return flags.NArg() == 0 && *allowedSigners != "" }); err != nil {
+		return "", err
 	}
 	tags, err := gitOutput(*repository, "for-each-ref", "--format=%(refname:short)", "refs/tags/v*", "refs/tags/*/v*")
 	if err != nil {
@@ -126,12 +140,11 @@ func runTagSetVerification(arguments []string) (string, error) {
 func runRefVerification(arguments []string) (string, error) {
 	var expected repeatedFlag
 	flags := flag.NewFlagSet("forge refs", flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
 	repository := flags.String("repository", ".", "Git repository")
 	remote := flags.String("remote", "", "target Git remote")
 	flags.Var(&expected, "expect", "branch=OID expected remote object")
-	if err := flags.Parse(arguments); err != nil || flags.NArg() != 0 || *remote == "" || len(expected) == 0 {
-		return "", errors.New("usage: forge refs --remote <name> --expect <branch=OID>... [--repository <path>]")
+	if err := parseFlags(flags, arguments, "usage: forge refs --remote <name> --expect <branch=OID>... [--repository <path>]", func() bool { return flags.NArg() == 0 && *remote != "" && len(expected) > 0 }); err != nil {
+		return "", err
 	}
 	if _, err := gitOutput(*repository, "remote", "get-url", *remote); err != nil {
 		return "", fmt.Errorf("publication remote is not configured: %s", *remote)

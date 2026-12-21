@@ -81,6 +81,8 @@ test("Markdown lint admits the canonical containers Prettier writes", async (t) 
   const before = await Promise.all(files.map((name) => fs.readFile(path.join(root, name), "utf8")));
   const checked = run(root, "markdown/lint.mjs", files);
   assert.equal(checked.status, 0, checked.output);
+  assert.equal(checked.stderr, "", checked.output);
+  assert.ok(checked.stdout.includes("markdown-lint  ok"), checked.output);
   const after = await Promise.all(files.map((name) => fs.readFile(path.join(root, name), "utf8")));
   assert.deepEqual(after, before);
 });
