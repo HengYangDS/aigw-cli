@@ -54,6 +54,15 @@ Stable tool admission does not make inference models GA. Qualified general-agent
 Previews may remain explicitly named, non-default models; unqualified ones remain
 discovery-only. Preserve this distinction and explicit local selections.
 
+## December 21: ERNIE 5.1 window re-read
+
+On December 21 the [Baidu Qianfan model list](https://cloud.baidu.com/doc/qianfan/s/rmh4stp0j) was read again for the
+declared ERNIE 5.1 window. The built-in fetch returned no data within 30 seconds, so the page was read through Jina
+Reader. Its table lists ERNIE 5.1 (`ernie-5.1`) with a context length of 128k, a maximum input of 119k and a maximum
+output of [1, 65536] tokens; the 128,000 declared on November 22 stands. The same day the installed AIGW 0.19.0 passed
+`aigw check codex --model aihubmix/ernie-5.1 --depth model`, and `tools/team qualify aihubmix/ernie-5.1` passed at the
+client depth with Codex and Hermes on Responses (2026-12-21T07:06:09Z).
+
 ## December 20 refresh: Gemini Helium and recommended primary models
 
 The owner asked on December 20 to admit Gemini Helium and to align the recommended primary models with the curated table. Google's
