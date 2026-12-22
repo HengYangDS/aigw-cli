@@ -330,7 +330,10 @@ separate native identity, storage and execution containment.
 
 [Coverage policy](../../.config/checks/coverage/policy.toml) owns strictly greater-than
 95% native Go statement coverage across every product/tool/tested platform package.
-Both native platforms invoke that same gate and retain its raw profile.
+Both native platforms invoke that same gate and retain its raw profile. The policy
+also names a darwin floor above the shared one (95.12% from the 0.11 pp gap measured on
+2026-12-21: darwin 95.13%, Linux 95.02%), so a local macOS pass implies the Linux floor
+while that gap holds.
 
 The coverage command's optional `--json` passes native Go test events unchanged
 to stdout and sends package and aggregate summaries to stderr. It runs tests once;
