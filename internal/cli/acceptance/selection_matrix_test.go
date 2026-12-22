@@ -163,12 +163,12 @@ func TestMatrixCommandsInFurtherStatesHermes(t *testing.T) {
 			return hermesPlain(t).choosing(t, "dmxapi", "responses", "gpt-6.1-terra", plainScalars)
 		},
 		"forwards, chosen on another protocol": func(t *testing.T) selectionWorld {
-			return hermesForwarding(t).choosing(t, "dmxapi", "anthropic", "claude-opus-5-5", plainScalars)
+			return hermesForwarding(t).choosing(t, "dmxapi", "anthropic", "claude-opus-5-6", plainScalars)
 		},
 		"forwards, chosen of the same entry": func(t *testing.T) selectionWorld {
 			return hermesForwarding(t).choosing(t, "dmxapi", "responses", "gpt-6.1-terra", plainScalars)
 		},
-		"chosen, a rollback restores the chosen entry's endpoint": zz11HermesAfter("dmxapi", "anthropic", "claude-opus-5-5",
+		"chosen, a rollback restores the chosen entry's endpoint": zz11HermesAfter("dmxapi", "anthropic", "claude-opus-5-6",
 			"provider", "edit", "dmxapi", "--endpoint", "anthropic=https://dmxapi-two.test"),
 		"chosen the model that the last change added": zz11HermesAfter("dmxapi", "responses", "gpt-nova",
 			"model", "add", "dmxapi/gpt-nova", "--unlisted", "--protocol", "responses"),
@@ -180,7 +180,7 @@ func TestMatrixCommandsInFurtherStatesHermes(t *testing.T) {
 // YAML allows, with the Token and without it.
 //
 // Before: F = R = aigw-dmxapi-responses/gpt-6.2-sol, S = dmxapi/gpt-6.2-sol on
-// the Responses protocol. The person selects claude-opus-5-5 of the entry
+// the Responses protocol. The person selects claude-opus-5-6 of the entry
 // aigw-dmxapi-anthropic in the spelling: F is that by the YAML parser, R and
 // S stay.
 //
@@ -192,7 +192,7 @@ func TestMatrixCommandsInFurtherStatesHermes(t *testing.T) {
 // the file, or refuse and change nothing.
 func TestMatrixAHermesPickInFurtherSpellingsIsRecordedOrRefused(t *testing.T) {
 	t.Parallel()
-	const earlier, chosen = "aigw-dmxapi-responses/gpt-6.2-sol", "aigw-dmxapi-anthropic/claude-opus-5-5"
+	const earlier, chosen = "aigw-dmxapi-responses/gpt-6.2-sol", "aigw-dmxapi-anthropic/claude-opus-5-6"
 	for _, pick := range zz11HermesPicks() {
 		for _, crlf := range []bool{false, true} {
 			name := pick.name
