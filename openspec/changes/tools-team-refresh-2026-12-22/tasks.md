@@ -3,8 +3,9 @@
 ## 1. Tool refusal frames
 
 - [x] 1.1 Render `tools/ci` refusals on standard output through `terminal.Renderer`, drop the stderr log
-      line, and assert the frame and empty stderr in `tools/ci` tests; `go test ./tools/ci` passes.
-      Evidence: `TestExecuteRendersARefusalOnStandardOutput` passes; `go test ./tools/ci` ok.
+      line, and assert the refusal frame on standard output in `tools/ci` tests; `go test ./tools/ci` passes.
+      Evidence: `TestExecuteRendersARefusalOnStandardOutput` passes; `go test ./tools/ci` ok; the
+      frame helper is shared as `terminal.Execute`.
 - [x] 1.2 Do the same for `tools/team` and assert it in `tools/team` tests; `go test ./tools/team` passes.
       Evidence: `TestExecuteRendersARefusalOnStandardOutput` passes; `go test ./tools/team` ok; the
       `team observe` refusal appeared as a frame during the refresh.

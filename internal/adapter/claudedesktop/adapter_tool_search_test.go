@@ -59,8 +59,8 @@ func TestShippedTeamManifestQualifiesDesktopToolSearchOnUCloudClaude(t *testing.
 		domain.NewModelRef("ucloud", "claude-haiku-5-5"):  true,
 		domain.NewModelRef("ucloud", "claude-opus-5-5"):   true,
 		domain.NewModelRef("ucloud", "claude-sonnet-5-5"): true,
-		domain.NewModelRef("aihubmix", "claude-opus-5-5"): false,
-		domain.NewModelRef("dmxapi", "claude-opus-5-5"):   false,
+		domain.NewModelRef("aihubmix", "claude-opus-5-6"): false,
+		domain.NewModelRef("dmxapi", "claude-opus-5-6"):   false,
 	} {
 		cfg.SetSelectedModel(ID, routeID, "")
 		runtime, err := cfg.ResolveRuntime(ID, domain.ModelRef{})

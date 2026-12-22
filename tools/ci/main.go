@@ -49,21 +49,9 @@ func execute(arguments []string, stdout io.Writer) int {
 	if len(arguments) > 0 {
 		label += "  " + arguments[0]
 	}
-	color := false
-	if file, ok := stdout.(*os.File); ok {
-		color = terminal.ColorEnabled(terminal.Environment(os.Environ()), terminal.Interactive(file))
-	}
-	renderer := terminal.NewRenderer(stdout, color)
-	if err := run(arguments, stdout, systemRunner); err != nil {
-		renderer.Title(label, "failed")
-		renderer.Section("Problem")
-		renderer.Text(err.Error())
-		return 1
-	}
-	if renderer.Err() != nil {
-		return 1
-	}
-	return 0
+	return terminal.Execute(label, stdout, func(*terminal.Renderer) error {
+		return run(arguments, stdout, systemRunner)
+	})
 }
 
 func run(args []string, stdout io.Writer, runner commandRunner) error {

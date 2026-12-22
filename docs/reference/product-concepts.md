@@ -98,7 +98,7 @@ protocol, provider channel, recommendation, and client state. A variant such as
 
 ```bash
 aigw use codex dmxapi/gpt-6.1-sol-cdx
-aigw use claude dmxapi/claude-opus-5-5
+aigw use claude dmxapi/claude-opus-5-6
 ```
 
 Each client owns its selected model, enabled intent, program declaration,

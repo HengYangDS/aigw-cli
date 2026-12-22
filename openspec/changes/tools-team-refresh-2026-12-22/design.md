@@ -63,9 +63,10 @@
    An unresolvable base is a refusal with the base named; a range with no commits passes.
 3. **A per-platform floor in the coverage policy.** `platform_minimum_statement_percent` is a table
    keyed by `runtime.GOOS`; a host in the table uses its floor, and other hosts use
-   `minimum_statement_percent`. The darwin floor is 95.12%, the 95.00% floor plus the observed 0.11 pp
-   gap rounded up to the printed 0.01 pp step. The tool prints and compares the floor it used, so the
-   evidence names it. A host without an entry keeps exactly today's threshold.
+   `minimum_statement_percent`. The darwin floor is 95.12%: 95.00% plus the observed 0.11 pp gap is 95.11%,
+   and because the comparison is strictly greater, one more 0.01 pp printed step means a macOS pass
+   clears 95.12% and Linux stays above 95.02% while the gap holds. The tool prints and compares the
+   floor it used, so the evidence names it. A host without an entry keeps exactly today's threshold.
 4. **Helium on `anthropic` comes from the catalog and the curation.** The observation lists the three
    Helium routes on `anthropic`; the curation adds that protocol to the existing DMXAPI and AIHubMix
    holds, keeping `responses`. `tools/team build` then emits both protocols per route, and the
@@ -86,9 +87,9 @@
   rounding step. If the gap grows, a macOS pass can again miss a Linux failure; the policy's
   `review_condition` and the evidence section name the check, and the margin moves with a measured
   pair. Setting it higher would refuse today's tree (95.13% against 95.12% leaves one step of room).
-- **`forge subjects` resolves `dev` in local checkouts.** A repository without a `dev` ref and without
-  `AIGW_COMMIT_BASE` fails the gate with a message naming the base; a shallow CI checkout sets the
-  environment variable.
+- **`forge subjects` resolves the integration ref.** It tries the local `dev` ref, then
+  `refs/remotes/origin/dev` and `refs/remotes/github/dev`, so a detached CI checkout and a fresh clone
+  work; only a repository with none of them and no `AIGW_COMMIT_BASE` fails, naming the base.
 - **The added fast gate costs one `go run`.** It runs cached in about a second and fails fast.
 - **Qualification and curation changes affect everyone who applies the shipped team file.** Adding a
   protocol to an existing route does not remove the `responses` route, and explicit client selections
