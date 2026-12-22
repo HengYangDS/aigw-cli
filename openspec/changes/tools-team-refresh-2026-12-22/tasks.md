@@ -43,5 +43,13 @@
 
 ## 4. Verification
 
-- [ ] 4.1 Run `mise run check` in a host-admission ticket and record its result.
-- [ ] 4.2 Obtain an independent review of the Change range and answer its findings.
+- [x] 4.1 Run `mise run check` in a host-admission ticket and record its result.
+      Evidence: passed on `771315f6` under ticket `check-tools-team-3` (queued 2026-12-22T09:33:50Z,
+      admitted 09:36:06Z, released 09:47:26Z, exit 0); statement coverage 95.14% (24457/25707,
+      required > 95.12%); `dependencies:check` passed. Earlier heads failed on the selection matrix
+      (`6a3655b9d` fixed) and the claudedesktop shipped-file tests (`771315f6f` fixed).
+- [x] 4.2 Obtain an independent review of the Change range and answer its findings.
+      Evidence: first read `aae274f9e..bda30d929` returned request changes (full-quality base
+      resolution, doc examples, platform floor validation, arithmetic, test gaps, shared frame), all
+      answered in `6a3655b9d`/`771315f6f` and the design's Review answers; follow-up read
+      `6a3655b9d..771315f6f` returned approve, with wording notes applied in the final commit.

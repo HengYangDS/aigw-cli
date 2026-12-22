@@ -6,8 +6,8 @@
 minimum_statement_percent = 95.0
 # Native platforms compile slightly different statement sets. On 2026-12-21 macOS measured 95.13% and Linux 95.02%
 # in the same run: a 0.11 pp gap. The darwin floor is 95.00% plus that gap (95.11%) plus one printed 0.01 pp step:
-# the comparison is strictly greater, so a macOS pass clears 95.12% and Linux stays above 95.02% while the gap
-# holds; move the floor with a measured platform pair.
+# the comparison is strictly greater, so a macOS pass clears 95.12% and Linux stays at or above 95.02%, above the
+# 95.00% floor, while the gap holds; move the floor with a measured platform pair.
 platform_minimum_statement_percent = { darwin = 95.12 }
 comparison = "greater-than"
 threshold_scopes = ["aggregate"]

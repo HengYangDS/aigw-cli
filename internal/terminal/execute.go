@@ -7,7 +7,7 @@ import (
 
 // Execute runs one repository tool invocation and renders its refusal on
 // stdout as a failed frame with the problem; run writes its own success
-// result through the renderer.
+// result, optionally through the renderer.
 func Execute(label string, stdout io.Writer, run func(*Renderer) error) int {
 	color := false
 	if file, ok := stdout.(*os.File); ok {
