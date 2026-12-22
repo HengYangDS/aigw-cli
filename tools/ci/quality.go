@@ -97,6 +97,8 @@ var repositoryQualityGraph = qualityGraph{
 		{ID: "toolchain", Command: command{Name: "go", Args: []string{"run", "./tools/release", "validate-toolchain", "go.mod"}}, Concerns: []qualityConcern{qualitySchema}},
 		{ID: "release-age", Command: command{Name: "go", Args: []string{"run", "./tools/ci", "check-release-age", "."}}, Concerns: []qualityConcern{qualitySchema, qualitySecurity}},
 		{ID: "changelog", Command: command{Name: "go", Args: []string{"run", "./tools/release", "validate-changelog"}}, Concerns: []qualityConcern{qualityDocumentation, qualitySchema}, Fast: true},
+		// A lane commit fails here when its subject falls outside the shared grammar, before CI provenance does.
+		{ID: "commit-subjects", Command: command{Name: "go", Args: []string{"run", "./tools/forge", "subjects"}}, Concerns: []qualityConcern{qualityDocumentation}, Fast: true},
 		{ID: "architecture", Command: command{Name: "go", Args: []string{"run", "./tools/architecture", "--root", "."}}, Concerns: []qualityConcern{qualityArchitecture}, Fast: true},
 		{ID: "node-source", Command: command{Name: "node", Args: []string{"--test", "tools/ci/test/text.test.mjs", "tools/ci/test/release-age.test.mjs"}}, Concerns: []qualityConcern{qualityTest, qualitySchema}},
 		{ID: "source-size", Command: command{Name: "go", Args: []string{"run", "./tools/ci", "check-source-size", "."}}, Concerns: []qualityConcern{qualityArchitecture}},
@@ -111,7 +113,7 @@ var repositoryQualityGraph = qualityGraph{
 		// The host's one native Go test attempt, the native resource tests included; the proof's go-behavior gate runs it.
 		{ID: "coverage", Command: command{Name: "go", Args: []string{"run", "./tools/ci", "native-tests"}}, Concerns: []qualityConcern{qualityTest}, SourceOnly: true},
 	},
-	CommonGates: []string{"text-layout", "secrets", "architecture"},
+	CommonGates: []string{"text-layout", "secrets", "architecture", "commit-subjects"},
 	Carriers: []carrierQuality{
 		{Class: "go-source", Required: []qualityConcern{qualityFormat, qualityLint, qualityType, qualityTest, qualitySecurity, qualityArchitecture}, Gates: []string{"spelling", "go-analysis", "source-size", "client-acceptance", "performance-acceptance", "dependency-acceptance", selectionMatrixGate, "coverage"}},
 		{Class: "acceptance-scripts", Required: []qualityConcern{qualityFormat, qualityLint, qualityTest, qualitySecurity, qualityArchitecture}, Gates: []string{"spelling", "coverage"}},

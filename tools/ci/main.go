@@ -41,11 +41,29 @@ var checkCommands = map[string]func(string, commandRunner) error{
 	"check-markdown":    checkMarkdown,
 }
 
-func main() {
-	if err := run(os.Args[1:], os.Stdout, systemRunner); err != nil {
-		terminal.Logger(os.Stderr).Error("ci command failed", "error", err)
-		os.Exit(1)
+func main() { os.Exit(execute(os.Args[1:], os.Stdout)) }
+
+// execute renders the result of one invocation as a human frame on stdout.
+func execute(arguments []string, stdout io.Writer) int {
+	label := "ci"
+	if len(arguments) > 0 {
+		label += "  " + arguments[0]
 	}
+	color := false
+	if file, ok := stdout.(*os.File); ok {
+		color = terminal.ColorEnabled(terminal.Environment(os.Environ()), terminal.Interactive(file))
+	}
+	renderer := terminal.NewRenderer(stdout, color)
+	if err := run(arguments, stdout, systemRunner); err != nil {
+		renderer.Title(label, "failed")
+		renderer.Section("Problem")
+		renderer.Text(err.Error())
+		return 1
+	}
+	if renderer.Err() != nil {
+		return 1
+	}
+	return 0
 }
 
 func run(args []string, stdout io.Writer, runner commandRunner) error {

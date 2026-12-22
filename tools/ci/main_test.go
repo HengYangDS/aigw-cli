@@ -56,6 +56,7 @@ func TestSourceRunsThePortableGateSequence(t *testing.T) {
 		{"go", "run", "./tools/release", "validate-toolchain", "go.mod"},
 		{"go", "run", "./tools/ci", "check-release-age", "."},
 		{"go", "run", "./tools/release", "validate-changelog"},
+		{"go", "run", "./tools/forge", "subjects"},
 		{"go", "run", "./tools/architecture", "--root", "."},
 		{"node", "--test", "tools/ci/test/text.test.mjs", "tools/ci/test/release-age.test.mjs"},
 		{"go", "run", "./tools/ci", "check-source-size", "."},
@@ -515,4 +516,16 @@ func readFile(t *testing.T, path string) []byte {
 		t.Fatalf("read %s: %v", path, err)
 	}
 	return data
+}
+
+func TestExecuteRendersARefusalOnStandardOutput(t *testing.T) {
+	var stdout bytes.Buffer
+	if code := execute([]string{"unknown-command"}, &stdout); code != 1 {
+		t.Fatalf("execute exit = %d, want 1", code)
+	}
+	for _, want := range []string{"ci  unknown-command  failed", "Problem", "unknown ci command: unknown-command"} {
+		if !strings.Contains(stdout.String(), want) {
+			t.Errorf("stdout = %q, want it to contain %q", stdout.String(), want)
+		}
+	}
 }

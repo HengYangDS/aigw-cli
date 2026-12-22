@@ -15,11 +15,29 @@ import (
 	"aigw-cli/internal/terminal"
 )
 
-func main() {
-	if err := run(os.Args[1:], os.Stdout); err != nil {
-		terminal.Logger(os.Stderr).Error("team command failed", "error", err)
-		os.Exit(1)
+func main() { os.Exit(execute(os.Args[1:], os.Stdout)) }
+
+// execute renders the result of one invocation as a human frame on stdout.
+func execute(arguments []string, stdout io.Writer) int {
+	label := "team"
+	if len(arguments) > 0 {
+		label += "  " + arguments[0]
 	}
+	color := false
+	if file, ok := stdout.(*os.File); ok {
+		color = terminal.ColorEnabled(terminal.Environment(os.Environ()), terminal.Interactive(file))
+	}
+	renderer := terminal.NewRenderer(stdout, color)
+	if err := run(arguments, stdout); err != nil {
+		renderer.Title(label, "failed")
+		renderer.Section("Problem")
+		renderer.Text(err.Error())
+		return 1
+	}
+	if renderer.Err() != nil {
+		return 1
+	}
+	return 0
 }
 
 func run(args []string, stdout io.Writer) error {

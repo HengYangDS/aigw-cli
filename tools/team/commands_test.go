@@ -150,3 +150,15 @@ func TestObserveWritesTheRecord(t *testing.T) {
 		t.Errorf("record = %+v", saved)
 	}
 }
+
+func TestExecuteRendersARefusalOnStandardOutput(t *testing.T) {
+	var stdout bytes.Buffer
+	if code := execute([]string{"unknown-command"}, &stdout); code != 1 {
+		t.Fatalf("execute exit = %d, want 1", code)
+	}
+	for _, want := range []string{"team  unknown-command  failed", "Problem", `unknown team command "unknown-command"`} {
+		if !strings.Contains(stdout.String(), want) {
+			t.Errorf("stdout = %q, want it to contain %q", stdout.String(), want)
+		}
+	}
+}
