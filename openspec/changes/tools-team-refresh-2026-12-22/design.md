@@ -65,7 +65,7 @@
    keyed by `runtime.GOOS`; a host in the table uses its floor, and other hosts use
    `minimum_statement_percent`. The darwin floor is 95.12%: 95.00% plus the observed 0.11 pp gap is 95.11%,
    and because the comparison is strictly greater, one more 0.01 pp printed step means a macOS pass
-   clears 95.12% and Linux stays above 95.02% while the gap holds. The tool prints and compares the
+   clears 95.12% and Linux stays at or above 95.02%, above the 95.00% floor, while the gap holds. The tool prints and compares the
    floor it used, so the evidence names it. A host without an entry keeps exactly today's threshold.
 4. **Helium on `anthropic` comes from the catalog and the curation.** The observation lists the three
    Helium routes on `anthropic`; the curation adds that protocol to the existing DMXAPI and AIHubMix
@@ -106,3 +106,24 @@
 - The first check readiness proof refused `docs_length_exceeded:provider-model-qualification.md:508>500`;
   the December 22 section was compressed to 486 non-blank lines.
 - `mise run check` inside a host-admission ticket and the independent review are recorded in `tasks.md`.
+
+## Review answers
+
+An independent read-only reviewer covered `b62ff5187..f30d74274` and returned request changes; the
+follow-up read of `600e03afa..0720f3b67` returned approve with three non-blocking wording notes, which
+the final commit applies.
+
+- **full-quality CI and fresh clones lacked a local `dev` ref.** `forge subjects` now tries `dev`,
+  `refs/remotes/origin/dev` and `refs/remotes/github/dev`; tests cover a detached head with only
+  `origin/dev` and a non-ancestor base. `docs/guides/forge-operations.md` names the command.
+- **Documentation examples named the retired `dmxapi/claude-opus-5-5`.** `product-concepts.md` and
+  `team-file.md` now name `dmxapi/claude-opus-5-6`. Two `claudedesktop` tests that read the shipped file
+  and the `selection_matrix` Hermes states now select the models the file holds.
+- **The platform floor check accepted misspelled hosts and floors below the shared minimum.**
+  `validatePlatformFloors` accepts only `darwin` and `linux` and requires a floor above the shared one
+  and below 100; tests cover each refusal. The floor arithmetic is stated as 95.00 + 0.11 = 95.11 plus
+  one 0.01 pp step for the strictly-greater comparison.
+- **The refusal frame was copied in three tools.** `terminal.Execute` holds the shared label, colour
+  choice and refusal frame; `tools/ci`, `tools/team` and `tools/forge` call it.
+- **Smaller notes.** `tasks.md` no longer claims a stderr assertion; the shared helper's comment says
+  the success callback writes its own result.
