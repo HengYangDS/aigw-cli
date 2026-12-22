@@ -1,0 +1,100 @@
+# Design: Repository Tool Follow-Ups and Team Refresh, 2026-12-22
+
+## Context
+
+- **Refusals.** `tools/ci` and `tools/team` write their command results through the `stdout` writer passed
+  to `run` and, on an error, `main` logs `"ci command failed"` or `"team command failed"` through
+  `terminal.Logger(os.Stderr)` and exits 1. `tools/forge` already frames its result and refusal on
+  standard output through `terminal.Renderer` (`Title`, `Section`, `Text`). ETHOS's Screen Surface
+  contract says a refusal is a result with a human frame on standard output; a diagnostic that is not a
+  result is a log on standard error.
+- **Commit subjects.** CI runs `tools/forge commits` with `AIGW_COMMIT_BASE`, the release author email and
+  an allowed-signers file; that checks email, signature and subject against `loadCommitSubjectPolicy`.
+  The local gates (`tools/ci fast`, `tools/ci source` / `mise run check`) run no provenance check when
+  the environment variables are absent. The shared grammar is
+  `build|chore|ci|docs|feat|fix|perf|refactor|revert|test` with an optional kebab-case scope and `!`;
+  a repository `.ethos/workspace.toml` may only restrict scopes.
+- **Coverage.** Both native jobs run `tools/coverage` with one policy floor of 95.00%. The committed
+  quality profile measures different statement sets per platform. In the `Verify` run for `b62ff5187`
+  (2026-12-21) macOS measured 95.13% (24384/25631) and Linux 95.02% (24269/25541): 0.11 pp apart.
+  On 2026-12-18 Linux measured 94.91% while local macOS measured 95.02%, so a local pass did not imply
+  the Linux pass.
+- **Team.** `manifests/team-observation.toml` was observed at 2026-12-20T01:18:21Z. The curation holds
+  Gemini Helium on DMXAPI (`responses`, channel `ant` as `ANT`) and AIHubMix (`responses`); the
+  observation lists both DMXAPI routes and the AIHubMix route on `anthropic` as well. Claude Code
+  speaks `anthropic` only, so `aigw check claude --model dmxapi/gemini-helium` refused: the route
+  declares no protocol Claude speaks. `aigw check hermes --model dmxapi/gemini-helium --depth client`
+  already passed on `responses`.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- `tools/ci` and `tools/team` refuse through one frame on standard output, with no refusal log on
+  standard error.
+- A lane commit with a subject outside the shared grammar fails the local fast gates and the local
+  check before any ticket is queued.
+- A local macOS coverage pass implies the Linux floor while the observed platform gap holds.
+- Gemini Helium is qualified on Claude Code and Hermes on the three routes, and the shipped team file
+  matches a December 22 observation with its evidence recorded.
+
+**Non-Goals:**
+
+- Framing the successful result text of `tools/ci` and `tools/team` that their operators and tests read
+  as plain lines.
+- Adding `--json` documents to either repository tool; neither has a machine consumer yet.
+- Changing the shared commit grammar, the release provenance check, or the CI job definitions.
+- Adding or removing curated lines beyond what the December 22 observation and vendor release notes
+  support.
+- Installing or rebinding another ETHOS runtime, or declaring `[screen] modules`.
+
+## Decisions
+
+1. **Reuse the `forge` execute shape.** `tools/ci` and `tools/team` gain an `execute(args, stdout) int`
+   that renders the shared label (`ci` or `team`, plus the subcommand when present), the `failed` title,
+   the `Problem` section and the error text through `terminal.Renderer`, and returns 1. The successful
+   path is unchanged. `run` keeps its signature, so existing tests stay valid and new tests cover
+   `execute`.
+2. **One subject check for local and CI.** `tools/forge` gains a `subjects` subcommand that reuses
+   `loadCommitSubjectPolicy` and the shared grammar. Its base is `--base` when given, else
+   `AIGW_COMMIT_BASE` when set (the CI value), else the merge base of the revision with `dev`. The
+   quality graph declares it as a fast gate `commit-subjects` under `qualityDocumentation`, so
+   `ci fast`, the lane's commit and check steps, and `ci source` (`mise run check`) all run it once.
+   An unresolvable base is a refusal with the base named; a range with no commits passes.
+3. **A per-platform floor in the coverage policy.** `platform_minimum_statement_percent` is a table
+   keyed by `runtime.GOOS`; a host in the table uses its floor, and other hosts use
+   `minimum_statement_percent`. The darwin floor is 95.12%, the 95.00% floor plus the observed 0.11 pp
+   gap rounded up to the printed 0.01 pp step. The tool prints and compares the floor it used, so the
+   evidence names it. A host without an entry keeps exactly today's threshold.
+4. **Helium on `anthropic` comes from the catalog and the curation.** The observation lists the three
+   Helium routes on `anthropic`; the curation adds that protocol to the existing DMXAPI and AIHubMix
+   holds, keeping `responses`. `tools/team build` then emits both protocols per route, and the
+   qualification records freshly measured client outcomes.
+5. **The refresh follows `docs/reference/team-file.md`.** Observe, judge new or withdrawn entries
+   against vendor release notes, edit curation, build `--strict`, qualify, verify `--strict`, and record
+   the dated section.
+
+## Risks / Trade-offs
+
+- **The darwin margin is empirical.** It equals the gap measured twice in December (0.11 pp) plus one
+  rounding step. If the gap grows, a macOS pass can again miss a Linux failure; the policy's
+  `review_condition` and the evidence section name the check, and the margin moves with a measured
+  pair. Setting it higher would refuse today's tree (95.13% against 95.12% leaves one step of room).
+- **`forge subjects` resolves `dev` in local checkouts.** A repository without a `dev` ref and without
+  `AIGW_COMMIT_BASE` fails the gate with a message naming the base; a shallow CI checkout sets the
+  environment variable.
+- **The added fast gate costs one `go run`.** It runs cached in about a second and fails fast.
+- **Qualification and curation changes affect everyone who applies the shipped team file.** Adding a
+  protocol to an existing route does not remove the `responses` route, and explicit client selections
+  stay.
+- **A refresh can add models whose vendor notes are unavailable.** Such a model stays out of the
+  curation and is recorded as unjudged rather than added on the catalog listing alone.
+
+## Verification
+
+- `go test ./tools/ci ./tools/team ./tools/forge ./tools/coverage ./tools/architecture`
+- `go run ./tools/architecture --root .`
+- `go run ./tools/ci fast`
+- `mise run check` inside a host-admission ticket (recorded with its result below)
+- `go run ./tools/team build --strict`, `go run ./tools/team verify --strict`
+- Independent review over the Change range

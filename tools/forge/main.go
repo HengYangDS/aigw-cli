@@ -47,7 +47,7 @@ func execute(arguments []string, stdout io.Writer) int {
 
 func run(arguments []string) (string, error) {
 	if len(arguments) == 0 {
-		return "", errors.New("usage: forge <commits|tag|tags|refs>")
+		return "", errors.New("usage: forge <commits|subjects|tag|tags|refs>")
 	}
 	switch arguments[0] {
 	case "commits":
@@ -56,6 +56,8 @@ func run(arguments []string) (string, error) {
 		return runTagVerification(arguments[1:])
 	case "tags":
 		return runTagSetVerification(arguments[1:])
+	case "subjects":
+		return runSubjectVerification(arguments[1:])
 	case "refs":
 		return runRefVerification(arguments[1:])
 	default:
@@ -135,6 +137,21 @@ func runTagSetVerification(arguments []string) (string, error) {
 		}
 	}
 	return "product release tag set: verified", nil
+}
+
+func runSubjectVerification(arguments []string) (string, error) {
+	flags := flag.NewFlagSet("forge subjects", flag.ContinueOnError)
+	repository := flags.String("repository", ".", "Git repository")
+	revision := flags.String("revision", "HEAD", "commit revision to check")
+	base := flags.String("base", "", "exclusive base commit or ref; default AIGW_COMMIT_BASE or the merge base with dev")
+	if err := parseFlags(flags, arguments, "usage: forge subjects [--repository <path>] [--revision <revision>] [--base <commit>]", func() bool { return flags.NArg() == 0 }); err != nil {
+		return "", err
+	}
+	count, err := verifyCommitSubjects(*repository, *revision, *base)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("commit subjects: %d checked", count), nil
 }
 
 func runRefVerification(arguments []string) (string, error) {
