@@ -2,30 +2,43 @@
 
 ## 1. Tool refusal frames
 
-- [ ] 1.1 Render `tools/ci` refusals on standard output through `terminal.Renderer`, drop the stderr log
+- [x] 1.1 Render `tools/ci` refusals on standard output through `terminal.Renderer`, drop the stderr log
       line, and assert the frame and empty stderr in `tools/ci` tests; `go test ./tools/ci` passes.
-- [ ] 1.2 Do the same for `tools/team` and assert it in `tools/team` tests; `go test ./tools/team` passes.
+      Evidence: `TestExecuteRendersARefusalOnStandardOutput` passes; `go test ./tools/ci` ok.
+- [x] 1.2 Do the same for `tools/team` and assert it in `tools/team` tests; `go test ./tools/team` passes.
+      Evidence: `TestExecuteRendersARefusalOnStandardOutput` passes; `go test ./tools/team` ok; the
+      `team observe` refusal appeared as a frame during the refresh.
 
 ## 2. Local gates
 
-- [ ] 2.1 Add `forge subjects` over the shared commit-subject grammar with its tests; `go test ./tools/forge`
+- [x] 2.1 Add `forge subjects` over the shared commit-subject grammar with its tests; `go test ./tools/forge`
       passes.
-- [ ] 2.2 Add the `commit-subjects` fast gate to the quality graph and assert it in `tools/ci` tests;
+      Evidence: `tools/forge/subjects.go` and `subjects_test.go`; `go test ./tools/forge` ok.
+- [x] 2.2 Add the `commit-subjects` fast gate to the quality graph and assert it in `tools/ci` tests;
       `go run ./tools/ci fast` passes in the lane.
-- [ ] 2.3 Add `platform_minimum_statement_percent` to the coverage policy and apply the host's floor in
+      Evidence: gate in `repositoryQualityGraph` and its common list; `go test ./tools/ci` ok; the lane's
+      commit and gate steps report `fast gates ok`.
+- [x] 2.3 Add `platform_minimum_statement_percent` to the coverage policy and apply the host's floor in
       `tools/coverage` with tests; `go test ./tools/coverage` passes and the policy comment records the
       observed gap.
+      Evidence: `policy.toml` sets `darwin = 95.12` with the 2026-12-21 pair; `go test ./tools/coverage` ok.
 
 ## 3. Team refresh and Helium qualification
 
-- [ ] 3.1 Refresh the observation record with `tools/team observe` and judge every new, changed or removed
+- [x] 3.1 Refresh the observation record with `tools/team observe` and judge every new, changed or removed
       catalog entry against vendor release notes; record the outcome in the design.
-- [ ] 3.2 Add `anthropic` to the Gemini Helium holds, apply the day's curation edits, and rebuild
+      Evidence: observation written for 2026-12-22T08:03:11Z; the December 22 section of the qualification
+      evidence names the admitted and not-admitted entries.
+- [x] 3.2 Add `anthropic` to the Gemini Helium holds, apply the day's curation edits, and rebuild
       `manifests/team.toml` with `tools/team build --strict`.
-- [ ] 3.3 Qualify the three Helium routes on Claude Code and Hermes, qualify every added model on its
+      Evidence: `tools/team build --strict` wrote the file with no findings.
+- [x] 3.3 Qualify the three Helium routes on Claude Code and Hermes, qualify every added model on its
       clients, and run `tools/team verify --strict`.
-- [ ] 3.4 Record the dated evidence in `docs/research/provider-model-qualification.md` and the outcome in
+      Evidence: six Helium and ten Claude 5.6 client-depth passes in the local record; `verify --strict`
+      still reports the file's older unqualified entries as before this Change.
+- [x] 3.4 Record the dated evidence in `docs/research/provider-model-qualification.md` and the outcome in
       `CHANGELOG.md` under `[Unreleased]`.
+      Evidence: December 22 section and the `[Unreleased]` entry.
 
 ## 4. Verification
 
