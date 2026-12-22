@@ -220,7 +220,7 @@ func TestSelectionACommandAboutSomethingElseRecordsAChoiceWithoutAToken(t *testi
 	t.Parallel()
 	for _, command := range [][]string{
 		{"client", "edit", "codex", "--request-retries", "2", "--json"},
-		{"use", "claude", "dmxapi/claude-sonnet-5-5", "--json"},
+		{"use", "claude", "dmxapi/claude-sonnet-5-6", "--json"},
 		{"model", "remove", "dmxapi/gpt-6-luna", "--json"},
 		{"provider", "edit", "dmxapi", "--label", "Other", "--json"},
 	} {

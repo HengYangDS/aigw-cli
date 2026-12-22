@@ -287,7 +287,7 @@ func TestHermesSyncAdoptsNativeModelChoice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	drifted := hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-5", nil)
+	drifted := hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-6", nil)
 	output.Reset()
 	if err := cli.Execute(app, []string{"sync", "--json"}); err != nil {
 		t.Fatalf("sync after a native Hermes model choice: %v\n%s", err, output)
@@ -298,7 +298,7 @@ func TestHermesSyncAdoptsNativeModelChoice(t *testing.T) {
 	if err := json.Unmarshal(output.Bytes(), &result); err != nil {
 		t.Fatalf("sync result: %v\n%s", err, output)
 	}
-	if result.Adopted[hermes.ID] != "dmxapi/claude-opus-5-5" {
+	if result.Adopted[hermes.ID] != "dmxapi/claude-opus-5-6" {
 		t.Fatalf("adopted selections = %v", result.Adopted)
 	}
 	after, err := app.Config.Load()
@@ -306,7 +306,7 @@ func TestHermesSyncAdoptsNativeModelChoice(t *testing.T) {
 		t.Fatal(err)
 	}
 	binding := after.Clients[hermes.ID]
-	if binding.Model != domain.NewModelRef("dmxapi", "claude-opus-5-5") || binding.Protocol != domain.ProtocolAnthropic {
+	if binding.Model != domain.NewModelRef("dmxapi", "claude-opus-5-6") || binding.Protocol != domain.ProtocolAnthropic {
 		t.Fatalf("Hermes binding = %#v", binding)
 	}
 	for _, client := range []string{codex.ID, claude.ID, claudedesktop.ID} {
@@ -314,7 +314,7 @@ func TestHermesSyncAdoptsNativeModelChoice(t *testing.T) {
 			t.Fatalf("Hermes adoption changed %s", client)
 		}
 	}
-	if provider, model := hermesProjectedSelection(t, target); provider != "aigw-dmxapi-anthropic" || model != "claude-opus-5-5" {
+	if provider, model := hermesProjectedSelection(t, target); provider != "aigw-dmxapi-anthropic" || model != "claude-opus-5-6" {
 		t.Fatalf("sync replaced the native choice: %s %s", provider, model)
 	}
 	requireHermesChoiceKept(t, target, drifted, hermesSlot{Provider: "aigw-dmxapi-anthropic", Model: "claude-haiku-5-5"})
@@ -429,7 +429,7 @@ func TestHermesSyncRefusesChangedManagedProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	drifted := hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-5", func(provider *yaml.Node) {
+	drifted := hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-6", func(provider *yaml.Node) {
 		for index := 0; index+1 < len(provider.Content); index += 2 {
 			if provider.Content[index].Value == "base_url" {
 				provider.Content[index+1].Value = "https://foreign.test"
@@ -454,7 +454,7 @@ func TestHermesSyncRefusesChangedManagedProvider(t *testing.T) {
 func TestHermesExplicitSelectionOverridesNativeModelChoice(t *testing.T) {
 	t.Parallel()
 	app, output, _, target := shippedHermesApp(t)
-	hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-5", nil)
+	hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-6", nil)
 	if err := cli.Execute(app, []string{"use", "hermes", "ucloud/gpt-6.2-sol", "--protocol", "responses"}); err != nil {
 		t.Fatalf("explicit selection after a native choice: %v\n%s", err, output)
 	}

@@ -18,37 +18,25 @@ label = 'DMXAPI · Claude Fable 5.2 · CC'
 protocols = { anthropic = [] }
 
 [[providers.models]]
-id = 'claude-opus-5-5'
-family = 'claude-opus-5-5'
+id = 'claude-opus-5-6'
+family = 'claude-opus-5-6'
 protocols = { anthropic = [] }
 
 [[providers.models]]
-id = 'claude-opus-5-5-cc'
-family = 'claude-opus-5-5'
-label = 'DMXAPI · Claude Opus 5.5 · CC'
+id = 'claude-opus-5-6-cc'
+family = 'claude-opus-5-6'
+label = 'DMXAPI · Claude Opus 5.6 · CC'
 protocols = { anthropic = [] }
 
 [[providers.models]]
-id = 'claude-opus-5-5-ssvip'
-family = 'claude-opus-5-5'
-label = 'DMXAPI · Claude Opus 5.5 · SSVIP'
+id = 'claude-sonnet-5-6'
+family = 'claude-sonnet-5-6'
 protocols = { anthropic = [] }
 
 [[providers.models]]
-id = 'claude-sonnet-5-5'
-family = 'claude-sonnet-5-5'
-protocols = { anthropic = [] }
-
-[[providers.models]]
-id = 'claude-sonnet-5-5-cc'
-family = 'claude-sonnet-5-5'
-label = 'DMXAPI · Claude Sonnet 5.5 · CC'
-protocols = { anthropic = [] }
-
-[[providers.models]]
-id = 'claude-sonnet-5-5-ssvip'
-family = 'claude-sonnet-5-5'
-label = 'DMXAPI · Claude Sonnet 5.5 · SSVIP'
+id = 'claude-sonnet-5-6-cc'
+family = 'claude-sonnet-5-6'
+label = 'DMXAPI · Claude Sonnet 5.6 · CC'
 protocols = { anthropic = [] }
 
 [[providers.models]]
@@ -165,13 +153,13 @@ protocols = { responses = [] }
 [[providers.models]]
 id = 'gemini-helium'
 family = 'gemini-helium'
-protocols = { responses = [] }
+protocols = { anthropic = [], responses = [] }
 
 [[providers.models]]
 id = 'gemini-helium-ant'
 family = 'gemini-helium'
 label = 'DMXAPI · Gemini Helium · ANT'
-protocols = { responses = [] }
+protocols = { anthropic = [], responses = [] }
 
 [[providers.models]]
 id = 'glm-5.4'
@@ -332,13 +320,13 @@ family = 'claude-fable-5-2'
 protocols = { anthropic = [] }
 
 [[providers.models]]
-id = 'claude-opus-5-5'
-family = 'claude-opus-5-5'
+id = 'claude-opus-5-6'
+family = 'claude-opus-5-6'
 protocols = { anthropic = [] }
 
 [[providers.models]]
-id = 'claude-sonnet-5-5'
-family = 'claude-sonnet-5-5'
+id = 'claude-sonnet-5-6'
+family = 'claude-sonnet-5-6'
 protocols = { anthropic = [] }
 
 [[providers.models]]
@@ -407,7 +395,7 @@ protocols = { responses = [] }
 [[providers.models]]
 id = 'gemini-helium'
 family = 'gemini-helium'
-protocols = { responses = [] }
+protocols = { anthropic = [], responses = [] }
 
 [[providers.models]]
 id = 'glm-5.4'
@@ -480,25 +468,25 @@ label = 'Suhe.AI · Claude Fable 5.2 · CC'
 protocols = { anthropic = [] }
 
 [[providers.models]]
-id = 'claude-code-opus-5-5'
-family = 'claude-opus-5-5'
-label = 'Suhe.AI · Claude Opus 5.5 · CC'
+id = 'claude-code-opus-5-6'
+family = 'claude-opus-5-6'
+label = 'Suhe.AI · Claude Opus 5.6 · CC'
 protocols = { anthropic = [] }
 
 [[providers.models]]
-id = 'claude-opus-5-5'
-family = 'claude-opus-5-5'
+id = 'claude-opus-5-6'
+family = 'claude-opus-5-6'
 protocols = { anthropic = [] }
 
 [[providers.models]]
-id = 'claude-code-sonnet-5-5'
-family = 'claude-sonnet-5-5'
-label = 'Suhe.AI · Claude Sonnet 5.5 · CC'
+id = 'claude-code-sonnet-5-6'
+family = 'claude-sonnet-5-6'
+label = 'Suhe.AI · Claude Sonnet 5.6 · CC'
 protocols = { anthropic = [] }
 
 [[providers.models]]
-id = 'claude-sonnet-5-5'
-family = 'claude-sonnet-5-5'
+id = 'claude-sonnet-5-6'
+family = 'claude-sonnet-5-6'
 protocols = { anthropic = [] }
 
 [[providers.models]]
@@ -588,8 +576,18 @@ label = 'Claude Fable 5.2'
 auxiliary = 'claude-haiku-5-5'
 
 [[families]]
+id = 'claude-opus-5-6'
+label = 'Claude Opus 5.6'
+auxiliary = 'claude-haiku-5-5'
+
+[[families]]
 id = 'claude-opus-5-5'
 label = 'Claude Opus 5.5'
+auxiliary = 'claude-haiku-5-5'
+
+[[families]]
+id = 'claude-sonnet-5-6'
+label = 'Claude Sonnet 5.6'
 auxiliary = 'claude-haiku-5-5'
 
 [[families]]
@@ -723,19 +721,19 @@ id = 'minimax-m2.5'
 label = 'MiniMax M2.5'
 
 [recommendations.claude]
-primary = { model = 'dmxapi/claude-opus-5-5' }
+primary = { model = 'dmxapi/claude-opus-5-6' }
 alternatives = [
   { model = 'ucloud/claude-opus-5-5' },
-  { model = 'aihubmix/claude-opus-5-5' },
-  { model = 'suheai/claude-opus-5-5' },
+  { model = 'aihubmix/claude-opus-5-6' },
+  { model = 'suheai/claude-opus-5-6' },
 ]
 
 [recommendations.claude-desktop]
-primary = { model = 'dmxapi/claude-opus-5-5' }
+primary = { model = 'dmxapi/claude-opus-5-6' }
 alternatives = [
   { model = 'ucloud/claude-opus-5-5' },
-  { model = 'aihubmix/claude-opus-5-5' },
-  { model = 'suheai/claude-opus-5-5' },
+  { model = 'aihubmix/claude-opus-5-6' },
+  { model = 'suheai/claude-opus-5-6' },
 ]
 
 [recommendations.codex]

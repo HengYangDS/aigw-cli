@@ -23,7 +23,7 @@ func TestRecordHermesPendingPickedWithTokenThenUnrelatedCommand(t *testing.T) {
 	if err := app.Secrets.Delete("dmxapi"); err != nil {
 		t.Fatal(err)
 	}
-	hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-5", nil)
+	hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-6", nil)
 	if err := cli.Execute(app, []string{"config", "rollback", "--last-change", "--json"}); err != nil {
 		t.Fatal(err)
 	}
@@ -39,12 +39,12 @@ func TestRecordHermesPendingPickedWithTokenThenUnrelatedCommand(t *testing.T) {
 	if bytes.Equal(readFile(t, target+".aigw-state.json"), record) {
 		t.Errorf("with the Token, a committed transaction about another client left the record behind the file (S=%s)", selection(t, app, hermes.ID).Model)
 	}
-	hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-5", nil)
+	hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-6", nil)
 	_ = recRun(t, app, output, "status")
 	if err := recRun(t, app, output, "sync", "--json"); err != nil {
 		t.Fatal(err)
 	}
-	if provider, model := hermesProjectedSelection(t, target); provider != "aigw-dmxapi-anthropic" || model != "claude-opus-5-5" {
+	if provider, model := hermesProjectedSelection(t, target); provider != "aigw-dmxapi-anthropic" || model != "claude-opus-5-6" {
 		t.Errorf("synchronization wrote %s %s over the model chosen last; S=%s", provider, model, selection(t, app, hermes.ID).Model)
 	}
 }
@@ -99,7 +99,7 @@ func TestRecordHermesReportsWithAChoiceAndNoToken(t *testing.T) {
 		}
 	}
 	// A selection for another client records Hermes's choice.
-	if err := recRun(t, app, output, "use", "claude", "dmxapi/claude-sonnet-5-5", "--json"); err != nil {
+	if err := recRun(t, app, output, "use", "claude", "dmxapi/claude-sonnet-5-6", "--json"); err != nil {
 		t.Errorf("use claude: %v", err)
 	}
 	t.Logf("after use claude: S(hermes)=%s recordMoved=%t fileKept=%t", selection(t, app, hermes.ID).Model, !bytes.Equal(readFile(t, target+".aigw-state.json"), record), bytes.Equal(readFile(t, target), chosen))
@@ -148,7 +148,7 @@ func TestRecordUnknownAndOutsideEditWithoutAToken(t *testing.T) {
 			hermesNativeSelection(t, target, "aigw-dmxapi-responses", "zz-not-listed", nil)
 		},
 		"outside": func(t *testing.T, target string) {
-			hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-5", func(provider *yaml.Node) {
+			hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-6", func(provider *yaml.Node) {
 				for index := 0; index+1 < len(provider.Content); index += 2 {
 					if provider.Content[index].Value == "base_url" {
 						provider.Content[index+1].Value = "https://foreign.test"

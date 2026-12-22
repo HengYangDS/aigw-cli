@@ -139,7 +139,7 @@ func TestARollbackToAnUnpinnedSelectionOfTheChosenModelRecordsTheChoice(t *testi
 func TestARollbackOverAChoiceDoesNotLoseTheNextChoice(t *testing.T) {
 	t.Parallel()
 	app, output, target, _ := chosenWithoutTokenAfter(t, "ucloud", "aigw-ucloud-anthropic", "claude-opus-5-5",
-		[]string{"use", "hermes", "dmxapi/claude-opus-5-5", "--protocol", "anthropic"},
+		[]string{"use", "hermes", "dmxapi/claude-opus-5-6", "--protocol", "anthropic"},
 		[]string{"use", "hermes", "dmxapi/gpt-6.2-sol", "--protocol", "responses"})
 	var result rolledBack
 	if err := runDocument(t, app, output, &result, "config", "rollback", "--last-change", "--json"); err != nil {
@@ -148,7 +148,7 @@ func TestARollbackOverAChoiceDoesNotLoseTheNextChoice(t *testing.T) {
 	if !result.restores(hermes.ID) || len(result.Followed) != 0 {
 		t.Fatalf("the rollback restores %+v and follows %v; want Hermes's selection restored over its choice", result.Selections, result.Followed)
 	}
-	if provider, model := hermesProjectedSelection(t, target); provider != "aigw-dmxapi-anthropic" || model != "claude-opus-5-5" {
+	if provider, model := hermesProjectedSelection(t, target); provider != "aigw-dmxapi-anthropic" || model != "claude-opus-5-6" {
 		t.Fatalf("the rollback left %s %s in Hermes's file; the restored model's provider has its Token", provider, model)
 	}
 	hermesNativeSelection(t, target, "aigw-dmxapi-responses", "gpt-6.2-sol", nil)

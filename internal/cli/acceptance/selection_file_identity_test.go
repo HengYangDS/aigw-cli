@@ -109,7 +109,7 @@ func identityClients() map[string]identityClient {
 		"hermes": {
 			id: hermes.ID, world: hermesPlain,
 			choose: func(t *testing.T, w selectionWorld) selectionWorld {
-				return w.choosing(t, "dmxapi", "anthropic", "claude-opus-5-5", plainScalars)
+				return w.choosing(t, "dmxapi", "anthropic", "claude-opus-5-6", plainScalars)
 			},
 			spellings: []fileSpelling{throughAFileLink, throughAFolderLink},
 		},

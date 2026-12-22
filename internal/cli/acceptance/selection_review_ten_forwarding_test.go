@@ -157,7 +157,7 @@ func TestReviewTenTheLocalCheckAfterAChoiceThatEndsAForwarding(t *testing.T) {
 				t.Errorf("the check's next step is not `aigw sync`: for Hermes %q %q, for the document %q %q",
 					entry.NextAction, entry.NextDetail, report.NextAction, report.NextDetail)
 			}
-			if named, isNamed := followedOf(report.Followed, hermes.ID); !isNamed || !named.ForwardingCleared || named.Model != account+"/claude-opus-5-5" {
+			if named, isNamed := followedOf(report.Followed, hermes.ID); !isNamed || !named.ForwardingCleared || named.Model != account+"/"+forwardedChosenModel(account) {
 				t.Errorf("the check follows %+v; want the choice, with its forwarding ended", report.Followed)
 			}
 

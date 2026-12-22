@@ -53,7 +53,7 @@ IDs, protocol tests, exclusions, and limits. A catalog listing is not a live
 model or native-client availability guarantee.
 
 Each client recommends one model on every provider that serves its family, in
-the file's provider order: Claude Code and Claude Desktop Opus 5.5, Codex and
+the file's provider order: Claude Code and Claude Desktop Opus 5.6, Codex and
 Hermes GPT-6.3 Astra (Codex DMXAPI's CDX and Suhe.AI's `codex-` model). A Token of
 any one provider configures every client. A shared family does not make every
 provider and client pair interchangeable. Display order never creates automatic
@@ -98,17 +98,18 @@ schema. Choose a level supported by the selected model through Codex's
 any document. Applying the team file does not set these preferences.
 
 For daily work the team uses each vendor's main line, the line below its
-flagship. GPT-6.2 Sol, Claude Opus 5.5 and Gemini 4 Neon all run at `xhigh`.
-Every provider of the file serves Sol and Opus; DMXAPI and AIHubMix serve
-Neon, and UCloud and Suhe.AI hold no Gemini model. Set the level explicitly:
-the defaults differ by layer. Anthropic's API runs Opus 5.5 at `medium` when a
-request names no level; OpenAI recommends `medium` to start with GPT-6.2; and
+flagship. GPT-6.2 Sol, Claude Opus 5.6 and Gemini 4 Neon all run at `xhigh`.
+Every provider of the file serves Sol; DMXAPI, AIHubMix and Suhe.AI serve
+Opus 5.6 and UCloud serves Opus 5.5. DMXAPI and AIHubMix serve Neon, and
+UCloud and Suhe.AI hold no Gemini model. Set the level explicitly: the
+defaults differ by layer. Anthropic's API applies its own effort default when
+a request names none; OpenAI recommends `medium` to start with GPT-6.2; and
 Codex's bundled catalog makes `low` the default of GPT-6.2 Sol and Astra.
 
 | Vendor    | Flagship | Daily main line | Daily effort | API effort levels                |
 | --------- | -------- | --------------- | ------------ | -------------------------------- |
 | OpenAI    | Astra    | GPT-6.2 Sol     | `xhigh`      | `low` to `max`                   |
-| Anthropic | Fable    | Claude Opus 5.5 | `xhigh`      | `low` to `max`                   |
+| Anthropic | Fable    | Claude Opus 5.6 | `xhigh`      | `low` to `max`                   |
 | Google    | Carbon   | Gemini 4 Neon   | `xhigh`      | `low`, `medium`, `high`, `xhigh` |
 
 Every other vendor keeps one family in the team file, its strongest generally

@@ -54,6 +54,61 @@ Stable tool admission does not make inference models GA. Qualified general-agent
 Previews may remain explicitly named, non-default models; unqualified ones remain
 discovery-only. Preserve this distinction and explicit local selections.
 
+## December 22 refresh: Claude 5.6 and Helium on Claude Code and Hermes
+
+On December 22 the four providers' catalogs were read again at 2026-12-22T08:03:11Z. Compared with the
+2026-12-20 reading, DMXAPI, AIHubMix and Suhe.AI newly list `claude-opus-5-6` and `claude-sonnet-5-6`; DMXAPI
+lists their `-cc` channels, Suhe.AI the plain and `claude-code-` channels, and UCloud lists neither model.
+UCloud newly lists `gemini-helium` on its three protocols. The removals, DMXAPI's `DMXAPI-cls-5-5` and
+AIHubMix's `step-2-16k`, belong to no curated family.
+
+Google Cloud's [Claude Opus 5.6 page](https://docs.cloud.google.com/gemini/platform/models/partner-models/claude/opus-5-6)
+gives `claude-opus-5-6` the launch stage GA and the release date December 21, 2026, and Anthropic announced
+Claude Opus 5.6 and Claude Sonnet 5.6 as available that day. Claude Opus 5.6 and Claude Sonnet 5.6 therefore
+replace 5.5 on the providers that list them, DMXAPI, AIHubMix and Suhe.AI, and UCloud keeps 5.5 until it
+lists 5.6. Claude Code and Claude Desktop recommend DMXAPI's Claude Opus 5.6, with AIHubMix and Suhe.AI as
+alternatives; UCloud is the alternative on the Opus 5.5 family so a UCloud Token still configures Claude.
+
+Gemini Helium's holds on DMXAPI and AIHubMix now name Anthropic Messages beside Responses, since the catalogs
+have listed both protocols. Its three routes, DMXAPI's `gemini-helium` and `gemini-helium-ant` and AIHubMix's
+`gemini-helium`, were qualified on Claude Code and Hermes at client depth with the installed AIGW 0.19.0 in a
+temporary home that linked the user's Keychains directory and applied the rebuilt team file. The ten added
+Claude 5.6 routes passed `aigw check claude --depth client` the same way. All entries are in the local
+`build/runtime/work/team-qualify.toml`:
+
+| Model                           | Client      | Protocol  | Qualified (UTC)      |
+| ------------------------------- | ----------- | --------- | -------------------- |
+| `dmxapi/gemini-helium`          | Claude Code | Anthropic | 2026-12-22T08:16:55Z |
+| `dmxapi/gemini-helium-ant`      | Claude Code | Anthropic | 2026-12-22T08:17:24Z |
+| `aihubmix/gemini-helium`        | Claude Code | Anthropic | 2026-12-22T08:17:29Z |
+| `dmxapi/gemini-helium-ant`      | Hermes      | Responses | 2026-12-22T08:19:59Z |
+| `aihubmix/gemini-helium`        | Hermes      | Responses | 2026-12-22T08:23:45Z |
+| `dmxapi/gemini-helium`          | Hermes      | Responses | 2026-12-22T08:24:28Z |
+| `aihubmix/claude-opus-5-6`      | Claude Code | Anthropic | 2026-12-22T08:25:17Z |
+| `aihubmix/claude-sonnet-5-6`    | Claude Code | Anthropic | 2026-12-22T08:25:26Z |
+| `dmxapi/claude-opus-5-6`        | Claude Code | Anthropic | 2026-12-22T08:26:21Z |
+| `dmxapi/claude-opus-5-6-cc`     | Claude Code | Anthropic | 2026-12-22T08:26:35Z |
+| `dmxapi/claude-sonnet-5-6`      | Claude Code | Anthropic | 2026-12-22T08:26:43Z |
+| `dmxapi/claude-sonnet-5-6-cc`   | Claude Code | Anthropic | 2026-12-22T08:26:51Z |
+| `suheai/claude-code-opus-5-6`   | Claude Code | Anthropic | 2026-12-22T08:27:02Z |
+| `suheai/claude-code-sonnet-5-6` | Claude Code | Anthropic | 2026-12-22T08:27:11Z |
+| `suheai/claude-opus-5-6`        | Claude Code | Anthropic | 2026-12-22T08:27:26Z |
+| `suheai/claude-sonnet-5-6`      | Claude Code | Anthropic | 2026-12-22T08:27:37Z |
+
+Hermes's first `dmxapi/gemini-helium` run timed out at the gateway and passed on retry. A route whose model
+admits two protocols Hermes speaks resolves in `aigw check --model` only while Hermes's own selection is on
+that provider, so `aihubmix/gemini-helium` and `dmxapi/gemini-helium` first refused as ambiguous; Hermes
+selected each route on Responses in the temporary home and the check then passed.
+
+Not admitted:
+
+- UCloud's `gemini-helium`: listed on its three protocols but not qualified in this refresh.
+- AIHubMix's `coding-kimi-k3.2-flash`: listed only under AIHubMix's `coding-` tier, which the November 27
+  refresh already found for GLM 5.4 not to be a general listing; Kimi K3.1 Pro stays the general Kimi family.
+- AIHubMix's `intellect-4-free` and `toolcall-fast-free`: free serving tiers.
+- DMXAPI's `kling-4.5-preview` and `wand-vega-image-2.0-pro`, UCloud's `doubao-seedance-2-6-261215` and
+  `pixverse-v7`: video and image models, not text-agent families.
+
 ## December 21: ERNIE 5.1 window re-read
 
 On December 21 the [Baidu Qianfan model list](https://cloud.baidu.com/doc/qianfan/s/rmh4stp0j) was read again for the

@@ -135,7 +135,7 @@ func hermesEntries(t *testing.T, path string) []string {
 	return slices.Sorted(mapKeys(document.Providers))
 }
 
-// The twelfth review's finding 2. Hermes chose dmxapi/claude-opus-5-5 on the
+// The twelfth review's finding 2. Hermes chose dmxapi/claude-opus-5-6 on the
 // Anthropic protocol in its file, beside a record and a stored selection of
 // dmxapi/gpt-6.2-sol on Responses; dmxapi and ucloud have usable Tokens.
 // aihubmix, a provider of the configuration that Hermes does not select, has
@@ -158,7 +158,7 @@ func TestHermesLeavesOutAnotherProviderWhoseTokenCannotBeObserved(t *testing.T) 
 			t.Run(kind.name+"/"+name, func(t *testing.T) {
 				outcomes, entries := map[bool]usabilityOutcome{}, map[bool][]string{}
 				for _, unobservable := range []bool{false, true} {
-					world := hermesPlain(t).choosing(t, "dmxapi", "anthropic", "claude-opus-5-5", plainScalars)
+					world := hermesPlain(t).choosing(t, "dmxapi", "anthropic", "claude-opus-5-6", plainScalars)
 					if unobservable {
 						kind.hold(t, world, []string{"dmxapi", "ucloud", "aihubmix"}, []string{"aihubmix"})
 					} else {
@@ -319,7 +319,7 @@ func TestAnEditThatDropsACodexFileWithdrawsWithoutTheToken(t *testing.T) {
 
 // The twelfth review's finding 5, for Hermes. Hermes is on its one file,
 // which shows dmxapi/gpt-6.2-sol with its record, or chose
-// dmxapi/claude-opus-5-5 on the Anthropic protocol. The person moves Hermes
+// dmxapi/claude-opus-5-6 on the Anthropic protocol. The person moves Hermes
 // to another file with `aigw client edit hermes --target`, which drops the
 // first. With dmxapi's Token, without it, and with one that its store cannot
 // observe, the edit is saved, AIGW's settings and record leave the dropped
@@ -329,7 +329,7 @@ func TestAnEditThatDropsTheHermesFileWithdrawsWithoutTheToken(t *testing.T) {
 	states := map[string]func(t *testing.T) selectionWorld{
 		"recorded": hermesPlain,
 		"chosen": func(t *testing.T) selectionWorld {
-			return hermesPlain(t).choosing(t, "dmxapi", "anthropic", "claude-opus-5-5", plainScalars)
+			return hermesPlain(t).choosing(t, "dmxapi", "anthropic", "claude-opus-5-6", plainScalars)
 		},
 	}
 	for _, name := range slices.Sorted(mapKeys(states)) {

@@ -41,7 +41,7 @@ func TestSelectionAnExplicitSelectionOfAnotherUpstreamAfterAChoiceKeepsOrRefuses
 		destination string
 	}{
 		{[]string{"use", "hermes", "ucloud/gpt-6.2-sol", "--protocol", "responses", "--json"}, "http://127.0.0.1:9000/https/api.modelverse.cn/v1"},
-		{[]string{"use", "hermes", "dmxapi/claude-opus-5-5", "--protocol", "anthropic", "--json"}, ""},
+		{[]string{"use", "hermes", "dmxapi/claude-opus-5-6", "--protocol", "anthropic", "--json"}, ""},
 		{[]string{"use", "hermes", "ucloud/claude-opus-5-5", "--protocol", "anthropic", "--json"}, ""},
 	} {
 		// The control: the same selection without a choice in between.
@@ -134,7 +134,7 @@ type selRollback struct {
 
 // The models of the rollback table: the one that the configuration stores for
 // Hermes, the one picked in Hermes, and a third that neither names.
-const selRollbackStored, selRollbackPicked, selRollbackThird = "dmxapi/gpt-6.2-sol", "dmxapi/claude-opus-5-5", "dmxapi/gpt-6.1-terra"
+const selRollbackStored, selRollbackPicked, selRollbackThird = "dmxapi/gpt-6.2-sol", "dmxapi/claude-opus-5-6", "dmxapi/gpt-6.1-terra"
 
 // selRollbackCase is one row of the rollback table: the commands that leave
 // the configuration that the rollback restores, and the model that it selects
@@ -182,7 +182,7 @@ func (scenario selRollbackCase) check(t *testing.T, token bool) {
 			t.Fatal(err)
 		}
 	}
-	chosen := hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-5", nil)
+	chosen := hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-6", nil)
 	record, configuration := readFile(t, target+".aigw-state.json"), readFile(t, app.Config.Path())
 	var preview, result selRollback
 	if err := runDocument(t, app, output, &preview, "config", "rollback", "--last-change", "--dry-run", "--json"); err != nil {

@@ -69,19 +69,14 @@ match = 'fable-5-2'
 channels = { 'claude-code' = 'CC' }
 
 [[families]]
-id = 'claude-opus-5-5'
-label = 'Claude Opus 5.5'
+id = 'claude-opus-5-6'
+label = 'Claude Opus 5.6'
 auxiliary = 'claude-haiku-5-5'
 
 [[families.holds]]
 provider = 'dmxapi'
 protocols = ['anthropic']
-channels = { 'cc' = 'CC', 'ssvip' = 'SSVIP' }
-
-[[families.holds]]
-provider = 'ucloud'
-protocols = ['anthropic']
-capabilities = { anthropic = ['tool_search'] }
+channels = { 'cc' = 'CC' }
 
 [[families.holds]]
 provider = 'aihubmix'
@@ -90,7 +85,37 @@ protocols = ['anthropic']
 [[families.holds]]
 provider = 'suheai'
 protocols = ['anthropic']
-match = 'opus-5-5'
+match = 'opus-5-6'
+channels = { 'claude' = '', 'claude-code' = 'CC' }
+
+[[families]]
+id = 'claude-opus-5-5'
+label = 'Claude Opus 5.5'
+auxiliary = 'claude-haiku-5-5'
+
+[[families.holds]]
+provider = 'ucloud'
+protocols = ['anthropic']
+capabilities = { anthropic = ['tool_search'] }
+
+[[families]]
+id = 'claude-sonnet-5-6'
+label = 'Claude Sonnet 5.6'
+auxiliary = 'claude-haiku-5-5'
+
+[[families.holds]]
+provider = 'dmxapi'
+protocols = ['anthropic']
+channels = { 'cc' = 'CC' }
+
+[[families.holds]]
+provider = 'aihubmix'
+protocols = ['anthropic']
+
+[[families.holds]]
+provider = 'suheai'
+protocols = ['anthropic']
+match = 'sonnet-5-6'
 channels = { 'claude' = '', 'claude-code' = 'CC' }
 
 [[families]]
@@ -99,24 +124,9 @@ label = 'Claude Sonnet 5.5'
 auxiliary = 'claude-haiku-5-5'
 
 [[families.holds]]
-provider = 'dmxapi'
-protocols = ['anthropic']
-channels = { 'cc' = 'CC', 'ssvip' = 'SSVIP' }
-
-[[families.holds]]
 provider = 'ucloud'
 protocols = ['anthropic']
 capabilities = { anthropic = ['tool_search'] }
-
-[[families.holds]]
-provider = 'aihubmix'
-protocols = ['anthropic']
-
-[[families.holds]]
-provider = 'suheai'
-protocols = ['anthropic']
-match = 'sonnet-5-5'
-channels = { 'claude' = '', 'claude-code' = 'CC' }
 
 [[families]]
 id = 'claude-haiku-5-5'
@@ -341,12 +351,12 @@ label = 'Gemini Helium'
 
 [[families.holds]]
 provider = 'dmxapi'
-protocols = ['responses']
+protocols = ['responses', 'anthropic']
 channels = { 'ant' = 'ANT' }
 
 [[families.holds]]
 provider = 'aihubmix'
-protocols = ['responses']
+protocols = ['responses', 'anthropic']
 
 [[families]]
 id = 'glm-5.4'
@@ -550,19 +560,21 @@ provider = 'suheai'
 protocols = ['chat']
 
 [recommendations.claude]
-primary = { provider = 'dmxapi', family = 'claude-opus-5-5' }
+primary = { provider = 'dmxapi', family = 'claude-opus-5-6' }
 alternatives = [
+  # UCloud lists no Opus 5.6 yet and keeps the Opus 5.5 line, so a UCloud Token still configures Claude.
   { provider = 'ucloud', family = 'claude-opus-5-5' },
-  { provider = 'aihubmix', family = 'claude-opus-5-5' },
-  { provider = 'suheai', family = 'claude-opus-5-5' },
+  { provider = 'aihubmix', family = 'claude-opus-5-6' },
+  { provider = 'suheai', family = 'claude-opus-5-6' },
 ]
 
 [recommendations.claude-desktop]
-primary = { provider = 'dmxapi', family = 'claude-opus-5-5' }
+primary = { provider = 'dmxapi', family = 'claude-opus-5-6' }
 alternatives = [
+  # UCloud lists no Opus 5.6 yet and keeps the Opus 5.5 line, so a UCloud Token still configures Claude.
   { provider = 'ucloud', family = 'claude-opus-5-5' },
-  { provider = 'aihubmix', family = 'claude-opus-5-5' },
-  { provider = 'suheai', family = 'claude-opus-5-5' },
+  { provider = 'aihubmix', family = 'claude-opus-5-6' },
+  { provider = 'suheai', family = 'claude-opus-5-6' },
 ]
 
 [recommendations.codex]

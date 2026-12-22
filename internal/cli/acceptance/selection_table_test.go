@@ -105,7 +105,7 @@ func TestEveryCommandEndsAfterAChoiceAsWithoutOne(t *testing.T) {
 		app, output, _, _ := shippedHermesApp(t)
 		without := end(app, output, row.args)
 		app, output, _, target := shippedHermesApp(t)
-		hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-5", nil)
+		hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-6", nil)
 		compare(t, row, without, end(app, output, row.args))
 	}
 }
@@ -424,7 +424,7 @@ func TestACommandThatFailsNamesNoFollowedSelection(t *testing.T) {
 	t.Parallel()
 	for _, mode := range [][]string{nil, {"--json"}} {
 		app, output, _, target := shippedHermesApp(t)
-		hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-5", nil)
+		hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-6", nil)
 		command := append([]string{"use", "claude", "dmxapi/claude-not-in-catalog"}, mode...)
 		output.Reset()
 		if err := cli.Execute(app, command); err == nil {
