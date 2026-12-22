@@ -336,11 +336,12 @@ func TestZZ11StatusAfterAChoiceThatEndsAForwarding(t *testing.T) {
 			}
 			named, isNamed := followedOf(report.Followed, world.client)
 			t.Logf("status: err=%v, Hermes %+v, follows %+v", status.err, report.Clients[world.client], report.Followed)
-			if !isNamed || !named.ForwardingCleared || named.Model != account+"/claude-opus-5-5" {
+			chosen := account + "/" + forwardedChosenModel(account)
+			if !isNamed || !named.ForwardingCleared || named.Model != chosen {
 				t.Errorf("status follows %+v; want the choice, with its forwarding ended", report.Followed)
 			}
-			if entry := report.Clients[world.client]; entry.Model != account+"/claude-opus-5-5" {
-				t.Errorf("status names %s for Hermes; its file selects %s/claude-opus-5-5", entry.Model, account)
+			if entry := report.Clients[world.client]; entry.Model != chosen {
+				t.Errorf("status names %s for Hermes; its file selects %s", entry.Model, chosen)
 			}
 		})
 	}

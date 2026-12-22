@@ -111,23 +111,28 @@ func TestTeamManifestGPTProviderModelsFollowInferenceEvidence(t *testing.T) {
 func TestTeamManifestFrontierRefreshUsesQualifiedProviderProtocols(t *testing.T) {
 	_, manifest := loadTeamManifest(t)
 	want := map[string]struct {
-		model    string
-		wire     string
-		protocol domain.EndpointProtocol
+		model     string
+		wire      string
+		protocols []domain.EndpointProtocol
 	}{
-		"dmxapi/gemini-helium":     {"gemini-helium", "gemini-helium", domain.ProtocolResponses},
-		"dmxapi/gemini-helium-ant": {"gemini-helium", "gemini-helium-ant", domain.ProtocolResponses},
-		"aihubmix/gemini-helium":   {"gemini-helium", "gemini-helium", domain.ProtocolResponses},
-		"dmxapi/hy4":               {"hy4", "hy4", domain.ProtocolResponses},
-		"aihubmix/hy4":             {"hy4", "hy4", domain.ProtocolChat},
-		"dmxapi/LongCat-2.5":       {"longcat-2.5", "LongCat-2.5", domain.ProtocolResponses},
+		// Gemini Helium was qualified on Responses on 2026-12-20 and on Anthropic Messages (Claude Code)
+		// and Hermes on 2026-12-22; UCloud's listing of it was not qualified in that refresh.
+		"dmxapi/gemini-helium":     {"gemini-helium", "gemini-helium", []domain.EndpointProtocol{domain.ProtocolAnthropic, domain.ProtocolResponses}},
+		"dmxapi/gemini-helium-ant": {"gemini-helium", "gemini-helium-ant", []domain.EndpointProtocol{domain.ProtocolAnthropic, domain.ProtocolResponses}},
+		"aihubmix/gemini-helium":   {"gemini-helium", "gemini-helium", []domain.EndpointProtocol{domain.ProtocolAnthropic, domain.ProtocolResponses}},
+		"dmxapi/hy4":               {"hy4", "hy4", []domain.EndpointProtocol{domain.ProtocolResponses}},
+		"aihubmix/hy4":             {"hy4", "hy4", []domain.EndpointProtocol{domain.ProtocolChat}},
+		"dmxapi/LongCat-2.5":       {"longcat-2.5", "LongCat-2.5", []domain.EndpointProtocol{domain.ProtocolResponses}},
 	}
 	for id, expected := range want {
 		route, ok := teamModel(t, manifest, id)
 		if !ok || route.Family != expected.model || route.ID != expected.wire ||
-			!slices.Equal(route.AdmittedProtocols(), []domain.EndpointProtocol{expected.protocol}) {
+			!slices.Equal(route.AdmittedProtocols(), expected.protocols) {
 			t.Errorf("qualified frontier Route %q = %+v, want %+v", id, route, expected)
 		}
+	}
+	if route, held := teamModel(t, manifest, "ucloud/gemini-helium"); held {
+		t.Errorf("unqualified ucloud gemini-helium Route %+v was admitted", route)
 	}
 	for _, superseded := range []string{"aihubmix/gemini-3.8-flash", "dmxapi/gemini-3.8-flash", "ucloud/gemini-3.8-flash",
 		"dmxapi/hy4-preview", "dmxapi/longcat-2.5-preview", "dmxapi/doubao-seed-2-1-pro-260628", "dmxapi/step-5-preview",

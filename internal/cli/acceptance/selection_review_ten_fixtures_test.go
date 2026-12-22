@@ -184,11 +184,20 @@ func followedOf(entries []followed, client string) (followed, bool) {
 // address.
 func forwardedThenChose(t *testing.T, account string) selectionWorld {
 	t.Helper()
-	world := hermesForwarding(t).choosing(t, account, "anthropic", "claude-opus-5-5", plainScalars)
+	world := hermesForwarding(t).choosing(t, account, "anthropic", forwardedChosenModel(account), plainScalars)
 	if !forwardsInFile(t, world) {
 		t.Fatal("the fixture's file does not hold the forwarding address")
 	}
 	return world
+}
+
+// forwardedChosenModel is the newest held Anthropic Opus model on account in
+// the shipped file: UCloud lists no Opus 5.6 yet.
+func forwardedChosenModel(account string) string {
+	if account == "ucloud" {
+		return "claude-opus-5-5"
+	}
+	return "claude-opus-5-6"
 }
 
 // forwardsInFile reports whether Hermes's file holds the address that

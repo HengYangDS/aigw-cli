@@ -154,7 +154,7 @@ func TestRecordHermesPickOfThePendingSelection(t *testing.T) {
 	if err := app.Secrets.Delete("dmxapi"); err != nil {
 		t.Fatal(err)
 	}
-	hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-5", nil)
+	hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-6", nil)
 	if err := recRun(t, app, output, "config", "rollback", "--last-change", "--json"); err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +175,7 @@ func TestRecordHermesPickOfThePendingSelection(t *testing.T) {
 		t.Errorf("a committed transaction left AIGW's record behind the model that Hermes's file shows (S=%s)", selection(t, app, hermes.ID).Model)
 	}
 	// The person goes back to the model picked before.
-	hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-5", nil)
+	hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-6", nil)
 	if err := recRun(t, app, output, "status", "--json"); err != nil {
 		t.Fatal(err)
 	}
@@ -185,8 +185,8 @@ func TestRecordHermesPickOfThePendingSelection(t *testing.T) {
 	if err := recRun(t, app, output, "sync", "--json"); err != nil {
 		t.Fatal(err)
 	}
-	if provider, model := hermesProjectedSelection(t, target); provider != "aigw-dmxapi-anthropic" || model != "claude-opus-5-5" {
-		t.Errorf("synchronization wrote %s %s over the model chosen last (claude-opus-5-5); S=%s", provider, model, selection(t, app, hermes.ID).Model)
+	if provider, model := hermesProjectedSelection(t, target); provider != "aigw-dmxapi-anthropic" || model != "claude-opus-5-6" {
+		t.Errorf("synchronization wrote %s %s over the model chosen last (claude-opus-5-6); S=%s", provider, model, selection(t, app, hermes.ID).Model)
 	}
 }
 

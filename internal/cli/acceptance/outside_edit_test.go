@@ -65,7 +65,7 @@ func TestHermesOutsideEditRecoveryDoesNotLoop(t *testing.T) {
 	const recovery = "Undo the outside edit to the AIGW-managed Hermes settings, then run `aigw sync`"
 	app, output, _, target := shippedHermesApp(t)
 	projected := readFile(t, target)
-	hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-5", func(provider *yaml.Node) {
+	hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-6", func(provider *yaml.Node) {
 		for index := 0; index+1 < len(provider.Content); index += 2 {
 			if provider.Content[index].Value == "base_url" {
 				provider.Content[index+1].Value = "https://foreign.test"
@@ -91,13 +91,13 @@ func TestHermesOutsideEditRecoveryDoesNotLoop(t *testing.T) {
 	// The chosen family's auxiliary model is another one: the check passes,
 	// names the slots that still hold the earlier one until synchronization,
 	// and changes no file; synchronization moves the slots.
-	chosen := hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-5", nil)
+	chosen := hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-6", nil)
 	output.Reset()
 	err := cli.Execute(app, []string{"check", hermes.ID, "--depth", "local", "--json"})
 	var checked struct {
 		Followed followedModels `json:"followed_selections"`
 	}
-	if decodeErr := json.Unmarshal(output.Bytes(), &checked); err != nil || decodeErr != nil || checked.Followed[hermes.ID] != "dmxapi/claude-opus-5-5" ||
+	if decodeErr := json.Unmarshal(output.Bytes(), &checked); err != nil || decodeErr != nil || checked.Followed[hermes.ID] != "dmxapi/claude-opus-5-6" ||
 		!strings.Contains(output.String(), "waiting for `aigw sync`: ") {
 		t.Fatalf("a model chosen in Hermes: check follows %v, %v (command error %v)\n%s", checked.Followed, decodeErr, err, output)
 	}

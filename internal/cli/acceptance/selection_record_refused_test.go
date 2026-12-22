@@ -54,7 +54,7 @@ func TestRecordRollbackToAConfigurationWithoutTheChosenModel(t *testing.T) {
 		if err := cli.Execute(app, []string{"use", "hermes", "dmxapi/gpt-6.2-sol", "--protocol", "responses"}); err != nil {
 			t.Fatalf("%v\n%s", err, output)
 		}
-		if err := cli.Execute(app, []string{"use", "hermes", "dmxapi/claude-opus-5-5", "--protocol", "anthropic"}); err != nil {
+		if err := cli.Execute(app, []string{"use", "hermes", "dmxapi/claude-opus-5-6", "--protocol", "anthropic"}); err != nil {
 			t.Fatalf("%v\n%s", err, output)
 		}
 		// Now the backup is the configuration that selects gpt-6.2-sol and

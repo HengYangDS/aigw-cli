@@ -104,9 +104,9 @@ func TestRollbackOverAChoiceWithoutATokenSavesTheSelectionAndRecordsTheFile(t *t
 	if err := app.Secrets.Delete("dmxapi"); err != nil {
 		t.Fatal(err)
 	}
-	chosen := hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-5", nil)
+	chosen := hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-6", nil)
 	record := readFile(t, target+".aigw-state.json")
-	want := []restoredSelection{{Client: "hermes", Model: "dmxapi/gpt-6.2-sol", Replaces: "dmxapi/claude-opus-5-5"}}
+	want := []restoredSelection{{Client: "hermes", Model: "dmxapi/gpt-6.2-sol", Replaces: "dmxapi/claude-opus-5-6"}}
 	for _, command := range [][]string{
 		{"config", "rollback", "--last-change", "--dry-run", "--json"},
 		{"config", "rollback", "--last-change", "--json"},

@@ -120,7 +120,7 @@ func followedIn(t *testing.T, app *cli.App, output *bytes.Buffer, command ...str
 var (
 	codexChoice  = []followed{{Client: "codex", Model: "gateway/gpt-terra", Earlier: "gateway/gpt-sol", ReturnsWith: "aigw use codex gateway/gpt-sol"}}
 	hermesChoice = []followed{{
-		Client: "hermes", Model: "dmxapi/claude-opus-5-5", Protocol: "anthropic", Earlier: "dmxapi/gpt-6.2-sol", EarlierProtocol: "responses",
+		Client: "hermes", Model: "dmxapi/claude-opus-5-6", Protocol: "anthropic", Earlier: "dmxapi/gpt-6.2-sol", EarlierProtocol: "responses",
 		ReturnsWith: "aigw use hermes dmxapi/gpt-6.2-sol --protocol responses",
 	}}
 )
@@ -376,7 +376,7 @@ func TestAClientIsWithdrawnAfterAModelWasChosenInIt(t *testing.T) {
 		t.Fatalf("the withdrawal left AIGW's values:\n%s", written)
 	}
 	happ, houtput, _, htarget := shippedHermesApp(t)
-	hermesNativeSelection(t, htarget, "aigw-dmxapi-anthropic", "claude-opus-5-5", nil)
+	hermesNativeSelection(t, htarget, "aigw-dmxapi-anthropic", "claude-opus-5-6", nil)
 	if err := cli.Execute(happ, []string{"client", "disable", hermes.ID, "--json"}); err != nil {
 		t.Fatalf("disable Hermes after a choice: %v\n%s", err, houtput)
 	}

@@ -66,14 +66,14 @@ func TestARecordedChoiceKeepsAIGWsRecordOfTheFile(t *testing.T) {
 func TestARecordedHermesChoiceKeepsAIGWsRecordOfTheFile(t *testing.T) {
 	t.Parallel()
 	app, output, _, target := shippedHermesApp(t)
-	hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-5", nil)
+	hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-6", nil)
 	if got := followedIn(t, app, output, "client", "edit", codex.ID, "--request-retries", "2", "--json"); !slices.Equal(got, hermesChoice) {
 		t.Fatalf("the run follows %+v\n%s", got, output)
 	}
 	hermesNativeSelection(t, target, "aigw-dmxapi-responses", "gpt-6.2-sol", nil)
 	back := []followed{{
-		Client: "hermes", Model: "dmxapi/gpt-6.2-sol", Protocol: "responses", Earlier: "dmxapi/claude-opus-5-5", EarlierProtocol: "anthropic",
-		ReturnsWith: "aigw use hermes dmxapi/claude-opus-5-5 --protocol anthropic",
+		Client: "hermes", Model: "dmxapi/gpt-6.2-sol", Protocol: "responses", Earlier: "dmxapi/claude-opus-5-6", EarlierProtocol: "anthropic",
+		ReturnsWith: "aigw use hermes dmxapi/claude-opus-5-6 --protocol anthropic",
 	}}
 	for _, command := range [][]string{{"status", "--json"}, {"sync", "--json"}} {
 		if got := followedIn(t, app, output, command...); !slices.Equal(got, back) {

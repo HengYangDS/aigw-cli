@@ -58,17 +58,17 @@ func hermesPlain(t *testing.T) selectionWorld {
 }
 
 // hermesPendingWorld is pendingHermes as a world: the stored selection waits
-// for its Token, and the file and its record show claude-opus-5-5. The last
+// for its Token, and the file and its record show claude-opus-5-6. The last
 // change is the rollback that stored the waiting selection, and the
 // configuration that it replaced, which it keeps as the backup, selects
-// claude-opus-5-5 on the Anthropic protocol: so the construction fixes what
+// claude-opus-5-6 on the Anthropic protocol: so the construction fixes what
 // the next rollback restores.
 func hermesPendingWorld(t *testing.T) selectionWorld {
 	t.Helper()
 	app, output, target := pendingHermes(t)
 	world := hermesWorld(t, app, target)
 	world.output = output
-	world.restored = "aigw-dmxapi-anthropic/claude-opus-5-5"
+	world.restored = "aigw-dmxapi-anthropic/claude-opus-5-6"
 	return world
 }
 
@@ -96,7 +96,7 @@ func hermesRestoring(model, protocol, shown string) func(t *testing.T) selection
 		world.restoredBinding = &restored
 		world.run(t, "use", "hermes", "dmxapi/gpt-6.2-sol", "--protocol", "responses")
 		world.restored = shown
-		return world.choosing(t, "dmxapi", "anthropic", "claude-opus-5-5", plainScalars)
+		return world.choosing(t, "dmxapi", "anthropic", "claude-opus-5-6", plainScalars)
 	}
 }
 
@@ -158,7 +158,7 @@ func hermesMatrix() selectionMatrix {
 			return hermesPlain(t).choosing(t, "ucloud", "anthropic", "claude-opus-5-5", plainScalars)
 		},
 		"chosen on another protocol, the record missing": func(t *testing.T) selectionWorld {
-			return hermesPlain(t).choosing(t, "dmxapi", "anthropic", "claude-opus-5-5", plainScalars).losingRecord(t, 0)
+			return hermesPlain(t).choosing(t, "dmxapi", "anthropic", "claude-opus-5-6", plainScalars).losingRecord(t, 0)
 		},
 		// The stored selection forwards, and the person chose an Anthropic
 		// model of another provider, which the forwarding service does not
@@ -168,11 +168,11 @@ func hermesMatrix() selectionMatrix {
 			return hermesForwarding(t).choosing(t, "ucloud", "anthropic", "claude-opus-5-5", plainScalars)
 		},
 		"chosen, a rollback restores a third model":  hermesRestoring("ucloud/claude-opus-5-5", "anthropic", "aigw-ucloud-anthropic/claude-opus-5-5"),
-		"chosen, a rollback restores the chosen one": hermesRestoring("dmxapi/claude-opus-5-5", "anthropic", "aigw-dmxapi-anthropic/claude-opus-5-5"),
+		"chosen, a rollback restores the chosen one": hermesRestoring("dmxapi/claude-opus-5-6", "anthropic", "aigw-dmxapi-anthropic/claude-opus-5-6"),
 	}
 	for _, spelling := range hermesSpellings() {
 		states["chosen on another protocol"+spelling.name] = func(t *testing.T) selectionWorld {
-			return hermesPlain(t).choosing(t, "dmxapi", "anthropic", "claude-opus-5-5", spelling)
+			return hermesPlain(t).choosing(t, "dmxapi", "anthropic", "claude-opus-5-6", spelling)
 		}
 		states["shows the stored model beside an earlier record"+spelling.name] = func(t *testing.T) selectionWorld {
 			return hermesPendingWorld(t).choosing(t, "dmxapi", "responses", "gpt-6.2-sol", spelling)

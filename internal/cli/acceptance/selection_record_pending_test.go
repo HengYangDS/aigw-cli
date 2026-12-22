@@ -13,13 +13,13 @@ import (
 )
 
 // pendingHermes leaves Hermes with a stored selection that waits for its
-// Token, with no choice in play: AIGW wrote claude-opus-5-5, the Token of
+// Token, with no choice in play: AIGW wrote claude-opus-5-6, the Token of
 // dmxapi is lost, and a rollback restores gpt-6.2-sol, which cannot be
-// written. Hermes's file and AIGW's record of it both show claude-opus-5-5.
+// written. Hermes's file and AIGW's record of it both show claude-opus-5-6.
 func pendingHermes(t *testing.T) (*cli.App, *bytes.Buffer, string) {
 	t.Helper()
 	app, output, _, target := shippedHermesAppWith(t, true)
-	if err := cli.Execute(app, []string{"use", "hermes", "dmxapi/claude-opus-5-5", "--protocol", "anthropic"}); err != nil {
+	if err := cli.Execute(app, []string{"use", "hermes", "dmxapi/claude-opus-5-6", "--protocol", "anthropic"}); err != nil {
 		t.Fatalf("select: %v\n%s", err, output)
 	}
 	if err := app.Secrets.Delete("dmxapi"); err != nil {
@@ -31,7 +31,7 @@ func pendingHermes(t *testing.T) (*cli.App, *bytes.Buffer, string) {
 	if got := selection(t, app, hermes.ID).Model.String(); got != "dmxapi/gpt-6.2-sol" {
 		t.Fatalf("the rollback saved %s", got)
 	}
-	if provider, model := hermesProjectedSelection(t, target); provider != "aigw-dmxapi-anthropic" || model != "claude-opus-5-5" {
+	if provider, model := hermesProjectedSelection(t, target); provider != "aigw-dmxapi-anthropic" || model != "claude-opus-5-6" {
 		t.Fatalf("the rollback wrote Hermes's file without a Token: %s %s", provider, model)
 	}
 	return app, output, target
@@ -52,7 +52,7 @@ func TestRecordAPickOfTheStoredSelectionIsRecordedHermes(t *testing.T) {
 	if bytes.Equal(readFile(t, target+".aigw-state.json"), record) {
 		t.Errorf("a committed transaction left AIGW's record behind the model that Hermes's file shows")
 	}
-	hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-5", nil)
+	hermesNativeSelection(t, target, "aigw-dmxapi-anthropic", "claude-opus-5-6", nil)
 	if err := app.Secrets.Set("dmxapi", "fixture-token"); err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestRecordAPickOfTheStoredSelectionIsRecordedHermes(t *testing.T) {
 	if err := recRun(t, app, output, "sync", "--json"); err != nil {
 		t.Fatal(err)
 	}
-	if provider, model := hermesProjectedSelection(t, target); provider != "aigw-dmxapi-anthropic" || model != "claude-opus-5-5" {
+	if provider, model := hermesProjectedSelection(t, target); provider != "aigw-dmxapi-anthropic" || model != "claude-opus-5-6" {
 		t.Errorf("synchronization wrote %s %s over the model chosen last", provider, model)
 	}
 }

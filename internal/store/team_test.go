@@ -90,8 +90,8 @@ func TestTeamFileIsReviewedVersionNine(t *testing.T) {
 		model          string
 		storedProtocol domain.EndpointProtocol
 	}{
-		ClientClaude:        {model: "claude-opus-5-5"},
-		ClientClaudeDesktop: {model: "claude-opus-5-5"},
+		ClientClaude:        {model: "claude-opus-5-6"},
+		ClientClaudeDesktop: {model: "claude-opus-5-6"},
 		ClientCodex:         {model: "gpt-6.3-astra"},
 		ClientHermes:        {model: "gpt-6.3-astra", storedProtocol: domain.ProtocolResponses},
 	}
@@ -181,8 +181,8 @@ func TestTeamRecommendationsPermitSparseProvidersAndPreserveExplicitBindings(t *
 func TestTeamManifestUsesRequestedFamilies(t *testing.T) {
 	_, manifest := loadTeamManifest(t)
 	want := []string{
-		"amazon.ergo-1.0", "claude-fable-5-2", "claude-haiku-5-5", "claude-opus-5-5", "claude-sonnet-5-5",
-		"cohere-command-a", "daisyrose-27b",
+		"amazon.ergo-1.0", "claude-fable-5-2", "claude-haiku-5-5", "claude-opus-5-5", "claude-opus-5-6",
+		"claude-sonnet-5-5", "claude-sonnet-5-6", "cohere-command-a", "daisyrose-27b",
 		"deepseek-v4.1-flash-1214", "doubao-seed-2-1-pro-260915", "ernie-5.1", "gemini-4-carbon",
 		"gemini-4-neon", "gemini-helium", "glm-5.2", "glm-5.4", "gpt-6-luna", "gpt-6.1-terra",
 		"gpt-6.2-sol", "gpt-6.3-astra", "grok-4.7", "hy4", "kimi-k3.1-pro", "ling-3.2-flash",
@@ -193,20 +193,30 @@ func TestTeamManifestUsesRequestedFamilies(t *testing.T) {
 		t.Fatalf("team logical Models = %v, want %v", got, want)
 	}
 	order := manifest.FamilyIDs()
-	if !slices.Equal(order[:9], []string{"claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna", "amazon.ergo-1.0"}) {
+	if !slices.Equal(order[:9], []string{"claude-fable-5-2", "claude-opus-5-6", "claude-opus-5-5", "claude-sonnet-5-6", "claude-sonnet-5-5", "claude-haiku-5-5", "gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra"}) {
 		t.Errorf("team families in file order = %v", order)
 	}
-	if manifest.Families["claude-opus-5-5"].Label != "Claude Opus 5.5" {
-		t.Errorf("Opus 5.5 identity = %#v", manifest.Families["claude-opus-5-5"])
+	if manifest.Families["claude-opus-5-5"].Label != "Claude Opus 5.5" || manifest.Families["claude-opus-5-6"].Label != "Claude Opus 5.6" {
+		t.Errorf("Opus identity = %#v", manifest.Families["claude-opus-5-5"])
 	}
-	for _, account := range []string{"aihubmix", "dmxapi", "ucloud"} {
-		for _, model := range []string{"claude-opus-5-5", "claude-sonnet-5-5"} {
+	// Claude Opus and Sonnet 5.6 succeeded 5.5 on 2026-12-21 on the providers that list them; UCloud lists no 5.6
+	// and keeps 5.5.
+	claudeLines := map[string][]string{
+		"aihubmix": {"claude-opus-5-6", "claude-sonnet-5-6"},
+		"dmxapi":   {"claude-opus-5-6", "claude-sonnet-5-6"},
+		"suheai":   {"claude-opus-5-6", "claude-sonnet-5-6"},
+		"ucloud":   {"claude-opus-5-5", "claude-sonnet-5-5"},
+	}
+	for _, account := range []string{"aihubmix", "dmxapi", "suheai", "ucloud"} {
+		for _, model := range claudeLines[account] {
 			id := account + "/" + model
 			route, ok := teamModel(t, manifest, id)
 			if !ok || route.Provider != account || route.Family != model || route.ID != model {
 				t.Errorf("verified Route %q = %+v, want exact Account, Model, and wire identity", id, route)
 			}
 		}
+	}
+	for _, account := range []string{"aihubmix", "dmxapi", "ucloud"} {
 		// Doubao keeps one family, Volcengine's recommended 260915 build, which DMXAPI and UCloud serve.
 		// DeepSeek V4.1 Flash: the dated 1214 build is held on all four providers; Suhe.AI's hold moved there
 		// on 2026-12-20 and the undated ID left the file.
@@ -384,22 +394,24 @@ func TestTeamManifestModelsUseCanonicalIDsAndExactProviderWireIDs(t *testing.T) 
 		}
 	}
 	wireIdentities := map[string]struct{ model, wire string }{
-		"aihubmix/claude-haiku-5-5":      {"claude-haiku-5-5", "claude-haiku-5-5"},
-		"dmxapi/claude-haiku-5-5":        {"claude-haiku-5-5", "claude-haiku-5-5"},
-		"dmxapi/claude-haiku-5-5-cc":     {"claude-haiku-5-5", "claude-haiku-5-5-cc"},
-		"ucloud/claude-haiku-5-5":        {"claude-haiku-5-5", "claude-haiku-5-5"},
-		"dmxapi/claude-fable-5-2-cc":     {"claude-fable-5-2", "claude-fable-5-2-cc"},
-		"dmxapi/claude-opus-5-5-cc":      {"claude-opus-5-5", "claude-opus-5-5-cc"},
-		"dmxapi/claude-opus-5-5-ssvip":   {"claude-opus-5-5", "claude-opus-5-5-ssvip"},
-		"dmxapi/claude-sonnet-5-5":       {"claude-sonnet-5-5", "claude-sonnet-5-5"},
-		"dmxapi/claude-sonnet-5-5-cc":    {"claude-sonnet-5-5", "claude-sonnet-5-5-cc"},
-		"dmxapi/claude-sonnet-5-5-ssvip": {"claude-sonnet-5-5", "claude-sonnet-5-5-ssvip"},
-		"dmxapi/gpt-6.2-sol-cdx":         {"gpt-6.2-sol", "gpt-6.2-sol-cdx"},
-		"dmxapi/gpt-6.3-astra-cdx":       {"gpt-6.3-astra", "gpt-6.3-astra-cdx"},
-		"dmxapi/gpt-6.1-terra":           {"gpt-6.1-terra", "gpt-6.1-terra"},
-		"dmxapi/gpt-6.1-terra-cdx":       {"gpt-6.1-terra", "gpt-6.1-terra-cdx"},
-		"dmxapi/gpt-6.1-terra-ssvip":     {"gpt-6.1-terra", "gpt-6.1-terra-ssvip"},
-		"dmxapi/gemini-helium-ant":       {"gemini-helium", "gemini-helium-ant"},
+		"aihubmix/claude-haiku-5-5":     {"claude-haiku-5-5", "claude-haiku-5-5"},
+		"dmxapi/claude-haiku-5-5":       {"claude-haiku-5-5", "claude-haiku-5-5"},
+		"dmxapi/claude-haiku-5-5-cc":    {"claude-haiku-5-5", "claude-haiku-5-5-cc"},
+		"ucloud/claude-haiku-5-5":       {"claude-haiku-5-5", "claude-haiku-5-5"},
+		"dmxapi/claude-fable-5-2-cc":    {"claude-fable-5-2", "claude-fable-5-2-cc"},
+		"dmxapi/claude-opus-5-6-cc":     {"claude-opus-5-6", "claude-opus-5-6-cc"},
+		"dmxapi/claude-sonnet-5-6":      {"claude-sonnet-5-6", "claude-sonnet-5-6"},
+		"dmxapi/claude-sonnet-5-6-cc":   {"claude-sonnet-5-6", "claude-sonnet-5-6-cc"},
+		"suheai/claude-code-opus-5-6":   {"claude-opus-5-6", "claude-code-opus-5-6"},
+		"suheai/claude-code-sonnet-5-6": {"claude-sonnet-5-6", "claude-code-sonnet-5-6"},
+		"ucloud/claude-opus-5-5":        {"claude-opus-5-5", "claude-opus-5-5"},
+		"ucloud/claude-sonnet-5-5":      {"claude-sonnet-5-5", "claude-sonnet-5-5"},
+		"dmxapi/gpt-6.2-sol-cdx":        {"gpt-6.2-sol", "gpt-6.2-sol-cdx"},
+		"dmxapi/gpt-6.3-astra-cdx":      {"gpt-6.3-astra", "gpt-6.3-astra-cdx"},
+		"dmxapi/gpt-6.1-terra":          {"gpt-6.1-terra", "gpt-6.1-terra"},
+		"dmxapi/gpt-6.1-terra-cdx":      {"gpt-6.1-terra", "gpt-6.1-terra-cdx"},
+		"dmxapi/gpt-6.1-terra-ssvip":    {"gpt-6.1-terra", "gpt-6.1-terra-ssvip"},
+		"dmxapi/gemini-helium-ant":      {"gemini-helium", "gemini-helium-ant"},
 	}
 	for routeID, want := range wireIdentities {
 		route, ok := teamModel(t, manifest, routeID)

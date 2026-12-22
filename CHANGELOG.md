@@ -11,6 +11,15 @@ signing, and GA status remain separate evidence.
 
 ## [Unreleased]
 
+### Changed
+
+- The shipped team file follows the 2026-12-22 catalog reading. Claude Opus 5.6 and Claude Sonnet 5.6, generally
+  available on 2026-12-21, replace Claude Opus 5.5 and Claude Sonnet 5.5 on DMXAPI, AIHubMix and Suhe.AI; UCloud
+  lists no 5.6 and keeps 5.5. Claude Code and Claude Desktop now recommend Claude Opus 5.6. Gemini Helium is also
+  held on the Anthropic Messages protocol on DMXAPI (with its ANT channel) and AIHubMix, and its three routes
+  passed qualification on Claude Code and Hermes; UCloud's newly listed Helium is not yet qualified and stays
+  out. The catalogs were re-read on 2026-12-22T08:03:11Z. The released program does not change.
+
 ## [0.19.0] - 2026-12-20
 
 ### Changed
