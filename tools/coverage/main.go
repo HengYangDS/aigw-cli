@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	pathpkg "path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -30,20 +31,21 @@ import (
 const policyPath = ".config/checks/coverage/policy.toml"
 
 type coveragePolicy struct {
-	MinimumStatementPercent float64  `toml:"minimum_statement_percent"`
-	Comparison              string   `toml:"comparison"`
-	ThresholdScopes         []string `toml:"threshold_scopes"`
-	PackageObservation      string   `toml:"package_observation"`
-	CoverMode               string   `toml:"covermode"`
-	PackageTimeout          string   `toml:"package_timeout"`
-	Packages                []string `toml:"packages"`
-	Owner                   string   `toml:"owner"`
-	Source                  string   `toml:"source"`
-	RiskModel               string   `toml:"risk_model"`
-	Measurement             string   `toml:"measurement"`
-	FalsePositiveCost       string   `toml:"false_positive_cost"`
-	Remediation             string   `toml:"remediation"`
-	ReviewCondition         string   `toml:"review_condition"`
+	MinimumStatementPercent         float64            `toml:"minimum_statement_percent"`
+	PlatformMinimumStatementPercent map[string]float64 `toml:"platform_minimum_statement_percent"`
+	Comparison                      string             `toml:"comparison"`
+	ThresholdScopes                 []string           `toml:"threshold_scopes"`
+	PackageObservation              string             `toml:"package_observation"`
+	CoverMode                       string             `toml:"covermode"`
+	PackageTimeout                  string             `toml:"package_timeout"`
+	Packages                        []string           `toml:"packages"`
+	Owner                           string             `toml:"owner"`
+	Source                          string             `toml:"source"`
+	RiskModel                       string             `toml:"risk_model"`
+	Measurement                     string             `toml:"measurement"`
+	FalsePositiveCost               string             `toml:"false_positive_cost"`
+	Remediation                     string             `toml:"remediation"`
+	ReviewCondition                 string             `toml:"review_condition"`
 }
 
 type coverageResult struct {
@@ -165,7 +167,7 @@ func realMain(args []string, stdout, stderr io.Writer, runner commandRunner) (co
 		_, _ = fmt.Fprintf(stderr, "read coverage profile: %v\n", err)
 		return 1
 	}
-	if err := result.requireCoverage(expectedPackages, policy.MinimumStatementPercent, runner, reportOutput, "-tags="+*tags); err != nil {
+	if err := result.requireCoverage(expectedPackages, policy.minimumFor(runtime.GOOS), runner, reportOutput, "-tags="+*tags); err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 		return 1
 	}
@@ -344,6 +346,11 @@ func loadPolicy() (coveragePolicy, error) {
 	if policy.MinimumStatementPercent <= 0 || policy.MinimumStatementPercent >= 100 {
 		return coveragePolicy{}, fmt.Errorf("minimum_statement_percent must be greater than 0 and less than 100")
 	}
+	for host, floor := range policy.PlatformMinimumStatementPercent {
+		if strings.TrimSpace(host) == "" || floor <= 0 || floor >= 100 {
+			return coveragePolicy{}, fmt.Errorf("platform_minimum_statement_percent entries must name a host and a floor between 0 and 100")
+		}
+	}
 	if policy.Comparison != "greater-than" {
 		return coveragePolicy{}, fmt.Errorf("comparison must be greater-than")
 	}
@@ -373,6 +380,14 @@ func loadPolicy() (coveragePolicy, error) {
 		return coveragePolicy{}, fmt.Errorf("risk rationale fields must be non-empty")
 	}
 	return policy, nil
+}
+
+// minimumFor returns the floor of the host platform, or the shared floor when the policy names none for it.
+func (policy coveragePolicy) minimumFor(host string) float64 {
+	if floor, named := policy.PlatformMinimumStatementPercent[host]; named {
+		return floor
+	}
+	return policy.MinimumStatementPercent
 }
 
 func parsePackageList(output string) ([]string, error) {

@@ -471,3 +471,24 @@ func TestRealMainRejectsInvalidArgumentsAndPolicy(t *testing.T) {
 func contains(values []string, wanted string) bool {
 	return slices.Contains(values, wanted)
 }
+
+func TestPolicyPlatformFloorUsesNamedHostOrSharedFloor(t *testing.T) {
+	usePolicy(t, validPolicy+"platform_minimum_statement_percent = { darwin = 95.12 }\n")
+	policy, err := loadPolicy()
+	if err != nil {
+		t.Fatalf("policy with a platform floor rejected: %v", err)
+	}
+	if got := policy.minimumFor("darwin"); got != 95.12 {
+		t.Errorf("darwin floor = %v, want 95.12", got)
+	}
+	if got := policy.minimumFor("linux"); got != 95.0 {
+		t.Errorf("linux floor = %v, want the shared 95.0", got)
+	}
+}
+
+func TestPolicyRefusesAPlatformFloorOutsideTheSharedRange(t *testing.T) {
+	usePolicy(t, validPolicy+"platform_minimum_statement_percent = { darwin = 100.0 }\n")
+	if _, err := loadPolicy(); err == nil {
+		t.Fatal("loadPolicy accepted a platform floor of 100")
+	}
+}
