@@ -112,9 +112,9 @@ observation and a recorded qualification.
 
 Use product capitalization, dotted display versions, uppercase channel names,
 and spaces around `·`. Labels contain identity, not performance promises,
-review status, or instructions. The model `dmxapi/claude-opus-5-5` selects the
-exact provider model ID `claude-opus-5-5`; its derived display label is
-`DMXAPI · Claude Opus 5.5`. Another provider may require a differently cased
+review status, or instructions. The model `dmxapi/claude-opus-5-6` selects the
+exact provider model ID `claude-opus-5-6`; its derived display label is
+`DMXAPI · Claude Opus 5.6`. Another provider may require a differently cased
 model ID without changing the family.
 
 Use the native `aigw config export` layout: version, providers with their

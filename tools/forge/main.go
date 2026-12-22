@@ -25,24 +25,15 @@ func execute(arguments []string, stdout io.Writer) int {
 	if len(arguments) > 0 {
 		label += "  " + arguments[0]
 	}
-	color := false
-	if file, ok := stdout.(*os.File); ok {
-		color = terminal.ColorEnabled(terminal.Environment(os.Environ()), terminal.Interactive(file))
-	}
-	renderer := terminal.NewRenderer(stdout, color)
-	message, err := run(arguments)
-	if err != nil {
-		renderer.Title(label, "failed")
-		renderer.Section("Problem")
-		renderer.Text(err.Error())
-		return 1
-	}
-	renderer.Title(label, "verified")
-	renderer.Success(message)
-	if renderer.Err() != nil {
-		return 1
-	}
-	return 0
+	return terminal.Execute(label, stdout, func(renderer *terminal.Renderer) error {
+		message, err := run(arguments)
+		if err != nil {
+			return err
+		}
+		renderer.Title(label, "verified")
+		renderer.Success(message)
+		return nil
+	})
 }
 
 func run(arguments []string) (string, error) {

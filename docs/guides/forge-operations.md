@@ -59,6 +59,11 @@ Retain the recorded IDs after integration; a moving target branch may already
 equal the candidate and would select an empty range. This command verifies
 objects, not CI success or permission to publish.
 
+`subjects` checks only the commit messages of that range against the shared
+grammar and any declared scope restriction, without a signer or email; the
+local fast gates run it. Without `--base` it reads `AIGW_COMMIT_BASE`, else the
+merge base with `dev`, `refs/remotes/origin/dev` or `refs/remotes/github/dev`.
+
 Omitting `--base` deliberately audits the entire reachable history under the
 selected revision's policy. Historical subjects, authors or signatures can
 fail that separate audit; do not rewrite history merely to admit a valid new

@@ -128,7 +128,7 @@ func TestClaudeDesktopShippedChannelDoesNotDuplicateItsFamily(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.SetSelectedModel(ID, domain.NewModelRef("dmxapi", "claude-sonnet-5-5-cc"), "")
+	cfg.SetSelectedModel(ID, domain.NewModelRef("dmxapi", "claude-sonnet-5-6-cc"), "")
 	runtime, err := cfg.ResolveRuntime(ID, domain.ModelRef{})
 	if err != nil {
 		t.Fatal(err)

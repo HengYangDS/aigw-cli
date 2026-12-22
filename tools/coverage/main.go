@@ -346,10 +346,8 @@ func loadPolicy() (coveragePolicy, error) {
 	if policy.MinimumStatementPercent <= 0 || policy.MinimumStatementPercent >= 100 {
 		return coveragePolicy{}, fmt.Errorf("minimum_statement_percent must be greater than 0 and less than 100")
 	}
-	for host, floor := range policy.PlatformMinimumStatementPercent {
-		if strings.TrimSpace(host) == "" || floor <= 0 || floor >= 100 {
-			return coveragePolicy{}, fmt.Errorf("platform_minimum_statement_percent entries must name a host and a floor between 0 and 100")
-		}
+	if err := validatePlatformFloors(policy); err != nil {
+		return coveragePolicy{}, err
 	}
 	if policy.Comparison != "greater-than" {
 		return coveragePolicy{}, fmt.Errorf("comparison must be greater-than")
@@ -388,6 +386,20 @@ func (policy coveragePolicy) minimumFor(host string) float64 {
 		return floor
 	}
 	return policy.MinimumStatementPercent
+}
+
+// validatePlatformFloors checks that each named host is one the tool knows and
+// that its floor is above the shared one below 100.
+func validatePlatformFloors(policy coveragePolicy) error {
+	for host, floor := range policy.PlatformMinimumStatementPercent {
+		if host != "darwin" && host != "linux" {
+			return fmt.Errorf("platform_minimum_statement_percent names an unknown host %q", host)
+		}
+		if floor <= policy.MinimumStatementPercent || floor >= 100 {
+			return fmt.Errorf("platform_minimum_statement_percent[%s] must be greater than minimum_statement_percent and less than 100", host)
+		}
+	}
+	return nil
 }
 
 func parsePackageList(output string) ([]string, error) {

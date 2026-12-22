@@ -487,8 +487,10 @@ func TestPolicyPlatformFloorUsesNamedHostOrSharedFloor(t *testing.T) {
 }
 
 func TestPolicyRefusesAPlatformFloorOutsideTheSharedRange(t *testing.T) {
-	usePolicy(t, validPolicy+"platform_minimum_statement_percent = { darwin = 100.0 }\n")
-	if _, err := loadPolicy(); err == nil {
-		t.Fatal("loadPolicy accepted a platform floor of 100")
+	for _, entry := range []string{"darwin = 100.0", "darwin = 94.0", "darwim = 95.5"} {
+		usePolicy(t, validPolicy+"platform_minimum_statement_percent = { "+entry+" }\n")
+		if _, err := loadPolicy(); err == nil {
+			t.Errorf("loadPolicy accepted platform_minimum_statement_percent = { %s }", entry)
+		}
 	}
 }
