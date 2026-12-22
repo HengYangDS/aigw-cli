@@ -72,7 +72,13 @@
    qualification records freshly measured client outcomes.
 5. **The refresh follows `docs/reference/team-file.md`.** Observe, judge new or withdrawn entries
    against vendor release notes, edit curation, build `--strict`, qualify, verify `--strict`, and record
-   the dated section.
+   the dated section. Claude Opus 5.6 and Claude Sonnet 5.6, generally available on 2026-12-21, replaced 5.5
+   on DMXAPI, AIHubMix and Suhe.AI. UCloud lists no 5.6 and keeps 5.5; Claude's recommendation names
+   UCloud as an alternative on the Opus 5.5 family so a UCloud Token still configures Claude, as the rollout
+   guide promises. UCloud's newly listed Gemini Helium was not qualified in this refresh and stays out.
+6. **Hermes's multi-protocol route needs its own selection to resolve.** `aigw check hermes --model` refuses
+   a model that admits two protocols Hermes speaks when Hermes's selection is on another provider; the
+   temporary home selected each route on Responses for the Hermes qualification.
 
 ## Risks / Trade-offs
 
@@ -92,9 +98,10 @@
 
 ## Verification
 
-- `go test ./tools/ci ./tools/team ./tools/forge ./tools/coverage ./tools/architecture`
-- `go run ./tools/architecture --root .`
-- `go run ./tools/ci fast`
-- `mise run check` inside a host-admission ticket (recorded with its result below)
-- `go run ./tools/team build --strict`, `go run ./tools/team verify --strict`
-- Independent review over the Change range
+- `go test ./tools/ci ./tools/team ./tools/forge ./tools/coverage` passed; `go test ./internal/store` and
+  `go test ./internal/cli/acceptance` passed after the shipped-model test updates; `go run ./tools/ci fast`
+  passed in the lane.
+- `go run ./tools/team build --strict` wrote the file with no findings.
+- The first check readiness proof refused `docs_length_exceeded:provider-model-qualification.md:508>500`;
+  the December 22 section was compressed to 486 non-blank lines.
+- `mise run check` inside a host-admission ticket and the independent review are recorded in `tasks.md`.
