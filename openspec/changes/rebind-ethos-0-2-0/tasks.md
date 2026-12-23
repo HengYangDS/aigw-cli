@@ -24,6 +24,9 @@
 - [x] 2.2 Obtain the independent review of the pin commit and answer its findings.
       Evidence: the review of `68c30d9f3..9f231d036` approved with four wording findings: the unqualified rollback,
       a host fact in `CHANGELOG.md`, the runtime evidence of 1.2, and the stale release named by `history-rebuild`.
-      All four are answered, the last in a commit of that Change.
-- [ ] 2.3 Run `mise run check`, which includes every package's tests, in a host-admission ticket on the head that
+      All four are answered, the last in a commit of that Change. A second read asked for task 2.3 back, and the
+      third approved `68c30d9f3..be90995a0`.
+- [x] 2.3 Run `mise run check`, which includes every package's tests, in a host-admission ticket on the head that
       holds the reviewed text, and record its head and result.
+      Evidence: passed on `be90995a0` under ticket `check-ethos020-3` (admitted 2026-12-23T09:28:02Z, released
+      09:39:34Z, exit 0); statement coverage 95.14% (24457/25707, required > 95.12%); `dependencies:check` passed.
