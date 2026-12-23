@@ -44,8 +44,14 @@
       2026-12-23T03:03:50Z, admitted 03:04:01Z, released 03:14:50Z, rc0); statement coverage
       95.14% (24457/25707, required > 95.12%); `dependencies:check` exit 0. The first check on
       `5413a8a9` failed only `TestFormatGateRunsETHOSFormatOwnership`, fixed in `ebb0f155`.
-- [ ] 2.2 Read one independent review of the whole Change by a reviewer that has not seen
+- [x] 2.2 Read one independent review of the whole Change by a reviewer that has not seen
       it, and answer each finding in code or in `design.md`. Done when the review is
       recorded and the findings are answered.
+      Evidence: reviewer `a99c65b1467d7f093` read `a3d8d86d5..8c88f9eb8` and returned request
+      changes (two findings: the Change claimed a `[screen]` profile declaration the scan does
+      not need; the deferred front-matter repairs were neither applied nor recorded), then
+      read `8c88f9eb8..2a9cef450` and found one wording point (only beta.15 asked for the
+      repairs before the next pin move, and its ETHOS answer was unrecorded), answered in
+      `f88e597bc`, and approved `a3d8d86d5..f88e597bc`.
 - [ ] 2.3 Run the full proof on the archive head and publish the Change to `dev` and
       `main`. Done when the proof passes, the lane lands and both peers name the head.
