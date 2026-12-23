@@ -10,11 +10,10 @@ The constraints that shape the approach:
 - GitHub is the only declared peer (DR-0014; `.ethos/release.toml` names GitHub
   alone). History objects live in one place, so no per-peer tag comparison is
   needed.
-- The repository binds ETHOS `0.2.0-beta.15`. The rewrite needs the second
-  landing of `history-rebuild-map`, planned after 0.2.0, so no rewrite can run
-  yet; task 1.1 binds that release. Its 2026-12-19 review found
-  `0.2.0-beta.15` has no `history-rebuild-map` command; the next review is
-  2027-01-02.
+- The rewrite needs the second landing of ETHOS's `history-rebuild-map`, planned
+  after 0.2.0, so no rewrite can run yet; task 1.1 binds that release. No bound
+  release has the command so far: read on 2026-12-19 in `0.2.0-beta.15` and on
+  2026-12-23 in `0.2.0`. The next review is 2027-01-02.
 - Every commit, tag and Release identity changes, so the work has one order:
   the record is landed and its readiness reports no gap before anything is
   rewritten, and publication into the re-created project runs with CI off until
@@ -49,9 +48,8 @@ dispositions, and the owner chose ETHOS's mechanism on 2026-11-05 and
 2026-11-10.
 
 **Run it on the ETHOS release after 0.2.0.** Task 1.1 waits for the second
-landing of `history-rebuild-map`; the alternative of starting on the current
-`0.2.0-beta.15` is what the owner deferred on 2026-11-14 until that release
-exists.
+landing of `history-rebuild-map`; the alternative of starting on an earlier
+release is what the owner deferred on 2026-11-14 until that release exists.
 
 **Re-create the GitHub project and publish into it.** The owner's decisions of
 2026-11-05 and 2026-11-10 name re-creation rather than a push into the existing
@@ -84,9 +82,10 @@ history, tags and Releases.
   every tag is published.
 - The rewrite is one-way once published → the record names the ref set and each
   ref's disposition before the rewrite, and the census and readiness run first.
-- The work waits on an ETHOS release after 0.2.0 → task 1.1's 2026-12-19 review
-  found the installed `0.2.0-beta.15` has no `history-rebuild-map` command and
-  set its next review to 2027-01-02, and nothing else here runs before it.
+- The work waits on an ETHOS release after 0.2.0 → task 1.1's reviews
+  of 2026-12-19 (`0.2.0-beta.15`) and 2026-12-23 (`0.2.0`) found no
+  `history-rebuild-map` command, the next review is 2027-01-02, and nothing else
+  here runs before it.
 - The release gate requires tag, `VERSION`, first released section and `HEAD` to
   agree → the retag set keeps every released section's tag on its rebuilt
   commit, so the gate reads the same agreement.
