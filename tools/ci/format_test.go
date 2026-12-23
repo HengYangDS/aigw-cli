@@ -119,7 +119,7 @@ func TestFormatGateRunsETHOSFormatOwnership(t *testing.T) {
 	repository := repositoryRoot(t)
 	root := newGitRepository(t)
 	// Prettier writes underscore emphasis; OpenSpec keeps the author's asterisks.
-	authored, official := "doc.md", "openspec/changes/demo/design.md"
+	authored, official := "doc.md", "openspec/specs/demo/spec.md"
 	source := "# Document\n\nAn *emphasized* word.\n"
 	for _, path := range []string{authored, official} {
 		destination := filepath.Join(root, filepath.FromSlash(path))

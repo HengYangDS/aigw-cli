@@ -44,6 +44,12 @@ section and no design document is added. It still plans the 38 document front-ma
 that beta.15's Change deferred (relations and research state that left the paradigm), as
 reported-only obligations; they stay unapplied, as in that Change.
 
+**D4 — The format ownership fixture follows beta.18's narrower OpenSpec ownership set.** beta.18
+limits `official-openspec` to `openspec/config.yaml`, `openspec/specs/**` and
+`openspec/changes/*/.openspec.yaml`; an active Change's `design.md` is now Prettier-owned. The
+format gate's test therefore uses `openspec/specs/demo/spec.md` as the official carrier whose
+asterisk emphasis Prettier must leave alone.
+
 ## Risks / Trade-offs
 
 - The `[screen]` section is invalid on beta.15, so the declaration lands only after
