@@ -20,7 +20,7 @@ import (
 // the file is left until the Token is stored.
 
 // waitingHermes sets the state up: the stored selection is
-// dmxapi/gpt-6.2-sol, Hermes's file selects ucloud/claude-opus-5-5, and
+// dmxapi/gpt-6.2-sol, Hermes's file selects ucloud/claude-opus-5-6, and
 // ucloud has no Token.
 func waitingHermes(t *testing.T) (*cli.App, *bytes.Buffer, string, []byte) {
 	t.Helper()
@@ -28,7 +28,7 @@ func waitingHermes(t *testing.T) (*cli.App, *bytes.Buffer, string, []byte) {
 	if err := app.Secrets.Delete("ucloud"); err != nil {
 		t.Fatal(err)
 	}
-	chosen := hermesNativeSelection(t, target, "aigw-ucloud-anthropic", "claude-opus-5-5", nil)
+	chosen := hermesNativeSelection(t, target, "aigw-ucloud-anthropic", "claude-opus-5-6", nil)
 	return app, output, target, chosen
 }
 
@@ -52,7 +52,7 @@ func runDocument(t *testing.T, app *cli.App, output *bytes.Buffer, document any,
 func TestEveryReaderNamesTheModelOfAClientThatWaitsForItsToken(t *testing.T) {
 	t.Parallel()
 	app, output, target, chosen := waitingHermes(t)
-	const uses, stored = "ucloud/claude-opus-5-5", "dmxapi/gpt-6.2-sol"
+	const uses, stored = "ucloud/claude-opus-5-6", "dmxapi/gpt-6.2-sol"
 	var clients struct {
 		Clients []struct {
 			ID, Model string
@@ -119,7 +119,7 @@ func TestEveryReaderNamesTheModelOfAClientThatWaitsForItsToken(t *testing.T) {
 // file is left. Holds the cell chosen/removes.
 func TestTheChosenModelIsNotTakenAwayAndTheEarlierOneIsFreeToGo(t *testing.T) {
 	t.Parallel()
-	const chosenModel, storedModel = "ucloud/claude-opus-5-5", "dmxapi/gpt-6.2-sol"
+	const chosenModel, storedModel = "ucloud/claude-opus-5-6", "dmxapi/gpt-6.2-sol"
 	for _, command := range [][]string{
 		{"model", "remove", chosenModel},
 		{"model", "remove", chosenModel, "--dry-run"},
@@ -205,7 +205,7 @@ func TestAnUninstallPlansTheFileOfAClientThatWaitsForItsToken(t *testing.T) {
 // keeps. Holds the cell chosen/restores.
 func TestARollbackToTheChosenModelRecordsItAndKeepsTheNextChoice(t *testing.T) {
 	t.Parallel()
-	const chosenModel = "ucloud/claude-opus-5-5"
+	const chosenModel = "ucloud/claude-opus-5-6"
 	app, output, _, target := shippedHermesAppWith(t, true)
 	for _, args := range [][]string{
 		{"use", "hermes", chosenModel, "--protocol", "anthropic"},
@@ -218,7 +218,7 @@ func TestARollbackToTheChosenModelRecordsItAndKeepsTheNextChoice(t *testing.T) {
 	if err := app.Secrets.Delete("ucloud"); err != nil {
 		t.Fatal(err)
 	}
-	chosen := hermesNativeSelection(t, target, "aigw-ucloud-anthropic", "claude-opus-5-5", nil)
+	chosen := hermesNativeSelection(t, target, "aigw-ucloud-anthropic", "claude-opus-5-6", nil)
 	if got := followedIn(t, app, output, "config", "rollback", "--last-change", "--json"); len(got) != 1 || got[0].Client != hermes.ID || got[0].Model != chosenModel {
 		t.Fatalf("the rollback follows %+v; want Hermes's choice of %s", got, chosenModel)
 	}

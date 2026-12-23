@@ -79,6 +79,11 @@ protocols = ['anthropic']
 channels = { 'cc' = 'CC' }
 
 [[families.holds]]
+provider = 'ucloud'
+protocols = ['anthropic']
+capabilities = { anthropic = ['tool_search'] }
+
+[[families.holds]]
 provider = 'aihubmix'
 protocols = ['anthropic']
 
@@ -87,16 +92,6 @@ provider = 'suheai'
 protocols = ['anthropic']
 match = 'opus-5-6'
 channels = { 'claude' = '', 'claude-code' = 'CC' }
-
-[[families]]
-id = 'claude-opus-5-5'
-label = 'Claude Opus 5.5'
-auxiliary = 'claude-haiku-5-5'
-
-[[families.holds]]
-provider = 'ucloud'
-protocols = ['anthropic']
-capabilities = { anthropic = ['tool_search'] }
 
 [[families]]
 id = 'claude-sonnet-5-6'
@@ -109,6 +104,11 @@ protocols = ['anthropic']
 channels = { 'cc' = 'CC' }
 
 [[families.holds]]
+provider = 'ucloud'
+protocols = ['anthropic']
+capabilities = { anthropic = ['tool_search'] }
+
+[[families.holds]]
 provider = 'aihubmix'
 protocols = ['anthropic']
 
@@ -117,16 +117,6 @@ provider = 'suheai'
 protocols = ['anthropic']
 match = 'sonnet-5-6'
 channels = { 'claude' = '', 'claude-code' = 'CC' }
-
-[[families]]
-id = 'claude-sonnet-5-5'
-label = 'Claude Sonnet 5.5'
-auxiliary = 'claude-haiku-5-5'
-
-[[families.holds]]
-provider = 'ucloud'
-protocols = ['anthropic']
-capabilities = { anthropic = ['tool_search'] }
 
 [[families]]
 id = 'claude-haiku-5-5'
@@ -491,15 +481,6 @@ provider = 'aihubmix'
 protocols = ['chat']
 
 [[families]]
-id = 'nemotron-3-ultra-550b-a55b'
-label = 'NVIDIA Nemotron 3 Ultra'
-
-[[families.holds]]
-provider = 'aihubmix'
-protocols = ['chat']
-channels = { 'free' = 'FREE' }
-
-[[families]]
 id = 'qwen4-max'
 label = 'Qwen4-Max'
 
@@ -562,8 +543,8 @@ protocols = ['chat']
 [recommendations.claude]
 primary = { provider = 'dmxapi', family = 'claude-opus-5-6' }
 alternatives = [
-  # UCloud lists no Opus 5.6 yet and keeps the Opus 5.5 line, so a UCloud Token still configures Claude.
-  { provider = 'ucloud', family = 'claude-opus-5-5' },
+  # UCloud lists Opus 5.6 since 2026-12-23, so a UCloud Token configures Claude on the newest Opus.
+  { provider = 'ucloud', family = 'claude-opus-5-6' },
   { provider = 'aihubmix', family = 'claude-opus-5-6' },
   { provider = 'suheai', family = 'claude-opus-5-6' },
 ]
@@ -571,8 +552,8 @@ alternatives = [
 [recommendations.claude-desktop]
 primary = { provider = 'dmxapi', family = 'claude-opus-5-6' }
 alternatives = [
-  # UCloud lists no Opus 5.6 yet and keeps the Opus 5.5 line, so a UCloud Token still configures Claude.
-  { provider = 'ucloud', family = 'claude-opus-5-5' },
+  # UCloud lists Opus 5.6 since 2026-12-23, so a UCloud Token configures Claude on the newest Opus.
+  { provider = 'ucloud', family = 'claude-opus-5-6' },
   { provider = 'aihubmix', family = 'claude-opus-5-6' },
   { provider = 'suheai', family = 'claude-opus-5-6' },
 ]

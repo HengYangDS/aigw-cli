@@ -54,6 +54,12 @@ Stable tool admission does not make inference models GA. Qualified general-agent
 Previews may remain explicitly named, non-default models; unqualified ones remain
 discovery-only. Preserve this distinction and explicit local selections.
 
+## December 23 refresh: Claude 5.6 on UCloud
+
+The four providers' catalogs were read again at 2026-12-23T05:45:13Z. Compared with 2026-12-22, UCloud newly lists `claude-opus-5-6` and `claude-sonnet-5-6` on its three protocols and dropped `gemini-4-carbon`, `gemini-4-neon` and `LingDT-3.0-flash`; DMXAPI added `DMXAPI-cls-5-5`, `eleven_v4`, `eleven_v4_turbo`, `gemini-3.8-flash-lite-tts`, `gemini-3.8-flash-tts` and `gemini-4-argon`, and AIHubMix dropped twelve older preview, audio and free listings. `gemini-4-argon` was deprecated by Google per the December 20 section, so it stays out; the TTS, `DMXAPI-cls-5-5` and other removed or added IDs belong to no curated family. UCloud's holds add `claude-opus-5-6` and `claude-sonnet-5-6` on Anthropic Messages with `tool_search`; the 5.5 Opus and Sonnet families leave the file because UCloud, their only holder, now holds 5.6, and Claude's and Claude Desktop's UCloud alternative becomes `ucloud/claude-opus-5-6`. The observation lists no `nemotron-3-ultra-550b-a55b-free`, so the NVIDIA Nemotron 3 Ultra family leaves the file.
+
+With the installed AIGW 0.19.0 in a temporary home that linked the Keychains directory and applied the rebuilt team file, `tools/team qualify --client claude` passed at client depth on Anthropic Messages: `ucloud/claude-opus-5-6` at 2026-12-23T05:50:29Z and `ucloud/claude-sonnet-5-6` at 2026-12-23T05:50:42Z.
+
 ## December 22 refresh: Claude 5.6 and Helium on Claude Code and Hermes
 
 The four providers' catalogs were read again at 2026-12-22T08:03:11Z. Compared with 2026-12-20, DMXAPI,
