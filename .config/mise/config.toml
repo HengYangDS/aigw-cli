@@ -69,7 +69,7 @@ shellcheck = "0.12.0"
 "github:rhysd/actionlint" = "1.7.12"
 "github:sharkdp/hyperfine" = "2.0.0"
 typos = "1.53.0"
-"github:HengYangDS/ethos" = "0.2.0-beta.15"
+"github:HengYangDS/ethos" = "0.2.0-beta.18"
 
 [tools."github:lycheeverse/lychee"]
 version = "lychee-v0.24.2"

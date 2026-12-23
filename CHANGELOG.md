@@ -13,6 +13,10 @@ signing, and GA status remain separate evidence.
 
 ### Changed
 
+- The repository pins ETHOS `github:HengYangDS/ethos` at 0.2.0-beta.18 in `.config/mise/config.toml` and
+  locks its linux-arm64, linux-x64 and macos-arm64 archives. The beta.18 paradigm scan reports no
+  `screen-output` or `structured-logging` gap, so `.ethos/profile.toml` declares no `[screen]` modules, and
+  the state store gains its `lease_bindings` table with this lane's lease bound to the session.
 - The shipped team file follows the 2026-12-22 catalog reading. Claude Opus 5.6 and Claude Sonnet 5.6, generally
   available on 2026-12-21, replace Claude Opus 5.5 and Claude Sonnet 5.5 on DMXAPI, AIHubMix and Suhe.AI; UCloud
   lists no 5.6 and keeps 5.5. Claude Code and Claude Desktop now recommend Claude Opus 5.6. Gemini Helium is also

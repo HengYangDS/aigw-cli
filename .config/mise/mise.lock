@@ -46,26 +46,26 @@ url_api = "https://api.github.com/repos/cli/cli/releases/assets/862567001"
 provenance = "github-attestations"
 
 [[tools."github:HengYangDS/ethos"]]
-version = "0.2.0-beta.15"
+version = "0.2.0-beta.18"
 backend = "github:HengYangDS/ethos"
-specifiers = ["0.2.0-beta.15"]
+specifiers = ["0.2.0-beta.18"]
 
 [tools."github:HengYangDS/ethos"."platforms.linux-arm64"]
-checksum = "sha256:a3d4ab95ae2f0b2e490d4370bce0a373b1a53c0bd979e292c8785d12480897eb"
-url = "https://github.com/HengYangDS/ethos/releases/download/v0.2.0-beta.15/ethos-0.2.0-beta.15-linux-arm64.tar.gz"
-url_api = "https://api.github.com/repos/HengYangDS/ethos/releases/assets/872761630"
+checksum = "sha256:a1ffbb2a49a1b7bf5176cd19e4478bdd43f5311170a1af3b5d05fa26d89d8b08"
+url = "https://github.com/HengYangDS/ethos/releases/download/v0.2.0-beta.18/ethos-0.2.0-beta.18-linux-arm64.tar.gz"
+url_api = "https://api.github.com/repos/HengYangDS/ethos/releases/assets/921892189"
 provenance = "github-attestations"
 
 [tools."github:HengYangDS/ethos"."platforms.linux-x64"]
-checksum = "sha256:265bceefff428d1c96dd66a5a14ac406624b39d7c45d2c37a631e77f6bdd0dd8"
-url = "https://github.com/HengYangDS/ethos/releases/download/v0.2.0-beta.15/ethos-0.2.0-beta.15-linux-x64.tar.gz"
-url_api = "https://api.github.com/repos/HengYangDS/ethos/releases/assets/872761669"
+checksum = "sha256:a98b63f0db740e1b025ce2aaaf341c441f60975d089ca0a26c4e85523782c028"
+url = "https://github.com/HengYangDS/ethos/releases/download/v0.2.0-beta.18/ethos-0.2.0-beta.18-linux-x64.tar.gz"
+url_api = "https://api.github.com/repos/HengYangDS/ethos/releases/assets/921892283"
 provenance = "github-attestations"
 
 [tools."github:HengYangDS/ethos"."platforms.macos-arm64"]
-checksum = "sha256:e6a500004ebed434f71bc3c35f8a9356fd4689430f1f77aac217dcd62b030b28"
-url = "https://github.com/HengYangDS/ethos/releases/download/v0.2.0-beta.15/ethos-0.2.0-beta.15-macos-arm64.tar.gz"
-url_api = "https://api.github.com/repos/HengYangDS/ethos/releases/assets/872761718"
+checksum = "sha256:779eacf6c00228cc4d212f5abfc5faf2d7c51458aa0aacd9d858007631b06bc2"
+url = "https://github.com/HengYangDS/ethos/releases/download/v0.2.0-beta.18/ethos-0.2.0-beta.18-macos-arm64.tar.gz"
+url_api = "https://api.github.com/repos/HengYangDS/ethos/releases/assets/921892360"
 provenance = "github-attestations"
 
 [[tools."github:anchore/syft"]]
