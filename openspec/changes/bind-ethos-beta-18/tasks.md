@@ -1,0 +1,36 @@
+## 1. Pin and declaration
+
+- [x] 1.1 Pin `github:HengYangDS/ethos` at `0.2.0-beta.18` in `.config/mise/config.toml`
+      and regenerate `mise.lock`. Done when the lock's ETHOS entries name beta.18 on the
+      three platforms with checksums and provenance, no other tool entry changed, and
+      `mise install --locked` installs beta.18.
+      Evidence: `mise lock github:HengYangDS/ethos` rewrote only the ETHOS entry (3 platforms;
+      checksums `a1ffbb2a…`, `a98b63f0…`, `779eacf6…`); `mise install --locked` reported all tools
+      installed; the runtime at `dcb52b87…` reports `0.2.0-beta.18`.
+- [x] 1.2 Declare `[screen] modules` in `.ethos/profile.toml` for the files the beta.18
+      paradigm scan reports, and add the `screen-surface` anchor to the design owner
+      document if the scan asks for it. Done when the scan reports no screen gap for
+      declared modules and `ethos status` passes.
+      Evidence: the beta.18 scan reports no `screen-output` or `structured-logging` entry and no
+      design-owner gap (42 `report_only` entries: 24 positive-contract, 15 decision-record-form, 2
+      release-age, 1 pipeline-proof), so no `[screen]` section is declared; `ethos status` passes.
+- [x] 1.3 Rebind the repository runtime to beta.18 through the product's own activation
+      route and record its rollback digest. Done when `ethos --version` reads
+      `0.2.0-beta.18` and the state store carries the beta.18 schema.
+      Evidence: `ethos hook install --runtime <dcb52b87… runtime> --reason …` wrote the successor
+      receipt `.git/ethos/receipts/runtime-selection/0.2.0-beta.15.json`; `CURRENT` names `dcb52b87…`,
+      `ROLLBACK` keeps `fda39382…` (beta.15). `ethos --version` reads `0.2.0-beta.18`. The lane lease
+      moved from `agent:claude:task:48bd…` to `agent:claude:session:local_e860…` (generation 2) by
+      `lane handoff transfer` under the beta.15 runtime and was bound by beta.18 `lane lease rebind`;
+      the state store gained `lease_bindings`; `ethos status` passes.
+- [x] 1.4 Record the pin in `CHANGELOG.md` under `[Unreleased]`.
+
+## 2. Verification
+
+- [ ] 2.1 Run `mise run check` on the lane head under one host ticket. Done when it exits
+      0 and this task names the head and counts.
+- [ ] 2.2 Read one independent review of the whole Change by a reviewer that has not seen
+      it, and answer each finding in code or in `design.md`. Done when the review is
+      recorded and the findings are answered.
+- [ ] 2.3 Run the full proof on the archive head and publish the Change to `dev` and
+      `main`. Done when the proof passes, the lane lands and both peers name the head.
