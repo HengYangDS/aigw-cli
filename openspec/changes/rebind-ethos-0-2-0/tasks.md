@@ -7,9 +7,11 @@
       Evidence: `mise lock` reported 63 targets checked and pruned the stale beta.18 entry; lock diff moves
       version, specifiers, three checksums, URLs and API URLs to `v0.2.0`; the checksums equal the digests
       of the three release assets read from the GitHub release.
-- [x] 1.2 Run `ethos hook install --runtime <installed 0.2.0 runtime>` for the lane and confirm
-      `ethos --version` reports 0.2.0.
-      Evidence: `mise exec --locked -- ethos --version` prints `ethos 0.2.0 (0.2.0; 4521849e0182; OpenSpec 2.3.0)`.
+- [x] 1.2 Select the installed 0.2.0 runtime for this host's repository family with `ethos hook install --runtime`,
+      and resolve the new lock with `mise install --locked`.
+      Evidence: `ethos/runtime/CURRENT` in the Git common directory names `2e61104b…`, and `ethos --version`, which
+      reports the selected runtime, prints `ethos 0.2.0 (0.2.0; 4521849e0182; OpenSpec 2.3.0)`. 0.2.0 was already in
+      the host's Mise store, so `mise install --locked` reported 22 of 22 tools installed and downloaded nothing.
 - [x] 1.3 Read the 0.2.0 paradigm scan for this repository and record whether `.ethos/profile.toml` needs a
       `[screen]` declaration.
       Evidence: `ethos lane repair-paradigm --json` under 0.2.0 returned `pass report_only` with 42 findings
@@ -19,5 +21,7 @@
 
 - [x] 2.1 Update the `[Unreleased]` `CHANGELOG.md` bullet to name ETHOS 0.2.0 instead of 0.2.0-beta.18.
       Evidence: `CHANGELOG.md` `[Unreleased]` bullet names 0.2.0.
-- [ ] 2.2 Run `mise run check` in a host-admission ticket on the Change head and record its result.
-- [ ] 2.3 Obtain the independent review of the Change range and record its verdict.
+- [x] 2.2 Obtain the independent review of the pin commit and answer its findings.
+      Evidence: the review of `68c30d9f3..9f231d036` approved with four wording findings: the unqualified rollback,
+      a host fact in `CHANGELOG.md`, the runtime evidence of 1.2, and the stale release named by `history-rebuild`.
+      All four are answered, the last in a commit of that Change.

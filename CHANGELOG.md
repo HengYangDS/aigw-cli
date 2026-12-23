@@ -14,7 +14,7 @@ signing, and GA status remain separate evidence.
 ### Changed
 
 - The repository pins ETHOS `github:HengYangDS/ethos` at 0.2.0 in `.config/mise/config.toml` and locks its
-  linux-arm64, linux-x64 and macos-arm64 archives; the repository runtime hook runs 0.2.0. The 0.2.0 paradigm
+  linux-arm64, linux-x64 and macos-arm64 archives. The 0.2.0 paradigm
   scan reports no `screen-output` or `structured-logging` gap, so `.ethos/profile.toml` declares no `[screen]`
   modules.
 - The shipped team file follows the 2026-12-23 catalog reading. AIHubMix no longer lists the free Nemotron 3 Ultra, so that family leaves the file. UCloud's newly listed Claude Opus 5.6 and Claude Sonnet 5.6 passed client-depth qualification on Claude Code but stay out until a native Claude Desktop session qualifies their `tool_search`, because holding them without it would turn Desktop host tool search off for UCloud's other Claude models; the Claude Opus 5.5 and Sonnet 5.5 families and `ucloud/claude-opus-5-5` as the UCloud alternative stay. DMXAPI's newly listed Gemini 4 Argon is deprecated by Google and stays out, as do the TTS listings. The catalogs were re-read on 2026-12-23T05:45:13Z. The released program does not change.
