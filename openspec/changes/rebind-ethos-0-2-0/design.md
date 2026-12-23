@@ -39,6 +39,5 @@ installed 0.2.0 runtime; name 0.2.0 in the unreleased record.
 
 ## Verification
 
-The lane runs `mise run check` and `go test ./...` on the head before the archive, and
-`ethos prove --full --execute` on the archive head; their results stay with the lane's evidence and the ETHOS
-attestation, not in `tasks.md`.
+`mise run check` closes before the archive and is task 2.3. `ethos prove --full --execute` on the archive head,
+hosted CI and publication are landing gates that ETHOS and GitHub record, so they are not tasks.
