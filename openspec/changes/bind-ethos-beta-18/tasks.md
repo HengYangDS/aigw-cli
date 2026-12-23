@@ -24,6 +24,12 @@
       `lane handoff transfer` under the beta.15 runtime and was bound by beta.18 `lane lease rebind`;
       the state store gained `lease_bindings`; `ethos status` passes.
 - [x] 1.4 Record the pin in `CHANGELOG.md` under `[Unreleased]`.
+- [x] 1.5 Keep the format gate's ownership fixture valid under beta.18. Done when
+      `TestFormatGateRunsETHOSFormatOwnership` passes.
+      Evidence: beta.18 narrows `official-openspec` to `openspec/config.yaml`, `openspec/specs/**` and
+      `openspec/changes/*/.openspec.yaml`, so the test's official carrier moves from
+      `openspec/changes/demo/design.md` to `openspec/specs/demo/spec.md`; the check's own repo gate
+      already passed (`lane format: passed`).
 
 ## 2. Verification
 
