@@ -2,8 +2,7 @@
 subject: aigw:team-rollout
 role: how-to
 state: canonical
-relations:
-  canonical_for: team setup and rollout
+relations: {}
 ---
 
 # Team Rollout

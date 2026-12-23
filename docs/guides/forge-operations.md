@@ -2,8 +2,7 @@
 subject: aigw:forge-operations
 role: how-to
 state: canonical
-relations:
-  canonical_for: declared Forge operation
+relations: {}
 ---
 
 # Forge Operations

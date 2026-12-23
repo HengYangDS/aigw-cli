@@ -2,8 +2,7 @@
 subject: aigw:product-vocabulary
 role: reference
 state: canonical
-relations:
-  canonical_for: The product glossary and the provider, model, family, client and Token vocabulary
+relations: {}
 ---
 
 # Product Concepts

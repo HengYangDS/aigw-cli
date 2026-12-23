@@ -2,8 +2,7 @@
 subject: aigw:text-layout
 role: policy
 state: canonical
-relations:
-  canonical_for: repository text layout and formatting
+relations: {}
 ---
 
 # Text Layout Policy

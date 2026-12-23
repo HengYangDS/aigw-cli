@@ -1,7 +1,7 @@
 ---
 subject: aigw:provider-model-qualification
 role: research
-state: active
+state: canonical
 relations: {}
 ---
 

@@ -5,7 +5,6 @@ state: canonical
 decision_id: DR-0015
 decision_status: accepted
 relations:
-  canonical_for: Remove Versioned Credential Readers After Withdrawal
   amends: DR-0011
 ---
 

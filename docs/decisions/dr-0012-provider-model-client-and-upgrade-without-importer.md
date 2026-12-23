@@ -4,8 +4,7 @@ role: decision
 state: canonical
 decision_id: DR-0012
 decision_status: accepted
-relations:
-  canonical_for: Name Providers, Models and Clients, and Upgrade Without an Importer
+relations: {}
 ---
 
 # DR-0012: Name Providers, Models and Clients, and Upgrade Without an Importer

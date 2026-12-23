@@ -4,8 +4,7 @@ role: decision
 state: canonical
 decision_id: DR-0011
 decision_status: accepted
-relations:
-  canonical_for: Select One Portable Token Backend
+relations: {}
 ---
 
 # DR-0011: Select One Portable Token Backend

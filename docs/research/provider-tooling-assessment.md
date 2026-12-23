@@ -1,7 +1,7 @@
 ---
 subject: aigw:provider-tooling-assessment
 role: research
-state: active
+state: canonical
 relations: {}
 ---
 

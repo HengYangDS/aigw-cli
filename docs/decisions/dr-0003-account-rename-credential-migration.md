@@ -4,8 +4,7 @@ role: decision
 state: canonical
 decision_id: DR-0003
 decision_status: accepted
-relations:
-  canonical_for: Migrate Account Rename Credentials in Two Phases
+relations: {}
 ---
 
 # DR-0003: Migrate Account Rename Credentials in Two Phases

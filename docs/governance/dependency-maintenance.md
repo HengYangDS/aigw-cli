@@ -2,8 +2,7 @@
 subject: aigw:dependency-maintenance
 role: policy
 state: canonical
-relations:
-  canonical_for: dependency maintenance and release age
+relations: {}
 ---
 
 # Dependency Maintenance

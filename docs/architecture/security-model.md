@@ -2,8 +2,7 @@
 subject: aigw:security-model
 role: explanation
 state: canonical
-relations:
-  canonical_for: credential, process, and trust boundaries
+relations: {}
 ---
 
 # Security Model

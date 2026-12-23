@@ -4,8 +4,7 @@ role: decision
 state: canonical
 decision_id: DR-0007
 decision_status: accepted
-relations:
-  canonical_for: Local Product Objects and Independent Forge Peers
+relations: {}
 ---
 
 # DR-0007: Local Product Objects and Independent Forge Peers

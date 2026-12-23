@@ -2,8 +2,7 @@
 subject: aigw:control-plane-boundary
 role: explanation
 state: canonical
-relations:
-  canonical_for: AIGW control plane and native projection ownership
+relations: {}
 ---
 
 # Authority and Projection Boundary

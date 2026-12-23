@@ -2,8 +2,7 @@
 subject: aigw:team-file
 role: reference
 state: canonical
-relations:
-  canonical_for: the team file's fields, layout and admission rules
+relations: {}
 ---
 
 # Team File

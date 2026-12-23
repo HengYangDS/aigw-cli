@@ -4,8 +4,7 @@ role: decision
 state: canonical
 decision_id: DR-0013
 decision_status: accepted
-relations:
-  canonical_for: Configuration Holds Intent, Providers Are Endpoints or Cloud Locations
+relations: {}
 ---
 
 # DR-0013: Configuration Holds Intent, Providers Are Endpoints or Cloud Locations
