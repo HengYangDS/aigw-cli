@@ -33,8 +33,12 @@
 
 ## 2. Verification
 
-- [ ] 2.1 Run `mise run check` on the lane head under one host ticket. Done when it exits
+- [x] 2.1 Run `mise run check` on the lane head under one host ticket. Done when it exits
       0 and this task names the head and counts.
+      Evidence: passed on `ebb0f155` under ticket `check-bind-ethos-2` (queued
+      2026-12-23T03:03:50Z, admitted 03:04:01Z, released 03:14:50Z, rc0); statement coverage
+      95.14% (24457/25707, required > 95.12%); `dependencies:check` exit 0. The first check on
+      `5413a8a9` failed only `TestFormatGateRunsETHOSFormatOwnership`, fixed in `ebb0f155`.
 - [ ] 2.2 Read one independent review of the whole Change by a reviewer that has not seen
       it, and answer each finding in code or in `design.md`. Done when the review is
       recorded and the findings are answered.
