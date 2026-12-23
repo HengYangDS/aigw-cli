@@ -148,7 +148,7 @@ func hermesEntries(t *testing.T, path string) []string {
 func TestHermesLeavesOutAnotherProviderWhoseTokenCannotBeObserved(t *testing.T) {
 	t.Parallel()
 	commands := map[string][]string{
-		"another client": {"use", "claude", "ucloud/claude-opus-5-6", "--json"},
+		"another client": {"use", "claude", "ucloud/claude-opus-5-5", "--json"},
 		"names nothing":  {"provider", "add", "extra", "--endpoint", "responses=https://extra.test/v1", "--token-stdin", "--json"},
 		"sync":           {"sync", "--json"},
 		"own setting":    {"client", "edit", "hermes", "--direct", "--json"},

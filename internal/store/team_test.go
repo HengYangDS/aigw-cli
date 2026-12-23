@@ -181,8 +181,8 @@ func TestTeamRecommendationsPermitSparseProvidersAndPreserveExplicitBindings(t *
 func TestTeamManifestUsesRequestedFamilies(t *testing.T) {
 	_, manifest := loadTeamManifest(t)
 	want := []string{
-		"amazon.ergo-1.0", "claude-fable-5-2", "claude-haiku-5-5", "claude-opus-5-6",
-		"claude-sonnet-5-6", "cohere-command-a", "daisyrose-27b",
+		"amazon.ergo-1.0", "claude-fable-5-2", "claude-haiku-5-5", "claude-opus-5-5", "claude-opus-5-6",
+		"claude-sonnet-5-5", "claude-sonnet-5-6", "cohere-command-a", "daisyrose-27b",
 		"deepseek-v4.1-flash-1214", "doubao-seed-2-1-pro-260915", "ernie-5.1", "gemini-4-carbon",
 		"gemini-4-neon", "gemini-helium", "glm-5.2", "glm-5.4", "gpt-6-luna", "gpt-6.1-terra",
 		"gpt-6.2-sol", "gpt-6.3-astra", "grok-4.7", "hy4", "kimi-k3.1-pro", "ling-3.2-flash",
@@ -193,19 +193,19 @@ func TestTeamManifestUsesRequestedFamilies(t *testing.T) {
 		t.Fatalf("team logical Models = %v, want %v", got, want)
 	}
 	order := manifest.FamilyIDs()
-	if !slices.Equal(order[:9], []string{"claude-fable-5-2", "claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5", "gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna", "amazon.ergo-1.0"}) {
+	if !slices.Equal(order[:9], []string{"claude-fable-5-2", "claude-opus-5-6", "claude-opus-5-5", "claude-sonnet-5-6", "claude-sonnet-5-5", "claude-haiku-5-5", "gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra"}) {
 		t.Errorf("team families in file order = %v", order)
 	}
-	if manifest.Families["claude-opus-5-6"].Label != "Claude Opus 5.6" || manifest.Families["claude-sonnet-5-6"].Label != "Claude Sonnet 5.6" {
-		t.Errorf("Opus identity = %#v", manifest.Families["claude-opus-5-6"])
+	if manifest.Families["claude-opus-5-5"].Label != "Claude Opus 5.5" || manifest.Families["claude-opus-5-6"].Label != "Claude Opus 5.6" {
+		t.Errorf("Opus identity = %#v", manifest.Families["claude-opus-5-5"])
 	}
-	// Claude Opus and Sonnet 5.6 succeeded 5.5 on 2026-12-21 and UCloud listed them on 2026-12-23; every provider
-	// that lists them holds them and retires 5.5.
+	// Claude Opus and Sonnet 5.6 succeeded 5.5 on 2026-12-21 on the providers that list them; UCloud lists no 5.6
+	// and keeps 5.5.
 	claudeLines := map[string][]string{
 		"aihubmix": {"claude-opus-5-6", "claude-sonnet-5-6"},
 		"dmxapi":   {"claude-opus-5-6", "claude-sonnet-5-6"},
 		"suheai":   {"claude-opus-5-6", "claude-sonnet-5-6"},
-		"ucloud":   {"claude-opus-5-6", "claude-sonnet-5-6"},
+		"ucloud":   {"claude-opus-5-5", "claude-sonnet-5-5"},
 	}
 	for _, account := range []string{"aihubmix", "dmxapi", "suheai", "ucloud"} {
 		for _, model := range claudeLines[account] {
@@ -403,8 +403,8 @@ func TestTeamManifestModelsUseCanonicalIDsAndExactProviderWireIDs(t *testing.T) 
 		"dmxapi/claude-sonnet-5-6-cc":   {"claude-sonnet-5-6", "claude-sonnet-5-6-cc"},
 		"suheai/claude-code-opus-5-6":   {"claude-opus-5-6", "claude-code-opus-5-6"},
 		"suheai/claude-code-sonnet-5-6": {"claude-sonnet-5-6", "claude-code-sonnet-5-6"},
-		"ucloud/claude-opus-5-6":        {"claude-opus-5-6", "claude-opus-5-6"},
-		"ucloud/claude-sonnet-5-6":      {"claude-sonnet-5-6", "claude-sonnet-5-6"},
+		"ucloud/claude-opus-5-5":        {"claude-opus-5-5", "claude-opus-5-5"},
+		"ucloud/claude-sonnet-5-5":      {"claude-sonnet-5-5", "claude-sonnet-5-5"},
 		"dmxapi/gpt-6.2-sol-cdx":        {"gpt-6.2-sol", "gpt-6.2-sol-cdx"},
 		"dmxapi/gpt-6.3-astra-cdx":      {"gpt-6.3-astra", "gpt-6.3-astra-cdx"},
 		"dmxapi/gpt-6.1-terra":          {"gpt-6.1-terra", "gpt-6.1-terra"},

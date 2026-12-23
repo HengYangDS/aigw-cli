@@ -152,7 +152,7 @@ func TestAChoiceIsRecordedWhileItsProviderWaitsForAToken(t *testing.T) {
 	choice := waitingHermesChoice()
 	output.Reset()
 	if err := cli.Execute(app, []string{"status"}); err != nil ||
-		!strings.Contains(output.String(), "ucloud/claude-opus-5-6 · Deferred · The selected provider has no Token") || !strings.Contains(output.String(), "Followed selection") {
+		!strings.Contains(output.String(), "ucloud/claude-opus-5-5 · Deferred · The selected provider has no Token") || !strings.Contains(output.String(), "Followed selection") {
 		t.Fatalf("status: %v\n%s", err, output)
 	}
 	edit := []string{"provider", "edit", "dmxapi", "--label", "Other", "--json"}
@@ -183,7 +183,7 @@ func TestAChoiceIsRecordedWhileItsProviderWaitsForAToken(t *testing.T) {
 			t.Fatalf("the run names %q for the file of a client whose provider has no Token", file.Action)
 		}
 	}
-	if binding := selection(t, app, hermes.ID); binding.Model != domain.NewModelRef("ucloud", "claude-opus-5-6") || binding.Protocol != domain.ProtocolAnthropic {
+	if binding := selection(t, app, hermes.ID); binding.Model != domain.NewModelRef("ucloud", "claude-opus-5-5") || binding.Protocol != domain.ProtocolAnthropic {
 		t.Fatalf("the choice was not saved: %#v", binding)
 	}
 	if !bytes.Equal(readFile(t, target), chosen) {
@@ -199,7 +199,7 @@ func TestAChoiceIsRecordedWhileItsProviderWaitsForAToken(t *testing.T) {
 	}
 	output.Reset()
 	if err := cli.Execute(app, []string{"status"}); err != nil ||
-		!strings.Contains(output.String(), "ucloud/claude-opus-5-6 · Deferred · The selected provider has no Token") || strings.Contains(output.String(), "Followed selection") {
+		!strings.Contains(output.String(), "ucloud/claude-opus-5-5 · Deferred · The selected provider has no Token") || strings.Contains(output.String(), "Followed selection") {
 		t.Fatalf("status after the record: %v\n%s", err, output)
 	}
 }
@@ -208,7 +208,7 @@ func TestAChoiceIsRecordedWhileItsProviderWaitsForAToken(t *testing.T) {
 // waitingHermes follows, as its document names it.
 func waitingHermesChoice() []followed {
 	return []followed{{
-		Client: "hermes", Model: "ucloud/claude-opus-5-6", Protocol: "anthropic", Earlier: "dmxapi/gpt-6.2-sol", EarlierProtocol: "responses",
+		Client: "hermes", Model: "ucloud/claude-opus-5-5", Protocol: "anthropic", Earlier: "dmxapi/gpt-6.2-sol", EarlierProtocol: "responses",
 		ReturnsWith: "aigw use hermes dmxapi/gpt-6.2-sol --protocol responses",
 	}}
 }
@@ -228,7 +228,7 @@ func TestTheModelChosenAgainAfterARecordIsKept(t *testing.T) {
 	if err := app.Secrets.Set("ucloud", "fixture-token"); err != nil {
 		t.Fatal(err)
 	}
-	if got := followedIn(t, app, output, "sync", "--json"); len(got) != 1 || got[0].Model != "dmxapi/gpt-6.2-sol" || got[0].Earlier != "ucloud/claude-opus-5-6" {
+	if got := followedIn(t, app, output, "sync", "--json"); len(got) != 1 || got[0].Model != "dmxapi/gpt-6.2-sol" || got[0].Earlier != "ucloud/claude-opus-5-5" {
 		t.Fatalf("synchronization follows %+v; want the earlier model, chosen again", got)
 	}
 	if provider, model := hermesProjectedSelection(t, target); provider != "aigw-dmxapi-responses" || model != "gpt-6.2-sol" {
@@ -296,7 +296,7 @@ type editedClient struct {
 }
 
 // endsTheStoredForwarding runs `aigw client edit hermes --direct` after the
-// choice of ucloud/claude-opus-5-6 ended a stored forwarding, and checks that
+// choice of ucloud/claude-opus-5-5 ended a stored forwarding, and checks that
 // the edit is judged against what is stored: it follows the choice and says
 // that the choice ended the forwarding, saves the chosen model without a
 // forwarding, and finds nothing to change when it runs again.
@@ -304,13 +304,13 @@ func endsTheStoredForwarding(t *testing.T, app *cli.App, output *bytes.Buffer) {
 	t.Helper()
 	var edited editedClient
 	got := followedIn(t, app, output, "client", "edit", "hermes", "--direct", "--json")
-	if len(got) != 1 || got[0].Model != "ucloud/claude-opus-5-6" || !got[0].ForwardingCleared {
+	if len(got) != 1 || got[0].Model != "ucloud/claude-opus-5-5" || !got[0].ForwardingCleared {
 		t.Fatalf("--direct follows %+v; want the choice, which ended the earlier forwarding", got)
 	}
-	if err := json.Unmarshal(output.Bytes(), &edited); err != nil || !edited.Changed || edited.Model != "ucloud/claude-opus-5-6" || edited.Forwarding != "" {
+	if err := json.Unmarshal(output.Bytes(), &edited); err != nil || !edited.Changed || edited.Model != "ucloud/claude-opus-5-5" || edited.Forwarding != "" {
 		t.Fatalf("--direct reports %+v, %v; want the choice saved without a forwarding\n%s", edited, err, output)
 	}
-	if binding := selection(t, app, hermes.ID); binding.ForwardingRoot != "" || binding.Model != domain.NewModelRef("ucloud", "claude-opus-5-6") {
+	if binding := selection(t, app, hermes.ID); binding.ForwardingRoot != "" || binding.Model != domain.NewModelRef("ucloud", "claude-opus-5-5") {
 		t.Fatalf("--direct did not reach what is saved: %#v", binding)
 	}
 	if again := followedIn(t, app, output, "client", "edit", "hermes", "--direct", "--json"); len(again) != 0 {
@@ -341,7 +341,7 @@ func TestAForwardingEditOfAClientThatWaitsForATokenActsOnTheChosenModel(t *testi
 	if err := app.Secrets.Delete("ucloud"); err != nil {
 		t.Fatal(err)
 	}
-	chosen := hermesNativeSelection(t, target, "aigw-ucloud-anthropic", "claude-opus-5-6", nil)
+	chosen := hermesNativeSelection(t, target, "aigw-ucloud-anthropic", "claude-opus-5-5", nil)
 	endsTheStoredForwarding(t, app, output)
 	stored := readFile(t, app.Config.Path())
 	err := runDocument(t, app, output, nil, "client", "edit", "hermes", "--via", "http://127.0.0.1:8792", "--json")
@@ -361,10 +361,10 @@ func TestAForwardingEditOfAClientThatWaitsForATokenActsOnTheChosenModel(t *testi
 	if got := followedIn(t, app, output, "sync", "--json"); len(got) != 0 {
 		t.Fatalf("synchronization after the Token follows %+v; the choice is recorded", got)
 	}
-	if binding := selection(t, app, hermes.ID); binding.Model != domain.NewModelRef("ucloud", "claude-opus-5-6") || binding.ForwardingRoot != "" {
+	if binding := selection(t, app, hermes.ID); binding.Model != domain.NewModelRef("ucloud", "claude-opus-5-5") || binding.ForwardingRoot != "" {
 		t.Fatalf("synchronization after the Token changed what the edit saved: %#v", binding)
 	}
-	if provider, model := hermesProjectedSelection(t, target); provider != "aigw-ucloud-anthropic" || model != "claude-opus-5-6" {
+	if provider, model := hermesProjectedSelection(t, target); provider != "aigw-ucloud-anthropic" || model != "claude-opus-5-5" {
 		t.Fatalf("synchronization after the Token wrote %s %s", provider, model)
 	}
 }
@@ -380,16 +380,16 @@ func TestAUseThatStoresTheTokenOfAWaitingChoiceIsNotRefused(t *testing.T) {
 	if err := app.Secrets.Delete("ucloud"); err != nil {
 		t.Fatal(err)
 	}
-	hermesNativeSelection(t, target, "aigw-ucloud-anthropic", "claude-opus-5-6", nil)
+	hermesNativeSelection(t, target, "aigw-ucloud-anthropic", "claude-opus-5-5", nil)
 	app.Interactive, app.Prompt = true, &scriptedPrompt{secrets: []string{"fixture-token"}}
 	output.Reset()
-	if err := cli.Execute(app, []string{"use", "hermes", "ucloud/claude-sonnet-5-6", "--protocol", "anthropic"}); err != nil {
+	if err := cli.Execute(app, []string{"use", "hermes", "ucloud/claude-sonnet-5-5", "--protocol", "anthropic"}); err != nil {
 		t.Fatalf("use that stores the Token: %v\n%s", err, output)
 	}
-	if binding := selection(t, app, hermes.ID); binding.Model != domain.NewModelRef("ucloud", "claude-sonnet-5-6") {
+	if binding := selection(t, app, hermes.ID); binding.Model != domain.NewModelRef("ucloud", "claude-sonnet-5-5") {
 		t.Fatalf("use did not record its selection: %#v", binding)
 	}
-	if provider, model := hermesProjectedSelection(t, target); provider != "aigw-ucloud-anthropic" || model != "claude-sonnet-5-6" {
+	if provider, model := hermesProjectedSelection(t, target); provider != "aigw-ucloud-anthropic" || model != "claude-sonnet-5-5" {
 		t.Fatalf("use did not write Hermes's file: %s %s", provider, model)
 	}
 }

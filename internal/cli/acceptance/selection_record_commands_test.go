@@ -64,7 +64,7 @@ func TestRecordExplicitReturnAndTheStoredForwarding(t *testing.T) {
 	if got := selection(t, app, hermes.ID).ForwardingRoot; got != "http://127.0.0.1:9000" {
 		t.Fatalf("without a choice, selecting the stored model changed the forwarding to %q", got)
 	}
-	hermesNativeSelection(t, target, "aigw-ucloud-anthropic", "claude-opus-5-6", nil)
+	hermesNativeSelection(t, target, "aigw-ucloud-anthropic", "claude-opus-5-5", nil)
 	_ = recRun(t, app, output, append(back, "--dry-run")...)
 	if err := recRun(t, app, output, back...); err != nil {
 		t.Fatal(err)
@@ -89,7 +89,7 @@ func TestRecordHermesReportsWithAChoiceAndNoToken(t *testing.T) {
 		{"provider", "list"},
 		{"sync", "--dry-run"},
 		{"config", "rollback", "--last-change", "--dry-run"},
-		{"use", "claude", "ucloud/claude-opus-5-6", "--dry-run", "--json"},
+		{"use", "claude", "ucloud/claude-opus-5-5", "--dry-run", "--json"},
 		{"client", "edit", "hermes", "--via", "http://127.0.0.1:8792", "--dry-run"},
 		{"model", "remove", "dmxapi/gpt-6.2-sol", "--dry-run"},
 	} {
@@ -115,7 +115,7 @@ func TestRecordHermesReportsWithAChoiceAndNoToken(t *testing.T) {
 			t.Errorf("%v after the Token: %v", command, err)
 		}
 	}
-	if provider, model := hermesProjectedSelection(t, target); provider != "aigw-ucloud-anthropic" || model != "claude-opus-5-6" {
+	if provider, model := hermesProjectedSelection(t, target); provider != "aigw-ucloud-anthropic" || model != "claude-opus-5-5" {
 		t.Errorf("after the Token, the file selects %s %s", provider, model)
 	}
 }
@@ -134,7 +134,7 @@ func TestRecordTeamSetupWithAChoiceAndNoToken(t *testing.T) {
 		t.Errorf("setup: %v", err)
 	}
 	t.Logf("after setup: S(hermes)=%s recordMoved=%t fileKept=%t", selection(t, app, hermes.ID).Model, !bytes.Equal(readFile(t, target+".aigw-state.json"), record), bytes.Equal(readFile(t, target), chosen))
-	if selection(t, app, hermes.ID).Model.String() != "ucloud/claude-opus-5-6" || bytes.Equal(readFile(t, target+".aigw-state.json"), record) {
+	if selection(t, app, hermes.ID).Model.String() != "ucloud/claude-opus-5-5" || bytes.Equal(readFile(t, target+".aigw-state.json"), record) {
 		t.Errorf("a team setup did not record the choice with the record")
 	}
 }

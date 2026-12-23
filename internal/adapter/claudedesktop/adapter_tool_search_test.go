@@ -57,8 +57,8 @@ func TestShippedTeamManifestQualifiesDesktopToolSearchOnUCloudClaude(t *testing.
 	for routeID, want := range map[domain.ModelRef]bool{
 		domain.NewModelRef("ucloud", "claude-fable-5-2"):  true,
 		domain.NewModelRef("ucloud", "claude-haiku-5-5"):  true,
-		domain.NewModelRef("ucloud", "claude-opus-5-6"):   true,
-		domain.NewModelRef("ucloud", "claude-sonnet-5-6"): true,
+		domain.NewModelRef("ucloud", "claude-opus-5-5"):   true,
+		domain.NewModelRef("ucloud", "claude-sonnet-5-5"): true,
 		domain.NewModelRef("aihubmix", "claude-opus-5-6"): false,
 		domain.NewModelRef("dmxapi", "claude-opus-5-6"):   false,
 	} {
