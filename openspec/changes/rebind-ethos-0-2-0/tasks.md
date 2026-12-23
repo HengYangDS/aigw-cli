@@ -25,3 +25,5 @@
       Evidence: the review of `68c30d9f3..9f231d036` approved with four wording findings: the unqualified rollback,
       a host fact in `CHANGELOG.md`, the runtime evidence of 1.2, and the stale release named by `history-rebuild`.
       All four are answered, the last in a commit of that Change.
+- [ ] 2.3 Run `mise run check`, which includes every package's tests, in a host-admission ticket on the head that
+      holds the reviewed text, and record its head and result.
