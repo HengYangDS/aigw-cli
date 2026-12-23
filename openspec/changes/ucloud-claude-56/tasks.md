@@ -23,5 +23,8 @@
 - [x] 2.2 Record the dated evidence in `docs/research/provider-model-qualification.md` under the 500
       non-blank line ceiling and the outcome in `CHANGELOG.md` under `[Unreleased]`.
       Evidence: December 23 section; 489 non-blank lines; `[Unreleased]` entry present.
-- [ ] 2.3 Run `mise run check` in a host-admission ticket and record its result.
+- [x] 2.3 Run `mise run check` in a host-admission ticket and record its result.
+      Evidence: passed on `01c96c5a` under ticket `check-ucloud-1` (queued 2026-12-23T06:05:20Z, admitted
+      06:06:21Z, released 06:18:22Z, exit 0); statement coverage 95.14% (24457/25707, required > 95.12%);
+      `dependencies:check` passed.
 - [ ] 2.4 Obtain an independent review of the Change range and answer its findings.
