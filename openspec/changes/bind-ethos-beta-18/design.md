@@ -45,11 +45,14 @@ The beta.18 paradigm scan (`ethos lane repair-paradigm --json`) reports no `scre
 section and no design document is added. Its 38 planned document front-matter repairs
 (34 `repository_paradigm_document_relation_departed`, 4
 `repository_paradigm_document_state_departed`) include the 36 that beta.15's Change deferred
-(32 relation and 4 state) and two further relation departures; both Changes named them due
-before the next pin move, so they are applied now with `ethos lane repair-paradigm --apply`
-under `ETHOS_CHANGE=bind-ethos-beta-18`. The scan's 42 remaining `report_only` obligation
-entries (positive-contract, decision-record-form, release-age, pipeline-proof) stay
-reported-only and unapplied.
+(32 relation and 4 state) and two further relation departures. beta.15's Change said those
+repairs were due before this repository's next ETHOS pin move, and that the move would read
+ETHOS's answer first on owning the `aigw` executable through `system/surfaces.toml`. No
+answer was needed for this move: beta.18's own `ethos lane repair-paradigm --apply` admitted
+the 38-edit patch directly under `ETHOS_CHANGE=bind-ethos-beta-18`, so the repairs are
+applied and no `system/surfaces.toml` declaration is added. The scan's 42 remaining
+`report_only` obligation entries (positive-contract, decision-record-form, release-age,
+pipeline-proof) stay reported-only and unapplied.
 
 **D4 — The format ownership fixture follows beta.18's narrower OpenSpec ownership set.** beta.18
 limits `official-openspec` to `openspec/config.yaml`, `openspec/specs/**` and
