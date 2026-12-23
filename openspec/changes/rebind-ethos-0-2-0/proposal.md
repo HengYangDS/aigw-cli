@@ -12,7 +12,8 @@ relayed the request.
 - `.config/mise/config.toml`: the `github:HengYangDS/ethos` pin moves from `0.2.0-beta.18` to `0.2.0`.
 - `.config/mise/mise.lock`: regenerated with native `mise lock`; the three platform checksums and asset
   URLs come from the `v0.2.0` release.
-- The repository runtime hook moves to the installed 0.2.0 runtime (`2e61104bf81e7deb`).
+- On this host, the repository family's ETHOS runtime moves to the installed 0.2.0 (`2e61104bf81e7deb`); it is
+  Git common-directory state, not part of the tree.
 - `CHANGELOG.md` `[Unreleased]` names 0.2.0 as the pinned release.
 
 ## Capabilities
