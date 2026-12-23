@@ -59,7 +59,7 @@ func TestSelectionEveryCommitBringsUpARecordBehindTheStoredSelectionHermes(t *te
 		{"model", "add", "ucloud/gpt-unlisted-probe", "--unlisted", "--protocol", "responses", "--json"},
 		{"client", "edit", "codex", "--request-retries", "2", "--json"},
 		{"client", "edit", "hermes", "--via", "http://127.0.0.1:8792", "--json"},
-		{"use", "claude", "ucloud/claude-opus-5-6", "--json"},
+		{"use", "claude", "ucloud/claude-opus-5-5", "--json"},
 		{"setup", "--from", manifest},
 		{"config", "rollback", "--last-change", "--json"},
 		{"sync", "--json"},
@@ -171,8 +171,8 @@ func TestSelectionPreviewsAndReportsWriteNothingWhileARecordIsBehind(t *testing.
 		{"client", "edit", "codex", "--request-retries", "2", "--dry-run", "--json"},
 		{"client", "edit", "hermes", "--via", "http://127.0.0.1:8792", "--dry-run", "--json"},
 		{"client", "disable", "hermes", "--dry-run", "--json"},
-		{"use", "claude", "ucloud/claude-opus-5-6", "--dry-run", "--json"},
-		{"use", "hermes", "ucloud/claude-opus-5-6", "--protocol", "anthropic", "--dry-run", "--json"},
+		{"use", "claude", "ucloud/claude-opus-5-5", "--dry-run", "--json"},
+		{"use", "hermes", "ucloud/claude-opus-5-5", "--protocol", "anthropic", "--dry-run", "--json"},
 		{"setup", "--from", manifest, "--dry-run"},
 		{"config", "rollback", "--last-change", "--dry-run", "--json"},
 		{"self", "uninstall", "--dry-run", "--json"},
@@ -232,7 +232,7 @@ func TestSelectionACommandAboutSomethingElseRecordsAChoiceWithoutAToken(t *testi
 			t.Errorf("%v: %v\n%s", command, err, output)
 			continue
 		}
-		if stored != "ucloud/claude-opus-5-6" || behind != "" || !bytes.Equal(readFile(t, target), chosen) {
+		if stored != "ucloud/claude-opus-5-5" || behind != "" || !bytes.Equal(readFile(t, target), chosen) {
 			t.Errorf("%v: S=%s, %s, file kept=%t; want the choice recorded with its record and the file left", command, stored, behind, bytes.Equal(readFile(t, target), chosen))
 		}
 	}

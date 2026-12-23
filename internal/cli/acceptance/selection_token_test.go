@@ -138,7 +138,7 @@ func TestARollbackToAnUnpinnedSelectionOfTheChosenModelRecordsTheChoice(t *testi
 // (the review's F2).
 func TestARollbackOverAChoiceDoesNotLoseTheNextChoice(t *testing.T) {
 	t.Parallel()
-	app, output, target, _ := chosenWithoutTokenAfter(t, "ucloud", "aigw-ucloud-anthropic", "claude-opus-5-6",
+	app, output, target, _ := chosenWithoutTokenAfter(t, "ucloud", "aigw-ucloud-anthropic", "claude-opus-5-5",
 		[]string{"use", "hermes", "dmxapi/claude-opus-5-6", "--protocol", "anthropic"},
 		[]string{"use", "hermes", "dmxapi/gpt-6.2-sol", "--protocol", "responses"})
 	var result rolledBack
@@ -170,8 +170,8 @@ func TestARollbackOverAChoiceDoesNotLoseTheNextChoice(t *testing.T) {
 // selections. Holds the cell chosen/restores (the review's F3).
 func TestARollbackNamesOnlyTheSelectionThatItSaves(t *testing.T) {
 	t.Parallel()
-	const chosenModel = "ucloud/claude-opus-5-6"
-	app, output, _, _ := chosenWithoutTokenAfter(t, "ucloud", "aigw-ucloud-anthropic", "claude-opus-5-6",
+	const chosenModel = "ucloud/claude-opus-5-5"
+	app, output, _, _ := chosenWithoutTokenAfter(t, "ucloud", "aigw-ucloud-anthropic", "claude-opus-5-5",
 		[]string{"use", "hermes", chosenModel, "--protocol", "anthropic"},
 		[]string{"use", "hermes", "dmxapi/gpt-6.2-sol", "--protocol", "responses"})
 	for _, command := range [][]string{
@@ -206,7 +206,7 @@ func TestARollbackNamesOnlyTheSelectionThatItSaves(t *testing.T) {
 // changed by the Change one-token-usability).
 func TestATargetEditOfAClientWithoutItsTokenLeavesNothingBehind(t *testing.T) {
 	t.Parallel()
-	const chosenModel = "ucloud/claude-opus-5-6"
+	const chosenModel = "ucloud/claude-opus-5-5"
 	app, output, target, _ := waitingHermes(t)
 	moved := filepath.Join(t.TempDir(), "hermes", "config.yaml")
 	var edited followUp
@@ -258,9 +258,9 @@ func TestAnEditOfAClientWithoutItsTokenNamesTheTokenAsItsNextStep(t *testing.T) 
 // step; without the stored selection put back there is none).
 func TestARollbackToTheChosenModelLetsTheEarlierModelGo(t *testing.T) {
 	t.Parallel()
-	const chosenModel = "ucloud/claude-opus-5-6"
+	const chosenModel = "ucloud/claude-opus-5-5"
 	gone := domain.NewModelRef("dmxapi", "zz-new")
-	app, output, target, chosen := chosenWithoutTokenAfter(t, "ucloud", "aigw-ucloud-anthropic", "claude-opus-5-6",
+	app, output, target, chosen := chosenWithoutTokenAfter(t, "ucloud", "aigw-ucloud-anthropic", "claude-opus-5-5",
 		[]string{"use", "hermes", chosenModel, "--protocol", "anthropic"},
 		[]string{"use", "hermes", gone.String(), "--protocol", "responses", "--unlisted"})
 	var result rolledBack

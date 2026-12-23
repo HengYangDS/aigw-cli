@@ -23,12 +23,12 @@ import (
 // Before: dmxapi/gpt-6.2-sol on the Responses protocol is stored and forwards
 // through a local forwarding service. Hermes's file selects that model and
 // holds the service's address, and the record names the model. The person
-// picks ucloud's claude-opus-5-6 on the Anthropic protocol in Hermes: the
+// picks ucloud's claude-opus-5-5 on the Anthropic protocol in Hermes: the
 // file selects it, and the record and the stored selection stay.
 //
 // `aigw client edit hermes --direct --json` succeeds. It reports
 // `changed: true` and the followed selection, whose forwarding the choice
-// ended (`forwarding_cleared`). After it ucloud/claude-opus-5-6 is stored
+// ended (`forwarding_cleared`). After it ucloud/claude-opus-5-5 is stored
 // without a forwarding, the file still selects it, and the record names it.
 //
 // Then the person picks dmxapi/gpt-6.2-sol again in Hermes and `aigw sync`
@@ -114,7 +114,7 @@ func returnTo(t *testing.T, world selectionWorld, shown string, withEveryToken b
 // Before: dmxapi/gpt-6.2-sol on the Responses protocol is stored and forwards
 // through a local forwarding service. Hermes's file selects that model and
 // holds the service's address, and the record names the model. The person
-// picks claude-opus-5-6 on the Anthropic protocol in Hermes, of ucloud
+// picks claude-opus-5-5 on the Anthropic protocol in Hermes, of ucloud
 // (another provider) or of dmxapi (the same provider): the file selects it
 // and still holds the address, and the record and the stored selection stay.
 //

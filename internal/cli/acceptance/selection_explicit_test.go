@@ -66,7 +66,7 @@ func TestSelectionANamedCommandRecordsAHermesChoiceWithoutAToken(t *testing.T) {
 		err := selRun(t, app, output, command...)
 		stored, behind := selection(t, app, hermes.ID), selHermesBehind(t, target)
 		t.Logf("%v: err=%v S=%s via %q behind=%q fileKept=%t", command, err, stored.Model, stored.ForwardingRoot, behind, bytes.Equal(readFile(t, target), chosen))
-		if err != nil || stored.Model.String() != "ucloud/claude-opus-5-6" || behind != "" || !bytes.Equal(readFile(t, target), chosen) {
+		if err != nil || stored.Model.String() != "ucloud/claude-opus-5-5" || behind != "" || !bytes.Equal(readFile(t, target), chosen) {
 			t.Errorf("%v: err=%v S=%s, %s, file kept=%t", command, err, stored.Model, behind, bytes.Equal(readFile(t, target), chosen))
 		}
 	}
@@ -90,7 +90,7 @@ func TestSelectionAnUnwritableRecordAndCommandsAboutSomethingElse(t *testing.T) 
 	t.Parallel()
 	for _, command := range [][]string{
 		{"client", "edit", "codex", "--request-retries", "2", "--json"},
-		{"use", "claude", "ucloud/claude-opus-5-6", "--json"},
+		{"use", "claude", "ucloud/claude-opus-5-5", "--json"},
 		{"provider", "edit", "ucloud", "--label", "Other", "--json"},
 		{"client", "disable", "hermes", "--json"},
 	} {

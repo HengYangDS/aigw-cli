@@ -115,7 +115,7 @@ func TestRecordWhatBringsTheRecordUp(t *testing.T) {
 	if !moved() {
 		t.Error("a committed transaction without the Token left the record behind the selection that Hermes's file shows")
 	}
-	if err := recRun(t, app, output, "use", "claude", "ucloud/claude-opus-5-6", "--json"); err != nil {
+	if err := recRun(t, app, output, "use", "claude", "ucloud/claude-opus-5-5", "--json"); err != nil {
 		t.Fatal(err)
 	}
 	t.Logf("no Token, use claude: record moved = %t", moved())
