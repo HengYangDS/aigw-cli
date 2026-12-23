@@ -199,8 +199,8 @@ func TestTeamManifestUsesRequestedFamilies(t *testing.T) {
 	if manifest.Families["claude-opus-5-5"].Label != "Claude Opus 5.5" || manifest.Families["claude-opus-5-6"].Label != "Claude Opus 5.6" {
 		t.Errorf("Opus identity = %#v", manifest.Families["claude-opus-5-5"])
 	}
-	// Claude Opus and Sonnet 5.6 succeeded 5.5 on 2026-12-21 on the providers that list them; UCloud lists no 5.6
-	// and keeps 5.5.
+	// Claude Opus and Sonnet 5.6 succeeded 5.5 on 2026-12-21 on the providers that list them; UCloud lists 5.6
+	// since 2026-12-23 but holds 5.5 until Desktop tool search is qualified on it.
 	claudeLines := map[string][]string{
 		"aihubmix": {"claude-opus-5-6", "claude-sonnet-5-6"},
 		"dmxapi":   {"claude-opus-5-6", "claude-sonnet-5-6"},
