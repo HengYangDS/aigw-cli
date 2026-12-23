@@ -53,5 +53,3 @@
       read `b97e183cd..08d6af0f5` and found one wording point (only beta.15 asked for the
       repairs before the next pin move, and its ETHOS answer was unrecorded), answered in
       `e8ece12b1`, and approved `30ba5ff04..e8ece12b1`.
-- [ ] 2.3 Run the full proof on the archive head and publish the Change to `dev` and
-      `main`. Done when the proof passes, the lane lands and both peers name the head.
