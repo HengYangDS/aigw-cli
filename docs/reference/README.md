@@ -2,8 +2,7 @@
 subject: aigw:reference-docs
 role: index
 state: canonical
-relations:
-  canonical_for: AIGW reference documentation navigation
+relations: {}
 ---
 
 # Reference

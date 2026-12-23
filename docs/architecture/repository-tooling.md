@@ -2,8 +2,7 @@
 subject: aigw:repository-tooling
 role: explanation
 state: canonical
-relations:
-  canonical_for: AIGW repository tool ownership
+relations: {}
 ---
 
 # Repository Tooling

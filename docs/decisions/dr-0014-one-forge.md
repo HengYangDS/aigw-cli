@@ -5,7 +5,6 @@ state: canonical
 decision_id: DR-0014
 decision_status: accepted
 relations:
-  canonical_for: One Declared Forge Peer
   narrows: DR-0007
 ---
 

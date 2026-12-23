@@ -30,6 +30,11 @@
       `openspec/changes/*/.openspec.yaml`, so the test's official carrier moves from
       `openspec/changes/demo/design.md` to `openspec/specs/demo/spec.md`; the check's own repo gate
       already passed (`lane format: passed`).
+- [x] 1.6 Answer the beta.18 scan's planned front-matter repairs. Done when
+      `ethos lane repair-paradigm --apply` reports the repairs applied and the working tree
+      holds only front-matter changes.
+      Evidence: applied under `ETHOS_CHANGE=bind-ethos-beta-18`: 38 `docs/` files changed,
+      36 insertions and 70 deletions, all front matter (`relations` and research `state`).
 
 ## 2. Verification
 

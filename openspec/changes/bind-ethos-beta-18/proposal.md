@@ -15,8 +15,11 @@ anchor in a governed repository's design owner document.
 
 - `.config/mise/config.toml` pins `github:HengYangDS/ethos` at `0.2.0-beta.18`, and
   `mise.lock` is regenerated for linux-arm64, linux-x64 and macos-arm64.
-- `.ethos/profile.toml` declares `[screen] modules` for the tracked files that write
-  standard output or standard error, as the beta.18 paradigm scan reports.
+- The beta.18 paradigm scan reports no `screen-output` or `structured-logging` gap in this
+  repository, so `.ethos/profile.toml` declares no `[screen]` modules and gains no section;
+  no design owner document is added.
+- The 38 planned document front-matter repairs (34 relation and 4 research state departures)
+  are applied with `ethos lane repair-paradigm --apply`.
 - The repository's selected runtime moves to beta.18 and the state store gains the
   beta.18 schema.
 - `CHANGELOG.md` records the pin under `[Unreleased]`.
@@ -36,6 +39,6 @@ the release.
 
 ## Impact
 
-- `.config/mise/config.toml`, `.config/mise/mise.lock`, `.ethos/profile.toml`,
-  `CHANGELOG.md`.
+- `.config/mise/config.toml`, `.config/mise/mise.lock`, `CHANGELOG.md`.
+- 38 `docs/` files whose front matter loses a departed relation or research state.
 - The Git common-dir runtime selection and state store, outside the tracked tree.

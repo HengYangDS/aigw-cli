@@ -1,7 +1,7 @@
 ---
 subject: aigw:macos-keychain-behavior
 role: research
-state: active
+state: canonical
 relations: {}
 ---
 

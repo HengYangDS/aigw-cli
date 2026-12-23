@@ -4,8 +4,7 @@ role: decision
 state: canonical
 decision_id: DR-0010
 decision_status: accepted
-relations:
-  canonical_for: Scope CI Evidence to Product Lifecycle Stages
+relations: {}
 ---
 
 # DR-0010: Scope CI Evidence to Product Lifecycle Stages

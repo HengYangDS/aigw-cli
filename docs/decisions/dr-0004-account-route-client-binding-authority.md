@@ -4,8 +4,7 @@ role: decision
 state: canonical
 decision_id: DR-0004
 decision_status: accepted
-relations:
-  canonical_for: Use Account, Route, and Client Binding as Configuration Authority
+relations: {}
 ---
 
 # DR-0004: Use Account, Route, and Client Binding as Configuration Authority

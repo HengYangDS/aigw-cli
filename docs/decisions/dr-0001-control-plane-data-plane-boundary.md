@@ -4,8 +4,7 @@ role: decision
 state: canonical
 decision_id: DR-0001
 decision_status: accepted
-relations:
-  canonical_for: Separate AIGW Control Plane from Transport Data Planes
+relations: {}
 ---
 
 # DR-0001: Separate AIGW Control Plane from Transport Data Planes

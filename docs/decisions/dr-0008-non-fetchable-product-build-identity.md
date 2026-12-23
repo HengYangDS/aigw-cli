@@ -4,8 +4,7 @@ role: decision
 state: canonical
 decision_id: DR-0008
 decision_status: accepted
-relations:
-  canonical_for: Use a Non-Fetchable Product Build Identity
+relations: {}
 ---
 
 # DR-0008: Use a Non-Fetchable Product Build Identity

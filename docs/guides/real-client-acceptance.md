@@ -2,8 +2,7 @@
 subject: aigw:real-client-acceptance
 role: how-to
 state: canonical
-relations:
-  canonical_for: real-client release acceptance
+relations: {}
 ---
 
 # Real-Client Acceptance

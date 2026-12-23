@@ -1,7 +1,7 @@
 ---
 subject: aigw:provider-catalog-route-evidence
 role: research
-state: active
+state: canonical
 relations: {}
 ---
 

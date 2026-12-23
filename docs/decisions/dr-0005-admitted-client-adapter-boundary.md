@@ -4,8 +4,7 @@ role: decision
 state: canonical
 decision_id: DR-0005
 decision_status: accepted
-relations:
-  canonical_for: Admit Client Adapters Explicitly
+relations: {}
 ---
 
 # DR-0005: Admit Client Adapters Explicitly

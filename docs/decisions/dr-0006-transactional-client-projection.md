@@ -4,8 +4,7 @@ role: decision
 state: canonical
 decision_id: DR-0006
 decision_status: accepted
-relations:
-  canonical_for: Project Client State as One Guarded Transaction
+relations: {}
 ---
 
 # DR-0006: Project Client State as One Guarded Transaction

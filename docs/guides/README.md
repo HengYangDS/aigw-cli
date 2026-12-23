@@ -2,8 +2,7 @@
 subject: aigw:guides-docs
 role: index
 state: canonical
-relations:
-  canonical_for: AIGW guides navigation
+relations: {}
 ---
 
 # Guides

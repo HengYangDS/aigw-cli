@@ -4,8 +4,7 @@ role: decision
 state: canonical
 decision_id: DR-0009
 decision_status: accepted
-relations:
-  canonical_for: Keep Only Current Product Semantics
+relations: {}
 ---
 
 # DR-0009: Keep Only Current Product Semantics
