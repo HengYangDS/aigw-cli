@@ -42,7 +42,7 @@ func TestSelectionAnExplicitSelectionOfAnotherUpstreamAfterAChoiceKeepsOrRefuses
 	}{
 		{[]string{"use", "hermes", "ucloud/gpt-6.2-sol", "--protocol", "responses", "--json"}, "http://127.0.0.1:9000/https/api.modelverse.cn/v1"},
 		{[]string{"use", "hermes", "dmxapi/claude-opus-5-6", "--protocol", "anthropic", "--json"}, ""},
-		{[]string{"use", "hermes", "ucloud/claude-opus-5-5", "--protocol", "anthropic", "--json"}, ""},
+		{[]string{"use", "hermes", "ucloud/claude-opus-5-6", "--protocol", "anthropic", "--json"}, ""},
 	} {
 		// The control: the same selection without a choice in between.
 		for _, choice := range []bool{false, true} {
@@ -51,7 +51,7 @@ func TestSelectionAnExplicitSelectionOfAnotherUpstreamAfterAChoiceKeepsOrRefuses
 				t.Fatalf("forward Hermes: %v\n%s", err, output)
 			}
 			if choice {
-				hermesNativeSelection(t, target, "aigw-ucloud-anthropic", "claude-opus-5-5", nil)
+				hermesNativeSelection(t, target, "aigw-ucloud-anthropic", "claude-opus-5-6", nil)
 			}
 			for _, command := range [][]string{append(slices.Clone(test.selects), "--dry-run"), test.selects} {
 				stored := readFile(t, app.Config.Path())
@@ -83,10 +83,10 @@ func TestSelectionReportsAgreeAfterARecordOnlyWrite(t *testing.T) {
 	if err := selRun(t, app, output, "sync", "--json"); err != nil {
 		t.Fatalf("sync: %v\n%s", err, output)
 	}
-	if stored, behind := selection(t, app, hermes.ID).Model.String(), selHermesBehind(t, target); stored != "ucloud/claude-opus-5-5" || behind != "" || !bytes.Equal(readFile(t, target), chosen) {
+	if stored, behind := selection(t, app, hermes.ID).Model.String(), selHermesBehind(t, target); stored != "ucloud/claude-opus-5-6" || behind != "" || !bytes.Equal(readFile(t, target), chosen) {
 		t.Fatalf("the record-only write: S=%s, %s", stored, behind)
 	}
-	const uses = "ucloud/claude-opus-5-5"
+	const uses = "ucloud/claude-opus-5-6"
 	entry := func(document map[string]any) map[string]any {
 		switch clients := document["clients"].(type) {
 		case map[string]any:

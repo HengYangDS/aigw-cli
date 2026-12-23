@@ -355,7 +355,7 @@ func TestHermesSyncAdoptsNativeModelChoice(t *testing.T) {
 func TestHermesSyncRecordsAChoiceWithoutItsToken(t *testing.T) {
 	t.Parallel()
 	app, output, httpClient, target := shippedHermesAppWith(t, true)
-	drifted := hermesNativeSelection(t, target, "aigw-ucloud-anthropic", "claude-opus-5-5", nil)
+	drifted := hermesNativeSelection(t, target, "aigw-ucloud-anthropic", "claude-opus-5-6", nil)
 	stateBefore := readFile(t, target+".aigw-state.json")
 	if err := app.Secrets.Delete("ucloud"); err != nil {
 		t.Fatal(err)
@@ -376,7 +376,7 @@ func TestHermesSyncRecordsAChoiceWithoutItsToken(t *testing.T) {
 		if err := json.Unmarshal(output.Bytes(), &result); err != nil {
 			t.Fatalf("%s sync result: %v\n%s", step, err, output)
 		}
-		wantAdopted, wantSelected := map[string]string{}, domain.NewModelRef("ucloud", "claude-opus-5-5")
+		wantAdopted, wantSelected := map[string]string{}, domain.NewModelRef("ucloud", "claude-opus-5-6")
 		if step == "token-missing" {
 			wantAdopted[hermes.ID] = wantSelected.String()
 		}

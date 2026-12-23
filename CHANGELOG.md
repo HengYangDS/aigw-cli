@@ -17,6 +17,7 @@ signing, and GA status remain separate evidence.
   locks its linux-arm64, linux-x64 and macos-arm64 archives. The beta.18 paradigm scan reports no
   `screen-output` or `structured-logging` gap, so `.ethos/profile.toml` declares no `[screen]` modules, and
   the state store gains its `lease_bindings` table with this lane's lease bound to the session.
+- The shipped team file follows the 2026-12-23 catalog reading. UCloud now lists Claude Opus 5.6 and Claude Sonnet 5.6, so both join its Anthropic Messages holds with `tool_search` and the Claude Opus 5.5 and Sonnet 5.5 families leave the file; Claude Code and Claude Desktop recommend `ucloud/claude-opus-5-6` as the UCloud alternative. Both new routes passed client-depth qualification on Claude Code. AIHubMix no longer lists the free Nemotron 3 Ultra, so that family leaves; DMXAPI's newly listed Gemini 4 Argon is deprecated by Google and stays out, as do the TTS listings. The catalogs were re-read on 2026-12-23T05:45:13Z. The released program does not change.
 - The shipped team file follows the 2026-12-22 catalog reading. Claude Opus 5.6 and Claude Sonnet 5.6, generally
   available on 2026-12-21, replace Claude Opus 5.5 and Claude Sonnet 5.5 on DMXAPI, AIHubMix and Suhe.AI; UCloud
   lists no 5.6 and keeps 5.5. Claude Code and Claude Desktop now recommend Claude Opus 5.6. Gemini Helium is also

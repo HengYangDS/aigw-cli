@@ -309,9 +309,9 @@ func TestAFollowedChoiceSaysThatForwardingEnded(t *testing.T) {
 	if err := cli.Execute(app, []string{"client", "edit", hermes.ID, "--via", "http://127.0.0.1:8792"}); err != nil {
 		t.Fatalf("forward Hermes: %v\n%s", err, output)
 	}
-	hermesNativeSelection(t, target, "aigw-ucloud-anthropic", "claude-opus-5-5", nil)
+	hermesNativeSelection(t, target, "aigw-ucloud-anthropic", "claude-opus-5-6", nil)
 	want := []followed{{
-		Client: "hermes", Model: "ucloud/claude-opus-5-5", Protocol: "anthropic", Earlier: "dmxapi/gpt-6.2-sol", EarlierProtocol: "responses",
+		Client: "hermes", Model: "ucloud/claude-opus-5-6", Protocol: "anthropic", Earlier: "dmxapi/gpt-6.2-sol", EarlierProtocol: "responses",
 		ReturnsWith: "aigw use hermes dmxapi/gpt-6.2-sol --protocol responses", ForwardingCleared: true,
 	}}
 	if got := followedIn(t, app, output, "status", "--json"); !slices.Equal(got, want) {
@@ -322,7 +322,7 @@ func TestAFollowedChoiceSaysThatForwardingEnded(t *testing.T) {
 		t.Fatalf("sync: %v\n%s", err, output)
 	}
 	for _, text := range []string{
-		"Hermes uses ucloud/claude-opus-5-5 on Anthropic Messages, chosen in Hermes; AIGW held dmxapi/gpt-6.2-sol on OpenAI Responses.",
+		"Hermes uses ucloud/claude-opus-5-6 on Anthropic Messages, chosen in Hermes; AIGW held dmxapi/gpt-6.2-sol on OpenAI Responses.",
 		"Its forwarding ended, because the forwarding service cannot reach the chosen model's upstream.",
 		"  aigw use hermes dmxapi/gpt-6.2-sol --protocol responses\n",
 	} {
@@ -330,7 +330,7 @@ func TestAFollowedChoiceSaysThatForwardingEnded(t *testing.T) {
 			t.Fatalf("sync lacks %q:\n%s", text, output)
 		}
 	}
-	if binding := selection(t, app, hermes.ID); binding.Model != domain.NewModelRef("ucloud", "claude-opus-5-5") || binding.ForwardingRoot != "" {
+	if binding := selection(t, app, hermes.ID); binding.Model != domain.NewModelRef("ucloud", "claude-opus-5-6") || binding.ForwardingRoot != "" {
 		t.Fatalf("the saved binding: %#v", binding)
 	}
 	syncAndCheckPass(t, app, output, hermes.ID)
