@@ -29,9 +29,9 @@
 ## 3. Gates
 
 - [x] 3.1 Run the repository check on the lane head under one host ticket. Done when
-      it exits 0 and this task names the head, ticket and coverage. Evidence: code
-      head `994ae83ee`, ticket `check-audit4`, `mise run check` rc=0, statement coverage
-      95.14% (24479/25729), required > 95.12%; the only later commit `e71bb9462`
-      changes this file alone; log `build/ethos/claude-210a1fe7/check-audit4.log`.
+      it exits 0 and this task names the head, ticket and coverage. Evidence: head
+      `79b137414`, ticket `check-audit5`, `mise run check` rc=0, statement coverage
+      95.15% (24479/25728), required > 95.12%; log
+      `build/ethos/claude-210a1fe7/check-audit5.log`.
 - [ ] 3.2 Record an independent review of the whole Change and answer its findings.
       Done when the review receipt covers the lane range and its findings are answered.
