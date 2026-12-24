@@ -33,5 +33,8 @@
       `8c8adf0cc`, ticket `check-audit5`, `mise run check` rc=0, statement coverage
       95.15% (24479/25728), required > 95.12%; log
       `build/ethos/claude-210a1fe7/check-audit5.log`.
-- [ ] 3.2 Record an independent review of the whole Change and answer its findings.
+- [x] 3.2 Record an independent review of the whole Change and answer its findings.
       Done when the review receipt covers the lane range and its findings are answered.
+      Evidence: `build/ethos/claude-210a1fe7/review-audit1.txt` covers
+      `ff08c9592..6fb700e1f`; reviewer verdict accept with four nits and one design
+      wording finding, all answered in `8c8adf0cc` and `6fb700e1f`.
