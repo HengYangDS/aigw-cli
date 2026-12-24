@@ -9,7 +9,7 @@ change daily, and the curated model list and its dated evidence need the Decembe
 
 - The catalog observation is refreshed with `go run ./tools/team observe`, every curated line is
   judged against the observation and the vendors' release notes, and `manifests/team.toml` is
-  rebuilt with `--strict` and verified.
+  checked against the projection with `--strict`.
 - The outcome is recorded in `docs/research/provider-model-qualification.md` and `CHANGELOG.md`
   under `[Unreleased]`.
 

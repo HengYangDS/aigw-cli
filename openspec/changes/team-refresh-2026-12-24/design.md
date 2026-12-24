@@ -27,7 +27,8 @@ section.
 
 On 2026-12-24, `go run ./tools/team observe --aigw /opt/homebrew/bin/aigw` read all four declared
 providers at 2026-12-24T06:43:45Z and wrote `manifests/team-observation.toml`. The installed aigw
-0.19.0 is used because it can read the Keychain items it stored.
+0.19.0 is used because it can read the Keychain items it stored. "Listed" counts the unique model IDs
+that provider's protocols list together.
 
 | Provider | Listed | Added                                                            | Removed                         |
 | -------- | ------ | ---------------------------------------------------------------- | ------------------------------- |
@@ -52,8 +53,8 @@ byte-identical.
   Chat endpoint. A catalog listing alone does not qualify a model, so the family stays out and the
   curation is unchanged.
 - **`toolcall-free` on AIHubMix.** A free serving tier with no curated family.
-- **`gpt-live-1.2` on UCloud.** OpenAI's GPT-Live 1.2, a full-duplex real-time voice model released
-  on 2026-12-18, not a text-agent model; voice models stay out.
+- **`gpt-live-1.2` on UCloud.** OpenAI's GPT-Live 1.2, a full-duplex real-time voice model (vendor
+  coverage read 2026-12-24), not a text-agent model; voice models stay out.
 - **Seedance on DMXAPI.** `doubao-seedance-2-6-261215` and `doubao-seedance-2-6-flash-261215` are
   ByteDance Seedance video listings; video models stay out.
 - **Removed IDs.** `DMXAPI-cls-5-5` and `deepseek-v4.1-flash-1214-pcp8` were uncurated, and
