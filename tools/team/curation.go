@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 
 	"github.com/pelletier/go-toml/v2"
 
@@ -112,6 +114,9 @@ func (c Curation) validate() error {
 	if c.Version != curationVersion {
 		return fmt.Errorf("the declaration has version %d, and this tool reads version %d", c.Version, curationVersion)
 	}
+	if _, err := admission(c); err != nil {
+		return err
+	}
 	if len(c.Providers) == 0 {
 		return errors.New("the declaration names no provider")
 	}
@@ -151,7 +156,11 @@ func (c Curation) validate() error {
 			}
 		}
 	}
-	for client, recommendation := range c.Recommendations {
+	for _, client := range slices.Sorted(maps.Keys(c.Recommendations)) {
+		if err := c.undeclaredRecommendationClient(client); err != nil {
+			return err
+		}
+		recommendation := c.Recommendations[client]
 		for _, choice := range recommendation.choices() {
 			if !families[choice.Family] {
 				return fmt.Errorf("the %q recommendation names family %q, which the declaration does not define", client, choice.Family)
@@ -162,6 +171,18 @@ func (c Curation) validate() error {
 		}
 	}
 	return nil
+}
+
+// undeclaredRecommendationClient refuses a recommendation whose client the
+// declaration does not list, so that a misspelt client is named before the
+// team file is written.
+func (c Curation) undeclaredRecommendationClient(client string) error {
+	for _, declared := range c.Clients {
+		if declared.ID == client {
+			return nil
+		}
+	}
+	return fmt.Errorf("the %q recommendation names a client, which the declaration does not define", client)
 }
 
 // validateWindow checks one family's declared context window. A window is

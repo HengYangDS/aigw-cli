@@ -17,6 +17,9 @@ func parseVersion(value string) (*semver.Version, error) {
 	return version, nil
 }
 
+// compareVersions compares two release tags through the SemVer library. Editor extension
+// directory versions, whose parts may carry non-SemVer text, compare through
+// compareVersions in internal/adapter/extensions.go.
 func compareVersions(left, right string) (int, error) {
 	leftVersion, err := parseVersion(left)
 	if err != nil {

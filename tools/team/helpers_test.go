@@ -136,3 +136,45 @@ func TestProductCommand(t *testing.T) {
 		t.Errorf("default product = %v", got)
 	}
 }
+
+// TestCurationRefusesMalformedClients verifies that a bad client declaration
+// or an undeclared recommendation client is a named error rather than a panic,
+// and that Derive returns the same error for a declaration built by hand.
+func TestCurationRefusesMalformedClients(t *testing.T) {
+	base := func(clients []CurationClient) Curation {
+		return Curation{
+			Version:   curationVersion,
+			Clients:   clients,
+			Providers: []CurationProvider{{ID: "p"}},
+		}
+	}
+	cases := []struct {
+		name     string
+		curation Curation
+		want     string
+	}{
+		{name: "unknown protocol", curation: base([]CurationClient{{ID: "codex", Protocols: []string{"chats"}}}), want: "is not a protocol"},
+		{name: "empty client id", curation: base([]CurationClient{{ID: "", Protocols: []string{"chat"}}}), want: "a client has no id"},
+		{name: "duplicate client id", curation: base([]CurationClient{
+			{ID: "codex", Protocols: []string{"responses"}}, {ID: "codex", Protocols: []string{"responses"}},
+		}), want: "is declared twice"},
+		{name: "no protocol", curation: base([]CurationClient{{ID: "codex"}}), want: "declares no protocol"},
+		{name: "undeclared recommendation client", curation: func() Curation {
+			c := base([]CurationClient{{ID: "codex", Protocols: []string{"responses"}}})
+			c.Recommendations = map[string]CurationRecommendation{
+				"claude": {Primary: CurationChoice{Provider: "p", Family: "f"}},
+			}
+			return c
+		}(), want: `the "claude" recommendation names a client, which the declaration does not define`},
+	}
+	for _, item := range cases {
+		t.Run(item.name, func(t *testing.T) {
+			if err := item.curation.validate(); err == nil || !strings.Contains(err.Error(), item.want) {
+				t.Fatalf("validate = %v, want error containing %q", err, item.want)
+			}
+			if _, err := Derive(item.curation, Observation{}); err == nil || !strings.Contains(err.Error(), item.want) {
+				t.Fatalf("Derive = %v, want error containing %q", err, item.want)
+			}
+		})
+	}
+}
