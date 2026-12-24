@@ -44,6 +44,9 @@ const separators = "-_.:/ "
 // Derive projects the shipped team file from the declaration and the record.
 // It reads nothing else, and equal inputs produce equal bytes.
 func Derive(curation Curation, observation Observation) (Result, error) {
+	if err := curation.validate(); err != nil {
+		return Result{}, err
+	}
 	admitted, err := admission(curation)
 	if err != nil {
 		return Result{}, err
@@ -394,9 +397,6 @@ func addRecommendations(cfg *domain.Config, curation Curation, holds map[string]
 		families[family.ID] = family
 	}
 	for _, client := range clients {
-		if err := curation.undeclaredRecommendationClient(client); err != nil {
-			return err
-		}
 		recommendation := curation.Recommendations[client]
 		selections := make([]domain.ClientSelection, 0, len(recommendation.choices()))
 		for _, choice := range recommendation.choices() {

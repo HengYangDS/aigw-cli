@@ -6,8 +6,8 @@
       a recommendation for an undeclared client is refused by `ReadCuration` with a
       named error and no panic, and `Derive` returns the same error for a curation
       built directly. Evidence: `tools/team/curation.go` calls `admission(c)` and
-      `undeclaredRecommendationClient`; `tools/team/derive.go` returns the error and
-      refuses undeclared recommendation clients in `addRecommendations`.
+      `undeclaredRecommendationClient`; `tools/team/derive.go` calls
+      `curation.validate()` first and returns the admission error.
 - [x] 1.2 Cover the refusals with tests. Done when `go test ./tools/team` passes with
       cases for each of those malformed declarations. Evidence:
       `TestCurationRefusesMalformedClients` in `tools/team/helpers_test.go`; the tests of
@@ -18,7 +18,7 @@
 - [x] 2.1 Check Hermes `Provider.validate()` fields in a fixed order and cover it with
       a test that a provider missing endpoint and credential command reports the
       endpoint first. Done when `go test ./internal/adapter/hermes` passes. Evidence:
-      ordered slice in `internal/adapter/hermes/projection.go`; case "missing endpoint
+      three ordered checks in `internal/adapter/hermes/projection.go`; case "missing endpoint
       and credential command names the endpoint" in `document_helpers_test.go`.
 - [x] 2.2 Cross-reference the two version comparators in their comments. Done when
       both comments name the other function and its package. Evidence:

@@ -66,12 +66,14 @@ func (desired Desired) Validate() error {
 }
 
 func (provider Provider) validate() error {
-	for _, field := range []struct{ name, value string }{
-		{"provider ID", provider.ID}, {"endpoint", provider.Endpoint}, {"credential command", provider.CredentialCommand},
-	} {
-		if strings.TrimSpace(field.value) == "" {
-			return fmt.Errorf("Hermes %s is required", field.name)
-		}
+	if strings.TrimSpace(provider.ID) == "" {
+		return errors.New("Hermes provider ID is required")
+	}
+	if strings.TrimSpace(provider.Endpoint) == "" {
+		return errors.New("Hermes endpoint is required")
+	}
+	if strings.TrimSpace(provider.CredentialCommand) == "" {
+		return errors.New("Hermes credential command is required")
 	}
 	if len(provider.Models) == 0 {
 		return fmt.Errorf("Hermes provider %q requires at least one model", provider.ID)

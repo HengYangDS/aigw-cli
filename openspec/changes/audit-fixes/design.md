@@ -2,16 +2,19 @@
 
 ## Context
 
-The 2026-12-25 whole-repository audit reported four findings. This Change fixes the
-two that can be corrected inside the current interfaces and records the fourth as a
-comment; the third needs a context-bearing planning interface and stays out.
+The 2026-12-25 whole-repository audit reported four findings: the team tool
+panicking on a malformed client declaration or undeclared recommendation client, Hermes
+reporting a missing field in map order, the Codex catalog probe ignoring a caller's
+context, and two version comparators without a pointer to each other. This Change fixes
+the first two and the comment pointer (the fourth finding); the Codex probe's context
+needs a context-bearing planning interface and stays out.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- A malformed `clients` declaration or an undeclared recommendation client is refused
-  by `tools/team` with a named error and no panic.
+- `tools/team` refuses a malformed `clients` declaration or an undeclared recommendation
+  client with a named error and no panic, from both `ReadCuration` and `Derive`.
 - Hermes provider validation reports a missing field in a fixed order.
 - Each version comparator points at the other.
 
@@ -24,18 +27,19 @@ comment; the third needs a context-bearing planning interface and stays out.
 
 ### Team tool client validation
 
-`Curation.validate()` owns every check on `manifests/curation.toml`. It now also
-builds the admission through `admission(c)`, which returns an error instead of
-panicking: an empty or repeated client identifier, an empty protocol list, or an
-unknown protocol name is refused with the client's identifier and the reason. A
-recommendation key must name a declared client. `Derive` returns the error of
-`admission` before it builds the configuration.
+`Curation.validate()` now checks the declared clients and the recommendation client
+keys, the rules that previously panicked or waited for export validation. It builds the
+admission through `admission(c)`, which returns an error instead of panicking: an empty
+or repeated client identifier, an empty protocol list, or an unknown protocol name is
+refused with the client's identifier and the reason. A recommendation key must name a
+declared client. `Derive` begins with `curation.validate()`, so a declaration built by
+hand gets the same checks as one read from the file, and then builds the admission.
 
 ### Hermes validation order
 
-`Provider.validate()` checks its three required fields through a slice in the order
-provider ID, endpoint, credential command, so a provider missing both names the same
-field on every run.
+`Provider.validate()` checks provider ID, endpoint, then credential command as three
+plain checks in that order, so a provider missing both names the same field on every
+run. The expression reads as plainly as the map it replaces.
 
 ### Version comparator pointer
 
@@ -48,10 +52,10 @@ later edit to one comparison rule finds the other.
 
 `withCatalogProbe` bounds every probe at 30 seconds from `context.Background()`. A
 caller's context would need to reach `Plan`, which takes no context today and is
-implemented by every adapter; `ReconcileConfigs` has more than two hundred call
-sites. The probe is already bounded and a terminal interrupt reaches the child in the
-same process group, so this stays for a separate Change that gives planning a
-context.
+implemented by every adapter; `ReconcileConfigs` has more than two hundred call sites.
+The probe child runs in its own process group, so a terminal interrupt does not reach
+it, and the 30-second bound is the only limit. This stays for a separate Change that
+gives planning a context.
 
 ## Risks / Trade-offs
 
