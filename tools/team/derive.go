@@ -44,10 +44,7 @@ const separators = "-_.:/ "
 // Derive projects the shipped team file from the declaration and the record.
 // It reads nothing else, and equal inputs produce equal bytes.
 func Derive(curation Curation, observation Observation) (Result, error) {
-	if err := curation.validate(); err != nil {
-		return Result{}, err
-	}
-	admitted, err := admission(curation)
+	admitted, err := curation.validate()
 	if err != nil {
 		return Result{}, err
 	}

@@ -169,7 +169,7 @@ func TestCurationRefusesMalformedClients(t *testing.T) {
 	}
 	for _, item := range cases {
 		t.Run(item.name, func(t *testing.T) {
-			if err := item.curation.validate(); err == nil || !strings.Contains(err.Error(), item.want) {
+			if _, err := item.curation.validate(); err == nil || !strings.Contains(err.Error(), item.want) {
 				t.Fatalf("validate = %v, want error containing %q", err, item.want)
 			}
 			if _, err := Derive(item.curation, Observation{}); err == nil || !strings.Contains(err.Error(), item.want) {

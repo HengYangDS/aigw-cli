@@ -11,7 +11,7 @@
 - [x] 1.2 Cover the refusals with tests. Done when `go test ./tools/team` passes with
       cases for each of those malformed declarations. Evidence:
       `TestCurationRefusesMalformedClients` in `tools/team/helpers_test.go`; the tests of
-      `tools/team` and `internal/adapter/hermes` passed, 408 tests in all.
+      `tools/team` and `internal/adapter/hermes` passed.
 
 ## 2. Deterministic refusals and pointers
 
@@ -29,9 +29,9 @@
 ## 3. Gates
 
 - [x] 3.1 Run the repository check on the lane head under one host ticket. Done when
-      it exits 0 and this task names the head, ticket and coverage. Evidence: head
-      `fbff27d5a`, ticket `check-audit4`, `mise run check` rc=0, statement coverage
-      95.14% (24479/25729), required > 95.12%; log
-      `build/ethos/claude-210a1fe7/check-audit4.log`.
+      it exits 0 and this task names the head, ticket and coverage. Evidence: code
+      head `fbff27d5a`, ticket `check-audit4`, `mise run check` rc=0, statement coverage
+      95.14% (24479/25729), required > 95.12%; the only later commit `8536d030c`
+      changes this file alone; log `build/ethos/claude-210a1fe7/check-audit4.log`.
 - [ ] 3.2 Record an independent review of the whole Change and answer its findings.
       Done when the review receipt covers the lane range and its findings are answered.
