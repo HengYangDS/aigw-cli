@@ -11,6 +11,8 @@ signing, and GA status remain separate evidence.
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-24
+
 ### Changed
 
 - The repository pins ETHOS `github:HengYangDS/ethos` at 0.2.0 in `.config/mise/config.toml` and locks its
