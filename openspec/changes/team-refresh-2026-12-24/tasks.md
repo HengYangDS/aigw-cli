@@ -1,18 +1,26 @@
 ## 1. Refresh
 
-- [ ] 1.1 Re-observe the four declared providers with `go run ./tools/team observe`. Done when
+- [x] 1.1 Re-observe the four declared providers with `go run ./tools/team observe`. Done when
       `manifests/team-observation.toml` carries a new `observed` time and names every provider that
       answered; an incomplete read writes nothing and names the provider whose catalog could not be
-      read.
-- [ ] 1.2 Judge every curated line against its vendor's release notes. Done when each line's family
+      read. Evidence: observed 4 providers at 2026-12-24T06:43:45Z; dmxapi 598 (+2 doubao-seedance video
+      listings, -1 DMXAPI-cls-5-5), ucloud 317 (+1 gpt-live-1.2, -1 gemini-helium), aihubmix 624 (+2
+      nemotron-3-ultra-550b-a55b-free, toolcall-free), suheai 131 (-1 deepseek-v4.1-flash-1214-pcp8).
+- [x] 1.2 Judge every curated line against its vendor's release notes. Done when each line's family
       on each provider is either unchanged with the reason or named as moving, and the judgement is
-      written in the design's "Observation" section with the note read.
-- [ ] 1.3 Move the families that judgement moves in `manifests/curation.toml` and derive
+      written in the design's "Observation" section with the note read. Evidence: design.md
+      "Observation" names every added and removed ID and why each stays out or was never held; the
+      restored Nemotron 3 Ultra route failed qualification (HTTP 404 endpoint_mismatch on Chat).
+- [x] 1.3 Move the families that judgement moves in `manifests/curation.toml` and derive
       `manifests/team.toml` with `go run ./tools/team build`. Done when `--strict --check` passes and
-      `tools/team verify` exits 0.
-- [ ] 1.4 Record the outcome in `CHANGELOG.md` under `[Unreleased]` and the dated section in
+      `tools/team verify` exits 0. Evidence: no curated line moved, so the curation was left unchanged;
+      `tools/team build --strict --check` exited 0 and `manifests/team.toml` stayed byte-identical;
+      `tools/team verify` exited 0 with 102 historical unqualified entries and no stale or failing entry
+      (all 102 emitted models are older than this refresh's local qualification record).
+- [x] 1.4 Record the outcome in `CHANGELOG.md` under `[Unreleased]` and the dated section in
       `docs/research/provider-model-qualification.md`. Done when the entry names what moved, what
-      stayed, and why.
+      stayed, and why. Evidence: CHANGELOG [Unreleased] entry and the December 24 section of
+      docs/research/provider-model-qualification.md (490 non-blank lines).
 
 ## 2. Gates
 
