@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -43,9 +44,13 @@ const separators = "-_.:/ "
 // Derive projects the shipped team file from the declaration and the record.
 // It reads nothing else, and equal inputs produce equal bytes.
 func Derive(curation Curation, observation Observation) (Result, error) {
+	admitted, err := admission(curation)
+	if err != nil {
+		return Result{}, err
+	}
 	listed := listedModels(observation)
 	holds := holdIndex(curation)
-	cfg := domain.NewConfig(admission(curation))
+	cfg := domain.NewConfig(admitted)
 	if err := addProviders(&cfg, curation); err != nil {
 		return Result{}, err
 	}
@@ -66,21 +71,30 @@ func Derive(curation Curation, observation Observation) (Result, error) {
 	return Result{Data: data, Models: models, Findings: findings}, nil
 }
 
-// admission is the client set that the shipped file declares.
-func admission(curation Curation) domain.Admission {
+// admission is the client set that the shipped file declares. A malformed
+// client declaration is refused here rather than in a panic, so that a
+// declaration built by hand reaches the same error as one read from the file.
+func admission(curation Curation) (domain.Admission, error) {
+	seen := map[string]bool{}
 	specs := make([]domain.ClientSpec, 0, len(curation.Clients))
 	for _, client := range curation.Clients {
-		spec := domain.ClientSpec{ID: client.ID}
-		for _, name := range client.Protocols {
-			resolved, err := protocol(name)
-			if err != nil {
-				panic(err.Error())
-			}
-			spec.EndpointProtocols = append(spec.EndpointProtocols, resolved)
+		if client.ID == "" {
+			return domain.Admission{}, errors.New("a client has no id")
 		}
-		specs = append(specs, spec)
+		if seen[client.ID] {
+			return domain.Admission{}, fmt.Errorf("client %q is declared twice", client.ID)
+		}
+		seen[client.ID] = true
+		if len(client.Protocols) == 0 {
+			return domain.Admission{}, fmt.Errorf("client %q declares no protocol", client.ID)
+		}
+		resolved, err := protocols(client.Protocols)
+		if err != nil {
+			return domain.Admission{}, fmt.Errorf("client %q: %w", client.ID, err)
+		}
+		specs = append(specs, domain.ClientSpec{ID: client.ID, EndpointProtocols: resolved})
 	}
-	return domain.NewAdmission(specs...)
+	return domain.NewAdmission(specs...), nil
 }
 
 // holdIndex indexes the declaration as provider → family → hold.
@@ -380,6 +394,9 @@ func addRecommendations(cfg *domain.Config, curation Curation, holds map[string]
 		families[family.ID] = family
 	}
 	for _, client := range clients {
+		if err := curation.undeclaredRecommendationClient(client); err != nil {
+			return err
+		}
 		recommendation := curation.Recommendations[client]
 		selections := make([]domain.ClientSelection, 0, len(recommendation.choices()))
 		for _, choice := range recommendation.choices() {

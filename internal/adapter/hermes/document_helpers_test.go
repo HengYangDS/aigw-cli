@@ -255,6 +255,10 @@ func TestValidateRefusesIncompleteDesired(t *testing.T) {
 		{name: "duplicate provider", mutate: func(d *Desired) { d.Providers = append(d.Providers, d.Providers[0]) }, want: "is duplicated"},
 		{name: "absent model", mutate: func(d *Desired) { d.SelectedModel = "other" }, want: "selected model is absent"},
 		{name: "missing endpoint", mutate: func(d *Desired) { d.Providers[0].Endpoint = "" }, want: "Hermes endpoint is required"},
+		{name: "missing endpoint and credential command names the endpoint", mutate: func(d *Desired) {
+			d.Providers[0].Endpoint = ""
+			d.Providers[0].CredentialCommand = ""
+		}, want: "Hermes endpoint is required"},
 		{name: "no models", mutate: func(d *Desired) { d.Providers[0].Models = nil }, want: "requires at least one model"},
 	} {
 		t.Run(item.name, func(t *testing.T) {
