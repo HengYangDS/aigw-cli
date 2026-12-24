@@ -24,5 +24,8 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mise run check` on the lane head under one host ticket. Done when it exits 0 and this
+- [x] 2.1 Run `mise run check` on the lane head under one host ticket. Done when it exits 0 and this
       task names the head, ticket and coverage.
+      Evidence: passed on `5e1c82ed7` under ticket `check-rel0200` (queued 2026-12-24T07:16:51Z, admitted
+      07:32:43Z, released 07:45:44Z, exit 0); statement coverage 95.14% (24457/25707, required > 95.12%);
+      `dependencies:check` passed.
