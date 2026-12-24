@@ -26,5 +26,5 @@ None. This Change changes no behavior of the product, so it declares `skip_specs
 ## Impact
 
 `VERSION` and `CHANGELOG.md`. The release tooling reads both: the first published heading must equal
-`VERSION`, and a date after the current UTC day is refused. The release publishes `main`, signs
+`VERSION` and carry the preparation date. The release publishes `main`, signs
 `v0.20.0` and builds the bundle.
