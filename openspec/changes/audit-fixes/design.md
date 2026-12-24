@@ -55,6 +55,8 @@ context.
 
 ## Risks / Trade-offs
 
-- Making `ReadCuration` refuse an undeclared recommendation client is stricter: a
-  declaration that previously produced a team file is now refused when building.
-  The committed `manifests/curation.toml` names only declared clients.
+- Making `ReadCuration` refuse a client with an empty protocol list is stricter: a
+  declaration that previously derived a team file is now refused when building.
+  The same check refuses an undeclared recommendation client earlier than export
+  validation did, with a curation-level message. The committed
+  `manifests/curation.toml` satisfies both checks.
