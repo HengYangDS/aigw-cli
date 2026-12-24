@@ -30,5 +30,8 @@
       Evidence: passed on `de8168dd8` under ticket `check-rel0200` (queued 2026-12-24T07:16:51Z, admitted
       07:32:43Z, released 07:45:44Z, exit 0); statement coverage 95.14% (24457/25707, required > 95.12%);
       `dependencies:check` passed.
-- [ ] 2.2 Read one independent review of the whole Change and answer its findings; record its receipt
+- [x] 2.2 Read one independent review of the whole Change and answer its findings; record its receipt
       before archive. Done when a review receipt covers the lane range and its findings are answered.
+      Evidence: independent subagent review of `49cf057e0..23d280114` first requested changes (task 1.2
+      unticked, missing review task, verify wording, nits), answered in `3cc780d28` and `23d280114`;
+      the reviewer approved `6662ab801..23d280114` and confirmed the final range; receipt `review-1224`.
