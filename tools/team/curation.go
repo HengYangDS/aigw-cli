@@ -104,73 +104,74 @@ func ReadCuration(path string) (Curation, error) {
 	if err := decoder.Decode(&curation); err != nil {
 		return Curation{}, fmt.Errorf("%s: %w", path, err)
 	}
-	if err := curation.validate(); err != nil {
+	if _, err := curation.validate(); err != nil {
 		return Curation{}, fmt.Errorf("%s: %w", path, err)
 	}
 	return curation, nil
 }
 
-func (c Curation) validate() error {
+func (c Curation) validate() (domain.Admission, error) {
 	if c.Version != curationVersion {
-		return fmt.Errorf("the declaration has version %d, and this tool reads version %d", c.Version, curationVersion)
+		return domain.Admission{}, fmt.Errorf("the declaration has version %d, and this tool reads version %d", c.Version, curationVersion)
 	}
-	if _, err := admission(c); err != nil {
-		return err
+	admitted, err := admission(c)
+	if err != nil {
+		return domain.Admission{}, err
 	}
 	if len(c.Providers) == 0 {
-		return errors.New("the declaration names no provider")
+		return domain.Admission{}, errors.New("the declaration names no provider")
 	}
 	seen := map[string]bool{}
 	for _, provider := range c.Providers {
 		if provider.ID == "" {
-			return errors.New("a provider has no id")
+			return domain.Admission{}, errors.New("a provider has no id")
 		}
 		if seen[provider.ID] {
-			return fmt.Errorf("provider %q is declared twice", provider.ID)
+			return domain.Admission{}, fmt.Errorf("provider %q is declared twice", provider.ID)
 		}
 		seen[provider.ID] = true
 	}
 	families := map[string]bool{}
 	for _, family := range c.Families {
 		if family.ID == "" {
-			return errors.New("a family has no id")
+			return domain.Admission{}, errors.New("a family has no id")
 		}
 		if families[family.ID] {
-			return fmt.Errorf("family %q is declared twice", family.ID)
+			return domain.Admission{}, fmt.Errorf("family %q is declared twice", family.ID)
 		}
 		families[family.ID] = true
 		if err := validateWindow(family); err != nil {
-			return err
+			return domain.Admission{}, err
 		}
 		held := map[string]bool{}
 		for _, hold := range family.Holds {
 			if !seen[hold.Provider] {
-				return fmt.Errorf("family %q names provider %q, which the declaration does not define", family.ID, hold.Provider)
+				return domain.Admission{}, fmt.Errorf("family %q names provider %q, which the declaration does not define", family.ID, hold.Provider)
 			}
 			if held[hold.Provider] {
-				return fmt.Errorf("family %q holds provider %q twice", family.ID, hold.Provider)
+				return domain.Admission{}, fmt.Errorf("family %q holds provider %q twice", family.ID, hold.Provider)
 			}
 			held[hold.Provider] = true
 			if len(hold.Protocols) == 0 {
-				return fmt.Errorf("family %q holds provider %q without a protocol", family.ID, hold.Provider)
+				return domain.Admission{}, fmt.Errorf("family %q holds provider %q without a protocol", family.ID, hold.Provider)
 			}
 		}
 	}
 	for _, client := range slices.Sorted(maps.Keys(c.Recommendations)) {
 		if err := c.undeclaredRecommendationClient(client); err != nil {
-			return err
+			return domain.Admission{}, err
 		}
 		recommendation := c.Recommendations[client]
 		for _, choice := range recommendation.choices() {
 			if !families[choice.Family] {
-				return fmt.Errorf("the %q recommendation names family %q, which the declaration does not define", client, choice.Family)
+				return domain.Admission{}, fmt.Errorf("the %q recommendation names family %q, which the declaration does not define", client, choice.Family)
 			}
 			if !seen[choice.Provider] {
-				return fmt.Errorf("the %q recommendation names provider %q, which the declaration does not define", client, choice.Provider)
+				return domain.Admission{}, fmt.Errorf("the %q recommendation names provider %q, which the declaration does not define", client, choice.Provider)
 			}
 		}
 	}
-	return nil
+	return admitted, nil
 }
 
 // undeclaredRecommendationClient refuses a recommendation whose client the

@@ -2,10 +2,12 @@
 
 ## Why
 
-A whole-repository audit found three small defects: the team file tool panics on a
-malformed `clients` declaration or an undeclared recommendation client instead of
-returning a named refusal; Hermes provider validation reports a missing field in map
-iteration order; and two version comparators carry no pointer to each other.
+A whole-repository audit found four defects. This change fixes three small ones: the
+team file tool panics on a malformed `clients` declaration or an undeclared
+recommendation client instead of returning a named refusal; Hermes provider validation
+reports a missing field in map iteration order; and two version comparators carry no
+pointer to each other. The fourth, the Codex catalog probe ignoring its caller's
+context, is out of scope as `design.md` records.
 
 ## What Changes
 
