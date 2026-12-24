@@ -10,7 +10,7 @@
       refuses undeclared recommendation clients in `addRecommendations`.
 - [x] 1.2 Cover the refusals with tests. Done when `go test ./tools/team` passes with
       cases for each of those malformed declarations. Evidence:
-      `TestCurationRefusesMalformedClients` in `tools/team/team_test.go`; the tests of
+      `TestCurationRefusesMalformedClients` in `tools/team/helpers_test.go`; the tests of
       `tools/team` and `internal/adapter/hermes` passed, 408 tests in all.
 
 ## 2. Deterministic refusals and pointers
