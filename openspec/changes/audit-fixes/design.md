@@ -32,8 +32,9 @@ keys, the rules that previously panicked or waited for export validation. It bui
 admission through `admission(c)`, which returns an error instead of panicking: an empty
 or repeated client identifier, an empty protocol list, or an unknown protocol name is
 refused with the client's identifier and the reason. A recommendation key must name a
-declared client. `Derive` begins with `curation.validate()`, so a declaration built by
-hand gets the same checks as one read from the file, and then builds the admission.
+declared client. `validate` returns the admission it built. `Derive` begins with
+`curation.validate()`, so a declaration built by hand gets the same checks as one read
+from the file, and uses the admission it returns without building it again.
 
 ### Hermes validation order
 
