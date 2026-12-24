@@ -209,9 +209,9 @@ func extensionProgram(extension domain.ClientExtension, host discovery.Host) (st
 
 // compareVersions compares two dotted versions part by part (see
 // comparePart). When every part that both have is equal, the version with
-// more parts is the higher, so that 1.2.0 is above 1.2. It reads editor
-// extension directory versions, whose parts may carry non-SemVer text;
-// release tags compare through [semver] in internal/program/version.go.
+// more parts is the higher, so that 1.2.0 is above 1.2. Extension directory
+// versions may carry non-SemVer text; release tags use compareVersions in
+// internal/program/version.go.
 func compareVersions(left, right string) int {
 	leftParts, rightParts := strings.Split(left, "."), strings.Split(right, ".")
 	for index := range min(len(leftParts), len(rightParts)) {
