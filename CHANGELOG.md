@@ -17,6 +17,12 @@ signing, and GA status remain separate evidence.
   linux-arm64, linux-x64 and macos-arm64 archives. The 0.2.0 paradigm
   scan reports no `screen-output` or `structured-logging` gap, so `.ethos/profile.toml` declares no `[screen]`
   modules.
+- The shipped team file follows the 2026-12-24 catalog reading. No curated model moved: DMXAPI added
+  two Seedance video listings and dropped `DMXAPI-cls-5-5`, UCloud added the GPT-Live 1.2 real-time
+  voice listing and dropped the unheld `gemini-helium`, Suhe.AI dropped the uncurated `-pcp8` DeepSeek
+  variant, and AIHubMix added the free `toolcall-free` listing and listed the free Nemotron 3 Ultra
+  again. Restoring that family and qualifying it returned HTTP 404 at AIHubMix's Chat endpoint, so it
+  stays out. The catalogs were re-read on 2026-12-24T06:43:45Z. The released program does not change.
 - The shipped team file follows the 2026-12-23 catalog reading. AIHubMix no longer lists the free Nemotron 3 Ultra, so that family leaves the file. UCloud's newly listed Claude Opus 5.6 and Claude Sonnet 5.6 passed client-depth qualification on Claude Code but stay out until a native Claude Desktop session qualifies their `tool_search`, because holding them without it would turn Desktop host tool search off for UCloud's other Claude models; the Claude Opus 5.5 and Sonnet 5.5 families and `ucloud/claude-opus-5-5` as the UCloud alternative stay. DMXAPI's newly listed Gemini 4 Argon is deprecated by Google and stays out, as do the TTS listings. The catalogs were re-read on 2026-12-23T05:45:13Z. The released program does not change.
 - The shipped team file follows the 2026-12-22 catalog reading. Claude Opus 5.6 and Claude Sonnet 5.6, generally
   available on 2026-12-21, replace Claude Opus 5.5 and Claude Sonnet 5.5 on DMXAPI, AIHubMix and Suhe.AI; UCloud
