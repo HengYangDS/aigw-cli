@@ -20,8 +20,7 @@ user-relevant entries under Unreleased: the ETHOS 0.2.0 pin and the shipped team
 
 1. **The release Change only bumps `VERSION` and moves the Unreleased entries.** Each entry already
    states what its archived Change did; no entry needs a new sentence.
-2. **The date is the UTC day of the preparation**, which the release tooling requires and refuses if
-   it lies after the current UTC day.
+2. **The date is the UTC day of the preparation.**
 
 ## Risks / Trade-offs
 
