@@ -3,6 +3,7 @@ package check
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -250,3 +251,28 @@ func (doc checkDocument) client(t *testing.T, id string) clientDocument {
 	}
 	return doc.Clients[index]
 }
+
+func (store *observingSecretStore) Observe(account string) secret.TokenObservation {
+	present, err := store.Exists(account)
+	if err != nil {
+		return secret.TokenObservation{Unobserved: err}
+	}
+	if !present {
+		return secret.TokenObservation{}
+	}
+	return secret.TokenObservation{Present: true}
+}
+
+func (store *observingSecretStore) List() ([]string, error) {
+	return nil, errors.New("this credential store cannot name its Tokens")
+}
+
+func (store *observingSecretStore) Unused(providers []string) ([]string, error) {
+	return store.List()
+}
+
+func (store *observingSecretStore) ReadOnly() bool { return false }
+
+func (store *observingSecretStore) EnvironmentVariables(string) []string { return nil }
+
+func (store *observingSecretStore) View(secret.Kind) (secret.Store, error) { return store, nil }

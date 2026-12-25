@@ -261,7 +261,7 @@ func TestInspectPreservesBackendIdentityThroughTypedViews(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	view, err := ForKind(backend, ProviderDiagnostic)
+	view, err := backend.View(ProviderDiagnostic)
 	if err != nil {
 		t.Fatal(err)
 	}

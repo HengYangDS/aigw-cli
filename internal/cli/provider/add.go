@@ -139,7 +139,7 @@ func connect(cmd *cobra.Command, runtime invocation.Context, args []string, opti
 	if err := cmd.Context().Err(); err != nil {
 		return false, err
 	}
-	if secret.IsReadOnly(runtime.Secrets) {
+	if runtime.Secrets.ReadOnly() {
 		return false, runtime.Synchronizer().Commit(cmd.Context(), before, after, "provider add")
 	}
 	previous, _ := runtime.Secrets.Exists(id)
@@ -162,7 +162,7 @@ func connect(cmd *cobra.Command, runtime invocation.Context, args []string, opti
 // which it cannot store, and a variable that is not set. A preview reads only
 // whether the variable is set, never its value.
 func admitEnvironmentToken(cmd *cobra.Command, runtime invocation.Context, args []string, options addOptions, id string) error {
-	if !secret.IsReadOnly(runtime.Secrets) {
+	if !runtime.Secrets.ReadOnly() {
 		return nil
 	}
 	if options.tokenStdin {
@@ -183,7 +183,7 @@ func admitEnvironmentToken(cmd *cobra.Command, runtime invocation.Context, args 
 // prompt, or with the read-only environment backend the one that its variable
 // supplies, which admitEnvironmentToken found set.
 func addToken(runtime invocation.Context, options addOptions, label, id string) (string, error) {
-	if secret.IsReadOnly(runtime.Secrets) {
+	if runtime.Secrets.ReadOnly() {
 		return runtime.Secrets.Get(id)
 	}
 	return readToken(runtime, "Paste the "+label+" Token: ", options.tokenStdin)

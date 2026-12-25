@@ -33,7 +33,7 @@ type diagnosticCredentialStore struct{ backend Store }
 // NewDiagnosticCredentialStore adapts the selected backend's diagnostic slots
 // to typed credentials without selecting a backend or accessing values.
 func NewDiagnosticCredentialStore(backend Store) (DiagnosticCredentialStore, error) {
-	view, err := ForKind(backend, ProviderDiagnostic)
+	view, err := backend.View(ProviderDiagnostic)
 	if err != nil {
 		return nil, err
 	}

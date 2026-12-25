@@ -15,11 +15,11 @@ func TestCredentialKindSelectionIsIdempotent(t *testing.T) {
 	for _, kind := range []Kind{APIToken, ProviderDiagnostic} {
 		t.Run(fmt.Sprint(kind), func(t *testing.T) {
 			backend := NewMemoryStore()
-			first, err := ForKind(backend, kind)
+			first, err := backend.View(kind)
 			if err != nil {
 				t.Fatal(err)
 			}
-			again, err := ForKind(first, kind)
+			again, err := first.View(kind)
 			if err != nil {
 				t.Fatalf("select the same credential purpose: %v", err)
 			}
@@ -79,7 +79,7 @@ func TestCredentialViewValidatesBeforeBackendResolution(t *testing.T) {
 
 func TestTypedCredentialViewsShareBackendWithoutSharingSlots(t *testing.T) {
 	backend := NewMemoryStore()
-	diagnostics, err := ForKind(backend, ProviderDiagnostic)
+	diagnostics, err := backend.View(ProviderDiagnostic)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestFileBackendPersistsBothCredentialKinds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	diagnostics, err := ForKind(backend, ProviderDiagnostic)
+	diagnostics, err := backend.View(ProviderDiagnostic)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestFileBackendCredentialKindsCannotCollideWithProviderIDs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	diagnostics, err := ForKind(backend, ProviderDiagnostic)
+	diagnostics, err := backend.View(ProviderDiagnostic)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,14 +161,8 @@ func TestFileBackendCredentialKindsCannotCollideWithProviderIDs(t *testing.T) {
 	}
 }
 
-func TestForKindRejectsUntypedStoreAndUnknownKind(t *testing.T) {
-	if _, err := NewDiagnosticCredentialStore(&faultStore{Store: NewMemoryStore()}); err == nil {
-		t.Fatal("untyped diagnostic backend accepted")
-	}
-	if _, err := ForKind(&faultStore{Store: NewMemoryStore()}, APIToken); err == nil {
-		t.Fatal("untyped store accepted")
-	}
-	if _, err := ForKind(NewMemoryStore(), Kind(255)); err == nil {
+func TestViewRejectsUnknownKind(t *testing.T) {
+	if _, err := NewMemoryStore().View(Kind(255)); err == nil {
 		t.Fatal("unknown credential kind accepted")
 	}
 }

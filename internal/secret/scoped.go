@@ -1,8 +1,12 @@
 package secret
 
 import (
+	"errors"
 	"fmt"
+	"slices"
 	"sync"
+
+	"aigw-cli/internal/domain"
 )
 
 // Kind identifies a credential purpose independently of the selected storage
@@ -98,15 +102,11 @@ func ObserveCredentials(tokens Store, balance DiagnosticCredentialStore) (Store,
 	return scope.over(tokens), balance
 }
 
-// ForKind returns a narrow string-store view over one credential kind without
-// selecting, probing, or falling back to another backend.
-func ForKind(store Store, kind Kind) (Store, error) {
+// View returns a Store over one credential kind without selecting, probing,
+// or falling back to another backend.
+func (view scopedView) View(kind Kind) (Store, error) {
 	if kind != APIToken && kind != ProviderDiagnostic {
 		return nil, fmt.Errorf("unsupported credential kind %d", kind)
-	}
-	view, ok := store.(scopedView)
-	if !ok {
-		return nil, fmt.Errorf("credential store %T does not expose purpose selection", store)
 	}
 	view.kind = kind
 	return view, nil
@@ -164,6 +164,80 @@ func (view scopedView) Exists(account string) (bool, error) {
 func (view scopedView) ReadOnly() bool {
 	_, environment := view.store.(environmentStore)
 	return environment
+}
+
+// Observe reports whether account's Token slot holds a Token that AIGW can use,
+// asking the backend once per slot in this scope.
+func (view scopedView) Observe(account string) TokenObservation {
+	present, err := view.Exists(account)
+	switch {
+	case err != nil:
+		return TokenObservation{Unobserved: err}
+	case !present:
+		return TokenObservation{}
+	}
+	empty, err := view.slotEmpty(account)
+	refusal, _ := errors.AsType[*KeychainItemRefusedError](err)
+	return TokenObservation{Present: true, Empty: empty, Refusal: refusal}
+}
+
+// slotEmpty reports that the backend's metadata shows account's Token slot
+// present and empty, which holds no Token. A backend whose metadata and reader
+// cannot tell reports false, and its Get reports ErrEmpty. The one observation
+// that fails is of a Keychain item that macOS refuses AIGW while its keychain
+// is unlocked, whose refusal it returns: that item is there, and it is no Token
+// that AIGW can use. Every other observation that fails reports a slot that is
+// not empty.
+func (view scopedView) slotEmpty(account string) (bool, error) {
+	backend := view.store
+	if automatic, ok := backend.(*automaticStore); ok {
+		selected, err := automatic.resolve()
+		if err != nil {
+			return false, nil
+		}
+		backend = selected
+	}
+	observer, ok := backend.(slotEmptiness)
+	if !ok {
+		return false, nil
+	}
+	ask := func() (bool, error) { return emptinessObserved(observer.holdsNoValue(view.kind, account)) }
+	if view.availability != nil {
+		return view.availability.emptiness(slotName(view.kind, account), ask)
+	}
+	return ask()
+}
+
+// List names the stored provider IDs. It reads no value, prompts for nothing,
+// and fails when the backend would need either.
+func (view scopedView) List() ([]string, error) {
+	listed, err := view.store.list()
+	if err != nil {
+		return nil, fmt.Errorf("name the stored Tokens: %w", err)
+	}
+	return listed, nil
+}
+
+// Unused returns, sorted, the provider IDs of the stored Tokens whose provider
+// is not one of providers, ignoring case, because a file system that ignores
+// case keeps both spellings in one slot.
+func (view scopedView) Unused(providers []string) ([]string, error) {
+	listed, err := view.List()
+	if err != nil {
+		return nil, err
+	}
+	slot := func(id string) string { return id }
+	if _, environment := view.store.(environmentStore); environment {
+		slot = EnvironmentKey
+	}
+	unused := make([]string, 0, len(listed))
+	for _, id := range listed {
+		if !slices.ContainsFunc(providers, func(provider string) bool { return domain.SameIdentifier(slot(provider), slot(id)) }) {
+			unused = append(unused, id)
+		}
+	}
+	slices.Sort(unused)
+	return slices.Compact(unused), nil
 }
 
 func backendStore(store Store) credentialBackend {

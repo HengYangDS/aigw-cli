@@ -65,7 +65,7 @@ func TestEnvironmentDiagnosticExistsFollowsTheBalanceToken(t *testing.T) {
 		BalanceUserIDEnvironmentKey("team"): "user-id",
 	}
 	store := NewEnvironmentStore(func(key string) string { return values[key] })
-	diagnostics, err := ForKind(store, ProviderDiagnostic)
+	diagnostics, err := store.View(ProviderDiagnostic)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func TestAvailabilityObservationPreservesPurposeAndLiveReads(t *testing.T) {
 		return values[key]
 	})
 	store := ObserveAvailability(backend)
-	diagnostics, err := ForKind(store, ProviderDiagnostic)
+	diagnostics, err := store.View(ProviderDiagnostic)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestAvailabilityObservationPreservesPurposeAndLiveReads(t *testing.T) {
 	for _, view := range []Store{store, diagnostics} {
 		observed, err := Inspect(view)
 		original, originalErr := Inspect(backend)
-		if err != nil || originalErr != nil || observed != original || !IsReadOnly(view) {
+		if err != nil || originalErr != nil || observed != original || !view.ReadOnly() {
 			t.Fatalf("metadata scope changed backend identity or read-only policy: %+v, %v", observed, err)
 		}
 	}

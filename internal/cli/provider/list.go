@@ -124,7 +124,7 @@ func renderShow(runtime invocation.Context, document showDocument) error {
 	fields = append(fields, backendField(document.CredentialBackend))
 	r.Rows(fields...)
 	next := "aigw model list --provider " + document.ID
-	if document.Token == credentialAbsent && !secret.IsReadOnly(runtime.Secrets) {
+	if document.Token == credentialAbsent && !runtime.Secrets.ReadOnly() {
 		next = "aigw provider rotate " + document.ID
 	}
 	r.Next(next)
@@ -180,7 +180,7 @@ func credentialField(label, state string, variables []string) terminal.Field {
 // tokenVariables names the variable that supplies the provider's Token when
 // the read-only environment backend is selected, and nothing otherwise.
 func tokenVariables(store secret.Store, id string) []string {
-	if !secret.IsReadOnly(store) {
+	if !store.ReadOnly() {
 		return nil
 	}
 	return []string{secret.EnvironmentKey(id)}

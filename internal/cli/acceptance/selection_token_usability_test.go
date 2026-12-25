@@ -49,6 +49,17 @@ func (s storeThatCannotTell) Get(account string) (string, error) {
 	return s.Store.Get(account)
 }
 
+func (s storeThatCannotTell) Observe(account string) secret.TokenObservation {
+	present, err := s.Exists(account)
+	if err != nil {
+		return secret.TokenObservation{Unobserved: err}
+	}
+	if !present {
+		return secret.TokenObservation{}
+	}
+	return s.Store.Observe(account)
+}
+
 // unobservableStore is one way in which a store cannot observe a provider's
 // Token. hold moves the world's Tokens into a store of that kind: stored
 // names the providers whose Token is stored, and unobservable those of them

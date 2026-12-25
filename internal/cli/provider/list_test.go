@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"aigw-cli/internal/secret"
 	"errors"
 	"os"
 	"strings"
@@ -192,3 +193,24 @@ func TestProviderCommandsRefuseAConfigurationFromANewerSchema(t *testing.T) {
 		}
 	}
 }
+
+func (store failingStore) Observe(account string) secret.TokenObservation {
+	present, err := store.Exists(account)
+	if err != nil {
+		return secret.TokenObservation{Unobserved: err}
+	}
+	if !present {
+		return secret.TokenObservation{}
+	}
+	return secret.TokenObservation{Present: true}
+}
+
+func (store failingStore) List() ([]string, error) { return nil, nil }
+
+func (store failingStore) Unused([]string) ([]string, error) { return nil, nil }
+
+func (store failingStore) ReadOnly() bool { return false }
+
+func (store failingStore) EnvironmentVariables(string) []string { return nil }
+
+func (store failingStore) View(secret.Kind) (secret.Store, error) { return store, nil }

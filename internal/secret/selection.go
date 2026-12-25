@@ -238,7 +238,7 @@ func (store *automaticStore) inspectBackend() (BackendSelection, error) {
 	if persisted {
 		persistence = "persisted"
 	}
-	observed := availableBackendSelection(store.selectedBackend, IsReadOnly(scopedView{store: selected}), persistence)
+	observed := availableBackendSelection(store.selectedBackend, scopedView{store: selected}.ReadOnly(), persistence)
 	if persistence == "persisted" && store.selectedBackend == "keyring" {
 		if err := probeKeyring(scopedView{store: selected}, store.selection.KeyringProbe); err != nil {
 			observed.Availability = "unavailable"
@@ -318,7 +318,7 @@ func Inspect(store Store) (BackendSelection, error) {
 	if _, ok := backend.(*memoryStore); ok {
 		persistence = "ephemeral"
 	}
-	selection := availableBackendSelection(backendKind(backend), IsReadOnly(store), persistence)
+	selection := availableBackendSelection(backendKind(backend), store.ReadOnly(), persistence)
 	if _, native := backend.(keyringStore); native {
 		if err := probeKeyring(store, nil); err != nil {
 			selection.Availability = "unavailable"

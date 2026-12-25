@@ -48,7 +48,7 @@ type unusedToken struct {
 // finds changes no client's state, the exit status or the next step.
 func listUnused(runtime invocation.Context, cfg domain.Config) *unusedReport {
 	report := &unusedReport{State: unusedListed, Providers: []unusedToken{}}
-	ids, err := secret.UnusedTokens(runtime.Secrets, slices.Collect(maps.Keys(cfg.Providers)))
+	ids, err := runtime.Secrets.Unused(slices.Collect(maps.Keys(cfg.Providers)))
 	if err != nil {
 		report.State = unusedCannotList
 		return report
@@ -57,7 +57,7 @@ func listUnused(runtime invocation.Context, cfg domain.Config) *unusedReport {
 	if len(cfg.Providers) == 0 {
 		reuse = reuseEmpty
 	}
-	report.readOnly = secret.IsReadOnly(runtime.Secrets)
+	report.readOnly = runtime.Secrets.ReadOnly()
 	for _, id := range ids {
 		action := "aigw provider remove " + id
 		if report.readOnly {

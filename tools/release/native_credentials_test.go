@@ -43,7 +43,7 @@ func runNativeCredentialJourney(t *testing.T, root, artifact, endpoint, newVersi
 		t.Fatal(err)
 	}
 	requireUnoccupiedNativeCredentialSlots(t, store, sourceAccount, targetAccount)
-	diagnosticSlots, err := secret.ForKind(store, secret.ProviderDiagnostic)
+	diagnosticSlots, err := store.View(secret.ProviderDiagnostic)
 	if err != nil {
 		t.Fatal(err)
 	}

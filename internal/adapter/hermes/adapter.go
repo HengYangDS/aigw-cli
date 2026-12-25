@@ -104,7 +104,7 @@ func hermesDesired(deps adapter.Dependencies, cfg domain.Config, selected domain
 		// cannot observe, is left out: its credential command would return no
 		// Token.
 		if _, observed := connected[item.Provider]; !observed {
-			connected[item.Provider] = secret.ObserveToken(deps.Secrets, item.Provider).Usable()
+			connected[item.Provider] = deps.Secrets != nil && deps.Secrets.Observe(item.Provider).Usable()
 		}
 		if !connected[item.Provider] {
 			continue

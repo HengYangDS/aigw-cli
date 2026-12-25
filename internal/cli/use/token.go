@@ -21,7 +21,7 @@ func tokenMissing(runtime invocation.Context, selected domain.Runtime) (bool, er
 	if !selected.UsesAIGWCredentialStore() {
 		return false, nil
 	}
-	observation := secret.ObserveToken(runtime.Secrets, selected.ProviderID)
+	observation := runtime.Secrets.Observe(selected.ProviderID)
 	err := observation.Unobserved
 	// A blocked Token folder states its own fix, which the command's
 	// presentation renders.
@@ -45,7 +45,7 @@ func tokenMissing(runtime invocation.Context, selected domain.Runtime) (bool, er
 // Token from standard input. Each refusal then names the same selection.
 func acquireToken(cmd *cobra.Command, runtime invocation.Context, cfg domain.Config, chosen choice, selected domain.Runtime, jsonMode bool) (string, error) {
 	id := selected.ProviderID
-	if secret.IsReadOnly(runtime.Secrets) {
+	if runtime.Secrets.ReadOnly() {
 		return "", terminal.ProblemError("provider "+id+" has no Token", "", "", setTokenVariable(id, chosen.command(), "the same command again"), nil)
 	}
 	if !runtime.Interactive {
@@ -128,4 +128,12 @@ func (s obtainedToken) Get(provider string) (string, error) {
 		return s.token, nil
 	}
 	return s.Store.Get(provider)
+}
+
+// Observe reports the obtained Token, or the store's.
+func (s obtainedToken) Observe(provider string) secret.TokenObservation {
+	if provider == s.provider {
+		return secret.TokenObservation{Present: true}
+	}
+	return s.Store.Observe(provider)
 }

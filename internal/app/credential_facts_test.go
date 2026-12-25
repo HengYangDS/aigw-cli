@@ -23,7 +23,7 @@ type refusedToken struct {
 
 func (store refusedToken) Exists(string) (bool, error) { return true, nil }
 
-func (store refusedToken) ObserveToken(string) secret.TokenObservation {
+func (store refusedToken) Observe(string) secret.TokenObservation {
 	return secret.TokenObservation{Present: true, Refusal: store.refusal}
 }
 
@@ -96,3 +96,13 @@ func TestCredentialFactsSkipADisabledBindingWhileClientsAreEnabled(t *testing.T)
 		t.Fatalf("a disabled binding without enabled clients was given a credential step: %+v", facts)
 	}
 }
+
+func (store refusedToken) List() ([]string, error) { return nil, nil }
+
+func (store refusedToken) Unused([]string) ([]string, error) { return nil, nil }
+
+func (store refusedToken) ReadOnly() bool { return false }
+
+func (store refusedToken) EnvironmentVariables(string) []string { return nil }
+
+func (store refusedToken) View(secret.Kind) (secret.Store, error) { return store, nil }

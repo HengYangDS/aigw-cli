@@ -22,7 +22,7 @@ type observedToken struct {
 
 func (store observedToken) Exists(string) (bool, error) { return store.observation.Present, nil }
 
-func (store observedToken) ObserveToken(string) secret.TokenObservation {
+func (store observedToken) Observe(string) secret.TokenObservation {
 	return store.observation
 }
 
@@ -90,3 +90,13 @@ func TestConvergenceLeavesAClientWithoutAUsableTokenAsItWas(t *testing.T) {
 		}
 	}
 }
+
+func (store observedToken) List() ([]string, error) { return nil, nil }
+
+func (store observedToken) Unused([]string) ([]string, error) { return nil, nil }
+
+func (store observedToken) ReadOnly() bool { return false }
+
+func (store observedToken) EnvironmentVariables(string) []string { return nil }
+
+func (store observedToken) View(secret.Kind) (secret.Store, error) { return store, nil }

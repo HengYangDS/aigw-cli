@@ -101,7 +101,7 @@ func TestEnvironmentStoreUsesNormalizedReadOnlyVariable(t *testing.T) {
 	if !mustExist(t, store, "dmx-team.1") || mustExist(t, store, "missing") {
 		t.Fatalf("unexpected environment credential presence")
 	}
-	if !IsReadOnly(store) {
+	if !store.ReadOnly() {
 		t.Fatal("IsReadOnly must detect the read-only reporter")
 	}
 	if err := store.Set("dmx-team.1", "new-secret"); !errors.Is(err, errReadOnly) {
@@ -133,7 +133,7 @@ func TestEnvironmentStoreRejectsInvalidProviderName(t *testing.T) {
 }
 
 func TestMemoryStoreIsNotReportedReadOnly(t *testing.T) {
-	if IsReadOnly(NewMemoryStore()) {
+	if NewMemoryStore().ReadOnly() {
 		t.Fatal("memory store must not report read-only")
 	}
 }

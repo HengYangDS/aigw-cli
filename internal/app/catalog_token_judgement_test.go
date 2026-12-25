@@ -27,7 +27,7 @@ func TestTheCatalogJudgesAnEmptyTokenAsAbsent(t *testing.T) {
 	if err := os.Truncate(filepath.Join(root, "tokens", "gateway"), 0); err != nil {
 		t.Fatal(err)
 	}
-	if state := secret.ObserveToken(store, "gateway").State(); state != secret.TokenAbsent {
+	if state := store.Observe("gateway").State(); state != secret.TokenAbsent {
 		t.Fatalf("an empty Token file observes as %d, want absent", state)
 	}
 	client := catalogHTTPClient(func(*http.Request) (*http.Response, error) { return nil, errors.New("no request expected") })

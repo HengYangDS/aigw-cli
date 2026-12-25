@@ -198,7 +198,7 @@ func setEndpoint(endpoints *domain.Endpoints, protocol domain.EndpointProtocol, 
 // questions whose answers it could not use: the observation of the item tells
 // that it is there, and that AIGW may not read it.
 func (g guidedSetup) storedOrAsked(ctx context.Context, provider *guidedProvider) error {
-	observation := secret.ObserveToken(g.runtime.Secrets, provider.ID)
+	observation := g.runtime.Secrets.Observe(provider.ID)
 	if observation.Unobserved != nil {
 		return fmt.Errorf("observe the Token of provider %s: %w", provider.ID, observation.Unobserved)
 	}
@@ -206,7 +206,7 @@ func (g guidedSetup) storedOrAsked(ctx context.Context, provider *guidedProvider
 		return observation.Refusal
 	}
 	stored := observation.Usable()
-	if secret.IsReadOnly(g.runtime.Secrets) {
+	if g.runtime.Secrets.ReadOnly() {
 		if !stored {
 			return readOnlyTokenInput(provider.ID, "aigw setup")
 		}
@@ -251,7 +251,7 @@ func (g guidedSetup) stopWithoutClient(ctx context.Context, provider guidedProvi
 	replaced := false
 	if provider.token != "" {
 		var err error
-		replaced = secret.ObserveToken(g.runtime.Secrets, provider.ID).Usable()
+		replaced = g.runtime.Secrets.Observe(provider.ID).Usable()
 		if restore, err = secret.Replace(g.runtime.Secrets, map[string]string{provider.ID: provider.token}); err != nil {
 			return err
 		}
@@ -439,7 +439,7 @@ func (g guidedSetup) providerFields(provider guidedProvider) []terminal.Field {
 	switch {
 	case provider.token != "":
 		token.Value = "Accepted by the provider and stored"
-	case secret.IsReadOnly(g.runtime.Secrets):
+	case g.runtime.Secrets.ReadOnly():
 		token.Value = "Supplied by " + secret.EnvironmentKey(provider.ID)
 	case provider.added:
 		token.Value = storedTokenUsed
@@ -491,4 +491,12 @@ func (s pendingToken) Get(provider string) (string, error) {
 		return s.token, nil
 	}
 	return s.Store.Get(provider)
+}
+
+// Observe reports the pending Token, or the store's.
+func (s pendingToken) Observe(provider string) secret.TokenObservation {
+	if provider == s.provider {
+		return secret.TokenObservation{Present: true}
+	}
+	return s.Store.Observe(provider)
 }

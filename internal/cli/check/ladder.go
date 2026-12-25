@@ -258,7 +258,7 @@ func pipedTokenFix(provider, check string) string {
 // read-only environment backend, the variable that holds it. rejected marks a
 // Token that the provider refused, whose variable needs another value.
 func (c *checker) rotateFix(provider string, rejected bool) string {
-	if !secret.IsReadOnly(c.deps.Secrets) {
+	if !c.deps.Secrets.ReadOnly() {
 		return "aigw provider rotate " + provider
 	}
 	if rejected {

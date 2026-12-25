@@ -523,3 +523,24 @@ func TestCommitPreservesConfigurationWhenClaudePreflightFails(t *testing.T) {
 		t.Fatalf("configuration was not rolled back: %#v, %v", stored, loadErr)
 	}
 }
+
+func (s secretReadStub) Observe(account string) secret.TokenObservation {
+	present, err := s.Exists(account)
+	if err != nil {
+		return secret.TokenObservation{Unobserved: err}
+	}
+	if !present {
+		return secret.TokenObservation{}
+	}
+	return secret.TokenObservation{Present: true}
+}
+
+func (s secretReadStub) List() ([]string, error) { return nil, nil }
+
+func (s secretReadStub) Unused([]string) ([]string, error) { return nil, nil }
+
+func (s secretReadStub) ReadOnly() bool { return false }
+
+func (s secretReadStub) EnvironmentVariables(string) []string { return nil }
+
+func (s secretReadStub) View(secret.Kind) (secret.Store, error) { return s, nil }

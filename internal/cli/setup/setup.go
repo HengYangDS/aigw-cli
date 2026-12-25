@@ -12,7 +12,6 @@ import (
 	"aigw-cli/internal/adapter"
 	"aigw-cli/internal/cli/invocation"
 	"aigw-cli/internal/domain"
-	"aigw-cli/internal/secret"
 
 	"github.com/spf13/cobra"
 )
@@ -133,7 +132,7 @@ func admitTeamRequest(cmd *cobra.Command, runtime invocation.Context, request se
 			return fmt.Errorf("--provider %q is not a provider ID; use lowercase letters, numbers, dots, hyphens or underscores; run `%s --help`", id, path)
 		}
 	}
-	readOnly := secret.IsReadOnly(runtime.Secrets)
+	readOnly := runtime.Secrets != nil && runtime.Secrets.ReadOnly()
 	switch {
 	case request.TokenStdin && len(request.Providers) != 1:
 		return fmt.Errorf("--token-stdin reads one Token, so it needs exactly one --provider; run `%s --help`", path)

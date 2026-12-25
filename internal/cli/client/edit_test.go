@@ -126,11 +126,6 @@ func TestEditForwardsAClientAndKeepsItsRetryBudgets(t *testing.T) {
 	}
 }
 
-// missingTokenStore holds no Token, as after the provider's Token was removed.
-type missingTokenStore struct{ countingSecretStore }
-
-func (*missingTokenStore) Exists(string) (bool, error) { return false, nil }
-
 // An edit of an installed, synchronized Codex whose provider lost its Token
 // writes no Codex file, and names storing the Token first: a sync would
 // write nothing without it.
@@ -420,8 +415,10 @@ func TestEditRefusesItsArgumentsBeforeReadingTheConfiguration(t *testing.T) {
 		if fix := terminal.ProblemFor(err).Fix; test.next != "" && fix != test.next {
 			t.Errorf("%q fix = %q, want %q", test.args, fix, test.next)
 		}
-		if strings.Contains(err.Error(), "secret") {
-			t.Errorf("%q repeats the URL's credential: %v", test.args, err)
+		for _, credential := range []string{"user:secret", "token=secret"} {
+			if strings.Contains(err.Error(), credential) {
+				t.Errorf("%q repeats the URL's credential: %v", test.args, err)
+			}
 		}
 	}
 }

@@ -349,7 +349,7 @@ func (t teamSetup) tokenProviders() []string {
 func (t teamSetup) tokenStates() (map[string]string, error) {
 	states := map[string]string{}
 	for _, id := range t.tokenProviders() {
-		observation := secret.ObserveToken(t.runtime.Secrets, id)
+		observation := t.runtime.Secrets.Observe(id)
 		err := observation.Unobserved
 		if observation.Refusal != nil {
 			// For the provider that the command names, the refusal ends the
@@ -372,7 +372,7 @@ func (t teamSetup) tokenStates() (map[string]string, error) {
 			states[id] = tokenUnobserved
 		case !observation.Usable():
 			states[id] = tokenMissing
-		case secret.IsReadOnly(t.runtime.Secrets):
+		case t.runtime.Secrets.ReadOnly():
 			states[id] = tokenEnvironment
 		default:
 			states[id] = tokenPresent
@@ -397,7 +397,7 @@ func (t teamSetup) promptRefusal() error {
 // admitEnvironmentTokens refuses a named provider whose variable the
 // read-only environment backend does not set, which supplies every Token.
 func (t teamSetup) admitEnvironmentTokens(states map[string]string) error {
-	if !secret.IsReadOnly(t.runtime.Secrets) {
+	if !t.runtime.Secrets.ReadOnly() {
 		return nil
 	}
 	for _, id := range t.request.Providers {

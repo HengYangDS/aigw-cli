@@ -1,6 +1,7 @@
 package invocation
 
 import (
+	"aigw-cli/internal/secret"
 	"bytes"
 	"net/http"
 	"os"
@@ -167,3 +168,24 @@ func TestClientModelCompletionReadsTheClientArgument(t *testing.T) {
 		}
 	}
 }
+
+func (s forbiddenStore) Observe(account string) secret.TokenObservation {
+	present, err := s.Exists(account)
+	if err != nil {
+		return secret.TokenObservation{Unobserved: err}
+	}
+	if !present {
+		return secret.TokenObservation{}
+	}
+	return secret.TokenObservation{Present: true}
+}
+
+func (s forbiddenStore) List() ([]string, error) { return nil, nil }
+
+func (s forbiddenStore) Unused([]string) ([]string, error) { return nil, nil }
+
+func (s forbiddenStore) ReadOnly() bool { return false }
+
+func (s forbiddenStore) EnvironmentVariables(string) []string { return nil }
+
+func (s forbiddenStore) View(secret.Kind) (secret.Store, error) { return s, nil }

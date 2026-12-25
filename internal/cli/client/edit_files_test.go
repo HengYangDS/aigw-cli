@@ -187,6 +187,17 @@ func (store *existsCounter) Exists(provider string) (bool, error) {
 	return store.Store.Exists(provider)
 }
 
+func (store *existsCounter) Observe(provider string) secret.TokenObservation {
+	present, err := store.Exists(provider)
+	if err != nil {
+		return secret.TokenObservation{Unobserved: err}
+	}
+	if !present {
+		return secret.TokenObservation{}
+	}
+	return store.Store.Observe(provider)
+}
+
 // A preview and an edit that changes nothing name no step that writes a
 // client's files, so neither asks about the provider's Token to find one; an
 // applied edit of a client whose files wait does.

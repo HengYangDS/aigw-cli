@@ -71,7 +71,7 @@ func TestReplacementCompensationOwnsItsAutomaticBackend(t *testing.T) {
 				t.Fatal(err)
 			}
 			if view.scoped {
-				store, err = ForKind(store, view.kind)
+				store, err = store.View(view.kind)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -123,7 +123,7 @@ func TestReplacementCompensationRetainsItsBackendAndCredentialKind(t *testing.T)
 		t.Run(test.name, func(t *testing.T) {
 			root := filepath.Join(t.TempDir(), "secrets")
 			backend := newFileStore(filepath.Join(root, "tokens"))
-			original, err := ForKind(backend, test.kind)
+			original, err := backend.View(test.kind)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -139,7 +139,7 @@ func TestReplacementCompensationRetainsItsBackendAndCredentialKind(t *testing.T)
 			if err != nil {
 				t.Fatal(err)
 			}
-			store, err = ForKind(store, test.kind)
+			store, err = store.View(test.kind)
 			if err != nil {
 				t.Fatal(err)
 			}

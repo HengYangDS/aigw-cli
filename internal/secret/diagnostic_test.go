@@ -150,7 +150,7 @@ func TestDiagnosticCredentialStoreKeepsASystemTokenAlone(t *testing.T) {
 	if got, err := store.Get("hub"); err != nil || got != alone {
 		t.Fatalf("token-only credential = %#v, %v", got, err)
 	}
-	slot, err := ForKind(backend, ProviderDiagnostic)
+	slot, err := backend.View(ProviderDiagnostic)
 	if err != nil {
 		t.Fatal(err)
 	}

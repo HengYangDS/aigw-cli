@@ -12,7 +12,6 @@ import (
 	"aigw-cli/internal/cli/invocation"
 	"aigw-cli/internal/domain"
 	"aigw-cli/internal/platform"
-	"aigw-cli/internal/secret"
 
 	"github.com/spf13/cobra"
 )
@@ -195,7 +194,7 @@ func run(cmd *cobra.Command, runtime invocation.Context, args []string, options 
 	}
 	outcome := selectionOutcome{
 		before: saved, after: desired, selected: selected, choice: chosen, preview: invocation.Planned(operation, projection),
-		tokenMissing: missing, readOnly: secret.IsReadOnly(operation.Secrets), unlisted: options.unlisted,
+		tokenMissing: missing, readOnly: operation.Secrets.ReadOnly(), unlisted: options.unlisted,
 	}
 	if options.dryRun {
 		// Only a preview names the credential reader; a commit prepares it.

@@ -42,8 +42,8 @@ func BalanceUserIDEnvironmentKey(account string) string {
 // a fixed order: the Token's, the balance token's and the balance user ID's.
 // A balance user ID without its balance token is listed although it supplies
 // no credential. Every other backend has none.
-func EnvironmentVariables(store Store, account string) []string {
-	environment, ok := backendStore(store).(environmentStore)
+func (view scopedView) EnvironmentVariables(account string) []string {
+	environment, ok := view.store.(environmentStore)
 	if !ok {
 		return nil
 	}
