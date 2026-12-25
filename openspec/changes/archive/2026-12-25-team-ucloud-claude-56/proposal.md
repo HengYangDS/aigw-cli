@@ -2,7 +2,7 @@
 
 ## Why
 
-The owner's rule in [team-file.md](../../../docs/reference/team-file.md) is that the shipped file holds
+The owner's rule in [team-file.md](../../../../docs/reference/team-file.md) is that the shipped file holds
 "the newest of each line" among identities that passed qualification. UCloud has listed
 `claude-opus-5-6` and `claude-sonnet-5-6` since 2026-12-23, and both passed client-depth qualification
 on Claude Code that day, yet the shipped file still holds Claude Opus 5.5 and Claude Sonnet 5.5 on
