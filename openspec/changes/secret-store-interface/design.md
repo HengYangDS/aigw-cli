@@ -45,22 +45,27 @@ functions become methods or disappear: `ObserveToken` becomes `Observe`,
 
 ### Backends
 
-Every backend answers all methods honestly. The file, keyring, memory and automatic
-backends implement the internal kind-aware backend contract; `scopedView` exposes it
-as the public `Store`. `environmentStore` returns its variables from `List` and
-`EnvironmentVariables`, reports `ReadOnly() == true` and keeps refusing `Set` and
-`Delete` with the read-only error. `automaticStore` resolves the selected backend
-and delegates every method. Observation and emptiness caching stay inside
-`scopedView`, where the per-operation availability scope already lives; the internal
-`slotEmptiness` seam remains internal.
+The file, keyring, memory and automatic backends implement the internal kind-aware
+backend contract; `scopedView` exposes it as the public `Store` and answers `List`,
+`Unused`, `ReadOnly`, `View` and `EnvironmentVariables` for them. The environment
+backend supplies its list and variable names, reports `ReadOnly() == true` through
+every view over it, and keeps refusing `Set` and `Delete` with the read-only error.
+`automaticStore` resolves the selected backend and delegates every method.
+Observation and emptiness caching stay inside `scopedView`, where the per-operation
+availability scope already lives; the internal `slotEmptiness` seam remains
+internal.
 
 ### Preview variant
 
 `secret.PresumedTokens(store, providers)` returns a `Store` that reports the named
-providers' Tokens as usable without reading them and delegates every other question
-to `store`. `synchronization` uses it in place of `presumedTokens`. A nil underlying
-store answers an empty Token observation and no variables; read and write calls
-still fail with the preview refusal.
+providers' API Tokens as usable without reading them. Presence and observation of
+other accounts come from `store`; `List` and `Unused` add the presumed providers to
+the store's, and `Unused` compares names as the underlying store does. `ReadOnly()`
+is true because a preview persists nothing, and read and write calls fail with the
+preview refusal. `View` carries the presumption only for `APIToken`; a diagnostic
+view delegates without presuming an API Token. A nil underlying store answers an
+empty Token observation and no variables. `synchronization` uses it in place of
+`presumedTokens`.
 
 ## Risks / Trade-offs
 

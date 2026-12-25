@@ -226,10 +226,25 @@ func (view scopedView) Unused(providers []string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	slot := func(id string) string { return id }
+	slot := identitySlot
 	if _, environment := view.store.(environmentStore); environment {
 		slot = EnvironmentKey
 	}
+	return unusedProviders(listed, providers, slot), nil
+}
+
+// environmentSlotNames reports whether the view names slots by environment
+// variable, which only the read-only environment backend does.
+func (view scopedView) environmentSlotNames() bool {
+	_, environment := view.store.(environmentStore)
+	return environment
+}
+
+func identitySlot(id string) string { return id }
+
+// unusedProviders returns, sorted, the provider IDs of listed whose provider is
+// not one of providers, comparing the names through slot.
+func unusedProviders(listed, providers []string, slot func(string) string) []string {
 	unused := make([]string, 0, len(listed))
 	for _, id := range listed {
 		if !slices.ContainsFunc(providers, func(provider string) bool { return domain.SameIdentifier(slot(provider), slot(id)) }) {
@@ -237,7 +252,7 @@ func (view scopedView) Unused(providers []string) ([]string, error) {
 		}
 	}
 	slices.Sort(unused)
-	return slices.Compact(unused), nil
+	return slices.Compact(unused)
 }
 
 func backendStore(store Store) credentialBackend {

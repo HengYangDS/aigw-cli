@@ -7,8 +7,9 @@ is reached through type assertions in package functions: whether a Token slot is
 usable (`ObserveToken`), whether the store can be written (`IsReadOnly`), which
 Tokens exist (`UnusedTokens`), which environment variables a provider sets
 (`EnvironmentVariables`) and the diagnostic view (`ForKind`). Knowing what a
-credential store can answer means reading six types, and a preview hand-writes
-an `ObserveToken` method on a struct to stand in for a store.
+credential store can answer means reading several types across `internal/secret`,
+and a preview hand-writes an `ObserveToken` method on a struct to stand in for a
+store.
 
 ## What Changes
 
