@@ -11,6 +11,16 @@ signing, and GA status remain separate evidence.
 
 ## [Unreleased]
 
+### Changed
+
+- The shipped team file follows the 2026-12-25 catalog reading. No curated model moved: UCloud added the
+  real-time voice listing `doubao-seed-realtime-1.0`, the Seedance video listing `doubao-seedance-2-6-flash-261215`,
+  the Flash tiers `hy4.1-flash` and `kimi-k3.2-flash`, and the embedding and rerank listings
+  `qwen3.7-text-embedding` and `qwen3.7-text-rerank`, and dropped the deprecated `gemini-4-argon` and
+  `gemini-4-hydrogen`; AIHubMix added the economy serving tier `oc-deepseek-v4-1-flash-economy` and dropped the
+  unheld `gpt-5.6-sol-pro` and `toolcall-free`; DMXAPI and Suhe.AI changed no listing. The catalogs were re-read
+  on 2026-12-25T09:19:26Z. The released program does not change.
+
 ## [0.20.0] - 2026-12-24
 
 ### Changed
