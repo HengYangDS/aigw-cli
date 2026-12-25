@@ -24,7 +24,13 @@ projection` (rc=0); `tools/team verify` exited 0 with only the inherited unquali
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mise run check` on the lane head under one host ticket. Done when it exits 0 and this
-      task names the head, ticket and coverage.
-- [ ] 2.2 Read one independent review of the whole Change and answer its findings; record its receipt
+- [x] 2.1 Run `mise run check` on the lane head under one host ticket. Done when it exits 0 and this
+      task names the head, ticket and coverage. Evidence: passed on `5f8ee3b7f` under ticket
+      `check-teamcheck3` (queued 2026-12-25T10:31:16Z, admitted 10:51:38Z, released 11:04:32Z,
+      rc=0); statement coverage 95.13% (24505/25760, required > 95.12%); `dependencies:check` passed;
+      log `build/ethos/claude-210a1fe7/check-teamcheck3.log`.
+- [x] 2.2 Read one independent review of the whole Change and answer its findings; record its receipt
       before archive. Done when a review receipt covers the lane range and its findings are answered.
+      Evidence: the independent general-purpose agent accepted `6b4f6e0b8..749a02b5a` with two nits,
+      answered in `5f8ee3b7f`, and accepted the full range `6b4f6e0b8..5f8ee3b7f`; receipt
+      `build/ethos/claude-210a1fe7/review-team1.txt`.
