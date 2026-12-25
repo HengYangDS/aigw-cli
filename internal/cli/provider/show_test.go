@@ -175,3 +175,24 @@ func (s *stubDiagnostics) Get(string) (secret.DiagnosticCredential, error) {
 func (*stubDiagnostics) Set(string, secret.DiagnosticCredential) error { return nil }
 func (s *stubDiagnostics) Delete(string) error                         { return s.deleteErr }
 func (*stubDiagnostics) Exists(string) (bool, error)                   { return true, nil }
+
+func (s *stubSecrets) Observe(account string) secret.TokenObservation {
+	present, err := s.Exists(account)
+	if err != nil {
+		return secret.TokenObservation{Unobserved: err}
+	}
+	if !present {
+		return secret.TokenObservation{}
+	}
+	return secret.TokenObservation{Present: true}
+}
+
+func (s *stubSecrets) List() ([]string, error) { return nil, nil }
+
+func (s *stubSecrets) Unused([]string) ([]string, error) { return nil, nil }
+
+func (s *stubSecrets) ReadOnly() bool { return false }
+
+func (s *stubSecrets) EnvironmentVariables(string) []string { return nil }
+
+func (s *stubSecrets) View(secret.Kind) (secret.Store, error) { return s, nil }

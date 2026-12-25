@@ -18,7 +18,7 @@ func TestKeyringCredentialKindsShareOneServiceWithoutSharingSlots(t *testing.T) 
 	if err := store.Set("dmx", "api-token"); err != nil {
 		t.Fatal(err)
 	}
-	diagnostics, err := ForKind(store, ProviderDiagnostic)
+	diagnostics, err := store.View(ProviderDiagnostic)
 	if err != nil {
 		t.Fatal(err)
 	}

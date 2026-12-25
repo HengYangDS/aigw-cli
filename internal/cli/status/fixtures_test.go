@@ -129,3 +129,24 @@ func inspectProjections(t *testing.T, runtime *invocation.Context, ready func(cl
 }
 
 func everyProjectionReady(string) bool { return true }
+
+func (store *observingSecretStore) Observe(account string) secret.TokenObservation {
+	present, err := store.Exists(account)
+	if err != nil {
+		return secret.TokenObservation{Unobserved: err}
+	}
+	if !present {
+		return secret.TokenObservation{}
+	}
+	return secret.TokenObservation{Present: true}
+}
+
+func (store *observingSecretStore) List() ([]string, error) { return nil, nil }
+
+func (store *observingSecretStore) Unused([]string) ([]string, error) { return nil, nil }
+
+func (store *observingSecretStore) ReadOnly() bool { return false }
+
+func (store *observingSecretStore) EnvironmentVariables(string) []string { return nil }
+
+func (store *observingSecretStore) View(secret.Kind) (secret.Store, error) { return store, nil }

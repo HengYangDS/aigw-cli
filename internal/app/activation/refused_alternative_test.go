@@ -20,7 +20,7 @@ func (store observedSlots) Exists(account string) (bool, error) {
 	return store.slots[account].Present, nil
 }
 
-func (store observedSlots) ObserveToken(account string) secret.TokenObservation {
+func (store observedSlots) Observe(account string) secret.TokenObservation {
 	return store.slots[account]
 }
 
@@ -90,3 +90,13 @@ func TestARefusedAlternativeNamesTheFixOfItsItem(t *testing.T) {
 		}
 	}
 }
+
+func (store observedSlots) List() ([]string, error) { return nil, nil }
+
+func (store observedSlots) Unused([]string) ([]string, error) { return nil, nil }
+
+func (store observedSlots) ReadOnly() bool { return false }
+
+func (store observedSlots) EnvironmentVariables(string) []string { return nil }
+
+func (store observedSlots) View(secret.Kind) (secret.Store, error) { return store, nil }

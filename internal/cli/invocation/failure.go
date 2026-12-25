@@ -153,7 +153,7 @@ func acceptedTokenFix(cmd *cobra.Command, args []string, provider string) string
 // that answered.
 // The impact names the provider's previous Token only when secrets holds one.
 func TokenValidationProblem(cmd *cobra.Command, args []string, secrets secret.Store, provider string, endpointFix func(domain.EndpointProtocol) string, err error) error {
-	readOnly := secret.IsReadOnly(secrets)
+	readOnly := secrets.ReadOnly()
 	impact := "No Token was stored."
 	if previous, existsErr := secrets.Exists(provider); readOnly {
 		impact = "Nothing changed."

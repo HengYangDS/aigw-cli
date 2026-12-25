@@ -67,7 +67,7 @@ func ConvergeBinding(deps Dependencies, cfg *domain.Config, discovered discovery
 		}
 		program = resolved.Path
 	}
-	available := !runtime.UsesAIGWCredentialStore() || secret.ObserveToken(deps.Secrets, runtime.ProviderID).Usable()
+	available := !runtime.UsesAIGWCredentialStore() || deps.Secrets != nil && deps.Secrets.Observe(runtime.ProviderID).Usable()
 	return binding, program, available, nil
 }
 

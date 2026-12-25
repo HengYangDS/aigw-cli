@@ -23,7 +23,7 @@ func (store observedTokens) Exists(account string) (bool, error) {
 	return store.slots[account].Present, nil
 }
 
-func (store observedTokens) ObserveToken(account string) secret.TokenObservation {
+func (store observedTokens) Observe(account string) secret.TokenObservation {
 	return store.slots[account]
 }
 
@@ -66,3 +66,13 @@ func TestHermesListsOnlyProvidersWhoseTokenAIGWCanUse(t *testing.T) {
 		t.Fatalf("Hermes lists %q; want %q", listed, want)
 	}
 }
+
+func (store observedTokens) List() ([]string, error) { return nil, nil }
+
+func (store observedTokens) Unused([]string) ([]string, error) { return nil, nil }
+
+func (store observedTokens) ReadOnly() bool { return false }
+
+func (store observedTokens) EnvironmentVariables(string) []string { return nil }
+
+func (store observedTokens) View(secret.Kind) (secret.Store, error) { return store, nil }

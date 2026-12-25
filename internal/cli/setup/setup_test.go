@@ -250,3 +250,24 @@ func TestBeforeConfigurationNamesSyncOnlyWithAConfiguration(t *testing.T) {
 		t.Fatalf("with an unobservable configuration: %q", got)
 	}
 }
+
+func (store *scriptedSecretStore) Observe(account string) secret.TokenObservation {
+	present, err := store.Exists(account)
+	if err != nil {
+		return secret.TokenObservation{Unobserved: err}
+	}
+	if !present {
+		return secret.TokenObservation{}
+	}
+	return secret.TokenObservation{Present: true}
+}
+
+func (store *scriptedSecretStore) List() ([]string, error) { return nil, nil }
+
+func (store *scriptedSecretStore) Unused([]string) ([]string, error) { return nil, nil }
+
+func (store *scriptedSecretStore) ReadOnly() bool { return false }
+
+func (store *scriptedSecretStore) EnvironmentVariables(string) []string { return nil }
+
+func (store *scriptedSecretStore) View(secret.Kind) (secret.Store, error) { return store, nil }

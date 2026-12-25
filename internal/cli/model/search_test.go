@@ -459,3 +459,24 @@ func environmentBackend(getenv func(string) string) secret.Store {
 	}
 	return store
 }
+
+func (store failingSecrets) Observe(account string) secret.TokenObservation {
+	present, err := store.Exists(account)
+	if err != nil {
+		return secret.TokenObservation{Unobserved: err}
+	}
+	if !present {
+		return secret.TokenObservation{}
+	}
+	return secret.TokenObservation{Present: true}
+}
+
+func (store failingSecrets) List() ([]string, error) { return nil, nil }
+
+func (store failingSecrets) Unused([]string) ([]string, error) { return nil, nil }
+
+func (store failingSecrets) ReadOnly() bool { return false }
+
+func (store failingSecrets) EnvironmentVariables(string) []string { return nil }
+
+func (store failingSecrets) View(secret.Kind) (secret.Store, error) { return store, nil }

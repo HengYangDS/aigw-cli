@@ -34,7 +34,7 @@ func BalanceStore(id, kind string) string {
 // balance user ID's where its balance probe of kind allows one. Every other
 // backend has none.
 func BalanceVariables(store secret.Store, id, kind string) []string {
-	if !secret.IsReadOnly(store) {
+	if !store.ReadOnly() {
 		return nil
 	}
 	variables := []string{secret.BalanceTokenEnvironmentKey(id)}
@@ -52,11 +52,11 @@ func BalanceVariables(store secret.Store, id, kind string) []string {
 // and balance's fix all judge availability through it.
 func BalanceExists(store secret.Store, providers secret.DiagnosticCredentialStore, id, kind string) (bool, error) {
 	present, err := providers.Exists(id)
-	if err != nil || !present || !secret.IsReadOnly(store) {
+	if err != nil || !present || !store.ReadOnly() {
 		return present, err
 	}
 	if required, _ := BalanceUserID(kind); required {
-		return slices.Contains(secret.EnvironmentVariables(store, id), secret.BalanceUserIDEnvironmentKey(id)), nil
+		return slices.Contains(store.EnvironmentVariables(id), secret.BalanceUserIDEnvironmentKey(id)), nil
 	}
 	return true, nil
 }

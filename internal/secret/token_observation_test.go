@@ -46,7 +46,7 @@ func TestObserveTokenTellsEachStateOfASlot(t *testing.T) {
 				return test.empty, test.emptiness
 			},
 		}}
-		observed := ObserveToken(store, "team")
+		observed := store.Observe("team")
 		err := observed.Unobserved
 		_, wantErr := store.Exists("team")
 		if (err == nil) != (wantErr == nil) || (err != nil && (err.Error() != wantErr.Error() || !errors.Is(err, unavailable))) {
@@ -80,7 +80,7 @@ func TestObserveTokenAsksTheBackendOncePerScope(t *testing.T) {
 	scoped := ObserveAvailability(view)
 	for range 3 {
 		for account, usable := range map[string]bool{"team": true, "empty": false} {
-			if observed := ObserveToken(scoped, account); observed.Unobserved != nil || observed.Usable() != usable {
+			if observed := scoped.Observe(account); observed.Unobserved != nil || observed.Usable() != usable {
 				t.Fatalf("ObserveToken(%s) in a scope = %+v", account, observed)
 			}
 		}
@@ -102,7 +102,7 @@ type answeringStore struct {
 	observation TokenObservation
 }
 
-func (store answeringStore) ObserveToken(string) TokenObservation {
+func (store answeringStore) Observe(string) TokenObservation {
 	return store.observation
 }
 
@@ -110,15 +110,25 @@ func (store answeringStore) ObserveToken(string) TokenObservation {
 // its presence nor the backend behind it.
 func TestObserveTokenTakesTheAnswerOfAStoreThatObservesItself(t *testing.T) {
 	want := TokenObservation{Present: true, Empty: true}
-	if observed := ObserveToken(answeringStore{observation: want}, "team"); observed != want {
+	if observed := (answeringStore{observation: want}).Observe("team"); observed != want {
 		t.Fatalf("ObserveToken() = %+v; want the store's own answer %+v", observed, want)
 	}
 }
 
-// Without a store there is no Token: the observation is of an absent slot,
-// and nothing is asked.
-func TestObserveTokenWithoutAStoreIsAbsent(t *testing.T) {
-	if observed := ObserveToken(nil, "team"); observed != (TokenObservation{}) || observed.State() != TokenAbsent {
-		t.Fatalf("ObserveToken(nil) = %+v, state %d; want an absent slot", observed, observed.State())
+// A preview without a store has no Token to observe: the observation is of an
+// absent slot, and nothing is asked.
+func TestPresumedTokensWithoutAStoreObserveAbsent(t *testing.T) {
+	if observed := PresumedTokens(nil, nil).Observe("team"); observed != (TokenObservation{}) || observed.State() != TokenAbsent {
+		t.Fatalf("presumed store without a store Observe = %+v, state %d; want an absent slot", observed, observed.State())
 	}
 }
+
+func (store answeringStore) List() ([]string, error) { return nil, nil }
+
+func (store answeringStore) Unused([]string) ([]string, error) { return nil, nil }
+
+func (store answeringStore) ReadOnly() bool { return false }
+
+func (store answeringStore) EnvironmentVariables(string) []string { return nil }
+
+func (store answeringStore) View(Kind) (Store, error) { return store, nil }

@@ -1,6 +1,7 @@
 package cli_test
 
 import (
+	"aigw-cli/internal/secret"
 	"bytes"
 	"encoding/json"
 	"slices"
@@ -265,6 +266,27 @@ func (store selStore) Exists(account string) (bool, error) {
 	*store.asked = append(*store.asked, "exists "+account)
 	return store.inner.Exists(account)
 }
+
+func (store selStore) Observe(account string) secret.TokenObservation {
+	present, err := store.Exists(account)
+	if err != nil {
+		return secret.TokenObservation{Unobserved: err}
+	}
+	if !present {
+		return secret.TokenObservation{}
+	}
+	return secret.TokenObservation{Present: true}
+}
+
+func (selStore) List() ([]string, error) { return nil, nil }
+
+func (selStore) Unused([]string) ([]string, error) { return nil, nil }
+
+func (selStore) ReadOnly() bool { return false }
+
+func (selStore) EnvironmentVariables(string) []string { return nil }
+
+func (store selStore) View(secret.Kind) (secret.Store, error) { return store, nil }
 
 // selDiscovery counts the discoveries that a command runs.
 type selDiscovery struct {

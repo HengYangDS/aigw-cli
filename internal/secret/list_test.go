@@ -50,11 +50,11 @@ func TestFileStoreListsTokenNamesWithoutReadingThem(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(filepath.Join(root, "orphan"), 0o600) })
-	unused, err := UnusedTokens(store, []string{"team"})
+	unused, err := store.Unused([]string{"team"})
 	if err != nil || !slices.Equal(unused, []string{"orphan"}) {
 		t.Fatalf("UnusedTokens() = %q, %v", unused, err)
 	}
-	if unused, err := UnusedTokens(newFileStore(filepath.Join(t.TempDir(), "absent")), nil); err != nil || len(unused) != 0 {
+	if unused, err := newFileStore(filepath.Join(t.TempDir(), "absent")).Unused(nil); err != nil || len(unused) != 0 {
 		t.Fatalf("UnusedTokens() of an absent directory = %q, %v", unused, err)
 	}
 }
@@ -92,13 +92,13 @@ func TestEnvironmentStoreListsTokenVariables(t *testing.T) {
 	}
 	// A configured provider's variable is compared by name, so its case
 	// reaches the same variable.
-	unused, err := UnusedTokens(store, []string{"Team"})
+	unused, err := store.Unused([]string{"Team"})
 	if err != nil || !slices.Equal(unused, []string{"a.b", "orphan-1"}) {
 		t.Fatalf("UnusedTokens() = %q, %v", unused, err)
 	}
 	// A store built without the environment's names cannot list them, and
 	// says so rather than claim that there are none.
-	if _, err := UnusedTokens(NewEnvironmentStore(func(string) string { return "" }), nil); err == nil {
+	if _, err := NewEnvironmentStore(func(string) string { return "" }).Unused(nil); err == nil {
 		t.Fatal("an environment without its names listed no Tokens")
 	}
 }
@@ -108,20 +108,28 @@ func TestEnvironmentStoreListsTokenVariables(t *testing.T) {
 // cannot name its Tokens either.
 func TestKeyringListsThroughItsWorkerAndReportsARefusal(t *testing.T) {
 	store := scopedView{store: listingKeyring(t, []string{"team", "orphan", "orphan"}, nil)}
-	unused, err := UnusedTokens(store, []string{"team"})
+	unused, err := store.Unused([]string{"team"})
 	if err != nil || !slices.Equal(unused, []string{"orphan"}) {
 		t.Fatalf("UnusedTokens() = %q, %v", unused, err)
 	}
 	refused := errors.New("the keychain would need a person")
-	if _, err := UnusedTokens(scopedView{store: listingKeyring(t, nil, refused)}, nil); !errors.Is(err, refused) {
+	if _, err := (scopedView{store: listingKeyring(t, nil, refused)}).Unused(nil); !errors.Is(err, refused) {
 		t.Fatalf("a keyring that refuses = %v", err)
 	}
-	if _, err := UnusedTokens(plainStore{}, nil); err == nil {
+	if _, err := (plainStore{}).Unused(nil); err == nil {
 		t.Fatal("a store without a typed backend listed no Tokens")
 	}
 }
 
 type plainStore struct{ Store }
+
+func (plainStore) List() ([]string, error) {
+	return nil, errors.New("this credential store cannot name its Tokens")
+}
+
+func (store plainStore) Unused(providers []string) ([]string, error) {
+	return store.List()
+}
 
 // The memory backend names the Tokens that hold a value, and no other
 // purpose's slot.
@@ -130,14 +138,14 @@ func TestMemoryStoreListsItsTokens(t *testing.T) {
 	if err := store.Set("team", "sk-team-0001"); err != nil {
 		t.Fatal(err)
 	}
-	balance, err := ForKind(store, ProviderDiagnostic)
+	balance, err := store.View(ProviderDiagnostic)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := balance.Set("balance-only", "credential"); err != nil {
 		t.Fatal(err)
 	}
-	if unused, err := UnusedTokens(store, nil); err != nil || !slices.Equal(unused, []string{"team"}) {
+	if unused, err := store.Unused(nil); err != nil || !slices.Equal(unused, []string{"team"}) {
 		t.Fatalf("UnusedTokens() = %q, %v", unused, err)
 	}
 }
@@ -152,7 +160,7 @@ func TestUnusedTokensNeverListsACaseVariantOfAProvider(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	unused, err := UnusedTokens(store, []string{"team"})
+	unused, err := store.Unused([]string{"team"})
 	if err != nil || !slices.Equal(unused, []string{"orphan"}) {
 		t.Fatalf("UnusedTokens() = %q, %v", unused, err)
 	}

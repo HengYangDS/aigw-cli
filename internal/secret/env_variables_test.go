@@ -18,11 +18,11 @@ func TestEnvironmentVariablesChecksEachVariableOnItsOwn(t *testing.T) {
 			[]string{"AIGW_TOKEN_TEAM", "AIGW_BALANCE_TOKEN_TEAM", "AIGW_BALANCE_USER_ID_TEAM"}},
 	} {
 		store := NewEnvironmentStore(func(key string) string { return test.variables[key] })
-		if got := EnvironmentVariables(store, "team"); !slices.Equal(got, test.want) {
+		if got := store.EnvironmentVariables("team"); !slices.Equal(got, test.want) {
 			t.Errorf("%s: EnvironmentVariables() = %q, want %q", test.name, got, test.want)
 		}
 	}
-	if got := EnvironmentVariables(NewMemoryStore(), "team"); got != nil {
+	if got := NewMemoryStore().EnvironmentVariables("team"); got != nil {
 		t.Fatalf("a writable backend names variables: %q", got)
 	}
 }

@@ -523,3 +523,24 @@ func sessions(clients ...string) []store.VerifiedClient {
 	}
 	return verified
 }
+
+func (store unavailableAdapterSecretStore) Observe(account string) secret.TokenObservation {
+	present, err := store.Exists(account)
+	if err != nil {
+		return secret.TokenObservation{Unobserved: err}
+	}
+	if !present {
+		return secret.TokenObservation{}
+	}
+	return secret.TokenObservation{Present: true}
+}
+
+func (store unavailableAdapterSecretStore) List() ([]string, error) { return nil, nil }
+
+func (store unavailableAdapterSecretStore) Unused([]string) ([]string, error) { return nil, nil }
+
+func (store unavailableAdapterSecretStore) ReadOnly() bool { return false }
+
+func (store unavailableAdapterSecretStore) EnvironmentVariables(string) []string { return nil }
+
+func (store unavailableAdapterSecretStore) View(secret.Kind) (secret.Store, error) { return store, nil }

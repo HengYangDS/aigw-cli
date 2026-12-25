@@ -205,7 +205,7 @@ func targetWords(targets []string) []string {
 // that a client could read, and its refusal, which names its fix, is the
 // error.
 func holdsToken(store secret.Store, provider string) (bool, error) {
-	observation := secret.ObserveToken(store, provider)
+	observation := store.Observe(provider)
 	if observation.Unobserved != nil {
 		return false, fmt.Errorf("Cannot inspect provider %q credential: %w", provider, observation.Unobserved)
 	}

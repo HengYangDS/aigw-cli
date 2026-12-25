@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"aigw-cli/internal/secret"
 	"bytes"
 	"net/http"
 	"path/filepath"
@@ -99,3 +100,24 @@ func TestShellCompletionReadsNoTokenAndSendsNoRequest(t *testing.T) {
 		}
 	}
 }
+
+func (s lockedStore) Observe(account string) secret.TokenObservation {
+	present, err := s.Exists(account)
+	if err != nil {
+		return secret.TokenObservation{Unobserved: err}
+	}
+	if !present {
+		return secret.TokenObservation{}
+	}
+	return secret.TokenObservation{Present: true}
+}
+
+func (s lockedStore) List() ([]string, error) { return nil, nil }
+
+func (s lockedStore) Unused([]string) ([]string, error) { return nil, nil }
+
+func (s lockedStore) ReadOnly() bool { return false }
+
+func (s lockedStore) EnvironmentVariables(string) []string { return nil }
+
+func (s lockedStore) View(secret.Kind) (secret.Store, error) { return s, nil }

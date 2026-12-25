@@ -184,7 +184,7 @@ func observeCredential(store secret.Store, observed map[string]credentialObserva
 	if !exists {
 		// A slot that holds no value holds no Token, and neither does an item
 		// that macOS refuses AIGW.
-		token := secret.ObserveToken(store, account)
+		token := store.Observe(account)
 		observation = credentialObservation{available: token.Usable(), err: token.Unobserved, refusal: token.Refusal}
 		observed[account] = observation
 	}
@@ -497,7 +497,7 @@ func assessInactiveClients(cfg domain.Config, store secret.Store, result Activat
 	result.ClientCredentialPrerequisites = map[string]string{}
 	result.ProjectionPrerequisites = map[string]string{}
 	assessment := inactiveClientAssessment{
-		cfg: cfg, store: store, result: result, readOnly: secret.IsReadOnly(store), seen: map[string]bool{},
+		cfg: cfg, store: store, result: result, readOnly: store != nil && store.ReadOnly(), seen: map[string]bool{},
 	}
 	for _, client := range cfg.Admission().IDs() {
 		selected := domain.ClientSelection{Model: cfg.SelectedModel(client), Protocol: cfg.Clients[client].Protocol}

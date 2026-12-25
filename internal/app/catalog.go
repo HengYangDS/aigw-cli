@@ -113,7 +113,7 @@ func DiscoverCatalog(ctx context.Context, secrets secret.Store, client HTTPDoer,
 		}
 		// Whether the provider has a Token that AIGW can use is the one
 		// judgement of secret.ObserveToken; only a usable Token is read.
-		observation := secret.ObserveToken(secrets, providerID)
+		observation := secrets.Observe(providerID)
 		secretAvailable, observationErr := observation.Usable(), observation.Unobserved
 		if observation.Refusal != nil {
 			observationErr = observation.Refusal

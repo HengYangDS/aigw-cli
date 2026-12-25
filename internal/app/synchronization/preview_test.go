@@ -28,12 +28,30 @@ func (*presenceStore) Set(string, string) error { return errors.New("wrote a Tok
 
 func (*presenceStore) Delete(string) error { return errors.New("deleted a Token") }
 
+func (s *presenceStore) Observe(account string) secret.TokenObservation {
+	present, err := s.Exists(account)
+	if err != nil {
+		return secret.TokenObservation{Unobserved: err}
+	}
+	return secret.TokenObservation{Present: present}
+}
+
+func (*presenceStore) List() ([]string, error) { return nil, nil }
+
+func (*presenceStore) Unused([]string) ([]string, error) { return nil, nil }
+
+func (*presenceStore) ReadOnly() bool { return false }
+
+func (s *presenceStore) View(secret.Kind) (secret.Store, error) { return s, nil }
+
+func (*presenceStore) EnvironmentVariables(string) []string { return nil }
+
 // TestPresumedTokensAskOnlyOtherProvidersPresence shows that a preview presumes
 // the new Accounts' Tokens without the store, asks the store only whether
 // other Accounts' Tokens exist, and refuses every Token read and write.
 func TestPresumedTokensAskOnlyOtherProvidersPresence(t *testing.T) {
 	store := &presenceStore{present: map[string]bool{"stored": true}}
-	presumed := presumedTokens{providers: []string{"new"}, store: store}
+	presumed := secret.PresumedTokens(store, []string{"new"})
 	for account, want := range map[string]bool{"new": true, "stored": true, "missing": false} {
 		if got, err := presumed.Exists(account); err != nil || got != want {
 			t.Fatalf("Exists(%s) = %v, %v; want %v", account, got, err, want)
@@ -43,23 +61,23 @@ func TestPresumedTokensAskOnlyOtherProvidersPresence(t *testing.T) {
 	if !slices.Equal(store.asked, []string{"missing", "stored"}) {
 		t.Fatalf("the store was asked about %q", store.asked)
 	}
-	if _, err := presumed.Get("stored"); !errors.Is(err, errPresumedToken) {
+	if _, err := presumed.Get("stored"); !errors.Is(err, secret.ErrPresumedToken) {
 		t.Fatalf("Get = %v", err)
 	}
-	if err := presumed.Set("new", "token"); !errors.Is(err, errPresumedToken) {
+	if err := presumed.Set("new", "token"); !errors.Is(err, secret.ErrPresumedToken) {
 		t.Fatalf("Set = %v", err)
 	}
-	if err := presumed.Delete("stored"); !errors.Is(err, errPresumedToken) {
+	if err := presumed.Delete("stored"); !errors.Is(err, secret.ErrPresumedToken) {
 		t.Fatalf("Delete = %v", err)
 	}
-	if got, err := (presumedTokens{providers: []string{"new"}}).Exists("other"); err != nil || got {
+	if got, err := secret.PresumedTokens(nil, []string{"new"}).Exists("other"); err != nil || got {
 		t.Fatalf("without a store, Exists(other) = %v, %v", got, err)
 	}
 	// The observation of a Token follows: a presumed Token is one that AIGW
 	// can use, and any other Account's is what the store shows.
 	store.asked = nil
 	for account, want := range map[string]bool{"new": true, "stored": true, "missing": false} {
-		if got := secret.ObserveToken(presumed, account); got.Unobserved != nil || got.Usable() != want {
+		if got := presumed.Observe(account); got.Unobserved != nil || got.Usable() != want {
 			t.Fatalf("ObserveToken(%s) = %+v; want usable %v", account, got, want)
 		}
 	}
@@ -67,7 +85,7 @@ func TestPresumedTokensAskOnlyOtherProvidersPresence(t *testing.T) {
 	if !slices.Equal(store.asked, []string{"missing", "stored"}) {
 		t.Fatalf("the observation asked the store about %q", store.asked)
 	}
-	if got := secret.ObserveToken(presumedTokens{providers: []string{"new"}}, "other"); got != (secret.TokenObservation{}) {
+	if got := secret.PresumedTokens(nil, []string{"new"}).Observe("other"); got != (secret.TokenObservation{}) {
 		t.Fatalf("without a store, ObserveToken(other) = %+v", got)
 	}
 }

@@ -187,7 +187,7 @@ func sourceLabel(protocol domain.EndpointProtocol) string {
 // again; and any other status or a response that is not a catalog points at
 // the endpoint.
 func sourceProblem(cmd *cobra.Command, runtime invocation.Context, id string, observation app.CatalogObservation) (string, string) {
-	key, readOnly := secret.EnvironmentKey(id), secret.IsReadOnly(runtime.Secrets)
+	key, readOnly := secret.EnvironmentKey(id), runtime.Secrets.ReadOnly()
 	retry := invocation.Retry(cmd, cmd.Flags().Args())
 	rotate := "aigw provider rotate " + id
 	if readOnly {

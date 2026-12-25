@@ -31,7 +31,7 @@ func newRotateCommand(runtime invocation.Context) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if secret.IsReadOnly(runtime.Secrets) {
+			if runtime.Secrets.ReadOnly() {
 				return readOnlyToken(provider.ID, "replace", "")
 			}
 			token, err := readToken(runtime, "Paste the "+provider.Label+" Token: ", tokenStdin)

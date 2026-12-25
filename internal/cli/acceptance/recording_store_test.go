@@ -92,3 +92,26 @@ func TestCredentialFixturePreservesRealStateAcrossInjectedFailures(t *testing.T)
 		t.Fatal("credential observations lost an attempted operation")
 	}
 }
+
+func (store *recordingCredentialStore[T]) Observe(account string) secret.TokenObservation {
+	present, err := store.Exists(account)
+	if err != nil {
+		return secret.TokenObservation{Unobserved: err}
+	}
+	if !present {
+		return secret.TokenObservation{}
+	}
+	return secret.TokenObservation{Present: true}
+}
+
+func (store *recordingCredentialStore[T]) List() ([]string, error) { return nil, nil }
+
+func (store *recordingCredentialStore[T]) Unused([]string) ([]string, error) { return nil, nil }
+
+func (store *recordingCredentialStore[T]) ReadOnly() bool { return false }
+
+func (store *recordingCredentialStore[T]) EnvironmentVariables(string) []string { return nil }
+
+func (store *recordingCredentialStore[T]) View(secret.Kind) (secret.Store, error) {
+	return nil, errors.New("not a token store")
+}

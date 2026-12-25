@@ -177,7 +177,7 @@ func probeBalance(ctx context.Context, runtime invocation.Context, cfg domain.Co
 // failure is the backend's, which the provider's credential report shows.
 func balanceCredentialProblem(store secret.Store, id, kind string, err error) (string, string) {
 	if variables := invocation.BalanceVariables(store, id, kind); len(variables) > 0 {
-		set := secret.EnvironmentVariables(store, id)
+		set := store.EnvironmentVariables(id)
 		missing := slices.DeleteFunc(slices.Clone(variables), func(key string) bool { return slices.Contains(set, key) })
 		if len(missing) == 1 && len(variables) == 2 {
 			return "the balance credentials are incomplete: " + missing[0] + " is not set, and the other balance variable alone supplies nothing",
@@ -219,7 +219,7 @@ func tokenProblem(store secret.Store, id string, err error) (string, string) {
 	// accepts it, and storing a Token again replaces it.
 	case !errors.Is(err, secret.ErrNotFound) && !errors.Is(err, secret.ErrEmpty):
 		return "the credential backend could not read the Token", "aigw provider show " + id
-	case secret.IsReadOnly(store):
+	case store.ReadOnly():
 		return "no Token: " + secret.EnvironmentKey(id) + " is not set", "Set " + secret.EnvironmentKey(id) + " in aigw's environment."
 	default:
 		return "no Token is stored", "aigw provider rotate " + id
@@ -241,7 +241,7 @@ func probeFix(store secret.Store, id, kind string, err error) string {
 	_, unreachable := errors.AsType[*diagnostic.UnreachableError](err)
 	_, refused := errors.AsType[*diagnostic.RefusedError](err)
 	rerun := "aigw provider balance " + id
-	readOnly := secret.IsReadOnly(store)
+	readOnly := store.ReadOnly()
 	switch {
 	case unreachable, answered && invocation.TransientStatus(status.Status):
 		return rerun

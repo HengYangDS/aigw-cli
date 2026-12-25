@@ -229,7 +229,7 @@ func (s Synchronizer) DesiredClientConfiguration(before domain.Config, clientIDs
 // read-only credential source gains an Account Token after catalog import.
 // Writable native stores are not searched for unselected credentials.
 func (s Synchronizer) DesiredSyncConfiguration(before domain.Config) (domain.Config, discovery.Result, error) {
-	if !secret.IsReadOnly(s.Secrets) {
+	if s.Secrets == nil || !s.Secrets.ReadOnly() {
 		return s.DesiredClientConfiguration(before)
 	}
 	connected := make([]string, 0, len(before.Providers))
@@ -431,7 +431,7 @@ func (s Synchronizer) credentialReadyClients(cfg domain.Config, clientIDs ...str
 			projectable = append(projectable, clientID)
 			continue
 		}
-		if !slices.ContainsFunc(accounts, func(account string) bool { return !secret.ObserveToken(s.Secrets, account).Usable() }) {
+		if !slices.ContainsFunc(accounts, func(account string) bool { return !s.Secrets.Observe(account).Usable() }) {
 			projectable = append(projectable, clientID)
 		}
 	}

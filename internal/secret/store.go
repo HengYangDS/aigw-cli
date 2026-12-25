@@ -4,11 +4,9 @@
 package secret
 
 import (
+	"aigw-cli/internal/domain"
 	"errors"
 	"fmt"
-	"slices"
-
-	"aigw-cli/internal/domain"
 )
 
 // Service is the stable native-credential service identity owned by AIGW.
@@ -24,12 +22,26 @@ var (
 	errReadOnly = errors.New("secret store is read-only")
 )
 
-// Store is the credential boundary used by Account-scoped AIGW operations.
+// Store is the credential boundary used by Account-scoped AIGW operations and
+// the one owner of what callers ask of a credential store.
 type Store interface {
 	Get(account string) (string, error)
 	Set(account, value string) error
 	Delete(account string) error
 	Exists(account string) (bool, error)
+	// Observe reports whether account's Token slot holds a Token that AIGW can use.
+	Observe(account string) TokenObservation
+	// List names the stored provider IDs. It reads no value.
+	List() ([]string, error)
+	// Unused names the stored Tokens whose provider is not one of providers.
+	Unused(providers []string) ([]string, error)
+	// ReadOnly reports whether the store cannot persist credential mutations.
+	ReadOnly() bool
+	// View returns a Store over one credential kind.
+	View(kind Kind) (Store, error)
+	// EnvironmentVariables names the account's variables that the read-only
+	// environment view sees set.
+	EnvironmentVariables(account string) []string
 }
 
 type credentialBackend interface {
@@ -40,36 +52,6 @@ type credentialBackend interface {
 	// list names the providers that hold a stored Token. It reads no value,
 	// prompts for nothing, and fails when the store would need either.
 	list() ([]string, error)
-}
-
-// UnusedTokens returns, sorted, the provider IDs of the stored Tokens whose
-// provider is not one of providers, ignoring case, because a file system that
-// ignores case keeps both spellings in one slot. It reads names only. It
-// fails, without claiming there are none, when the backend cannot name its
-// Tokens.
-func UnusedTokens(store Store, providers []string) ([]string, error) {
-	backend := backendStore(store)
-	if backend == nil {
-		return nil, errors.New("this credential store cannot name its Tokens")
-	}
-	listed, err := backend.list()
-	if err != nil {
-		return nil, fmt.Errorf("name the stored Tokens: %w", err)
-	}
-	// The environment backend's IDs decode to lower case, so the variable
-	// that an ID selects is what tells two IDs apart there.
-	slot := func(id string) string { return id }
-	if _, environment := backend.(environmentStore); environment {
-		slot = EnvironmentKey
-	}
-	unused := make([]string, 0, len(listed))
-	for _, id := range listed {
-		if !slices.ContainsFunc(providers, func(provider string) bool { return domain.SameIdentifier(slot(provider), slot(id)) }) {
-			unused = append(unused, id)
-		}
-	}
-	slices.Sort(unused)
-	return slices.Compact(unused), nil
 }
 
 // TokenState is the one judgement of a provider's Token that every command
@@ -125,69 +107,10 @@ func (observation TokenObservation) Usable() bool {
 	return observation.State() == TokenUsable
 }
 
-// ObserveToken observes account's Token slot. It is the one owner of that
-// observation and of its judgement (State), so that every command decides
-// from the same facts: whether the store has the slot and, for a slot that it
-// has, whether the slot is empty or is a Keychain item that macOS refuses
-// AIGW. A store that cannot tell presence leaves its failure in Unobserved. A
-// backend that cannot tell whether a slot is empty reports one that is not,
-// and its Get reports ErrEmpty. One availability scope asks the backend once
-// about each slot. A store that stands in front of another, as a preview does
-// that presumes the Token that its command would store, answers the
-// observation itself. Without a store there is no Token.
-func ObserveToken(store Store, account string) TokenObservation {
-	if store == nil {
-		return TokenObservation{}
-	}
-	if observer, ok := store.(interface {
-		ObserveToken(account string) TokenObservation
-	}); ok {
-		return observer.ObserveToken(account)
-	}
-	present, err := store.Exists(account)
-	switch {
-	case err != nil:
-		return TokenObservation{Unobserved: err}
-	case !present:
-		return TokenObservation{}
-	}
-	empty, err := tokenSlotEmpty(store, account)
-	refusal, _ := errors.AsType[*KeychainItemRefusedError](err)
-	return TokenObservation{Present: true, Empty: empty, Refusal: refusal}
-}
-
 // slotEmptiness is implemented by a backend that tells whether a present slot
 // holds nothing, from its metadata or from a read that keeps only emptiness.
 type slotEmptiness interface {
 	holdsNoValue(kind Kind, account string) (bool, error)
-}
-
-// tokenSlotEmpty reports that the backend's metadata shows account's Token
-// slot present and empty, which holds no Token. It returns no value. A backend
-// whose metadata and reader cannot tell reports false, and its Get reports
-// ErrEmpty. The system keyring reads in its worker and keeps only emptiness.
-// The one observation that fails is of a Keychain item that macOS refuses
-// AIGW while its keychain is unlocked, whose refusal it returns: that item is
-// there, and it is no Token that AIGW can use. Every other observation that
-// fails reports a slot that is not empty.
-func tokenSlotEmpty(store Store, account string) (bool, error) {
-	backend := backendStore(store)
-	if automatic, ok := backend.(*automaticStore); ok {
-		selected, err := automatic.resolve()
-		if err != nil {
-			return false, nil
-		}
-		backend = selected
-	}
-	observer, ok := backend.(slotEmptiness)
-	if !ok {
-		return false, nil
-	}
-	ask := func() (bool, error) { return emptinessObserved(observer.holdsNoValue(APIToken, account)) }
-	if view, scoped := store.(scopedView); scoped && view.availability != nil {
-		return view.availability.emptiness(slotName(APIToken, account), ask)
-	}
-	return ask()
 }
 
 // emptinessObserved keeps of a backend's answer what a caller acts on:
@@ -198,12 +121,6 @@ func emptinessObserved(empty bool, err error) (bool, error) {
 		return false, err
 	}
 	return err == nil && empty, nil
-}
-
-// IsReadOnly reports whether a Store can persist credential mutations.
-func IsReadOnly(store Store) bool {
-	reporter, ok := store.(interface{ ReadOnly() bool })
-	return ok && reporter.ReadOnly()
 }
 
 func validate(account, value string, requireValue bool) error {

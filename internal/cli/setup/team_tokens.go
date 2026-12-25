@@ -22,7 +22,7 @@ import (
 func (t teamSetup) acquire(ctx context.Context, states map[string]string) (map[string]string, error) {
 	tokens := map[string]string{}
 	asked := t.request.Providers
-	if secret.IsReadOnly(t.runtime.Secrets) {
+	if t.runtime.Secrets.ReadOnly() {
 		return tokens, t.admitEnvironmentTokens(states)
 	}
 	if len(asked) == 0 {
@@ -98,7 +98,7 @@ func (t teamSetup) askable(states map[string]string) []terminal.Choice {
 		}
 		state, observed := states[id]
 		if !observed {
-			observation := secret.ObserveToken(t.runtime.Secrets, id)
+			observation := t.runtime.Secrets.Observe(id)
 			if observation.State() != secret.TokenAbsent || observation.Refusal != nil {
 				continue
 			}
@@ -118,7 +118,7 @@ func (t teamSetup) askable(states map[string]string) []terminal.Choice {
 // terminal, with standard input or with the read-only environment backend the
 // run asks nothing, and so does a run whose providers all have a Token.
 func (t teamSetup) previewAsks(states map[string]string) string {
-	if !t.runtime.Interactive || t.request.TokenStdin || secret.IsReadOnly(t.runtime.Secrets) {
+	if !t.runtime.Interactive || t.request.TokenStdin || t.runtime.Secrets.ReadOnly() {
 		return ""
 	}
 	var labels []string

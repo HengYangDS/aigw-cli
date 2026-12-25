@@ -287,7 +287,7 @@ func (t teamSetup) tokenProblem(id string) string {
 // tokenFix is the step that stores provider's Token: piping it into provider
 // rotate, which validates it, or setting the environment backend's variable.
 func tokenFix(store secret.Store, id string) string {
-	if secret.IsReadOnly(store) {
+	if store.ReadOnly() {
 		return "Set " + secret.EnvironmentKey(id) + " to the provider's Token, then run `aigw sync`."
 	}
 	return "aigw provider rotate " + id

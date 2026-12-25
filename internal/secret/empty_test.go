@@ -27,15 +27,15 @@ func TestFileStoreReportsAnEmptyToken(t *testing.T) {
 	if present, err := store.Exists("team"); err != nil || !present {
 		t.Fatalf("Exists() of an empty Token = %t, %v, want its slot present", present, err)
 	}
-	if empty, err := tokenSlotEmpty(store, "team"); !empty || err != nil {
-		t.Fatalf("tokenSlotEmpty() of the empty file = %t, %v", empty, err)
+	if empty, err := slotEmptyOf(store, "team"); !empty || err != nil {
+		t.Fatalf("slotEmptyOf() of the empty file = %t, %v", empty, err)
 	}
 	if err := store.Set("other", "sk-other-0001"); err != nil {
 		t.Fatal(err)
 	}
 	for _, account := range []string{"other", "absent"} {
-		if empty, err := tokenSlotEmpty(store, account); empty || err != nil {
-			t.Fatalf("tokenSlotEmpty() of a stored or an absent Token = %t, %v", empty, err)
+		if empty, err := slotEmptyOf(store, account); empty || err != nil {
+			t.Fatalf("slotEmptyOf() of a stored or an absent Token = %t, %v", empty, err)
 		}
 	}
 }
@@ -43,7 +43,7 @@ func TestFileStoreReportsAnEmptyToken(t *testing.T) {
 // A backend whose metadata cannot tell and whose slots are never empty, such as
 // the in-memory one, reports no empty slot.
 func TestTokenSlotEmptyOfABackendThatCannotTell(t *testing.T) {
-	if empty, err := tokenSlotEmpty(NewMemoryStore(), "team"); empty || err != nil {
+	if empty, err := slotEmptyOf(NewMemoryStore(), "team"); empty || err != nil {
 		t.Fatalf("a backend without that metadata reported an empty slot: %t, %v", empty, err)
 	}
 }
@@ -109,10 +109,10 @@ func TestTokenSlotEmptyOfTheSystemKeyring(t *testing.T) {
 		{name: "an item that macOS refuses", err: &native.KeychainError{Status: -25293, Unlocked: true}, refused: true},
 	} {
 		store := scopedView{store: keyringStore{empty: func(string, string) (bool, error) { return test.value == "", test.err }}}
-		got, err := tokenSlotEmpty(store, "team")
+		got, err := slotEmptyOf(store, "team")
 		refusal, refused := errors.AsType[*KeychainItemRefusedError](err)
 		if got != test.want || refused != test.refused || (err != nil) != test.refused {
-			t.Errorf("%s: tokenSlotEmpty() = %t, %v, want %t and a refusal %t", test.name, got, err, test.want, test.refused)
+			t.Errorf("%s: slotEmptyOf() = %t, %v, want %t and a refusal %t", test.name, got, err, test.want, test.refused)
 		}
 		if refused && *refusal != (KeychainItemRefusedError{Kind: APIToken, Provider: "team", Status: -25293}) {
 			t.Errorf("%s: refusal = %+v", test.name, *refusal)
@@ -132,7 +132,7 @@ func TestTokenSlotEmptyOfTheEnvironmentBackend(t *testing.T) {
 	if present, err := store.Exists("team"); err != nil || present {
 		t.Fatalf("Exists() of an empty variable = %t, %v, want unset", present, err)
 	}
-	if empty, err := tokenSlotEmpty(store, "team"); empty || err != nil {
+	if empty, err := slotEmptyOf(store, "team"); empty || err != nil {
 		t.Fatalf("an empty variable counts as an empty slot, not as unset: %t, %v", empty, err)
 	}
 }
@@ -159,14 +159,14 @@ func TestAScopeForgetsTheEmptinessOfASlotThatItChanges(t *testing.T) {
 	} {
 		empty()
 		scoped := ObserveAvailability(store)
-		if observed, err := tokenSlotEmpty(scoped, "team"); !observed || err != nil {
-			t.Fatalf("%s: tokenSlotEmpty() of the empty file = %t, %v", name, observed, err)
+		if observed, err := slotEmptyOf(scoped, "team"); !observed || err != nil {
+			t.Fatalf("%s: slotEmptyOf() of the empty file = %t, %v", name, observed, err)
 		}
 		if err := change(scoped); err != nil {
 			t.Fatal(err)
 		}
-		if observed, err := tokenSlotEmpty(scoped, "team"); observed || err != nil {
-			t.Errorf("%s: tokenSlotEmpty() in the same scope afterwards = %t, %v, want a slot that is not empty", name, observed, err)
+		if observed, err := slotEmptyOf(scoped, "team"); observed || err != nil {
+			t.Errorf("%s: slotEmptyOf() in the same scope afterwards = %t, %v, want a slot that is not empty", name, observed, err)
 		}
 	}
 }
@@ -190,21 +190,30 @@ func TestTokenSlotEmptyAsksTheWorkerOncePerScope(t *testing.T) {
 		}}}
 		scoped := ObserveAvailability(view)
 		for range 3 {
-			empty, err := tokenSlotEmpty(scoped, "team")
+			empty, err := slotEmptyOf(scoped, "team")
 			if _, refused := errors.AsType[*KeychainItemRefusedError](err); empty == test.refused || refused != test.refused {
-				t.Fatalf("%s: tokenSlotEmpty() in a scope = %t, %v", test.name, empty, err)
+				t.Fatalf("%s: slotEmptyOf() in a scope = %t, %v", test.name, empty, err)
 			}
 		}
 		if asked != 1 {
 			t.Fatalf("%s: the worker ran %d times in one scope, want once", test.name, asked)
 		}
 		for range 2 {
-			if _, err := tokenSlotEmpty(view, "team"); (err != nil) != test.refused {
-				t.Fatalf("%s: tokenSlotEmpty() outside a scope = %v", test.name, err)
+			if _, err := slotEmptyOf(view, "team"); (err != nil) != test.refused {
+				t.Fatalf("%s: slotEmptyOf() outside a scope = %v", test.name, err)
 			}
 		}
 		if asked != 3 {
 			t.Fatalf("%s: outside a scope the worker ran %d times in all, want 3", test.name, asked)
 		}
 	}
+}
+
+// slotEmptyOf asks the scoped view's internal emptiness seam.
+func slotEmptyOf(store Store, account string) (bool, error) {
+	view, ok := store.(scopedView)
+	if !ok {
+		return false, nil
+	}
+	return view.slotEmpty(account)
 }

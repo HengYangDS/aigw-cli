@@ -68,8 +68,8 @@ func runRemove(cmd *cobra.Command, runtime invocation.Context, args []string, dr
 		Token: credentialState(runtime.Secrets.Exists, id), BalanceCredential: credentialState(runtime.Providers.Exists, id),
 		Recommendations: []string{}, ClientFiles: []invocation.ClientFile{},
 	}
-	if secret.IsReadOnly(runtime.Secrets) {
-		document.Unset = secret.EnvironmentVariables(runtime.Secrets, id)
+	if runtime.Secrets.ReadOnly() {
+		document.Unset = runtime.Secrets.EnvironmentVariables(id)
 	}
 	if refusal := removalRefusal(runtime, cfg, id); refusal != nil {
 		return blockedRemoval(runtime, document, refusal, jsonMode)
@@ -134,13 +134,13 @@ func removeLeftover(cmd *cobra.Command, runtime invocation.Context, args []strin
 	if document.Token != credentialPresent && document.BalanceCredential != credentialPresent {
 		return false, nil
 	}
-	readOnly := secret.IsReadOnly(runtime.Secrets)
+	readOnly := runtime.Secrets.ReadOnly()
 	next := "aigw provider list"
 	switch {
 	case readOnly:
 		// Applying a preview would delete nothing either, so both name the
 		// variables.
-		document.Status, document.Unset = removalUnsetRequired, secret.EnvironmentVariables(runtime.Secrets, id)
+		document.Status, document.Unset = removalUnsetRequired, runtime.Secrets.EnvironmentVariables(id)
 		next = "Unset " + strings.Join(document.Unset, " and ") + " in aigw's environment."
 	case dryRun:
 		document.Status, next = removalPlanned, invocation.ApplyCommand(cmd, args)
@@ -278,7 +278,7 @@ func removeProvider(cfg *domain.Config, id string) []string {
 // its variables, which the result names.
 func commitRemoval(cmd *cobra.Command, runtime invocation.Context, before, after domain.Config, id string, document removeDocument) error {
 	var changes []credentialChange
-	if !secret.IsReadOnly(runtime.Secrets) {
+	if !runtime.Secrets.ReadOnly() {
 		var err error
 		if changes, err = deleteCredentials(runtime, id, document); err != nil {
 			return err

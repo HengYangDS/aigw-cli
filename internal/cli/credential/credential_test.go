@@ -509,3 +509,24 @@ type unreadableSecrets struct{ secret.Store }
 func (unreadableSecrets) Get(string) (string, error) {
 	panic("the credential command read a Token on a terminal")
 }
+
+func (store *refusingSecretStore) Observe(account string) secret.TokenObservation {
+	present, err := store.Exists(account)
+	if err != nil {
+		return secret.TokenObservation{Unobserved: err}
+	}
+	if !present {
+		return secret.TokenObservation{}
+	}
+	return secret.TokenObservation{Present: true}
+}
+
+func (store *refusingSecretStore) List() ([]string, error) { return nil, nil }
+
+func (store *refusingSecretStore) Unused([]string) ([]string, error) { return nil, nil }
+
+func (store *refusingSecretStore) ReadOnly() bool { return false }
+
+func (store *refusingSecretStore) EnvironmentVariables(string) []string { return nil }
+
+func (store *refusingSecretStore) View(secret.Kind) (secret.Store, error) { return store, nil }

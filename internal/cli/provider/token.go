@@ -16,7 +16,7 @@ import (
 // --token-stdin. A preview reads no Token, and the read-only environment
 // backend supplies its own or refuses later, so neither needs input.
 func requireTokenInput(cmd *cobra.Command, runtime invocation.Context, stdin, jsonMode, dryRun bool) error {
-	if stdin || dryRun || secret.IsReadOnly(runtime.Secrets) || runtime.Interactive && !jsonMode {
+	if stdin || dryRun || runtime.Secrets.ReadOnly() || runtime.Interactive && !jsonMode {
 		return nil
 	}
 	reason := "a Token is read from --token-stdin without a terminal or with --json"

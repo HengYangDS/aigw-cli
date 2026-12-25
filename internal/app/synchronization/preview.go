@@ -1,7 +1,6 @@
 package synchronization
 
 import (
-	"errors"
 	"reflect"
 	"slices"
 
@@ -73,7 +72,7 @@ func (s Synchronizer) PreviewRestore(before, restored domain.Config) (Projection
 // checks and stores no Token of those providers and writes nothing.
 func (s Synchronizer) PreviewSetup(before, after domain.Config, providers []string, clients ...string) (domain.Config, Projection, error) {
 	planner := s
-	planner.Secrets = presumedTokens{providers: providers, store: s.Secrets}
+	planner.Secrets = secret.PresumedTokens(s.Secrets, providers)
 	after, err := planner.admitSetupTransition(after, nil, clients...)
 	if err != nil {
 		return after, Projection{}, err
@@ -103,7 +102,7 @@ func (s Synchronizer) PreviewSelection(before, after domain.Config, client strin
 	binding.Enabled = selectionEnables(before.Clients[client], binding)
 	after.Clients[client] = binding
 	selector := s
-	selector.Secrets = presumedTokens{providers: presumed, store: s.Secrets}
+	selector.Secrets = secret.PresumedTokens(s.Secrets, presumed)
 	selector.AuthorizedSelectionClient = client
 	after, _, err := selector.DesiredClientConfiguration(after, client)
 	if err != nil {
@@ -242,42 +241,3 @@ func (s Synchronizer) plan(projection Projection, before, after domain.Config, c
 	}
 	return plans, stops, waiting, nil
 }
-
-// errPresumedToken refuses a Token read or write during a preview.
-var errPresumedToken = errors.New("a preview reads and writes no Token")
-
-// presumedTokens answers that the named Accounts' Tokens are stored without
-// consulting the credential store, so that a preview plans as if new Accounts
-// were connected. Other Accounts' presence comes from the store; no Token is
-// read or written.
-type presumedTokens struct {
-	providers []string
-	store     secret.Store
-}
-
-func (presumed presumedTokens) Exists(account string) (bool, error) {
-	if slices.Contains(presumed.providers, account) {
-		return true, nil
-	}
-	if presumed.store == nil {
-		return false, nil
-	}
-	return presumed.store.Exists(account)
-}
-
-// ObserveToken answers that a presumed Account's Token is one that AIGW can
-// use, without consulting the credential store, and observes any other
-// Account's there: the readiness owner and the client adapters then plan the
-// clients that the previewed command would write.
-func (presumed presumedTokens) ObserveToken(account string) secret.TokenObservation {
-	if slices.Contains(presumed.providers, account) {
-		return secret.TokenObservation{Present: true}
-	}
-	return secret.ObserveToken(presumed.store, account)
-}
-
-func (presumedTokens) Get(string) (string, error) { return "", errPresumedToken }
-
-func (presumedTokens) Set(string, string) error { return errPresumedToken }
-
-func (presumedTokens) Delete(string) error { return errPresumedToken }
