@@ -218,14 +218,14 @@ family = 'claude-fable-5-2'
 protocols = { anthropic = ['tool_search'] }
 
 [[providers.models]]
-id = 'claude-opus-5-5'
-family = 'claude-opus-5-5'
-protocols = { anthropic = ['tool_search'] }
+id = 'claude-opus-5-6'
+family = 'claude-opus-5-6'
+protocols = { anthropic = [] }
 
 [[providers.models]]
-id = 'claude-sonnet-5-5'
-family = 'claude-sonnet-5-5'
-protocols = { anthropic = ['tool_search'] }
+id = 'claude-sonnet-5-6'
+family = 'claude-sonnet-5-6'
+protocols = { anthropic = [] }
 
 [[providers.models]]
 id = 'claude-haiku-5-5'
@@ -575,18 +575,8 @@ label = 'Claude Opus 5.6'
 auxiliary = 'claude-haiku-5-5'
 
 [[families]]
-id = 'claude-opus-5-5'
-label = 'Claude Opus 5.5'
-auxiliary = 'claude-haiku-5-5'
-
-[[families]]
 id = 'claude-sonnet-5-6'
 label = 'Claude Sonnet 5.6'
-auxiliary = 'claude-haiku-5-5'
-
-[[families]]
-id = 'claude-sonnet-5-5'
-label = 'Claude Sonnet 5.5'
 auxiliary = 'claude-haiku-5-5'
 
 [[families]]
@@ -713,7 +703,7 @@ label = 'MiniMax M2.5'
 [recommendations.claude]
 primary = { model = 'dmxapi/claude-opus-5-6' }
 alternatives = [
-  { model = 'ucloud/claude-opus-5-5' },
+  { model = 'ucloud/claude-opus-5-6' },
   { model = 'aihubmix/claude-opus-5-6' },
   { model = 'suheai/claude-opus-5-6' },
 ]
@@ -721,7 +711,7 @@ alternatives = [
 [recommendations.claude-desktop]
 primary = { model = 'dmxapi/claude-opus-5-6' }
 alternatives = [
-  { model = 'ucloud/claude-opus-5-5' },
+  { model = 'ucloud/claude-opus-5-6' },
   { model = 'aihubmix/claude-opus-5-6' },
   { model = 'suheai/claude-opus-5-6' },
 ]
