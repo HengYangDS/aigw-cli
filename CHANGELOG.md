@@ -20,6 +20,7 @@ signing, and GA status remain separate evidence.
   `gemini-4-hydrogen`; AIHubMix added the economy serving tier `oc-deepseek-v4-1-flash-economy` and dropped the
   unheld `gpt-5.6-sol-pro` and `toolcall-free`; DMXAPI and Suhe.AI changed no listing. The catalogs were re-read
   on 2026-12-25T09:19:26Z. The released program does not change.
+- The shipped team file holds the newest route of each Claude line on UCloud: Claude Opus 5.6 and Claude Sonnet 5.6 join its Anthropic Messages holds, the Claude Opus 5.5 and Claude Sonnet 5.5 families leave, and the Claude and Claude Desktop recommendations name `ucloud/claude-opus-5-6` as the UCloud alternative. The 5.6 routes are held without `tool_search` until a native Claude Desktop session qualifies it, so Desktop host tool search stays off for the UCloud Claude profile until then.
 
 ## [0.20.0] - 2026-12-24
 

@@ -131,8 +131,8 @@ func hermesCommands() []selectionCommand {
 		{name: "sync", args: []string{"sync", "--json"}},
 		{name: "own setting", args: []string{"client", "edit", "hermes", "--via", hermesForwardedTo, "--json"}, leaves: forwardingTo(hermesForwardedTo)},
 		{name: "end forwarding", args: []string{"client", "edit", "hermes", "--direct", "--json"}, leaves: withoutForwarding, idle: nothingToEnd},
-		{name: "another client", args: []string{"use", "claude", "ucloud/claude-opus-5-5", "--json"}, stores: "ucloud"},
-		{name: "select a third model", args: []string{"use", "hermes", "ucloud/claude-opus-5-5", "--protocol", "anthropic", "--json"}, explicit: true, stores: "ucloud"},
+		{name: "another client", args: []string{"use", "claude", "ucloud/claude-opus-5-6", "--json"}, stores: "ucloud"},
+		{name: "select a third model", args: []string{"use", "hermes", "ucloud/claude-opus-5-6", "--protocol", "anthropic", "--json"}, explicit: true, stores: "ucloud"},
 		{name: "select the stored model", args: []string{"use", "hermes", "dmxapi/gpt-6.2-sol", "--protocol", "responses", "--json"}, explicit: true, stores: "dmxapi"},
 		{name: "rollback", args: []string{"config", "rollback", "--last-change", "--json"}, explicit: true, restores: true},
 		{name: "disable", args: []string{"client", "disable", "hermes", "--json"}, withdraws: true},
@@ -141,7 +141,7 @@ func hermesCommands() []selectionCommand {
 		{name: "sync preview", args: []string{"sync", "--dry-run", "--json"}, preview: true},
 		{name: "own setting preview", args: []string{"client", "edit", "hermes", "--via", hermesForwardedTo, "--dry-run", "--json"}, preview: true},
 		{name: "end forwarding preview", args: []string{"client", "edit", "hermes", "--direct", "--dry-run", "--json"}, preview: true},
-		{name: "select preview", args: []string{"use", "hermes", "ucloud/claude-opus-5-5", "--protocol", "anthropic", "--dry-run", "--json"}, preview: true, stores: "ucloud"},
+		{name: "select preview", args: []string{"use", "hermes", "ucloud/claude-opus-5-6", "--protocol", "anthropic", "--dry-run", "--json"}, preview: true, stores: "ucloud"},
 		{name: "rollback preview", args: []string{"config", "rollback", "--last-change", "--dry-run", "--json"}, preview: true},
 		{name: "disable preview", args: []string{"client", "disable", "hermes", "--dry-run", "--json"}, preview: true},
 	}
@@ -155,7 +155,7 @@ func hermesMatrix() selectionMatrix {
 		plainState:            hermesPlain,
 		"waits for its Token": hermesPendingWorld,
 		"chosen of another provider": func(t *testing.T) selectionWorld {
-			return hermesPlain(t).choosing(t, "ucloud", "anthropic", "claude-opus-5-5", plainScalars)
+			return hermesPlain(t).choosing(t, "ucloud", "anthropic", "claude-opus-5-6", plainScalars)
 		},
 		"chosen on another protocol, the record missing": func(t *testing.T) selectionWorld {
 			return hermesPlain(t).choosing(t, "dmxapi", "anthropic", "claude-opus-5-6", plainScalars).losingRecord(t, 0)
@@ -165,9 +165,9 @@ func hermesMatrix() selectionMatrix {
 		// relay: following the choice ends the forwarding, and an explicit
 		// command that keeps it is refused.
 		"forwards, chosen of another provider": func(t *testing.T) selectionWorld {
-			return hermesForwarding(t).choosing(t, "ucloud", "anthropic", "claude-opus-5-5", plainScalars)
+			return hermesForwarding(t).choosing(t, "ucloud", "anthropic", "claude-opus-5-6", plainScalars)
 		},
-		"chosen, a rollback restores a third model":  hermesRestoring("ucloud/claude-opus-5-5", "anthropic", "aigw-ucloud-anthropic/claude-opus-5-5"),
+		"chosen, a rollback restores a third model":  hermesRestoring("ucloud/claude-opus-5-6", "anthropic", "aigw-ucloud-anthropic/claude-opus-5-6"),
 		"chosen, a rollback restores the chosen one": hermesRestoring("dmxapi/claude-opus-5-6", "anthropic", "aigw-dmxapi-anthropic/claude-opus-5-6"),
 	}
 	for _, spelling := range hermesSpellings() {

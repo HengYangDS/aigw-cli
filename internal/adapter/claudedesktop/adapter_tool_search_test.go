@@ -41,7 +41,7 @@ func TestClaudeDesktopToolSearchRequiresEveryExposedModel(t *testing.T) {
 	}
 }
 
-func TestShippedTeamManifestQualifiesDesktopToolSearchOnUCloudClaude(t *testing.T) {
+func TestShippedTeamManifestWithholdsDesktopToolSearchUntilUCloudClaude56Qualifies(t *testing.T) {
 	team, err := os.ReadFile(filepath.Join("..", "..", "..", "manifests", "team.toml"))
 	if err != nil {
 		t.Fatal(err)
@@ -54,11 +54,14 @@ func TestShippedTeamManifestQualifiesDesktopToolSearchOnUCloudClaude(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
+	// UCloud's Opus 5.6 and Sonnet 5.6 are held without tool_search until a native Claude Desktop
+	// session qualifies them, and Desktop enables host tool search only when every exposed model
+	// declares it.
 	for routeID, want := range map[domain.ModelRef]bool{
-		domain.NewModelRef("ucloud", "claude-fable-5-2"):  true,
-		domain.NewModelRef("ucloud", "claude-haiku-5-5"):  true,
-		domain.NewModelRef("ucloud", "claude-opus-5-5"):   true,
-		domain.NewModelRef("ucloud", "claude-sonnet-5-5"): true,
+		domain.NewModelRef("ucloud", "claude-fable-5-2"):  false,
+		domain.NewModelRef("ucloud", "claude-haiku-5-5"):  false,
+		domain.NewModelRef("ucloud", "claude-opus-5-6"):   false,
+		domain.NewModelRef("ucloud", "claude-sonnet-5-6"): false,
 		domain.NewModelRef("aihubmix", "claude-opus-5-6"): false,
 		domain.NewModelRef("dmxapi", "claude-opus-5-6"):   false,
 	} {
