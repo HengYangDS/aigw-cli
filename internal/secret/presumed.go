@@ -3,8 +3,6 @@ package secret
 import (
 	"errors"
 	"slices"
-
-	"aigw-cli/internal/domain"
 )
 
 // ErrPresumedToken refuses a Token read or write during a preview.
@@ -66,14 +64,11 @@ func (presumed presumedStore) Unused(providers []string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	unused := make([]string, 0, len(listed))
-	for _, id := range listed {
-		if !slices.ContainsFunc(providers, func(provider string) bool { return domain.SameIdentifier(provider, id) }) {
-			unused = append(unused, id)
-		}
+	slot := identitySlot
+	if names, ok := presumed.store.(interface{ environmentSlotNames() bool }); ok && names.environmentSlotNames() {
+		slot = EnvironmentKey
 	}
-	slices.Sort(unused)
-	return slices.Compact(unused), nil
+	return unusedProviders(listed, providers, slot), nil
 }
 
 func (presumed presumedStore) ReadOnly() bool { return true }
@@ -86,7 +81,12 @@ func (presumed presumedStore) View(kind Kind) (Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	return presumedStore{store: view, providers: presumed.providers}, nil
+	// The presumption is of API Tokens; a diagnostic credential is never presumed.
+	providers := presumed.providers
+	if kind != APIToken {
+		providers = nil
+	}
+	return presumedStore{store: view, providers: providers}, nil
 }
 
 func (presumed presumedStore) EnvironmentVariables(account string) []string {

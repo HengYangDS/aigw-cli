@@ -78,7 +78,7 @@ func TestPresumedTokensAskOnlyOtherProvidersPresence(t *testing.T) {
 	store.asked = nil
 	for account, want := range map[string]bool{"new": true, "stored": true, "missing": false} {
 		if got := presumed.Observe(account); got.Unobserved != nil || got.Usable() != want {
-			t.Fatalf("ObserveToken(%s) = %+v; want usable %v", account, got, want)
+			t.Fatalf("Observe(%s) = %+v; want usable %v", account, got, want)
 		}
 	}
 	slices.Sort(store.asked)
@@ -86,7 +86,7 @@ func TestPresumedTokensAskOnlyOtherProvidersPresence(t *testing.T) {
 		t.Fatalf("the observation asked the store about %q", store.asked)
 	}
 	if got := secret.PresumedTokens(nil, []string{"new"}).Observe("other"); got != (secret.TokenObservation{}) {
-		t.Fatalf("without a store, ObserveToken(other) = %+v", got)
+		t.Fatalf("without a store, Observe(other) = %+v", got)
 	}
 }
 

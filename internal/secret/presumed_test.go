@@ -137,8 +137,15 @@ func TestPresumedTokensViewAndEnvironmentVariables(t *testing.T) {
 	if present, err := view.Exists("diag"); err != nil || !present {
 		t.Fatalf("diagnostic through a presumed view = %v, %v", present, err)
 	}
-	if present, err := view.Exists("new"); err != nil || !present {
-		t.Fatalf("presumed provider through a view = %v, %v", present, err)
+	if present, err := view.Exists("new"); err != nil || present {
+		t.Fatalf("a diagnostic view presumed an API Token: %v, %v", present, err)
+	}
+	apiView, err := presumed.View(APIToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if present, err := apiView.Exists("new"); err != nil || !present {
+		t.Fatalf("presumed provider through the API Token view = %v, %v", present, err)
 	}
 	vars := []string{"AIGW_TOKEN_TEAM"}
 	if got := PresumedTokens(presumedTestStore{Store: NewMemoryStore(), vars: vars}, nil).EnvironmentVariables("team"); !slices.Equal(got, vars) {
