@@ -31,8 +31,13 @@
       `[Unreleased]`. Done when both name the change and the trade-off. Evidence: December 25 section
       paragraph and the superseded sentence in the December 23 section; `[Unreleased]` entry;
       493 non-blank lines in the qualification file.
-- [ ] 2.3 Run `mise run check` on the lane head under one host ticket. Done when it exits 0 and this
-      task names the head, ticket and coverage.
+- [x] 2.3 Run `mise run check` on the lane head under one host ticket. Done when it exits 0 and this
+      task names the head, ticket and coverage. Evidence: passed on `a0c502e8c` under ticket
+      `check-ucloudcheck5` (queued 2026-12-25T20:37:31Z, admitted 20:38:11Z, released 20:50:15Z,
+      rc=0); statement coverage 95.13% (24505/25760, required > 95.12%); `dependencies:check` passed;
+      log `build/ethos/claude-210a1fe7/check-ucloudcheck5.log`. The earlier `ucloudcheck3` on the same
+      head failed in `tools/release` native tests on loopback endpoint timeouts under host load, and
+      `ucloudcheck4` was refused by the network gate during a VPN outage; neither touched the Change.
 - [x] 2.4 Read one independent review of the whole Change and answer its findings; record its receipt
       before archive. Done when a review receipt covers the lane range and its findings are answered.
       Evidence: a fresh general-purpose agent requested changes on `72137d3fb..c0bd89227` (a stale
