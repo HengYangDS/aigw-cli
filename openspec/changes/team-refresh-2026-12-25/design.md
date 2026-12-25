@@ -45,13 +45,13 @@ projection, and `go run ./tools/team verify` exits 0 with only the inherited unq
 The curated list was compared with the vendors' own release notes of December 10 to 25 before the
 observation ran. Each entry names the vendor's source and what the judgement will turn on.
 
-| Candidate                                                          | Vendor fact                                                                    | Judgement turns on                                                                 |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| `mistral-large-4-0` on AIHubMix                                    | Mistral lists Mistral Large 4 as its most capable model; Large 3 is deprecated | Whether AIHubMix serves it; the November 7 probe returned HTTP 400                 |
-| `command-a-plus-05-2026` on AIHubMix                               | Cohere calls Command A+ the fastest and most performant Command A model        | Whether AIHubMix serves it; the November 7 probe returned HTTP 400                 |
-| `muse-wonder` and `muse-wonder-1.0` on AIHubMix, DMXAPI and UCloud | Meta calls Muse Wonder its most capable model, in preview                      | Whether a route passes client-depth qualification; the list holds `muse-spark-1.3` |
-| `mistral-5-nano`, `mistral-5-flash` (2026-12-17)                   | Mistral released both in Public Preview                                        | Whether any of the four providers lists them                                       |
-| `muse-glimmer-1.5` (2026-12-18)                                    | Meta released a 30-billion-parameter open-weight model                         | Whether any of the four providers lists it                                         |
+| Candidate                                                         | Vendor fact                                                                    | Judgement turns on                                                                 |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| `mistral-large-4-0` on AIHubMix                                   | Mistral lists Mistral Large 4 as its most capable model; Large 3 is deprecated | Whether AIHubMix serves it; the November 7 probe returned HTTP 400                 |
+| `command-a-plus-05-2026` on AIHubMix                              | Cohere calls Command A+ the fastest and most performant Command A model        | Whether AIHubMix serves it; the November 7 probe returned HTTP 400                 |
+| `muse-wonder` on AIHubMix and DMXAPI, `muse-wonder-1.0` on UCloud | Meta calls Muse Wonder its most capable model, in preview                      | Whether a route passes client-depth qualification; the list holds `muse-spark-1.3` |
+| `mistral-5-nano`, `mistral-5-flash` (2026-12-17)                  | Mistral released both in Public Preview                                        | Whether any of the four providers lists them                                       |
+| `muse-glimmer-1.5` (2026-12-18)                                   | Meta released a 30-billion-parameter open-weight model                         | Whether any of the four providers lists it                                         |
 
 ## Decisions
 
