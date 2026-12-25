@@ -33,5 +33,9 @@
       493 non-blank lines in the qualification file.
 - [ ] 2.3 Run `mise run check` on the lane head under one host ticket. Done when it exits 0 and this
       task names the head, ticket and coverage.
-- [ ] 2.4 Read one independent review of the whole Change and answer its findings; record its receipt
+- [x] 2.4 Read one independent review of the whole Change and answer its findings; record its receipt
       before archive. Done when a review receipt covers the lane range and its findings are answered.
+      Evidence: a fresh general-purpose agent requested changes on `72137d3fb..c0bd89227` (a stale
+      `docs/guides/team-rollout.md` line, a false fixture comment, two qualification-doc wording
+      nits), answered in `9f4031616`, and accepted `72137d3fb..9f4031616`; receipt
+      `build/ethos/claude-210a1fe7/review-team1.txt`.
