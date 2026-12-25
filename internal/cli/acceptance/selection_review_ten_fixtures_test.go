@@ -192,11 +192,8 @@ func forwardedThenChose(t *testing.T, account string) selectionWorld {
 }
 
 // forwardedChosenModel is the newest held Anthropic Opus model on account in
-// the shipped file: UCloud lists no Opus 5.6 yet.
+// the shipped file.
 func forwardedChosenModel(account string) string {
-	if account == "ucloud" {
-		return "claude-opus-5-6"
-	}
 	return "claude-opus-5-6"
 }
 

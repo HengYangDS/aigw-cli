@@ -98,8 +98,7 @@ any document. Applying the team file does not set these preferences.
 
 For daily work the team uses each vendor's main line, the line below its
 flagship. GPT-6.2 Sol, Claude Opus 5.6 and Gemini 4 Neon all run at `xhigh`.
-Every provider of the file serves Sol; DMXAPI, AIHubMix and Suhe.AI serve
-Opus 5.6 and UCloud serves Opus 5.5. DMXAPI and AIHubMix serve Neon, and
+Every provider of the file serves Sol and Opus 5.6. DMXAPI and AIHubMix serve Neon, and
 UCloud and Suhe.AI hold no Gemini model. Set the level explicitly: the
 defaults differ by layer. Anthropic's API applies its own effort default when
 a request names none; OpenAI recommends `medium` to start with GPT-6.2; and
