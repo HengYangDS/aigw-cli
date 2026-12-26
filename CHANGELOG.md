@@ -13,6 +13,15 @@ signing, and GA status remain separate evidence.
 
 ### Changed
 
+- The repository pins ETHOS `github:HengYangDS/ethos` at 0.3.0-beta.1 and locks its linux-arm64,
+  linux-x64 and macos-arm64 archives. The locked supply moves to the latest stable releases the
+  24-hour floor admits: `node` 26.15.1, `uv` 0.14.0, `cue` 0.18.1, `gh` 2.108.0, `goreleaser`
+  2.20.7, `syft` 1.58.0, `editorconfig-checker` 4.1.0 and `osv-scanner` 2.8.1 in the Mise lock;
+  `jdx/mise-action` v5.7.0 in the CI model; `@fission-ai/openspec` 2.4.2 and `js-yaml` 5.6.1 in
+  `package-lock.json`; and `bubbletea` v2.4.1, `bitset` v1.30.2, `x/ansi` v0.12.2, `x/crypto`
+  v0.62.0, `go-runewidth` v0.0.34, `go-colorful` v1.5.0, `ultraviolet`, `terminfo` and `objx`
+  v0.9.0 in the Go module graph. The design rules take the shared derived-measures rule of the
+  0.3.0-beta.1 paradigm. No product behavior changes.
 - The shipped team file follows the 2026-12-25 catalog reading. No curated model moved: UCloud added the
   real-time voice listing `doubao-seed-realtime-1.0`, the Seedance video listing `doubao-seedance-2-6-flash-261215`,
   the Flash tiers `hy4.1-flash` and `kimi-k3.2-flash`, and the embedding and rerank listings
