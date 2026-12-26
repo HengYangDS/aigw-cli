@@ -35,7 +35,7 @@ reconciliation here.
 
 ## Impact
 
-Every commit, tag and Release identity changes on GitHub. The work waits for
-ETHOS's maintainers to ship the second landing of `history-rebuild-map`,
-planned after ETHOS 0.2.0; nothing is rewritten in a canonical checkout before
-then. The proxy follows with the same steps.
+Every commit, tag and Release identity changes on GitHub. The work runs on
+ETHOS 0.3.0-beta.1, which ships the rebuild; nothing is rewritten in a
+canonical checkout before the record's readiness reports no gap. The proxy
+follows with the same steps.

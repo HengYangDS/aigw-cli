@@ -1,10 +1,20 @@
 ## 1. Prepare and rebuild
 
-- [ ] 1.1 Bind the ETHOS runtime that ships the second landing of
-      `history-rebuild-map` and its record drafting; the rebuild readiness of
-      the record reports no gap. Neither `0.2.0-beta.15` (read 2026-12-19)
-      nor `0.2.0` (read 2026-12-23) has the `history-rebuild-map` command; it
-      waits for ETHOS's release after 0.2.0, and the next review is 2027-01-02.
-- [ ] 1.2 Land the rebuild record naming the GitHub ref set and each ref's
-      disposition, and retire every tag outside the record's retag set. It
-      closes when GitHub holds the retag set and no other tag.
+- [x] 1.1 Bind the ETHOS runtime that ships the history rebuild commands. Met
+      2026-12-26: Change `rebind-ethos-0-3-0-beta-1` landed at `ff236c242` and
+      selected runtime `0.3.0-beta.1` (`afc4dcbf…`), whose
+      `ethos lane repair-signature --rebuild` and `ethos publish --rebuild`
+      carry readiness, apply, rollback and publication.
+- [ ] 1.2 Land the rebuild record (`rebuild.toml`) naming the GitHub ref set and
+      each ref's disposition, with the keyed transform entries, and have its
+      rebuild readiness report no gap. It closes when the record is on `dev`
+      and `ethos lane repair-signature --rebuild … --key-stdin` reports
+      `ready_to_rebuild` with no required gap.
+- [ ] 1.3 Rewrite the history once through
+      `ethos lane repair-signature --rebuild … --apply`, re-create the GitHub
+      project, publish the rebuilt branches and retagged releases with CI off
+      until every tag is published, then restore the Releases and the project
+      settings. It closes when GitHub holds the rebuilt refs and the restore
+      checks pass.
+- [ ] 1.4 Retire every tag outside the record's retag set. It closes when
+      GitHub holds the retag set and no other tag.

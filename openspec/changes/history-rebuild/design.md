@@ -10,10 +10,10 @@ The constraints that shape the approach:
 - GitHub is the only declared peer (DR-0014; `.ethos/release.toml` names GitHub
   alone). History objects live in one place, so no per-peer tag comparison is
   needed.
-- The rewrite needs the second landing of ETHOS's `history-rebuild-map`, planned
-  after 0.2.0, so no rewrite can run yet; task 1.1 binds that release. No bound
-  release has the command so far: read on 2026-12-19 in `0.2.0-beta.15` and on
-  2026-12-23 in `0.2.0`. The next review is 2027-01-02.
+- ETHOS 0.3.0-beta.1 ships the rebuild: `ethos lane repair-signature --rebuild`
+  for readiness, apply and rollback, and `ethos publish --rebuild` for
+  publication into empty peers. Change `rebind-ethos-0-3-0-beta-1` bound the
+  repository to that runtime on 2026-12-26 (task 1.1).
 - Every commit, tag and Release identity changes, so the work has one order:
   the record is landed and its readiness reports no gap before anything is
   rewritten, and publication into the re-created project runs with CI off until
@@ -47,9 +47,9 @@ its inputs live in one place. The alternative, running `git filter-repo` or
 dispositions, and the owner chose ETHOS's mechanism on 2026-11-05 and
 2026-11-10.
 
-**Run it on the ETHOS release after 0.2.0.** Task 1.1 waits for the second
-landing of `history-rebuild-map`; the alternative of starting on an earlier
-release is what the owner deferred on 2026-11-14 until that release exists.
+**Run it on ETHOS 0.3.0-beta.1.** That release ships the rebuild's readiness,
+apply and publish commands; earlier releases had no command for it, so the
+owner deferred the rewrite on 2026-11-14 until such a release exists.
 
 **Re-create the GitHub project and publish into it.** The owner's decisions of
 2026-11-05 and 2026-11-10 name re-creation rather than a push into the existing
@@ -82,19 +82,16 @@ history, tags and Releases.
   every tag is published.
 - The rewrite is one-way once published → the record names the ref set and each
   ref's disposition before the rewrite, and the census and readiness run first.
-- The work waits on an ETHOS release after 0.2.0 → task 1.1's reviews
-  of 2026-12-19 (`0.2.0-beta.15`) and 2026-12-23 (`0.2.0`) found no
-  `history-rebuild-map` command, the next review is 2027-01-02, and nothing else
-  here runs before it.
+- The rewrite runs on ETHOS 0.3.0-beta.1, whose rebuild commands were bound by
+  Change `rebind-ethos-0-3-0-beta-1`; the record and its readiness gate it.
 - The release gate requires tag, `VERSION`, first released section and `HEAD` to
   agree → the retag set keeps every released section's tag on its rebuilt
   commit, so the gate reads the same agreement.
 
 ## Migration Plan
 
-1. Bind the runtime that ships the second landing of `history-rebuild-map`, land
-   the record, and run the census and rebuild readiness until they report no gap
-   (task 1.1).
+1. Land the record on the runtime that ships the rebuild, and run the census and
+   rebuild readiness until they report no gap (task 1.2).
 2. Rewrite once; re-create the GitHub project; publish the rebuilt branches and
    retagged releases with CI off until every tag is published.
 3. Restore the Releases and the project settings.
@@ -102,6 +99,5 @@ history, tags and Releases.
 
 ## Open Questions
 
-- The second landing's record format is not available until task 1.1 binds it.
-  The record is drafted against that release, and this question changes neither
-  the approach nor the task breakdown.
+- None. The record format is version 1 (`rebuild.toml`), and the draft is built
+  against the release's own keyed scan and occurrence model.
