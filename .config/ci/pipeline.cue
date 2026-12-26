@@ -268,7 +268,7 @@ nativeClients: {
 
 actions: {
 	checkout: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"        // v7.0.1
-	mise:     "jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca"         // v5.6.0
+	mise:     "jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28"         // v5.7.0
 	upload:   "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9" // v7.0.2
 }
 
