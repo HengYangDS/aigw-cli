@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	goruntime "runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -52,7 +53,9 @@ type adapterRunner struct {
 }
 
 func (r *adapterRunner) RunCapture(_ context.Context, plan process.Plan) ([]byte, error) {
-	r.plans = append(r.plans, plan)
+	if !slices.Equal(plan.Args, []string{"--version"}) && !slices.Equal(plan.Args, []string{"debug", "models", "--bundled"}) {
+		r.plans = append(r.plans, plan)
+	}
 	return nil, r.err
 }
 
