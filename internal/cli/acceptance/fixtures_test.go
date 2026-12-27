@@ -79,7 +79,11 @@ type fakeRunner struct {
 	// runner answers for.
 	hermes string
 
-	plans   []process.Plan
+	plans []process.Plan
+	// probes are the read-only Codex plans that identify its program and read
+	// its bundled model table. Every projection of an enabled Codex starts
+	// them, and they bind no credential.
+	probes  []process.Plan
 	output  []byte
 	stderr  []byte
 	capture error
@@ -101,7 +105,11 @@ func (r *fakeRunner) RunCaptureStreams(ctx context.Context, plan process.Plan) (
 const fakeCodexTable = `{"models":[{"slug":"gpt-test","display_name":"GPT"},{"slug":"gpt-other","display_name":"Other"}]}`
 
 func (r *fakeRunner) RunCapture(_ context.Context, plan process.Plan) ([]byte, error) {
-	r.plans = append(r.plans, plan)
+	if slices.Equal(plan.Args, []string{"--version"}) || slices.Equal(plan.Args, []string{"debug", "models", "--bundled"}) {
+		r.probes = append(r.probes, plan)
+	} else {
+		r.plans = append(r.plans, plan)
+	}
 	if hermestest.IsRuntimeQuery(plan.Args) {
 		return hermestest.RuntimeCommand(r.hermes), nil
 	}

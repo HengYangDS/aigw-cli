@@ -124,6 +124,9 @@ func TestADeletedClientFileNamesItsRecord(t *testing.T) {
 			if id == claudedesktop.ID {
 				recovery = "Restore " + fileName + ", or run `aigw client disable claude-desktop`, which restores the settings that AIGW changed from " + recordName + ", if " + fileName + " is gone for good"
 			}
+			if id == codex.ID {
+				recovery = "Restore " + fileName + ", or delete " + recordName + " in its folder and its model catalog " + fileName + ".aigw-model-catalog.json if " + fileName + " is gone for good, then run `aigw sync`"
+			}
 			projected := readFile(t, client.file)
 
 			if err := os.Remove(client.file); err != nil {
@@ -149,8 +152,8 @@ func TestADeletedClientFileNamesItsRecord(t *testing.T) {
 						t.Fatalf("%v: %v\n%s", command, err, client.output)
 					}
 				}
-			} else if err := os.Remove(client.record); err != nil {
-				t.Fatal(err)
+			} else {
+				removeForGood(t, id, client)
 			}
 			syncAndCheckPass(t, client.app, client.output, id)
 			if _, err := os.Stat(client.record); err != nil {
@@ -178,6 +181,32 @@ func TestAnUnreadableRecordNamesItsRestoration(t *testing.T) {
 			})
 		}
 	}
+}
+
+// removeForGood deletes AIGW's record of a client whose file is gone, and the
+// Codex model catalog that cannot stand without it.
+func removeForGood(t *testing.T, id string, client projectedClient) {
+	t.Helper()
+	paths := []string{client.record}
+	if id == codex.ID {
+		paths = append(paths, catalogBeside(t, client.file))
+	}
+	for _, path := range paths {
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// catalogBeside is the Codex model catalog file that AIGW writes beside the
+// canonical configuration file at path.
+func catalogBeside(t *testing.T, path string) string {
+	t.Helper()
+	folder, err := filepath.EvalSymlinks(filepath.Dir(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Join(folder, filepath.Base(path)+".aigw-model-catalog.json")
 }
 
 // targetFlags names each configured target with --target.

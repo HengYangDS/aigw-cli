@@ -87,17 +87,19 @@ func TestALockFlagOnTheFileThatALinkLeadsTo(t *testing.T) {
 		t.Skip("the superuser is not refused by the uchg flag")
 	}
 	client := projectedClients[codex.ID](t)
-	target := codexTargetIn(t, client, filepath.Join(client.app.Host.Home, "work", "config.toml"))
+	target := filepath.Join(client.app.Host.Home, "work", "config.toml")
 	dotfile := filepath.Join(client.app.Host.Home, "dotfiles", "config.toml")
 	if err := os.MkdirAll(filepath.Dir(dotfile), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Rename(target, dotfile); err != nil {
+	writeFile(t, dotfile, []byte("approval_policy = \"never\"\n"), 0o600)
+	if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(dotfile, target); err != nil {
 		t.Skipf("symbolic links are unavailable: %v", err)
 	}
+	codexTargetIn(t, client, target)
 	if err := unix.Chflags(dotfile, unix.UF_IMMUTABLE); err != nil {
 		t.Skipf("the uchg flag cannot be set here: %v", err)
 	}

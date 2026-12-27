@@ -142,7 +142,8 @@ func validateConfig(path string, runtime domain.Runtime, shown string) error {
 	if err != nil {
 		if os.IsNotExist(err) {
 			// Synchronization refuses AIGW's table without its record too.
-			if refusal := refuseUnrecordedProvider(platform.FileSnapshot{Exists: true, Data: current}, platform.FileSnapshot{}, path, recordPath); refusal != nil {
+			catalog := catalogBesideConfig(path)
+			if refusal := refuseUnrecordedProvider(platform.FileSnapshot{Exists: true, Data: current}, platform.FileSnapshot{}, catalog, path, recordPath); refusal != nil {
 				return refusal
 			}
 			return fmt.Errorf("Codex config AIGW state is missing")

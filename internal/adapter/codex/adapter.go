@@ -262,7 +262,8 @@ func missingTargetRepair(deps adapter.Dependencies, failure *platform.PathCondit
 	}
 	if record := codexRecordPath(path); autoManaged && failure.Absent() {
 		if _, statErr := os.Lstat(record); statErr == nil {
-			return adapter.MissingWithRecord("Codex", path, record, "").NextAction()
+			also := catalogCoupledToRecord(path, catalogBesideConfig(path))
+			return adapter.MissingWithRecord("Codex", path, record, also).NextAction()
 		}
 	}
 	return platform.PathFix(failure.Owned(!autoManaged), platform.PathContext{Home: deps.Host.Home, Check: true})

@@ -19,17 +19,46 @@ import (
 // table, which Codex would refuse to read. The record restored from a copy
 // proves the content; taking AIGW's content out lets a first projection begin
 // again.
-func refuseUnrecordedProvider(config, state platform.FileSnapshot, configPath, statePath string) error {
+func refuseUnrecordedProvider(config, state, catalog platform.FileSnapshot, configPath, statePath string) error {
 	content := unrecordedContent(config, state)
 	if content == "" {
 		return nil
 	}
 	record, fileName := filepath.Base(statePath), filepath.Base(configPath)
+	remedy := fmt.Sprintf("Restore %s in its folder from a copy of it, or take the [model_providers.%s] table and the lines marked \"# managed by AIGW\" out of %s", record, modelProviderAIGW, fileName)
+	if catalog.Exists {
+		remedy += ", and delete its model catalog " + filepath.Base(codexCatalogPath(configPath))
+	}
 	return adapter.NewConflictError(
 		fmt.Sprintf("Codex file %s already holds AIGW's %s, but AIGW's record of it, %s, is missing; refusing to adopt it or write a second one", fileName, content, record),
-		adapter.ThenRun(fmt.Sprintf("Restore %s in its folder from a copy of it, or take the [model_providers.%s] table and the lines marked \"# managed by AIGW\" out of %s", record, modelProviderAIGW, fileName)),
+		adapter.ThenRun(remedy),
 		nil,
 	)
+}
+
+// catalogBesideConfig reads AIGW's model catalog beside the canonical form of
+// configPath, where reconciliation writes it, for a refusal that names it.
+func catalogBesideConfig(configPath string) platform.FileSnapshot {
+	path := codexCatalogPath(configPath)
+	if resolved, err := platform.CanonicalPath(configPath); err == nil {
+		path = codexCatalogPath(resolved)
+	}
+	catalog, err := platform.CaptureFileSnapshot(path)
+	if err != nil {
+		return platform.FileSnapshot{}
+	}
+	return catalog
+}
+
+// catalogCoupledToRecord is the clause a refusal adds when AIGW's model
+// catalog sits beside the Codex file: deleting the record alone would leave
+// the catalog, and a first projection refuses to overwrite a file there that
+// no record proves is AIGW's.
+func catalogCoupledToRecord(configPath string, catalog platform.FileSnapshot) string {
+	if !catalog.Exists {
+		return ""
+	}
+	return " and its model catalog " + filepath.Base(codexCatalogPath(configPath))
 }
 
 // refuseUnrecordedWithdrawal refuses a withdrawal from a Codex file that

@@ -331,10 +331,11 @@ func codexCatalogDesiredSnapshot(plan codexCatalogPlan, before platform.FileSnap
 	owned := before.Exists && ownedHash != "" && platform.SHA256(before.Data) == ownedHash
 	if plan.data != nil {
 		if before.Exists && !owned {
-			return platform.FileSnapshot{}, newConflictError(fmt.Sprintf(
-				"Codex config conflict: %s exists and is not the model catalog AIGW recorded writing; refusing to overwrite or re-permission it",
-				plan.path,
-			), nil)
+			return platform.FileSnapshot{}, adapter.NewConflictError(
+				fmt.Sprintf("Codex config conflict: %s exists and is not the model catalog AIGW recorded writing; refusing to overwrite or re-permission it", plan.path),
+				adapter.ThenRun("Restore "+filepath.Base(plan.path)+" to the bytes AIGW recorded writing, or delete it if no AIGW record of this Codex file remains"),
+				nil,
+			)
 		}
 		// The catalog carries the resolved account's model metadata, so its mode
 		// is part of what AIGW owns rather than a user preference: a mode that

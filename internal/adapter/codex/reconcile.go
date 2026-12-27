@@ -286,6 +286,17 @@ func prepareCodexReconciliationTransition(runner process.VerificationRunner, bef
 	return prepared, nil
 }
 
+// validateCodexDesiredTarget refuses a desired Codex file before any write. A
+// file that still holds AIGW's content without its record is refused by the
+// one recovery that accounts for all of it, including the catalog it names,
+// before the catalog reference is judged on its own.
+func validateCodexDesiredTarget(target codexReconciliationTarget, config, state, catalog platform.FileSnapshot, statePath string) error {
+	if err := refuseUnrecordedProvider(config, state, catalog, target.ref.Path, statePath); err != nil {
+		return err
+	}
+	return validateCodexCatalogPreflight(target, config, state)
+}
+
 func captureCodexConfigAndState(target codexReconciliationTarget) (platform.FileSnapshot, platform.FileSnapshot, string, error) {
 	configSnapshot, err := platform.CaptureFileSnapshot(target.ref.Path)
 	if err != nil {
@@ -304,23 +315,23 @@ func prepareCodexReconciliationTarget(runner process.VerificationRunner, target 
 	if err != nil {
 		return codexPreparedTarget{}, err
 	}
-	if refusesMissingTarget(target, configSnapshot, stateSnapshot) {
-		return missingCodexTarget(target, stateSnapshot.Exists, statePath)
-	}
 	catalogSnapshot, err := platform.CaptureFileSnapshot(codexCatalogPath(target.ref.Path))
 	if err != nil {
 		return codexPreparedTarget{}, err
 	}
-	if err := validateCodexCatalogPreflight(target, configSnapshot, stateSnapshot); err != nil {
-		return codexPreparedTarget{}, err
+	if refusesMissingTarget(target, configSnapshot, stateSnapshot) {
+		return missingCodexTarget(target, stateSnapshot.Exists, statePath, catalogSnapshot)
 	}
 	if !target.desired {
+		if err := validateCodexCatalogPreflight(target, configSnapshot, stateSnapshot); err != nil {
+			return codexPreparedTarget{}, err
+		}
 		return prepareCodexRestoreTransition(target.ref, configSnapshot, stateSnapshot, catalogSnapshot, previous, replaceRootSelections)
 	}
-	block := codexManagedBlock(runtime, endpoint)
-	if err := refuseUnrecordedProvider(configSnapshot, stateSnapshot, target.ref.Path, statePath); err != nil {
+	if err := validateCodexDesiredTarget(target, configSnapshot, stateSnapshot, catalogSnapshot, statePath); err != nil {
 		return codexPreparedTarget{}, err
 	}
+	block := codexManagedBlock(runtime, endpoint)
 	base, state, err := codexUserConfigTransition(configSnapshot, stateSnapshot, previous, runtime.UpstreamModel, replaceRootSelections)
 	if err != nil {
 		return codexPreparedTarget{}, err
@@ -397,10 +408,10 @@ func refusesMissingTarget(target codexReconciliationTarget, config, state platfo
 // AIGW does not create a Codex home. A file that the change drops is absent,
 // with nothing to withdraw, unless AIGW's record of it remains, which is
 // inspected first.
-func missingCodexTarget(target codexReconciliationTarget, recorded bool, statePath string) (codexPreparedTarget, error) {
+func missingCodexTarget(target codexReconciliationTarget, recorded bool, statePath string, catalog platform.FileSnapshot) (codexPreparedTarget, error) {
 	switch {
 	case target.desired && target.ref.CreateIfAbsent:
-		return codexPreparedTarget{}, adapter.MissingWithRecord("Codex", target.ref.Path, statePath, "")
+		return codexPreparedTarget{}, adapter.MissingWithRecord("Codex", target.ref.Path, statePath, catalogCoupledToRecord(target.ref.Path, catalog))
 	case target.desired:
 		return codexPreparedTarget{}, newMissingTargetError(target.ref.configured)
 	case recorded:

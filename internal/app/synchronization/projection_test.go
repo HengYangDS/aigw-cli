@@ -8,6 +8,7 @@ import (
 	"aigw-cli/internal/adapter/hermes"
 	"aigw-cli/internal/clients"
 	"aigw-cli/internal/domain"
+	"aigw-cli/internal/platform/process"
 	"aigw-cli/internal/platform/processtest"
 	"aigw-cli/internal/secret"
 	"aigw-cli/internal/store"
@@ -17,6 +18,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -388,6 +390,14 @@ func TestProjectionPlanningRequiresDiscoveryAndValidTargets(t *testing.T) {
 	}
 }
 
+// effectfulPlans are the runner plans other than the read-only Codex probes
+// that identify its program and read its bundled model table.
+func effectfulPlans(plans []process.Plan) []process.Plan {
+	return slices.DeleteFunc(slices.Clone(plans), func(plan process.Plan) bool {
+		return slices.Equal(plan.Args, []string{"--version"}) || slices.Equal(plan.Args, []string{"debug", "models", "--bundled"})
+	})
+}
+
 func TestCommitProjectionDoesNotBindNativeAuthentication(t *testing.T) {
 	target := filepath.Join(t.TempDir(), "config.toml")
 	if err := os.WriteFile(target, []byte("model_provider = \"native\"\n"), 0o600); err != nil {
@@ -412,8 +422,8 @@ func TestCommitProjectionDoesNotBindNativeAuthentication(t *testing.T) {
 	if err := syncer.CommitProjection(context.Background(), before, after, "sync"); err != nil {
 		t.Fatal(err)
 	}
-	if len(runner.plans) != 0 {
-		t.Fatalf("projection-only commit started authentication: %#v", runner.plans)
+	if started := effectfulPlans(runner.plans); len(started) != 0 {
+		t.Fatalf("projection-only commit started authentication: %#v", started)
 	}
 	stored, err := configStore.Load()
 	if err != nil {
@@ -455,8 +465,8 @@ func TestCommitProjectionRepairsUnchangedConfiguration(t *testing.T) {
 			t.Fatalf("unchanged configuration left the target unprojected:\n%s", projected)
 		}
 	}
-	if len(runner.plans) != 0 {
-		t.Fatalf("projection repair started authentication: %#v", runner.plans)
+	if started := effectfulPlans(runner.plans); len(started) != 0 {
+		t.Fatalf("projection repair started authentication: %#v", started)
 	}
 }
 

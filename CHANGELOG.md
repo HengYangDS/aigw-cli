@@ -35,6 +35,7 @@ signing, and GA status remain separate evidence.
 ### Fixed
 
 - The Codex catalog probe starts the client through the runner that the adapter received instead of building its own process runner. Acceptance tests that inject a fake runner no longer start each test world's freshly written fixture binary, which made macOS Gatekeeper show code-evaluation dialogs. Production behavior is unchanged.
+- A deleted Codex configuration or a missing ownership record now names the model catalog file beside them in its recovery: the printed step deletes the catalog with the record or with the lines marked "# managed by AIGW", and a refusal of unrecorded content is reported before the catalog reference is judged. A file at the managed catalog path that no record proves is AIGW's is refused with a step that restores the recorded bytes or deletes it when no record remains.
 
 ## [0.20.0] - 2026-12-24
 
