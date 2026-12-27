@@ -16,6 +16,7 @@ import (
 	"aigw-cli/internal/adapter"
 	"aigw-cli/internal/domain"
 	"aigw-cli/internal/platform"
+	"aigw-cli/internal/platform/process"
 
 	"github.com/pelletier/go-toml/v2"
 )
@@ -195,13 +196,14 @@ var restoreFileAtomicIfPostimage = platform.RestoreFileAtomicIfPostimage
 
 // planCodexReconciliationTransition prepares a before-to-after target
 // transition without writing configuration, sidecars, credentials, or
-// sessions. The previous runtime attributes legacy sidecars that predate
+// sessions, starting the client's catalog probe through runner. The previous
+// runtime attributes legacy sidecars that predate
 // projected model identity without weakening semantic drift checks. An
 // explicit Route selection sets replaceRootSelections: it may replace root
 // provider and model values after all other owned state still matches its
 // sidecar.
-func planCodexReconciliationTransition(before, after []TargetRef, previous, runtime domain.Runtime, replaceRootSelections bool) ([]ProjectionPlan, error) {
-	prepared, err := prepareCodexReconciliationTransition(before, after, previous, runtime, replaceRootSelections)
+func planCodexReconciliationTransition(runner process.VerificationRunner, before, after []TargetRef, previous, runtime domain.Runtime, replaceRootSelections bool) ([]ProjectionPlan, error) {
+	prepared, err := prepareCodexReconciliationTransition(runner, before, after, previous, runtime, replaceRootSelections)
 	if err != nil {
 		return nil, err
 	}
@@ -214,14 +216,21 @@ func planCodexReconciliationTransition(before, after []TargetRef, previous, runt
 	return plans, nil
 }
 
-// ReconcileConfigs applies a prepared before-to-after target transition.
+// ReconcileConfigs applies a prepared before-to-after target transition,
+// starting the client's catalog probe through the process runner.
 // It guards every write against its captured preimage and compensates prior
 // writes in reverse order only while their postimages remain unchanged.
 // previous is the runtime before the transition. An explicit Route selection
 // sets replaceRootSelections, and applies only after the sidecar, provider
 // block, scheduler, and catalog establish the existing projection's ownership.
 func ReconcileConfigs(before, after []TargetRef, previous, runtime domain.Runtime, replaceRootSelections bool) (ReconciliationReceipt, error) {
-	prepared, err := prepareCodexReconciliationTransition(before, after, previous, runtime, replaceRootSelections)
+	return reconcileConfigs(process.Runner{}, before, after, previous, runtime, replaceRootSelections)
+}
+
+// reconcileConfigs is ReconcileConfigs with the runner that the adapter
+// received.
+func reconcileConfigs(runner process.VerificationRunner, before, after []TargetRef, previous, runtime domain.Runtime, replaceRootSelections bool) (ReconciliationReceipt, error) {
+	prepared, err := prepareCodexReconciliationTransition(runner, before, after, previous, runtime, replaceRootSelections)
 	if err != nil {
 		return ReconciliationReceipt{}, err
 	}
@@ -246,7 +255,7 @@ func ReconcileConfigs(before, after []TargetRef, previous, runtime domain.Runtim
 	return ReconciliationReceipt{committed: committed}, nil
 }
 
-func prepareCodexReconciliationTransition(before, after []TargetRef, previous, runtime domain.Runtime, replaceRootSelections bool) ([]codexPreparedTarget, error) {
+func prepareCodexReconciliationTransition(runner process.VerificationRunner, before, after []TargetRef, previous, runtime domain.Runtime, replaceRootSelections bool) ([]codexPreparedTarget, error) {
 	targets, err := codexTargetUnion(before, after)
 	if err != nil {
 		return nil, err
@@ -268,7 +277,7 @@ func prepareCodexReconciliationTransition(before, after []TargetRef, previous, r
 	}
 	prepared := make([]codexPreparedTarget, 0, len(targets))
 	for _, target := range targets {
-		candidate, err := prepareCodexReconciliationTarget(target, previous, runtime, endpoint, transactionID, replaceRootSelections)
+		candidate, err := prepareCodexReconciliationTarget(runner, target, previous, runtime, endpoint, transactionID, replaceRootSelections)
 		if err != nil {
 			return nil, &adapter.TargetError{Desired: target.desired, Path: target.ref.reportName(target.ref.Path), Err: err}
 		}
@@ -290,7 +299,7 @@ func captureCodexConfigAndState(target codexReconciliationTarget) (platform.File
 	return configSnapshot, stateSnapshot, statePath, nil
 }
 
-func prepareCodexReconciliationTarget(target codexReconciliationTarget, previous, runtime domain.Runtime, endpoint, transactionID string, replaceRootSelections bool) (codexPreparedTarget, error) {
+func prepareCodexReconciliationTarget(runner process.VerificationRunner, target codexReconciliationTarget, previous, runtime domain.Runtime, endpoint, transactionID string, replaceRootSelections bool) (codexPreparedTarget, error) {
 	configSnapshot, stateSnapshot, statePath, err := captureCodexConfigAndState(target)
 	if err != nil {
 		return codexPreparedTarget{}, err
@@ -320,7 +329,7 @@ func prepareCodexReconciliationTarget(target codexReconciliationTarget, previous
 	// the only proof of which catalog bytes are AIGW's own, and therefore the only
 	// safe authorization to remove the file.
 	ownedCatalogHash := state.CatalogHash
-	catalog, err := codexCatalogProjection(target.ref, runtime, base, state, catalogSnapshot)
+	catalog, err := codexCatalogProjection(runner, target.ref, runtime, base, state, catalogSnapshot)
 	if err != nil {
 		return codexPreparedTarget{}, err
 	}

@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+
+	"aigw-cli/internal/platform/process"
 )
 
 // bundledProbeKey names a Codex program as a probe of its bundled model table
@@ -67,28 +69,29 @@ var bundledProbes = newBundledProbeSet()
 
 // readBundledCatalog is the probe that bundledCatalogOnce keeps. A test
 // replaces it to hold a probe open.
-var readBundledCatalog = ReadBundledCatalog
+var readBundledCatalog = probeBundledCatalog
 
 // bundledCatalogOnce reads the bundled model table of the Codex program at
-// program, starting an unchanged program once in the process: every later
-// read of its key, and every read that overlaps its probe, receives the
-// identity, a copy of the table and the failure that the one probe measured.
+// program through runner, starting an unchanged program once in the process:
+// every later read of its key, and every read that overlaps its probe,
+// receives the identity, a copy of the table and the failure that the one probe
+// measured. The process has one runner, and each program path has its own key.
 // A program whose key cannot be read, because its path is empty or names no
 // readable file, is probed as before and nothing is kept; that probe starts
 // no program, since the program's file is read before it starts. A probe
 // that measured other bytes than the key's, because the file changed in
 // between, is not kept either.
-func bundledCatalogOnce(program string) (ExecutableIdentity, []byte, error) {
+func bundledCatalogOnce(runner process.VerificationRunner, program string) (ExecutableIdentity, []byte, error) {
 	key, keyed := bundledProbeKeyOf(program)
 	if !keyed {
-		return readBundledCatalog(program)
+		return readBundledCatalog(runner, program)
 	}
 	probe, created := bundledProbes.entry(key)
 	if created {
 		func() {
 			defer close(probe.done)
 			probe.err = errUnfinishedProbe
-			probe.client, probe.data, probe.err = readBundledCatalog(program)
+			probe.client, probe.data, probe.err = readBundledCatalog(runner, program)
 		}()
 		if probe.client.SHA256 != "" && probe.client.SHA256 != key.digest {
 			bundledProbes.forget(key)

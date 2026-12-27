@@ -75,7 +75,7 @@ func TestCodexVerificationUsesAnIsolatedProjectionForAnUnselectedModel(t *testin
 func TestFailedCodexVerificationProjectionRemovesItsWorkspace(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("TMPDIR", root)
-	_, workspace, err := isolateProjection(
+	_, workspace, err := isolateProjection(process.Runner{},
 		domain.NewConfig(testAdmission()), domain.Runtime{},
 		domain.ClientBinding{Targets: []string{root}}, "",
 	)

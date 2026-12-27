@@ -4,6 +4,7 @@ import (
 	"aigw-cli/internal/adapter"
 	"aigw-cli/internal/domain"
 	"aigw-cli/internal/platform"
+	"aigw-cli/internal/platform/process"
 	"bytes"
 	"encoding/json"
 	"errors"
@@ -321,7 +322,7 @@ func TestRestoreCodexArtifactsPreservesExternalEdit(t *testing.T) {
 }
 
 func TestPrepareCodexReconciliationRejectsInvalidTarget(t *testing.T) {
-	_, err := prepareCodexReconciliationTransition([]TargetRef{{Path: ""}}, nil, domain.Runtime{}, domain.Runtime{}, false)
+	_, err := prepareCodexReconciliationTransition(process.Runner{}, []TargetRef{{Path: ""}}, nil, domain.Runtime{}, domain.Runtime{}, false)
 	if err == nil {
 		t.Error("expected error for invalid target")
 	}
@@ -383,24 +384,24 @@ func attributedCodexStateFixture(block string) codexState {
 
 func TestCodexReconciliationPreflightErrors(t *testing.T) {
 	t.Run("invalid after target", func(t *testing.T) {
-		if _, err := planCodexReconciliationTransition(nil, []TargetRef{{}}, atomicTestRuntime(), atomicTestRuntime(), false); err == nil || !strings.Contains(err.Error(), "requires surface_id") {
-			t.Fatalf("planCodexReconciliationTransition() error = %v", err)
+		if _, err := planCodexReconciliationTransition(process.Runner{}, nil, []TargetRef{{}}, atomicTestRuntime(), atomicTestRuntime(), false); err == nil || !strings.Contains(err.Error(), "requires surface_id") {
+			t.Fatalf("planCodexReconciliationTransition(process.Runner{}, ) error = %v", err)
 		}
 	})
 
 	t.Run("endpoint missing", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "configuration.toml")
 		writeCodexFixture(t, path, "external = true\n")
-		if _, err := planCodexReconciliationTransition(nil, []TargetRef{HomeTarget(path)}, domain.Runtime{Model: domain.NewModelRef("test", "missing-endpoint")}, domain.Runtime{Model: domain.NewModelRef("test", "missing-endpoint")}, false); err == nil || !strings.Contains(err.Error(), "has no endpoint for model") {
-			t.Fatalf("planCodexReconciliationTransition() error = %v", err)
+		if _, err := planCodexReconciliationTransition(process.Runner{}, nil, []TargetRef{HomeTarget(path)}, domain.Runtime{Model: domain.NewModelRef("test", "missing-endpoint")}, domain.Runtime{Model: domain.NewModelRef("test", "missing-endpoint")}, false); err == nil || !strings.Contains(err.Error(), "has no endpoint for model") {
+			t.Fatalf("planCodexReconciliationTransition(process.Runner{}, ) error = %v", err)
 		}
 	})
 
 	t.Run("config missing", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "missing.toml")
-		_, err := planCodexReconciliationTransition(nil, []TargetRef{HomeTarget(path)}, atomicTestRuntime(), atomicTestRuntime(), false)
+		_, err := planCodexReconciliationTransition(process.Runner{}, nil, []TargetRef{HomeTarget(path)}, atomicTestRuntime(), atomicTestRuntime(), false)
 		if failed, atTarget := errors.AsType[*adapter.TargetError](err); !atTarget || failed.Path != path || !strings.Contains(err.Error(), "config does not exist") {
-			t.Fatalf("planCodexReconciliationTransition() error = %v", err)
+			t.Fatalf("planCodexReconciliationTransition(process.Runner{}, ) error = %v", err)
 		}
 	})
 
@@ -409,8 +410,8 @@ func TestCodexReconciliationPreflightErrors(t *testing.T) {
 		if err := os.Mkdir(path, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := planCodexReconciliationTransition(nil, []TargetRef{HomeTarget(path)}, atomicTestRuntime(), atomicTestRuntime(), false); err == nil || !strings.Contains(err.Error(), "read") {
-			t.Fatalf("planCodexReconciliationTransition() error = %v", err)
+		if _, err := planCodexReconciliationTransition(process.Runner{}, nil, []TargetRef{HomeTarget(path)}, atomicTestRuntime(), atomicTestRuntime(), false); err == nil || !strings.Contains(err.Error(), "read") {
+			t.Fatalf("planCodexReconciliationTransition(process.Runner{}, ) error = %v", err)
 		}
 	})
 
@@ -420,9 +421,9 @@ func TestCodexReconciliationPreflightErrors(t *testing.T) {
 		if err := os.Mkdir(codexStatePath(path), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		_, err := planCodexReconciliationTransition(nil, []TargetRef{HomeTarget(path)}, atomicTestRuntime(), atomicTestRuntime(), false)
+		_, err := planCodexReconciliationTransition(process.Runner{}, nil, []TargetRef{HomeTarget(path)}, atomicTestRuntime(), atomicTestRuntime(), false)
 		if failed, atTarget := errors.AsType[*adapter.TargetError](err); !atTarget || failed.Path != path {
-			t.Fatalf("planCodexReconciliationTransition() error = %v", err)
+			t.Fatalf("planCodexReconciliationTransition(process.Runner{}, ) error = %v", err)
 		}
 	})
 
@@ -431,8 +432,8 @@ func TestCodexReconciliationPreflightErrors(t *testing.T) {
 		writeCodexFixture(t, path, "external = true\n")
 		target := HomeTarget(path)
 		target.SurfaceID = "foreign"
-		if _, err := planCodexReconciliationTransition(nil, []TargetRef{target}, atomicTestRuntime(), atomicTestRuntime(), false); err == nil || !strings.Contains(err.Error(), "cannot use authority") {
-			t.Fatalf("planCodexReconciliationTransition() error = %v", err)
+		if _, err := planCodexReconciliationTransition(process.Runner{}, nil, []TargetRef{target}, atomicTestRuntime(), atomicTestRuntime(), false); err == nil || !strings.Contains(err.Error(), "cannot use authority") {
+			t.Fatalf("planCodexReconciliationTransition(process.Runner{}, ) error = %v", err)
 		}
 	})
 
@@ -519,7 +520,7 @@ func TestPlanningFailuresNameTheConfiguredFile(t *testing.T) {
 		t.Skipf("symbolic links are unavailable: %v", err)
 	}
 	configured := filepath.Join(link, "config.toml")
-	_, err := planCodexReconciliationTransition(nil, []TargetRef{HomeTarget(configured)}, atomicTestRuntime(), atomicTestRuntime(), false)
+	_, err := planCodexReconciliationTransition(process.Runner{}, nil, []TargetRef{HomeTarget(configured)}, atomicTestRuntime(), atomicTestRuntime(), false)
 	failed, atTarget := errors.AsType[*adapter.TargetError](err)
 	if !atTarget || failed.Path != configured || !failed.Desired || strings.Contains(failed.Err.Error(), dir) {
 		t.Fatalf("a deleted configuration = %#v, %v", failed, err)

@@ -17,6 +17,7 @@ import (
 	"aigw-cli/internal/adapter/discovery"
 	"aigw-cli/internal/domain"
 	"aigw-cli/internal/platform"
+	"aigw-cli/internal/platform/process"
 )
 
 // windowedTable stands for Codex's own table: its entries carry both window
@@ -33,7 +34,7 @@ func stubWindowedTable(t *testing.T) {
 	t.Helper()
 	original := codexBundledCatalog
 	t.Cleanup(func() { codexBundledCatalog = original })
-	codexBundledCatalog = func(string) (ExecutableIdentity, []byte, error) {
+	codexBundledCatalog = func(process.VerificationRunner, string) (ExecutableIdentity, []byte, error) {
 		return ExecutableIdentity{Version: "1.0.0", SHA256: "aaaa"}, []byte(windowedTable), nil
 	}
 }
@@ -44,7 +45,7 @@ func stubUnprintableTable(t *testing.T) {
 	t.Helper()
 	original := codexBundledCatalog
 	t.Cleanup(func() { codexBundledCatalog = original })
-	codexBundledCatalog = func(string) (ExecutableIdentity, []byte, error) {
+	codexBundledCatalog = func(process.VerificationRunner, string) (ExecutableIdentity, []byte, error) {
 		return ExecutableIdentity{Version: "1.0.0", SHA256: "aaaa"}, nil, errors.New("codex debug models timed out")
 	}
 }
@@ -314,16 +315,16 @@ func TestCodexCatalogProjectionReusesOnlyTheSameClient(t *testing.T) {
 	// installed build, so it is reused. Its bytes stay for a model that it has
 	// no entry for, even one whose family it holds, and its entry for the
 	// selected model takes the declared window.
-	codexBundledCatalog = func(string) (ExecutableIdentity, []byte, error) {
+	codexBundledCatalog = func(process.VerificationRunner, string) (ExecutableIdentity, []byte, error) {
 		return ExecutableIdentity{Version: "1.0.0", SHA256: "aaaa"}, nil, fmt.Errorf("dump failed")
 	}
 	selected := listedAlone(domain.Runtime{UpstreamModel: "openai.gpt-5.5", ContextWindow: domain.DefaultContextWindow})
 	variant := listedAlone(domain.Runtime{UpstreamModel: "openai.gpt-5.5-cdx", FamilyID: selected.UpstreamModel, ContextWindow: domain.DefaultContextWindow})
-	plan, _ := codexCatalogProjection(target, variant, "", state, before)
+	plan, _ := codexCatalogProjection(process.Runner{}, target, variant, "", state, before)
 	if plan.state != catalogStateProjected || string(plan.data) != string(owned) {
 		t.Fatalf("same client, a model without an entry: plan = %+v", plan)
 	}
-	plan, _ = codexCatalogProjection(target, selected, "", state, before)
+	plan, _ = codexCatalogProjection(process.Runner{}, target, selected, "", state, before)
 	reused, err := modelcatalog.Parse(plan.data)
 	if err != nil {
 		t.Fatalf("same client, the model's own entry: plan = %+v, %v", plan, err)
@@ -339,11 +340,11 @@ func TestCodexCatalogProjectionReusesOnlyTheSameClient(t *testing.T) {
 		{Version: "1.0.0", SHA256: "bbbb"},
 		{},
 	} {
-		codexBundledCatalog = func(string) (ExecutableIdentity, []byte, error) {
+		codexBundledCatalog = func(process.VerificationRunner, string) (ExecutableIdentity, []byte, error) {
 			return live, nil, fmt.Errorf("dump failed")
 		}
 		var err error
-		plan, err = codexCatalogProjection(target, selected, "", state, before)
+		plan, err = codexCatalogProjection(process.Runner{}, target, selected, "", state, before)
 		if stop, stopped := errors.AsType[*adapter.StopError](err); !stopped || stop.NextAction() != tableFix || !emptyCatalogPlan(plan) {
 			t.Fatalf("changed client %+v: plan = %+v, %v; want a stop", live, plan, err)
 		}
@@ -351,16 +352,16 @@ func TestCodexCatalogProjectionReusesOnlyTheSameClient(t *testing.T) {
 
 	// Same identity but the file on disk is no longer the one AIGW recorded
 	// writing: it is not AIGW's to reuse.
-	codexBundledCatalog = func(string) (ExecutableIdentity, []byte, error) {
+	codexBundledCatalog = func(process.VerificationRunner, string) (ExecutableIdentity, []byte, error) {
 		return ExecutableIdentity{Version: "1.0.0", SHA256: "aaaa"}, nil, fmt.Errorf("dump failed")
 	}
 	edited := platform.FileSnapshot{Exists: true, Data: []byte("{}"), SHA256: platform.SHA256([]byte("{}")), Mode: 0o600}
-	if _, err := codexCatalogProjection(target, selected, "", state, edited); !errors.As(err, new(*adapter.StopError)) {
+	if _, err := codexCatalogProjection(process.Runner{}, target, selected, "", state, edited); !errors.As(err, new(*adapter.StopError)) {
 		t.Fatalf("edited catalog: %v, want a stop", err)
 	}
 
 	// Never owned a catalog here: nothing was lost, so nothing is reported.
-	if plan, err := codexCatalogProjection(target, selected, "", codexState{}, platform.FileSnapshot{}); err != nil || !emptyCatalogPlan(plan) {
+	if plan, err := codexCatalogProjection(process.Runner{}, target, selected, "", codexState{}, platform.FileSnapshot{}); err != nil || !emptyCatalogPlan(plan) {
 		t.Fatalf("never owned: plan = %+v, %v", plan, err)
 	}
 }
@@ -414,12 +415,12 @@ func TestCodexCatalogProjectionKeepsAnExistingNativeWireModel(t *testing.T) {
 	)
 	original := codexBundledCatalog
 	t.Cleanup(func() { codexBundledCatalog = original })
-	codexBundledCatalog = func(string) (ExecutableIdentity, []byte, error) {
+	codexBundledCatalog = func(process.VerificationRunner, string) (ExecutableIdentity, []byte, error) {
 		return ExecutableIdentity{Version: "0.160.0", SHA256: "client-catalog"}, projectionCatalog(wire, "gpt-6-luna"), nil
 	}
 	target := TargetRef{Path: filepath.Join(t.TempDir(), "config.toml"), Executable: "codex"}
 	selected := listedAlone(domain.Runtime{UpstreamModel: wire, FamilyID: canonical, ContextWindow: window})
-	plan, _ := codexCatalogProjection(target, selected, "", codexState{}, platform.FileSnapshot{})
+	plan, _ := codexCatalogProjection(process.Runner{}, target, selected, "", codexState{}, platform.FileSnapshot{})
 	document, err := modelcatalog.Parse(plan.data)
 	if err != nil {
 		t.Fatal(err)

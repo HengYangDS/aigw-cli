@@ -10,6 +10,7 @@ import (
 	"aigw-cli/internal/adapter"
 	"aigw-cli/internal/adapter/discovery"
 	"aigw-cli/internal/platform"
+	"aigw-cli/internal/platform/process"
 	"aigw-cli/internal/terminal"
 )
 
@@ -37,7 +38,7 @@ func TestDroppingADeletedTargetHasNothingToWithdraw(t *testing.T) {
 		t.Fatal(err)
 	}
 	next := projectedCodexTarget(t)
-	plans, err := planCodexReconciliationTransition([]TargetRef{HomeTarget(gone), HomeTarget(next)}, []TargetRef{HomeTarget(next)}, atomicTestRuntime(), atomicTestRuntime(), false)
+	plans, err := planCodexReconciliationTransition(process.Runner{}, []TargetRef{HomeTarget(gone), HomeTarget(next)}, []TargetRef{HomeTarget(next)}, atomicTestRuntime(), atomicTestRuntime(), false)
 	if err != nil {
 		t.Fatal(err)
 	}

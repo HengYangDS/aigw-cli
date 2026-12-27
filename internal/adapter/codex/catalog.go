@@ -36,11 +36,22 @@ const (
 	codexCatalogByteLimit = 8 << 20
 )
 
-// codexBundledCatalog reads the installed client's own bundled model catalog,
-// starting an unchanged program once per process (bundledCatalogOnce). It is a
-// package seam so tests can supply a catalog without an installed client;
-// production reads the client itself.
+// codexBundledCatalog reads the installed client's own bundled model catalog
+// through the runner that the adapter received, starting an unchanged program
+// once per process (bundledCatalogOnce). It is a package seam so tests can
+// supply a catalog without an installed client; production reads the client
+// itself.
 var codexBundledCatalog = bundledCatalogOnce
+
+// catalogRunner is the runner a catalog probe starts the client with. The
+// process runner carries the catalog's capture bound; any other runner answers
+// the probe on its own.
+func catalogRunner(runner process.VerificationRunner) process.VerificationRunner {
+	if _, ok := runner.(process.Runner); ok {
+		return process.Runner{StdoutLimit: codexCatalogByteLimit}
+	}
+	return runner
+}
 
 var removeCatalogProbe = robustio.RemoveAll
 
@@ -226,7 +237,7 @@ func noTableReason(ownLine string) string {
 // entry or an alias of its family's carrying the model's declared context
 // window, and hides every other entry; a model that the table describes by
 // neither keeps the client's fallback rather than a guessed entry.
-func codexCatalogProjection(target TargetRef, selected domain.Runtime, base string, state codexState, before platform.FileSnapshot) (codexCatalogPlan, error) {
+func codexCatalogProjection(runner process.VerificationRunner, target TargetRef, selected domain.Runtime, base string, state codexState, before platform.FileSnapshot) (codexCatalogPlan, error) {
 	// A user-authored model_catalog_json is the user's own client policy. AIGW
 	// replaces the bundled table wholesale, so adopting that key here would
 	// silently drop models the user added.
@@ -235,7 +246,7 @@ func codexCatalogProjection(target TargetRef, selected domain.Runtime, base stri
 	if model == "" || selectionErr != nil || noTableReason(selection) != "" {
 		return codexCatalogPlan{}, nil
 	}
-	live, bundled, err := codexBundledCatalog(target.Executable)
+	live, bundled, err := codexBundledCatalog(runner, target.Executable)
 	document, parseErr := modelcatalog.Parse(bundled)
 	if err == nil && parseErr == nil {
 		data := document.Project(codexListings(selected, true))
@@ -357,16 +368,24 @@ func applyCodexCatalogState(state *codexState, plan codexCatalogPlan) {
 // deciding whether a previous copy may be reused requires knowing which build is
 // installed now.
 func ReadBundledCatalog(executable string) (client ExecutableIdentity, data []byte, result error) {
+	return probeBundledCatalog(process.Runner{}, executable)
+}
+
+// probeBundledCatalog reads the bundled catalog through runner, the one that
+// the adapter received. A nil runner fails the probe rather than starting the
+// client.
+func probeBundledCatalog(runner process.VerificationRunner, executable string) (client ExecutableIdentity, data []byte, result error) {
 	if strings.TrimSpace(executable) == "" {
 		return ExecutableIdentity{}, nil, fmt.Errorf("Codex executable is not configured")
 	}
+	runner = catalogRunner(runner)
 	result = withCatalogProbe(func(ctx context.Context, home, temporary string) error {
 		var err error
-		client, err = IdentifyExecutable(ctx, process.Runner{}, executable, home, temporary)
+		client, err = IdentifyExecutable(ctx, runner, executable, home, temporary)
 		if err != nil {
 			return err
 		}
-		data, err = runCodexReadOnly(ctx, process.Runner{StdoutLimit: codexCatalogByteLimit}, executable, home, temporary, "debug", "models", "--bundled")
+		data, err = runCodexReadOnly(ctx, runner, executable, home, temporary, "debug", "models", "--bundled")
 		return err
 	})
 	return client, data, result
@@ -375,6 +394,10 @@ func ReadBundledCatalog(executable string) (client ExecutableIdentity, data []by
 // ReadEffectiveCatalog asks the installed client to render its selected catalog
 // in an isolated home. It neither reads user configuration nor sends inference.
 func ReadEffectiveCatalog(executable, catalogPath string) (data []byte, result error) {
+	return probeEffectiveCatalog(process.Runner{}, executable, catalogPath)
+}
+
+func probeEffectiveCatalog(runner process.VerificationRunner, executable, catalogPath string) (data []byte, result error) {
 	args := []string{"debug", "models"}
 	if catalogPath != "" {
 		quoted, err := codexTOMLString(catalogPath)
@@ -383,9 +406,10 @@ func ReadEffectiveCatalog(executable, catalogPath string) (data []byte, result e
 		}
 		args = append(args, "-c", "model_catalog_json="+quoted)
 	}
+	runner = catalogRunner(runner)
 	result = withCatalogProbe(func(ctx context.Context, home, temporary string) error {
 		var err error
-		data, err = runCodexReadOnly(ctx, process.Runner{StdoutLimit: codexCatalogByteLimit}, executable, home, temporary, args...)
+		data, err = runCodexReadOnly(ctx, runner, executable, home, temporary, args...)
 		return err
 	})
 	return data, result

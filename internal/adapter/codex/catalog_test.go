@@ -3,6 +3,7 @@ package codex
 import (
 	"aigw-cli/internal/domain"
 	"aigw-cli/internal/platform"
+	"aigw-cli/internal/platform/process"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -55,17 +56,17 @@ func TestCodexCatalogProjectionYieldsToUserAuthoredCatalog(t *testing.T) {
 	target.Executable = filepath.Join(dir, "codex")
 	original := codexBundledCatalog
 	defer func() { codexBundledCatalog = original }()
-	codexBundledCatalog = func(string) (ExecutableIdentity, []byte, error) {
+	codexBundledCatalog = func(process.VerificationRunner, string) (ExecutableIdentity, []byte, error) {
 		return ExecutableIdentity{Version: "1.0.0", SHA256: "aaaa"}, projectionCatalog("gpt-5.5", "gpt-6.1-sol"), nil
 	}
 	base := "model_catalog_json = \"/home/user/own-catalog.json\"\n"
 	for _, model := range []string{"openai.gpt-5.5", "gpt-6.1-sol"} {
 		selected := listedAlone(domain.Runtime{UpstreamModel: model, ContextWindow: domain.DefaultContextWindow})
-		if plan, err := codexCatalogProjection(target, selected, base, codexState{}, platform.FileSnapshot{}); err != nil || !emptyCatalogPlan(plan) {
+		if plan, err := codexCatalogProjection(process.Runner{}, target, selected, base, codexState{}, platform.FileSnapshot{}); err != nil || !emptyCatalogPlan(plan) {
 			t.Fatalf("user catalog was not respected for %q: plan = %+v", model, plan)
 		}
 	}
-	if plan, err := codexCatalogProjection(target, domain.Runtime{ContextWindow: domain.DefaultContextWindow}, "", codexState{}, platform.FileSnapshot{}); err != nil || !emptyCatalogPlan(plan) {
+	if plan, err := codexCatalogProjection(process.Runner{}, target, domain.Runtime{ContextWindow: domain.DefaultContextWindow}, "", codexState{}, platform.FileSnapshot{}); err != nil || !emptyCatalogPlan(plan) {
 		t.Fatalf("empty model produced a catalog: plan = %+v", plan)
 	}
 }
@@ -79,7 +80,7 @@ func TestCodexCatalogProjectsChannelWireFromModelFamily(t *testing.T) {
 	bundled := []byte(`{"revision":"client-owned","models":[{"slug":"gpt-6.1-sol","display_name":"GPT-6.1 Sol","context_window":500000,"max_context_window":872000,"reasoning_effort":"high","future":{"enabled":true}},{"slug":"gpt-6-luna","display_name":"GPT-6 Luna"}]}`)
 	original := codexBundledCatalog
 	t.Cleanup(func() { codexBundledCatalog = original })
-	codexBundledCatalog = func(string) (ExecutableIdentity, []byte, error) {
+	codexBundledCatalog = func(process.VerificationRunner, string) (ExecutableIdentity, []byte, error) {
 		return ExecutableIdentity{Version: "0.160.0", SHA256: "client-catalog"}, bundled, nil
 	}
 	config := domain.NewConfig(testAdmission())
@@ -197,7 +198,7 @@ func TestCodexCatalogShowsTheChannelByItsOwnName(t *testing.T) {
 	bundled := []byte(`{"models":[{"slug":"gpt-6.1-sol","display_name":"GPT-6.1 Sol"}]}`)
 	original := codexBundledCatalog
 	t.Cleanup(func() { codexBundledCatalog = original })
-	codexBundledCatalog = func(string) (ExecutableIdentity, []byte, error) {
+	codexBundledCatalog = func(process.VerificationRunner, string) (ExecutableIdentity, []byte, error) {
 		return ExecutableIdentity{Version: "0.160.0", SHA256: "client-catalog"}, bundled, nil
 	}
 	runtime := listedAlone(domain.Runtime{
@@ -205,7 +206,7 @@ func TestCodexCatalogShowsTheChannelByItsOwnName(t *testing.T) {
 		UpstreamModel: "gpt-6.1-sol-cdx", FamilyID: "gpt-6.1-sol", ContextWindow: domain.DefaultContextWindow,
 	})
 	target := TargetRef{Path: filepath.Join(t.TempDir(), "config.toml"), Executable: "codex"}
-	plan, _ := codexCatalogProjection(target, runtime, "", codexState{}, platform.FileSnapshot{})
+	plan, _ := codexCatalogProjection(process.Runner{}, target, runtime, "", codexState{}, platform.FileSnapshot{})
 	var projected struct {
 		Models []map[string]json.RawMessage `json:"models"`
 	}
@@ -226,12 +227,12 @@ func TestCodexCatalogGivesAModelThatIsItsOwnFamilyNoAlias(t *testing.T) {
 	bundled := projectionCatalog("gpt-5.6-sol", "gpt-5.5")
 	original := codexBundledCatalog
 	t.Cleanup(func() { codexBundledCatalog = original })
-	codexBundledCatalog = func(string) (ExecutableIdentity, []byte, error) {
+	codexBundledCatalog = func(process.VerificationRunner, string) (ExecutableIdentity, []byte, error) {
 		return ExecutableIdentity{Version: "1.0.0", SHA256: "aaaa"}, bundled, nil
 	}
 	target := TargetRef{Path: filepath.Join(t.TempDir(), "config.toml"), Executable: "codex"}
 	selected := listedAlone(domain.Runtime{UpstreamModel: model, FamilyID: model, ContextWindow: domain.DefaultContextWindow})
-	plan, _ := codexCatalogProjection(target, selected, "", codexState{}, platform.FileSnapshot{})
+	plan, _ := codexCatalogProjection(process.Runner{}, target, selected, "", codexState{}, platform.FileSnapshot{})
 	if plan.state != catalogStateProjected || !sameCatalogEntries(plan.data, bundled) {
 		t.Fatalf("a model that is its own family got table metadata: plan = %+v", plan)
 	}
@@ -375,7 +376,7 @@ func stubCodexBundledCatalog(t *testing.T, client ExecutableIdentity, slugs ...s
 	t.Helper()
 	original := codexBundledCatalog
 	t.Cleanup(func() { codexBundledCatalog = original })
-	codexBundledCatalog = func(string) (ExecutableIdentity, []byte, error) {
+	codexBundledCatalog = func(process.VerificationRunner, string) (ExecutableIdentity, []byte, error) {
 		return client, projectionCatalog(slugs...), nil
 	}
 }

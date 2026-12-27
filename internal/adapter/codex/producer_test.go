@@ -14,6 +14,7 @@ import (
 	"aigw-cli/internal/adapter/discovery"
 	"aigw-cli/internal/domain"
 	"aigw-cli/internal/platform"
+	"aigw-cli/internal/platform/process"
 	"aigw-cli/internal/platform/processtest"
 	"aigw-cli/internal/secret"
 )
@@ -81,7 +82,7 @@ func newCodexProgram(t *testing.T, layout string) codexProgram {
 	}
 	// Discovery finds no Codex: the program is in no folder of PATH.
 	deps := adapter.Dependencies{
-		Secrets: tokens, AIGWExecutable: filepath.Join(root, "aigw"), Host: host,
+		Secrets: tokens, AIGWExecutable: filepath.Join(root, "aigw"), Host: host, Runner: process.Runner{},
 		Discovery: fixedDiscoverer{result: discovery.Result{Surfaces: []discovery.Surface{{ID: string(HomeDefault), ConfigPath: home, AutoManaged: true}}}},
 	}
 	return codexProgram{program: program, pkg: pkg, home: home, cfg: cfg, deps: deps}
@@ -511,7 +512,7 @@ func TestProducerRepairReusesARecordedTableBeforeStopping(t *testing.T) {
 	original := codexBundledCatalog
 	defer func() { codexBundledCatalog = original }()
 	live := ExecutableIdentity{Version: "1.0.0", SHA256: "aaaa"}
-	codexBundledCatalog = func(string) (ExecutableIdentity, []byte, error) {
+	codexBundledCatalog = func(process.VerificationRunner, string) (ExecutableIdentity, []byte, error) {
 		return live, nil, errors.New("codex debug models timed out")
 	}
 	table := []byte(`{"models":[{"slug":"gpt-6.2-sol"}]}` + "\n")
@@ -519,10 +520,10 @@ func TestProducerRepairReusesARecordedTableBeforeStopping(t *testing.T) {
 	state := codexState{CatalogHash: hash, CatalogClientVersion: live.Version, CatalogClientSHA256: live.SHA256}
 	catalog := platform.FileSnapshot{Exists: true, Data: table, SHA256: hash, Mode: 0o600}
 	const problem = "Codex's program changed after it produced Codex's model table"
-	if detail, fix := producerRepair("/opt/codex", problem, state, catalog); detail != problem || fix != "aigw sync" {
+	if detail, fix := producerRepair(process.Runner{}, "/opt/codex", problem, state, catalog); detail != problem || fix != "aigw sync" {
 		t.Fatalf("recorded table was not reused: %q, %q", detail, fix)
 	}
-	if detail, fix := producerRepair("/opt/codex", problem, state, platform.FileSnapshot{}); detail == problem || fix == "aigw sync" || !strings.Contains(detail, "`debug models --bundled` fails") {
+	if detail, fix := producerRepair(process.Runner{}, "/opt/codex", problem, state, platform.FileSnapshot{}); detail == problem || fix == "aigw sync" || !strings.Contains(detail, "`debug models --bundled` fails") {
 		t.Fatalf("absent recorded table = %q, %q", detail, fix)
 	}
 }

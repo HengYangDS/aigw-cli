@@ -96,6 +96,10 @@ func (r *fakeRunner) RunCaptureStreams(ctx context.Context, plan process.Plan) (
 	return output, r.stderr, err
 }
 
+// fakeCodexTable is the bundled model table that the fake Codex program and
+// the fake runner print.
+const fakeCodexTable = `{"models":[{"slug":"gpt-test","display_name":"GPT"},{"slug":"gpt-other","display_name":"Other"}]}`
+
 func (r *fakeRunner) RunCapture(_ context.Context, plan process.Plan) ([]byte, error) {
 	r.plans = append(r.plans, plan)
 	if hermestest.IsRuntimeQuery(plan.Args) {
@@ -103,6 +107,9 @@ func (r *fakeRunner) RunCapture(_ context.Context, plan process.Plan) ([]byte, e
 	}
 	if slices.Equal(hermestest.Arguments(plan.Args), []string{"--version"}) {
 		return []byte("codex-cli 0.0.0-test\n"), nil
+	}
+	if slices.Equal(plan.Args, []string{"debug", "models", "--bundled"}) {
+		return []byte(fakeCodexTable + "\n"), nil
 	}
 	if report, answered := homeRouteReport(plan); answered {
 		return report, nil

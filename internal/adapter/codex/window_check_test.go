@@ -12,6 +12,7 @@ import (
 	"aigw-cli/internal/adapter"
 	"aigw-cli/internal/domain"
 	"aigw-cli/internal/platform"
+	"aigw-cli/internal/platform/process"
 )
 
 // projectForInspection writes cfg's Codex files as a sync does, reading the
@@ -101,7 +102,7 @@ func TestCodexInspectionSaysWhenCodexChoosesTheWindowItself(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			original := codexBundledCatalog
 			t.Cleanup(func() { codexBundledCatalog = original })
-			codexBundledCatalog = func(string) (ExecutableIdentity, []byte, error) {
+			codexBundledCatalog = func(process.VerificationRunner, string) (ExecutableIdentity, []byte, error) {
 				return ExecutableIdentity{Version: "1.0.0", SHA256: "aaaa"}, []byte(test.table), nil
 			}
 			path := writeCodexTestConfig(t, "model_provider = \"native\"\n")

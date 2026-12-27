@@ -98,7 +98,7 @@ func (codexAdapter) Plan(deps adapter.Dependencies, before, after domain.Config)
 	if err != nil {
 		return nil, err
 	}
-	plans, err := planCodexReconciliationTransition(beforeRefs, afterRefs, previous, runtime, deps.AuthorizedSelectionClient == ID)
+	plans, err := planCodexReconciliationTransition(deps.Runner, beforeRefs, afterRefs, previous, runtime, deps.AuthorizedSelectionClient == ID)
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +114,7 @@ func (codexAdapter) Apply(_ context.Context, deps adapter.Dependencies, before, 
 	if err != nil {
 		return nil, err
 	}
-	return ReconcileConfigs(beforeRefs, afterRefs, previous, runtime, deps.AuthorizedSelectionClient == ID)
+	return reconcileConfigs(deps.Runner, beforeRefs, afterRefs, previous, runtime, deps.AuthorizedSelectionClient == ID)
 }
 
 func (codexAdapter) ProjectionChanged(before, after domain.Config) bool {
@@ -235,7 +235,7 @@ func inspectTarget(deps adapter.Dependencies, cfg domain.Config, runtime domain.
 			if resolved, err := platform.CanonicalPath(target); err == nil {
 				catalog, _ = platform.CaptureFileSnapshot(codexCatalogPath(resolved))
 			}
-			detail, fix := producerRepair(program.Path, problem, state, catalog)
+			detail, fix := producerRepair(deps.Runner, program.Path, problem, state, catalog)
 			return "", detail, fix, false
 		}
 		return "", "", repair, false

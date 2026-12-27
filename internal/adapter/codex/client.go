@@ -110,6 +110,9 @@ func VerificationPlan(executable, configPath, outputPath string, runtime domain.
 }
 
 func runCodexReadOnly(ctx context.Context, runner process.VerificationRunner, executable, codexHome, temporary string, args ...string) ([]byte, error) {
+	if runner == nil {
+		return nil, fmt.Errorf("Codex capture runner is unavailable")
+	}
 	output, diagnostic, err := runner.RunCaptureStreams(ctx, process.Plan{
 		Executable: executable,
 		Args:       args,

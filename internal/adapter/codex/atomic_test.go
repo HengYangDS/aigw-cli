@@ -11,6 +11,7 @@ import (
 
 	"aigw-cli/internal/domain"
 	"aigw-cli/internal/platform"
+	"aigw-cli/internal/platform/process"
 )
 
 func atomicTestRuntime() domain.Runtime {
@@ -209,7 +210,7 @@ func TestPlanReconciliationClassifiesInitialConvergedAndReformattedProjection(t 
 	}
 	runtime := atomicTestRuntime()
 	targets := []TargetRef{HomeTarget(path)}
-	plans, err := planCodexReconciliationTransition(nil, targets, runtime, runtime, false)
+	plans, err := planCodexReconciliationTransition(process.Runner{}, nil, targets, runtime, runtime, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +220,7 @@ func TestPlanReconciliationClassifiesInitialConvergedAndReformattedProjection(t 
 	if _, err := ReconcileConfigs(nil, targets, runtime, runtime, false); err != nil {
 		t.Fatal(err)
 	}
-	plans, err = planCodexReconciliationTransition(nil, targets, runtime, runtime, false)
+	plans, err = planCodexReconciliationTransition(process.Runner{}, nil, targets, runtime, runtime, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +235,7 @@ func TestPlanReconciliationClassifiesInitialConvergedAndReformattedProjection(t 
 	if err := os.WriteFile(path, []byte(truncated), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	plans, err = planCodexReconciliationTransition(nil, targets, runtime, runtime, false)
+	plans, err = planCodexReconciliationTransition(process.Runner{}, nil, targets, runtime, runtime, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,7 +259,7 @@ func TestConvergedCodexReconciliationPreservesEveryOwnedFile(t *testing.T) {
 		}
 		before[file] = snapshot
 	}
-	prepared, err := prepareCodexReconciliationTransition(targets, targets, runtime, runtime, false)
+	prepared, err := prepareCodexReconciliationTransition(process.Runner{}, targets, targets, runtime, runtime, false)
 	if err != nil || len(prepared) != 1 || prepared[0].plan.Action != ProjectionActionAlreadyConverged || len(prepared[0].artifacts) != 0 {
 		t.Fatalf("converged preparation = %#v, %v", prepared, err)
 	}

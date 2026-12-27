@@ -8,6 +8,7 @@ import (
 
 	"aigw-cli/internal/domain"
 	"aigw-cli/internal/platform"
+	"aigw-cli/internal/platform/process"
 )
 
 // A target through a symbolic link keeps AIGW's record beside the resolved
@@ -148,7 +149,7 @@ func TestAMergedTargetMigratesARecordLeftBesideTheLink(t *testing.T) {
 	}
 	before := []TargetRef{HomeTarget(alias), HomeTarget(resolved)}
 	after := []TargetRef{HomeTarget(resolved)}
-	plans, err := planCodexReconciliationTransition(before, after, runtime, runtime, false)
+	plans, err := planCodexReconciliationTransition(process.Runner{}, before, after, runtime, runtime, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +165,7 @@ func TestAMergedTargetMigratesARecordLeftBesideTheLink(t *testing.T) {
 	if _, err := os.Lstat(codexStatePath(alias)); !os.IsNotExist(err) {
 		t.Fatalf("the legacy record beside the link was kept: %v", err)
 	}
-	if plans, err := planCodexReconciliationTransition(after, after, runtime, runtime, false); err != nil {
+	if plans, err := planCodexReconciliationTransition(process.Runner{}, after, after, runtime, runtime, false); err != nil {
 		t.Fatal(err)
 	} else if len(plans) != 1 || plans[0].Action != ProjectionActionAlreadyConverged {
 		t.Fatalf("plan after the migration = %#v, want already converged", plans)

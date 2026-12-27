@@ -10,6 +10,7 @@ import (
 	"aigw-cli/internal/adapter/codex/modelcatalog"
 	"aigw-cli/internal/adapter/discovery"
 	"aigw-cli/internal/platform"
+	"aigw-cli/internal/platform/process"
 )
 
 // codexManifestLayouts are the places where Codex's package manifest,
@@ -149,8 +150,8 @@ func produced(version string) string {
 // differs from Codex's program: a sync produces another, unless the program
 // cannot, which the same read-only probes as a sync's plan tell, and then the
 // client is stopped, as the sync would stop it.
-func producerRepair(program, problem string, state codexState, catalog platform.FileSnapshot) (string, string) {
-	live, bundled, err := codexBundledCatalog(program)
+func producerRepair(runner process.VerificationRunner, program, problem string, state codexState, catalog platform.FileSnapshot) (string, string) {
+	live, bundled, err := codexBundledCatalog(runner, program)
 	_, parseErr := modelcatalog.Parse(bundled)
 	if err == nil && parseErr == nil {
 		return problem, "aigw sync"

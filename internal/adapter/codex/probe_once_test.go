@@ -11,6 +11,7 @@ import (
 	"testing"
 	"testing/synctest"
 
+	"aigw-cli/internal/platform/process"
 	"aigw-cli/internal/platform/processtest"
 )
 
@@ -94,12 +95,12 @@ func holdProbes(t *testing.T) {
 // one probe measured.
 func TestAnUnchangedProgramIsProbedOncePerProcess(t *testing.T) {
 	c := newProbeCase(t)
-	first, table, err := bundledCatalogOnce(c.program)
+	first, table, err := bundledCatalogOnce(process.Runner{}, c.program)
 	if err != nil || !first.known() || !bytes.Equal(table, []byte(windowedTable)) {
 		t.Fatalf("first read = %+v, %d bytes, %v; want the program's identity and table", first, len(table), err)
 	}
 	for read := range 2 {
-		client, again, err := bundledCatalogOnce(c.program)
+		client, again, err := bundledCatalogOnce(process.Runner{}, c.program)
 		if err != nil || client != first || !bytes.Equal(again, table) {
 			t.Fatalf("read %d = %+v, %d bytes, %v; want the first read's answer", read+2, client, len(again), err)
 		}
@@ -159,10 +160,10 @@ func TestAChangedProgramIsProbedAgain(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			c := newProbeCase(t)
-			if _, _, err := bundledCatalogOnce(test.via(t, c)); err != nil {
+			if _, _, err := bundledCatalogOnce(process.Runner{}, test.via(t, c)); err != nil {
 				t.Fatal(err)
 			}
-			if _, _, err := bundledCatalogOnce(test.change(t, c)); err != nil {
+			if _, _, err := bundledCatalogOnce(process.Runner{}, test.change(t, c)); err != nil {
 				t.Fatal(err)
 			}
 			if runs, want := c.started(t), slices.Concat(oneProbe, oneProbe); !slices.Equal(runs, want) {
@@ -180,11 +181,11 @@ func TestAFailedProbeIsKept(t *testing.T) {
 	if err := os.Remove(filepath.Join(filepath.Dir(c.runs), "models.json")); err != nil {
 		t.Fatal(err)
 	}
-	first, _, firstErr := bundledCatalogOnce(c.program)
+	first, _, firstErr := bundledCatalogOnce(process.Runner{}, c.program)
 	if firstErr == nil || !first.known() {
 		t.Fatalf("first read = %+v, %v; want the measured identity and a failure", first, firstErr)
 	}
-	client, data, err := bundledCatalogOnce(c.program)
+	client, data, err := bundledCatalogOnce(process.Runner{}, c.program)
 	if client != first || data != nil || err == nil || err.Error() != firstErr.Error() {
 		t.Fatalf("second read = %+v, %d bytes, %v; want the first read's failure %v", client, len(data), err, firstErr)
 	}
@@ -196,19 +197,19 @@ func TestAFailedProbeIsKept(t *testing.T) {
 // A configured path that names no file fails the read and keeps nothing, so a
 // program written there later is probed; an empty path is not configured.
 func TestAnUnreadableProgramIsNotKept(t *testing.T) {
-	if _, _, err := bundledCatalogOnce(" "); err == nil || err.Error() != "Codex executable is not configured" {
+	if _, _, err := bundledCatalogOnce(process.Runner{}, " "); err == nil || err.Error() != "Codex executable is not configured" {
 		t.Fatalf("read of an empty path = %v, want it not configured", err)
 	}
 	c := newProbeCase(t)
 	absent := filepath.Join(t.TempDir(), "codex")
-	if _, _, err := bundledCatalogOnce(absent); err == nil || !strings.HasPrefix(err.Error(), "read Codex executable: ") {
+	if _, _, err := bundledCatalogOnce(process.Runner{}, absent); err == nil || !strings.HasPrefix(err.Error(), "read Codex executable: ") {
 		t.Fatalf("read of a missing program = %v, want that it cannot be read", err)
 	}
 	if runs := c.started(t); runs != nil {
 		t.Fatalf("a read of a missing program ran %q", runs)
 	}
 	processtest.Write(t, absent, c.script)
-	if _, _, err := bundledCatalogOnce(absent); err != nil {
+	if _, _, err := bundledCatalogOnce(process.Runner{}, absent); err != nil {
 		t.Fatal(err)
 	}
 	if runs := c.started(t); !slices.Equal(runs, oneProbe) {
@@ -225,7 +226,7 @@ func TestConcurrentReadsOfOneProgramShareOneProbe(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		release := make(chan struct{})
 		var probes atomic.Int32
-		readBundledCatalog = func(string) (ExecutableIdentity, []byte, error) {
+		readBundledCatalog = func(process.VerificationRunner, string) (ExecutableIdentity, []byte, error) {
 			probes.Add(1)
 			<-release
 			return ExecutableIdentity{Version: "codex-cli 1.0.0"}, []byte("table"), errors.New("kept")
@@ -239,7 +240,7 @@ func TestConcurrentReadsOfOneProgramShareOneProbe(t *testing.T) {
 		answers := make(chan answer, readers)
 		for range readers {
 			go func() {
-				client, data, err := bundledCatalogOnce(c.program)
+				client, data, err := bundledCatalogOnce(process.Runner{}, c.program)
 				answers <- answer{client, data, err}
 			}()
 		}
@@ -263,7 +264,7 @@ func TestReadsOfDifferentProgramsDoNotWait(t *testing.T) {
 	holdProbes(t)
 	synctest.Test(t, func(t *testing.T) {
 		release := make(chan struct{})
-		readBundledCatalog = func(program string) (ExecutableIdentity, []byte, error) {
+		readBundledCatalog = func(_ process.VerificationRunner, program string) (ExecutableIdentity, []byte, error) {
 			if program == held.program {
 				<-release
 			}
@@ -271,11 +272,11 @@ func TestReadsOfDifferentProgramsDoNotWait(t *testing.T) {
 		}
 		done := make(chan struct{})
 		go func() {
-			_, _, _ = bundledCatalogOnce(held.program)
+			_, _, _ = bundledCatalogOnce(process.Runner{}, held.program)
 			close(done)
 		}()
 		synctest.Wait()
-		if _, data, err := bundledCatalogOnce(other.program); err != nil || string(data) != other.program {
+		if _, data, err := bundledCatalogOnce(process.Runner{}, other.program); err != nil || string(data) != other.program {
 			t.Fatalf("the other program's read = %q, %v; want its own answer while the first probe is held", data, err)
 		}
 		close(release)
@@ -289,12 +290,12 @@ func TestAProbeOfOtherBytesIsNotKept(t *testing.T) {
 	c := newProbeCase(t)
 	holdProbes(t)
 	probes := 0
-	readBundledCatalog = func(string) (ExecutableIdentity, []byte, error) {
+	readBundledCatalog = func(process.VerificationRunner, string) (ExecutableIdentity, []byte, error) {
 		probes++
 		return ExecutableIdentity{Version: "codex-cli 1.0.0", SHA256: "other bytes"}, []byte(windowedTable), nil
 	}
 	for range 2 {
-		if _, _, err := bundledCatalogOnce(c.program); err != nil {
+		if _, _, err := bundledCatalogOnce(process.Runner{}, c.program); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -310,18 +311,18 @@ func TestAReadThatWaitedForAnUnfinishedProbeFails(t *testing.T) {
 	holdProbes(t)
 	synctest.Test(t, func(t *testing.T) {
 		release := make(chan struct{})
-		readBundledCatalog = func(string) (ExecutableIdentity, []byte, error) {
+		readBundledCatalog = func(process.VerificationRunner, string) (ExecutableIdentity, []byte, error) {
 			<-release
 			panic("the probe ends without an answer")
 		}
 		go func() {
 			defer func() { _ = recover() }()
-			_, _, _ = bundledCatalogOnce(c.program)
+			_, _, _ = bundledCatalogOnce(process.Runner{}, c.program)
 		}()
 		synctest.Wait()
 		waited := make(chan error, 1)
 		go func() {
-			_, _, err := bundledCatalogOnce(c.program)
+			_, _, err := bundledCatalogOnce(process.Runner{}, c.program)
 			waited <- err
 		}()
 		synctest.Wait()
@@ -336,12 +337,12 @@ func TestAReadThatWaitedForAnUnfinishedProbeFails(t *testing.T) {
 // read receives.
 func TestTheReturnedTableIsACopy(t *testing.T) {
 	c := newProbeCase(t)
-	_, table, err := bundledCatalogOnce(c.program)
+	_, table, err := bundledCatalogOnce(process.Runner{}, c.program)
 	if err != nil || len(table) == 0 {
 		t.Fatal(err)
 	}
 	table[0] = 'X'
-	if _, again, _ := bundledCatalogOnce(c.program); !bytes.Equal(again, []byte(windowedTable)) {
+	if _, again, _ := bundledCatalogOnce(process.Runner{}, c.program); !bytes.Equal(again, []byte(windowedTable)) {
 		t.Fatalf("a later read received %q..., want the program's table", again[:min(len(again), 16)])
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"aigw-cli/internal/adapter/codex/modelcatalog"
 	"aigw-cli/internal/domain"
 	"aigw-cli/internal/platform"
+	"aigw-cli/internal/platform/process"
 )
 
 // listingTable is a stand-in for Codex's table with its visibility field.
@@ -48,7 +49,7 @@ func stubListingTable(t *testing.T) {
 	t.Helper()
 	original := codexBundledCatalog
 	t.Cleanup(func() { codexBundledCatalog = original })
-	codexBundledCatalog = func(string) (ExecutableIdentity, []byte, error) {
+	codexBundledCatalog = func(process.VerificationRunner, string) (ExecutableIdentity, []byte, error) {
 		return ExecutableIdentity{Version: "1.0.0", SHA256: "aaaa"}, []byte(listingTable), nil
 	}
 }
@@ -64,7 +65,7 @@ func TestCodexTableListsTheProvidersFamilyModels(t *testing.T) {
 		t.Fatal(err)
 	}
 	target := TargetRef{Path: writeCodexTestConfig(t, "model_provider = \"native\"\n"), Executable: "codex"}
-	plan, err := codexCatalogProjection(target, runtime, "", codexState{}, platform.FileSnapshot{})
+	plan, err := codexCatalogProjection(process.Runner{}, target, runtime, "", codexState{}, platform.FileSnapshot{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +163,7 @@ func TestCodexTableOfUndescribedModelsListsNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	target := TargetRef{Path: writeCodexTestConfig(t, "model_provider = \"native\"\n"), Executable: "codex"}
-	plan, err := codexCatalogProjection(target, runtime, "", codexState{}, platform.FileSnapshot{})
+	plan, err := codexCatalogProjection(process.Runner{}, target, runtime, "", codexState{}, platform.FileSnapshot{})
 	if err != nil {
 		t.Fatal(err)
 	}

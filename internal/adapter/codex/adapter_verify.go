@@ -11,6 +11,7 @@ import (
 	"aigw-cli/internal/adapter"
 	clientverification "aigw-cli/internal/adapter/verification"
 	"aigw-cli/internal/domain"
+	"aigw-cli/internal/platform/process"
 
 	"github.com/rogpeppe/go-internal/robustio"
 )
@@ -39,7 +40,7 @@ func (codexAdapter) Verify(ctx context.Context, deps adapter.Dependencies, cfg d
 	}
 	runtime.CredentialCommand = runtime.CredentialExecutable(reader)
 	if explicitRoute != "" && binding.Enabled && program.Path != "" && len(binding.Targets) > 0 {
-		isolated, workspace, err := isolateProjection(cfg, runtime, binding, program.Path)
+		isolated, workspace, err := isolateProjection(deps.Runner, cfg, runtime, binding, program.Path)
 		if err != nil {
 			return adapter.Verification{}, err
 		}
@@ -79,7 +80,7 @@ func retainedRuntime(target string, cfg domain.Config, runtime domain.Runtime, c
 	return runtime, nil
 }
 
-func isolateProjection(cfg domain.Config, runtime domain.Runtime, binding domain.ClientBinding, program string) (isolated domain.Config, workspace string, result error) {
+func isolateProjection(runner process.VerificationRunner, cfg domain.Config, runtime domain.Runtime, binding domain.ClientBinding, program string) (isolated domain.Config, workspace string, result error) {
 	workspace, err := os.MkdirTemp("", "aigw-codex-route-verification-")
 	if err != nil {
 		return domain.Config{}, "", fmt.Errorf("create isolated Codex verification files: %w", err)
@@ -109,7 +110,7 @@ func isolateProjection(cfg domain.Config, runtime domain.Runtime, binding domain
 		return domain.Config{}, workspace, fmt.Errorf("resolve selected Codex client files: %w", err)
 	}
 	selected.CredentialCommand = selected.CredentialExecutable(runtime.CredentialCommand)
-	if _, err := ReconcileConfigs([]TargetRef{before}, []TargetRef{after}, selected, runtime, true); err != nil {
+	if _, err := reconcileConfigs(runner, []TargetRef{before}, []TargetRef{after}, selected, runtime, true); err != nil {
 		return domain.Config{}, workspace, fmt.Errorf("prepare isolated Codex verification files: %w", err)
 	}
 	isolated = cfg.Clone()

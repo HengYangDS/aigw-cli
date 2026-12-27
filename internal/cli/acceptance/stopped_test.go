@@ -18,12 +18,12 @@ import (
 	"aigw-cli/internal/platform/processtest"
 )
 
-// fakeCodex stands for Codex: it prints its version and a model table that
-// holds the selected models.
+// fakeCodex stands for Codex: it prints its version and the fake model table
+// that the fake runner also answers the catalog probe with.
 const fakeCodex = `#!/bin/sh
 case "$1" in
 --version) echo "codex-cli 1.0.0" ;;
-debug) echo '{"models":[{"slug":"gpt-test","display_name":"GPT"},{"slug":"gpt-other","display_name":"Other"}]}' ;;
+debug) echo '` + fakeCodexTable + `' ;;
 *) exit 2 ;;
 esac
 `

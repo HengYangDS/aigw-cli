@@ -1,6 +1,7 @@
 package codex
 
 import (
+	"aigw-cli/internal/platform/process"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -53,7 +54,7 @@ func TestValidateConfigReportsCatalogDrift(t *testing.T) {
 func TestValidateConfigRejectsUnownedManagedCatalogLine(t *testing.T) {
 	original := codexBundledCatalog
 	t.Cleanup(func() { codexBundledCatalog = original })
-	codexBundledCatalog = func(string) (ExecutableIdentity, []byte, error) {
+	codexBundledCatalog = func(process.VerificationRunner, string) (ExecutableIdentity, []byte, error) {
 		return ExecutableIdentity{}, nil, fmt.Errorf("native catalog unavailable")
 	}
 	path := writeCodexTestConfig(t, "model_provider = \"native\"\n")

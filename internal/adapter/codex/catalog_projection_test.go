@@ -3,6 +3,7 @@ package codex
 import (
 	"aigw-cli/internal/adapter"
 	"aigw-cli/internal/platform"
+	"aigw-cli/internal/platform/process"
 	"bytes"
 	"errors"
 	"fmt"
@@ -60,7 +61,7 @@ func TestReconcileConfigsProjectsAndWithdrawsTheModelCatalog(t *testing.T) {
 		t.Fatalf("ValidateConfig() error = %v", err)
 	}
 
-	plans, err := planCodexReconciliationTransition([]TargetRef{target}, []TargetRef{target}, runtimeConfig, runtimeConfig, false)
+	plans, err := planCodexReconciliationTransition(process.Runner{}, []TargetRef{target}, []TargetRef{target}, runtimeConfig, runtimeConfig, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +219,7 @@ func TestReconcileConfigsRebuildsTheCatalogAfterAClientUpgrade(t *testing.T) {
 	// file, its record and the table stay as they were.
 	original := codexBundledCatalog
 	t.Cleanup(func() { codexBundledCatalog = original })
-	codexBundledCatalog = func(string) (ExecutableIdentity, []byte, error) {
+	codexBundledCatalog = func(process.VerificationRunner, string) (ExecutableIdentity, []byte, error) {
 		return ExecutableIdentity{Version: "3.0.0", SHA256: "cccc"}, nil, fmt.Errorf("dump failed")
 	}
 	kept := [][]byte{}
@@ -304,7 +305,7 @@ func TestReconcileConfigsConvergesDriftedCatalogPermissions(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "owner-only") {
 			t.Fatalf("ValidateConfig() at %v error = %v, want an owner-only report", drifted, err)
 		}
-		plans, err := planCodexReconciliationTransition([]TargetRef{target}, []TargetRef{target}, runtimeConfig, runtimeConfig, false)
+		plans, err := planCodexReconciliationTransition(process.Runner{}, []TargetRef{target}, []TargetRef{target}, runtimeConfig, runtimeConfig, false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -530,7 +531,7 @@ func TestReconcileConfigsKeepsConvergedLinks(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			plans, err := planCodexReconciliationTransition([]TargetRef{target}, []TargetRef{target}, runtimeConfig, runtimeConfig, false)
+			plans, err := planCodexReconciliationTransition(process.Runner{}, []TargetRef{target}, []TargetRef{target}, runtimeConfig, runtimeConfig, false)
 			if err != nil {
 				t.Fatal(err)
 			}

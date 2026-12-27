@@ -3,7 +3,9 @@ package cli_test
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -182,5 +184,44 @@ func TestAProgramInsideAnExtensionVersionIsRefusedWithItsEdit(t *testing.T) {
 	}
 	if after := readFile(t, app.Config.Path()); !bytes.Equal(after, edited) {
 		t.Fatalf("a refused command changed aigw.toml:\n%s", after)
+	}
+}
+
+// A sync reads Codex's model table through the runner that the adapter
+// received, not by starting the program itself. The program would write a
+// marker and print a table of its own if it ran; neither happens.
+func TestTheCatalogProbeUsesTheInjectedRunner(t *testing.T) {
+	t.Parallel()
+	app, out, secrets, _, _ := testApp(t, "")
+	root := t.TempDir()
+	marker := filepath.Join(root, "ran")
+	program := filepath.Join(root, "codex")
+	processtest.Write(t, program, `#!/bin/sh
+case "$1" in
+--version) echo "codex-cli 9.9.9" ;;
+debug) : > "`+marker+`"; echo '{"models":[{"slug":"script-only","display_name":"Script"}]}' ;;
+*) exit 2 ;;
+esac
+`)
+	target := filepath.Join(t.TempDir(), "config.toml")
+	writeFile(t, target, []byte("model_provider = \"native\"\n"), 0o600)
+	cfg := domain.NewConfig(clients.Admission())
+	selected := addProviderModel(&cfg, "gateway", "Gateway", domain.Endpoints{Responses: "https://gateway.test/v1"}, codex.ID, "gpt-test")
+	cfg.SetSelectedModel(codex.ID, selected, "")
+	cfg.SetClientActivation(codex.ID, true, program, []string{target})
+	if err := app.Config.Save(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := secrets.Set("gateway", "token"); err != nil {
+		t.Fatal(err)
+	}
+	if err := cli.Execute(app, []string{"sync"}); err != nil {
+		t.Fatalf("sync: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the sync started the program for its model table: marker err = %v", err)
+	}
+	if catalog := read(t, codexFiles(t, target)[2:])[0]; !bytes.Contains(catalog, []byte("gpt-test")) || bytes.Contains(catalog, []byte("script-only")) {
+		t.Fatalf("Codex's model table is not the injected runner's:\n%s", catalog)
 	}
 }
