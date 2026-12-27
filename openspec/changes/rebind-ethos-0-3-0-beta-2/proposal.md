@@ -10,8 +10,8 @@ pin to each new ETHOS release at once. This repository pins ETHOS 0.3.0-beta.1.
 - Move `"github:HengYangDS/ethos"` in `.config/mise/config.toml` from 0.3.0-beta.1 to
   0.3.0-beta.2 and regenerate `.config/mise/mise.lock` with native `mise lock` for the three
   declared platforms.
-- Apply the repository paradigm repair (`ethos lane repair-paradigm --apply`) so the repository's
-  paradigm has no required gap under 0.3.0-beta.2.
+- Preview the repository paradigm under 0.3.0-beta.2; no required gap was found, so the design
+  rules are unchanged.
 - Rebind the repository runtime to 0.3.0-beta.2 through `ethos hook install`.
 - Record the move under `Unreleased` in `CHANGELOG.md`.
 
@@ -33,5 +33,5 @@ behaviour of the product.
 
 ## Impact
 
-`.config/mise/config.toml`, `.config/mise/mise.lock`, `openspec/config.yaml`, `CHANGELOG.md`,
-and the host's runtime binding.
+`.config/mise/config.toml`, `.config/mise/mise.lock`, `CHANGELOG.md`, the Change documents
+under `openspec/changes/rebind-ethos-0-3-0-beta-2/`, and the host's runtime binding.

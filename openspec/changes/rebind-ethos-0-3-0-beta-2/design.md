@@ -25,10 +25,11 @@ with provenance. `openspec/config.yaml` carries the design rules the paradigm de
 R-68 moves the pin at once; the paradigm requirements 0.3.0-beta.2 states are adopted in the same
 Change so the repository sees one landing.
 
-### 2. The paradigm repair arrives through repair-paradigm
+### 2. The paradigm is previewed through repair-paradigm
 
-`ethos lane repair-paradigm --apply` writes the paradigm's repairs; no rule text is copied by
-hand.
+`ethos lane repair-paradigm` reports the repository's paradigm under the target release; a repair
+applies only when the report names a required gap. Under 0.3.0-beta.2 the report has no required
+gap, so `openspec/config.yaml` is unchanged.
 
 ### 3. The runtime rebinds through the product's activation route
 
@@ -37,6 +38,7 @@ hand.
 ## Risks / Trade-offs
 
 - A new paradigm requirement can change a gate the suite or CI relies on -> the Change lands only
-  after `mise run check`, readiness and the full proof pass on the lane head. If a paradigm gap
+  after `mise run check` and readiness pass on the lane head, and the full proof that landing
+  requires passes. If a paradigm gap
   needs a supply or configuration move outside this Change, the pin move lands first and the rest
   is split into its own Change.
