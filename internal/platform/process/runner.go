@@ -27,6 +27,19 @@ type Runner struct {
 	StdoutLimit int
 }
 
+// StdoutLimiter is a verification runner that can return a copy of itself with
+// a different captured-stdout bound, so a wrapper passes the bound to the runner
+// it forwards to.
+type StdoutLimiter interface {
+	WithStdoutLimit(limit int) VerificationRunner
+}
+
+// WithStdoutLimit returns a copy of runner that bounds captured stdout by limit.
+func (runner Runner) WithStdoutLimit(limit int) VerificationRunner {
+	runner.StdoutLimit = limit
+	return runner
+}
+
 // CaptureRunner runs a bounded process. It returns standard output on success
 // and standard error with an execution error.
 type CaptureRunner interface {

@@ -25,9 +25,9 @@ func refuseUnrecordedProvider(config, state, catalog platform.FileSnapshot, conf
 		return nil
 	}
 	record, fileName := filepath.Base(statePath), filepath.Base(configPath)
-	remedy := fmt.Sprintf("Restore %s in its folder from a copy of it, or take the [model_providers.%s] table and the lines marked \"# managed by AIGW\" out of %s", record, modelProviderAIGW, fileName)
+	remedy := fmt.Sprintf("Restore %s in its folder from a copy of it; or take the [model_providers.%s] table and the lines marked \"# managed by AIGW\" out of %s", record, modelProviderAIGW, fileName)
 	if catalog.Exists {
-		remedy += ", and delete its model catalog " + filepath.Base(codexCatalogPath(configPath))
+		remedy += " and delete its model catalog " + modelCatalogName(configPath)
 	}
 	return adapter.NewConflictError(
 		fmt.Sprintf("Codex file %s already holds AIGW's %s, but AIGW's record of it, %s, is missing; refusing to adopt it or write a second one", fileName, content, record),
@@ -39,11 +39,7 @@ func refuseUnrecordedProvider(config, state, catalog platform.FileSnapshot, conf
 // catalogBesideConfig reads AIGW's model catalog beside the canonical form of
 // configPath, where reconciliation writes it, for a refusal that names it.
 func catalogBesideConfig(configPath string) platform.FileSnapshot {
-	path := codexCatalogPath(configPath)
-	if resolved, err := platform.CanonicalPath(configPath); err == nil {
-		path = codexCatalogPath(resolved)
-	}
-	catalog, err := platform.CaptureFileSnapshot(path)
+	catalog, err := platform.CaptureFileSnapshot(modelCatalogPath(configPath))
 	if err != nil {
 		return platform.FileSnapshot{}
 	}
@@ -58,18 +54,21 @@ func catalogCoupledToRecord(configPath string, catalog platform.FileSnapshot) st
 	if !catalog.Exists {
 		return ""
 	}
-	return " and its model catalog " + filepath.Base(codexCatalogPath(configPath))
+	return " and its model catalog " + modelCatalogName(configPath)
 }
 
 // refuseUnrecordedWithdrawal refuses a withdrawal from a Codex file that
 // still holds content AIGW wrote while AIGW's record of it is missing.
-func refuseUnrecordedWithdrawal(config, state platform.FileSnapshot, configPath, statePath string) error {
+func refuseUnrecordedWithdrawal(config, state, catalog platform.FileSnapshot, configPath, statePath string) error {
 	content := unrecordedContent(config, state)
 	if content == "" {
 		return nil
 	}
-	return adapter.UnrecordedWithdrawal("Codex", configPath, statePath, content,
-		"take the [model_providers."+modelProviderAIGW+"] table and the lines marked \"# managed by AIGW\" out of "+filepath.Base(configPath)+" yourself")
+	remedy := "take the [model_providers." + modelProviderAIGW + "] table and the lines marked \"# managed by AIGW\" out of " + filepath.Base(configPath) + " yourself"
+	if catalog.Exists {
+		remedy += " and delete its model catalog " + modelCatalogName(configPath)
+	}
+	return adapter.UnrecordedWithdrawal("Codex", configPath, statePath, content, remedy)
 }
 
 // unrecordedContent names the content in a Codex configuration that AIGW

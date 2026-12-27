@@ -315,12 +315,12 @@ func prepareCodexReconciliationTarget(runner process.VerificationRunner, target 
 	if err != nil {
 		return codexPreparedTarget{}, err
 	}
+	if refusesMissingTarget(target, configSnapshot, stateSnapshot) {
+		return missingCodexTarget(target, stateSnapshot.Exists, statePath, catalogBesideConfig(target.ref.Path))
+	}
 	catalogSnapshot, err := platform.CaptureFileSnapshot(codexCatalogPath(target.ref.Path))
 	if err != nil {
 		return codexPreparedTarget{}, err
-	}
-	if refusesMissingTarget(target, configSnapshot, stateSnapshot) {
-		return missingCodexTarget(target, stateSnapshot.Exists, statePath, catalogSnapshot)
 	}
 	if !target.desired {
 		if err := validateCodexCatalogPreflight(target, configSnapshot, stateSnapshot); err != nil {
@@ -444,7 +444,7 @@ func sameCodexTOMLValues(current, projected []byte) bool {
 
 func prepareCodexRestoreTransition(target TargetRef, configSnapshot, stateSnapshot, catalogSnapshot platform.FileSnapshot, previous domain.Runtime, replaceRootSelections bool) (codexPreparedTarget, error) {
 	if !stateSnapshot.Exists {
-		if err := refuseUnrecordedWithdrawal(configSnapshot, stateSnapshot, target.Path, targetCodexStatePath(target)); err != nil {
+		if err := refuseUnrecordedWithdrawal(configSnapshot, stateSnapshot, catalogSnapshot, target.Path, targetCodexStatePath(target)); err != nil {
 			return codexPreparedTarget{}, err
 		}
 		if err := requireParsableCodexConfig(string(configSnapshot.Data)); err != nil {

@@ -36,12 +36,15 @@ it should accept; suppressing the dialogs or changing the fixture would leave th
 
 ### 2. Keep the catalog's capture bound and fail closed on a missing runner
 
-Only `process.Runner` carries a stdout bound. `catalogRunner` returns
-`process.Runner{StdoutLimit: codexCatalogByteLimit}` for a `process.Runner` value and passes any
-other runner through unchanged; `runCodexReadOnly` refuses a nil runner with the same message
-`IdentifyExecutable` uses. A nil injected runner therefore fails the probe rather than starting a
-real process. The exported `ReadBundledCatalog` and `ReadEffectiveCatalog` pass
-`process.Runner{}` and keep their behavior for `tools/codex/catalogcheck` and the release tests.
+`process.StdoutLimiter` is a runner that can return a copy with a different captured-stdout
+bound: `process.Runner` implements it, and wrappers such as
+`externalCredentialRunner` forward it to the runner they wrap. `catalogRunner` calls
+`WithStdoutLimit(codexCatalogByteLimit)` on a runner that implements it, refuses a typed-nil
+`*process.Runner`, and passes any other runner through unchanged; `runCodexReadOnly` refuses a
+nil runner with the same message `IdentifyExecutable` uses. A nil injected runner therefore fails
+the probe rather than starting a real process. The exported `ReadBundledCatalog` and
+`ReadEffectiveCatalog` pass `process.Runner{}` and keep their behavior for
+`tools/codex/catalogcheck` and the release tests.
 
 ### 3. Keep the probe cache keyed by the program
 
@@ -62,6 +65,17 @@ The regression acceptance test points Codex at a script that writes a marker fil
 table that the fake runner does not print. It asserts that after `aigw sync` the marker is absent
 and the written table holds the fake runner's listing. Before the fix the script runs and the
 assertion fails; after it, the test passes and no process starts.
+
+### 6. Account for the model catalog sidecar in Codex recoveries
+
+With a working probe, acceptance worlds project the model catalog, so the recovery paths around a
+missing record or deleted configuration must name it. `missingCodexTarget`, `refuseUnrecordedProvider`
+and `refuseUnrecordedWithdrawal` add the catalog's base name from its canonical path when the
+catalog exists; a refusal of unrecorded content runs before the catalog reference is judged so the
+broader recovery is reported; a file at the managed catalog path that no record proves is AIGW's is
+refused with a step that restores the recorded bytes or deletes it when no record remains. Test
+fakes record the two read-only probe plans (`--version`, `debug models --bundled`) apart from
+effectful plans, so assertions about started client commands keep their meaning.
 
 ## Risks / Trade-offs
 

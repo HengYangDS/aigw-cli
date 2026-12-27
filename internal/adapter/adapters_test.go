@@ -72,6 +72,16 @@ func TestExternalCredentialRunnerPreservesCancellationWithoutDiagnostics(t *test
 	}
 }
 
+// Wrapping a runner for credential privacy keeps the stdout bound that a
+// caller derives from it: the Codex catalog probe relies on the bound.
+func TestExternalCredentialRunnerForwardsAStdoutLimit(t *testing.T) {
+	limited, ok := externalCredentialRunner{runner: process.Runner{}}.WithStdoutLimit(4096).(externalCredentialRunner)
+	base, isRunner := limited.runner.(process.Runner)
+	if !ok || !isRunner || base.StdoutLimit != 4096 {
+		t.Fatalf("limited wrapper = %#v", limited)
+	}
+}
+
 func TestEncodeJSONWritesTheAdapterDocumentBytes(t *testing.T) {
 	data, err := EncodeJSON(map[string]string{"helper": "<aigw> & more"})
 	if err != nil || string(data) != "{\n  \"helper\": \"\\u003caigw\\u003e \\u0026 more\"\n}\n" {

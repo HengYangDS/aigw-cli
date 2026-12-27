@@ -43,12 +43,15 @@ const (
 // itself.
 var codexBundledCatalog = bundledCatalogOnce
 
-// catalogRunner is the runner a catalog probe starts the client with. The
-// process runner carries the catalog's capture bound; any other runner answers
-// the probe on its own.
+// catalogRunner is the runner a catalog probe starts the client with. A runner
+// that carries the catalog's capture bound, directly or through a wrapper,
+// receives it; any other runner answers the probe on its own.
 func catalogRunner(runner process.VerificationRunner) process.VerificationRunner {
-	if _, ok := runner.(process.Runner); ok {
-		return process.Runner{StdoutLimit: codexCatalogByteLimit}
+	if typed, ok := runner.(*process.Runner); ok && typed == nil {
+		return nil
+	}
+	if bounded, ok := runner.(process.StdoutLimiter); ok {
+		return bounded.WithStdoutLimit(codexCatalogByteLimit)
 	}
 	return runner
 }
@@ -84,6 +87,18 @@ type codexCatalogPlan struct {
 }
 
 func codexCatalogPath(configPath string) string { return configPath + ".aigw-model-catalog.json" }
+
+// modelCatalogPath is where AIGW writes the model catalog for the Codex file
+// at configPath: beside the resolved file, as reconciliation resolves targets.
+func modelCatalogPath(configPath string) string {
+	if resolved, err := platform.CanonicalPath(configPath); err == nil {
+		return codexCatalogPath(resolved)
+	}
+	return codexCatalogPath(configPath)
+}
+
+// modelCatalogName names that catalog by base name for a refusal.
+func modelCatalogName(configPath string) string { return filepath.Base(modelCatalogPath(configPath)) }
 
 func rebaseCopiedCodexCatalog(source, target string, config, attribution platform.FileSnapshot) (platform.FileSnapshot, error) {
 	if !config.Exists {

@@ -47,7 +47,7 @@ func TestAProjectionRefusesAnUnrecordedProviderTable(t *testing.T) {
 	_, err = ReconcileConfigs(nil, []TargetRef{HomeTarget(path)}, atomicTestRuntime(), atomicTestRuntime(), false)
 	problem := terminal.ProblemFor(err)
 	if !strings.Contains(problem.Title, "[model_providers.aigw]") || !strings.Contains(problem.Title, "config.toml.aigw-state.json") ||
-		problem.Fix != "Restore config.toml.aigw-state.json in its folder from a copy of it, or take the [model_providers.aigw] table and the lines marked \"# managed by AIGW\" out of config.toml, then run `aigw sync`" {
+		problem.Fix != "Restore config.toml.aigw-state.json in its folder from a copy of it; or take the [model_providers.aigw] table and the lines marked \"# managed by AIGW\" out of config.toml, then run `aigw sync`" {
 		t.Fatalf("the refusal = %+v", problem)
 	}
 	after, err := os.ReadFile(path)
@@ -224,6 +224,28 @@ func TestAWithdrawalRefusesUnrecordedAIGWContent(t *testing.T) {
 			t.Fatalf("the withdrawal changed the file:\n%s", after)
 		}
 	})
+}
+
+// A withdrawal without its record names the model catalog beside the file:
+// deleting the configuration's AIGW content alone would leave the catalog at
+// the managed path for the next projection to refuse.
+func TestAWithdrawalWithoutItsRecordNamesTheModelCatalog(t *testing.T) {
+	stubCodexBundledCatalog(t, ExecutableIdentity{Version: "1.0.0", SHA256: "aaaa"}, "gpt-5.6-sol")
+	path := writeCodexTestConfig(t, "model_provider = \"native\"\n")
+	target := HomeTarget(path)
+	target.Executable = filepath.Join(filepath.Dir(path), "codex")
+	runtimeConfig := catalogTestRuntime("openai.gpt-5.6-sol")
+	if _, err := ReconcileConfigs(nil, []TargetRef{target}, runtimeConfig, runtimeConfig, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(codexStatePath(path)); err != nil {
+		t.Fatal(err)
+	}
+	_, err := ReconcileConfigs([]TargetRef{target}, nil, runtimeConfig, runtimeConfig, false)
+	if problem := terminal.ProblemFor(err); err == nil ||
+		!strings.Contains(problem.Fix, "and delete its model catalog "+modelCatalogName(path)) {
+		t.Fatalf("the withdrawal refusal = %v\n%s", err, problem.Fix)
+	}
 }
 
 // Withdrawing the provider table removes only AIGW's assignment lines, so a

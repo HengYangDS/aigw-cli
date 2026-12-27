@@ -39,10 +39,15 @@ None.
 ### Modified Capabilities
 
 None. `.openspec.yaml` declares `skip_specs: true`: the Change repairs a dependency-injection
-defect, and no command, output or profile section changes.
+defect. The one user-visible change is that Codex's synchronization and withdrawal recoveries
+now name the model catalog sidecar beside the configuration; no command, document shape or
+profile section changes.
 
 ## Impact
 
 `internal/adapter/codex/catalog.go`, `probe_once.go`, `producer.go`, `reconcile.go`,
-`adapter.go` and `adapter_verify.go`; the Codex package tests that replace the probe;
-`internal/cli/acceptance/` fixtures and the new regression test; `CHANGELOG.md`.
+`adapter.go`, `adapter_verify.go`, `unrecorded.go` and `config.go`;
+`internal/platform/process/runner.go` and `internal/adapter/support.go` for a runner wrapper's
+stdout bound; the Codex package tests that replace the probe; `internal/cli/acceptance/`,
+`internal/app/synchronization/` and `internal/cli/client/` fixtures and the new regression
+test; `CHANGELOG.md`.

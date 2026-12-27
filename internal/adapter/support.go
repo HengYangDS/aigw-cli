@@ -112,6 +112,14 @@ func (runner externalCredentialRunner) RunCapture(ctx context.Context, plan proc
 	return output, nil
 }
 
+// WithStdoutLimit forwards the bound to the runner this wrapper forwards to.
+func (runner externalCredentialRunner) WithStdoutLimit(limit int) process.VerificationRunner {
+	if bounded, ok := runner.runner.(process.StdoutLimiter); ok {
+		return externalCredentialRunner{runner: bounded.WithStdoutLimit(limit)}
+	}
+	return runner
+}
+
 func (runner externalCredentialRunner) RunCaptureStreams(ctx context.Context, plan process.Plan) ([]byte, []byte, error) {
 	output, diagnostic, err := runner.runner.RunCaptureStreams(ctx, plan)
 	if err != nil {
