@@ -8,4 +8,4 @@
 ## 2. Verification
 
 - [x] 2.1 Run the Codex package tests and the selection-matrix acceptance tests; done when both pass on the lane head. (2026-12-27 on 028c4bd06: codex package 491 tests passed; selection-matrix `go test -tags=selection_matrix ./internal/cli/acceptance -run '^TestMatrix'` passed in 562 s under a two-core light-suite cap, mean 0.78 cores.)
-- [ ] 2.2 Check the repository; done when `mise run check` passes and `ethos prove --readiness --execute` passes.
+- [x] 2.2 Check the repository; done when `mise run check` passes and `ethos prove --readiness --execute` passes. (2026-12-28 on ab0c2a72: lane check `codex4` passed rc0 at 02:47 with coverage 95.13%; `ethos prove --execute` passed 12 gates, attestation `46382f08…`.)
