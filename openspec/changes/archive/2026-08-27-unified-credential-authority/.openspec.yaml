@@ -1,4 +1,0 @@
-schema: spec-driven
-created: 2026-08-27
-goal: One deterministic credential authority and one-provider setup across
-  supported hosts.
