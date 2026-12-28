@@ -4,7 +4,8 @@
       2026-12-26: Change `rebind-ethos-0-3-0-beta-1` landed at `ff236c242` and
       selected runtime `0.3.0-beta.1` (`afc4dcbf…`), whose
       `ethos lane repair-signature --rebuild` and `ethos publish --rebuild`
-      carry readiness, apply, rollback and publication.
+      carry readiness, apply, rollback and publication. The repository now
+      pins `0.3.0-beta.2`, which carries the same commands.
 - [ ] 1.2 Land the rebuild record (`rebuild.toml`) naming the GitHub ref set and
       each ref's disposition, with the keyed transform entries, and have its
       rebuild readiness report no gap. It closes when the record is on `dev`

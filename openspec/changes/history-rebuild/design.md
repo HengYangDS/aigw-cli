@@ -10,10 +10,11 @@ The constraints that shape the approach:
 - GitHub is the only declared peer (DR-0014; `.ethos/release.toml` names GitHub
   alone). History objects live in one place, so no per-peer tag comparison is
   needed.
-- ETHOS 0.3.0-beta.1 ships the rebuild: `ethos lane repair-signature --rebuild`
+- ETHOS 0.3.0-beta.1 first shipped the rebuild: `ethos lane repair-signature --rebuild`
   for readiness, apply and rollback, and `ethos publish --rebuild` for
   publication into empty peers. Change `rebind-ethos-0-3-0-beta-1` bound the
-  repository to that runtime on 2026-12-26 (task 1.1).
+  repository to that runtime on 2026-12-26 (task 1.1), and the repository now
+  pins 0.3.0-beta.2, which carries the same commands.
 - Every commit, tag and Release identity changes, so the work has one order:
   the record is landed and its readiness reports no gap before anything is
   rewritten, and publication into the re-created project runs with CI off until
@@ -47,9 +48,10 @@ its inputs live in one place. The alternative, running `git filter-repo` or
 dispositions, and the owner chose ETHOS's mechanism on 2026-11-05 and
 2026-11-10.
 
-**Run it on ETHOS 0.3.0-beta.1.** That release ships the rebuild's readiness,
-apply and publish commands; earlier releases had no command for it, so the
-owner deferred the rewrite on 2026-11-14 until such a release exists.
+**Run it on the pinned ETHOS runtime, which ships the rebuild.** ETHOS
+0.3.0-beta.1 first shipped the readiness, apply and publish commands; earlier
+releases had no command for it, so the owner deferred the rewrite on
+2026-11-14 until such a release exists. The repository pins 0.3.0-beta.2.
 
 **Re-create the GitHub project and publish into it.** The owner's decisions of
 2026-11-05 and 2026-11-10 name re-creation rather than a push into the existing
@@ -82,8 +84,8 @@ history, tags and Releases.
   every tag is published.
 - The rewrite is one-way once published → the record names the ref set and each
   ref's disposition before the rewrite, and the census and readiness run first.
-- The rewrite runs on ETHOS 0.3.0-beta.1, whose rebuild commands were bound by
-  Change `rebind-ethos-0-3-0-beta-1`; the record and its readiness gate it.
+- The rewrite runs on ETHOS 0.3.0-beta.2, the pinned runtime; the record and
+  its readiness gate it.
 - The release gate requires tag, `VERSION`, first released section and `HEAD` to
   agree → the retag set keeps every released section's tag on its rebuilt
   commit, so the gate reads the same agreement.

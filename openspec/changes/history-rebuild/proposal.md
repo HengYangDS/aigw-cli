@@ -36,6 +36,6 @@ reconciliation here.
 ## Impact
 
 Every commit, tag and Release identity changes on GitHub. The work runs on
-ETHOS 0.3.0-beta.1, which ships the rebuild; nothing is rewritten in a
-canonical checkout before the record's readiness reports no gap. The proxy
+ETHOS 0.3.0-beta.2, the pinned runtime that ships the rebuild; nothing is
+rewritten in a canonical checkout before the record's readiness reports no gap. The proxy
 follows with the same steps.
