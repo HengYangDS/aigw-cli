@@ -13,6 +13,11 @@ signing, and GA status remain separate evidence.
 
 ### Changed
 
+- The shipped team file follows the 2026-12-28 catalog reading. No curated model moved: DMXAPI added the
+  Sonnet 5.5 listing `DMXAPI-cls-5-5`, the decision model `decision-model` and the music model
+  `happyshrimp-2.0`, and dropped `DMXAPI-deepseek-v4-flash` and `gemini-2.5-pro`; AIHubMix added the
+  coding model `coze-2-2-turbo` and dropped the unheld `gpt-5.6-sol-disc`; UCloud and Suhe.AI changed no
+  listing. The catalogs were re-read on 2026-12-28T06:38:18Z. The released program does not change.
 - The repository pins ETHOS `github:HengYangDS/ethos` at 0.3.0-beta.2 and locks its linux-arm64,
   linux-x64 and macos-arm64 archives. The locked supply moves to the latest stable releases the
   24-hour floor admits: `node` 26.15.1, `uv` 0.14.0, `cue` 0.18.1, `gh` 2.108.0, `goreleaser`
