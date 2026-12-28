@@ -3,7 +3,7 @@ id = "history-rebuild"
 owner = "HengYangDS/aigw-cli"
 reason = "Remove the private GitLab peer identity, the Junie co-author trailer and the generated paragraph from published history, and map quoted original ids"
 expires = 2027-12-31T00:00:00Z
-base = "ff236c2428bfd27c8b8d4bc13f4ecef0d41b107d"
+base = "46f520fe251e618e8c8af3ff0e36b0c6b1248a0d"
 key = { generation = "7a5c6bc08bfaac3c" }
 
 [refs."refs/heads/candidate/dev"]
@@ -627,7 +627,7 @@ old = "7eb3130a945b39b5a3deae59eb8fb86c53b38722"
 peers = { github = "old" }
 
 [transform]
-retain = ["spdx/\""]
+retain = []
 trailers = [
   { digest = "e7de53c79b77625be1bc770a2f915d7b3ab1afc3309d9d25072572737743adf4", count = 129, witness = { object = "e0d9aba891cb6628ec876a8eaa8db0eca2bdabc9", path = "", n = 1 } },
 ]
@@ -638,6 +638,7 @@ spans = [
   { digest = "18a0fb2503de3fc3564cbfdebf0814a7e704892315e604cd82c85ae5e5b66a2e", count = 11, witness = { object = "33627af5a0a786222b90cee6764f271689fb456f", path = "README.md", n = 1 } },
   { digest = "72d117bbdaaf7366ef5f75fc834431a6fa8959d31beb4d00460d46cac131ef37", count = 1828, witness = { object = "a9cfdd276e5f3259994a52f6ba0fb4d4f6be74a7", path = "go.mod", n = 1 } },
   { digest = "3f11cd165ef303269596578dcb58bd50342aa47adf794d780b6f2b0bfb20785b", count = 47, witness = { object = "339bc00c0cff889eecfb725918737908bb9c2f9f", path = "scripts/install.ps1", n = 1 } },
+  { digest = "f7932b3b0c7c34d54967676f057a9b1d31ba0be71a03e1ae16588b70f18f3819", count = 5, witness = { object = "339bc00c0cff889eecfb725918737908bb9c2f9f", path = "tools/sbom/main.go", n = 1 } },
   { digest = "66b4644056f920ac25f45af77322489c83a7adae41e5ee2c3c4caa4e66f32bc8", count = 4, witness = { object = "237ecc274a682c41ba454b576301d7265813b09a", path = "docs/release-readiness.md", n = 1 } },
   { digest = "a93feb2bae21170758155a691ad45e33bde05756b55f636c80bb8d42dfa50175", count = 4, witness = { object = "9484fdb5c142d83a9e7b4291eb2d92543ef03fac", path = "scripts/test-git-provider-identities.sh", n = 1 } },
   { digest = "23b7591aa10c0cd914793d7f4bf371d8ec986279021ee2a89655cb70e9bb26c8", count = 3, witness = { object = "9bb531ce4282b8d1d890e434713988ac4ceb25c4", path = "", n = 1 } },
@@ -648,11 +649,11 @@ spans = [
   { digest = "606870ceeeb035709495a9075ac17cb4facb7d3fbba4c207482eb8339e726b73", count = 3, witness = { object = "d576a3b3fb59fe6c10152985a5d35e0123761ea5", path = "", n = 1 } },
   { digest = "77c6440b7987ae1f56f9874d8a74c903449116fa4ae8e0c042d78988fbd8892d", count = 16, witness = { object = "a48230984c696b18f2e34733a07487a9c85119a7", path = "scripts/tests/governance/test-module-identity.sh", n = 1 } },
   { digest = "4729517a35c9464057dd8bf11a2c1544a70332871c2f12244dabf9871e337184", count = 7421, witness = { object = "2454b68007c332aa3db62b2957f1962b1804afc3", path = "openspec/changes/terminal-product-convergence/tasks.md", n = 1 } },
+  { digest = "484081d6df17192a777557093576f6695ee5fe143173437d42d579c210fe2429", count = 42, witness = { object = "2ab539209dec14f63d92f957093b20474bf4fb2d", path = "internal/cli/acceptance/status_test.go", n = 1 } },
   { digest = "09fbacbd0f798a47bbf138716345bf14d5caed477e16b5016371a655dfaf3464", count = 26, witness = { object = "90a285faa142e3f6079b111235ea73537b245aa9", path = "tools/release/construction/build_test.go", n = 1 } },
   { digest = "104dcc89a111cf15f697129ca1a34ee9af31f85776022b0de332af8c714c0e4d", count = 4, witness = { object = "0a9bea3a55b4fe301b7842aa2aac5ac72661cb5b", path = "internal/program/source_test.go", n = 1 } },
 ]
 hosts = [
-  { digest = "383c01027d53b4661f187a391eae812dae1fed895c347814a24b34c406dfd4da", count = 5, witness = { object = "339bc00c0cff889eecfb725918737908bb9c2f9f", path = "tools/sbom/main.go", n = 1 } },
   { digest = "88cf4dd5eaa5cca490b29d495cba56c6e0110a01e641d35243f48d29c5827536", count = 23, witness = { object = "22841d3a6ad3ef465629e3ae34b0232dd1941060", path = "scripts/forge-peer-sync.sh", n = 1 } },
   { digest = "750ead1afda10dac036d8dbb12501f7f22a88435916667acfe8f5a482d04eaf3", count = 3, witness = { object = "a48230984c696b18f2e34733a07487a9c85119a7", path = "scripts/tests/governance/test-portability.sh", n = 1 } },
   { digest = "dc4627e102d449c13445a45255b039539df7090932887ddd898d5759cc31e184", count = 11, witness = { object = "c7c75e14559d74e0b27a5fdb0081b126449bceed", path = "internal/selfupdate/update_internal_test.go", n = 1 } },
