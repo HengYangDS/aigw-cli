@@ -24,7 +24,13 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mise run check` on the lane head under one host ticket. Done when it exits 0 and this
-      task names the head, ticket and coverage.
-- [ ] 2.2 Read one independent review of the whole Change and answer its findings; record its receipt
+- [x] 2.1 Run `mise run check` on the lane head under one host ticket. Done when it exits 0 and this
+      task names the head, ticket and coverage. Evidence: passed on `a8444f2f8` under ticket
+      `check-teamcheck2` (queued 2026-12-28T07:12:30Z, admitted 07:20:36Z, released 07:32:18Z,
+      rc=0); statement coverage 95.12% (24541/25799, required > 95.12%); `dependencies:check` passed;
+      log `build/ethos/claude-210a1fe7/check-teamcheck2.log`.
+- [x] 2.2 Read one independent review of the whole Change and answer its findings; record its receipt
       before archive. Done when a review receipt covers the lane range and its findings are answered.
+      Evidence: the independent general-purpose agent accepted `c0b9a7484..4ff222018` with three
+      nits, answered in `a8444f2f8`, and accepted the full range `c0b9a7484..a8444f2f8`; receipt
+      `build/ethos/claude-210a1fe7/review-team1.txt`.
