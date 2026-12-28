@@ -13,6 +13,8 @@ signing, and GA status remain separate evidence.
 
 ### Changed
 
+- Lock ETHOS `0.3.0-beta.3` instead of `0.3.0-beta.2` and rebind the hook runtime to it. No
+  specification requirement changes (`skip_specs`).
 - The shipped team file follows the 2026-12-28 catalog reading. No curated model moved: DMXAPI added the
   Sonnet 5.5 listing `DMXAPI-cls-5-5`, the decision model `decision-model` and the music model
   `happyshrimp-2.0`, and dropped `DMXAPI-deepseek-v4-flash` and `gemini-2.5-pro`; AIHubMix added the
