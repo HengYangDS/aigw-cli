@@ -6,8 +6,9 @@
 2026-12-25T09:19:26Z. `manifests/curation.toml` declares the curated lines and holds, and
 `tools/team build` derives `manifests/team.toml` from the two. The refresh follows
 `docs/reference/team-file.md`: observe, judge every new or withdrawn entry, edit the curation when a
-curated line moves, build `--strict`, qualify moved routes, verify `--strict`, and record the dated
-section.
+curated line moves, build `--strict`, qualify moved routes, verify `--strict` (the non-strict `verify`
+when no curated line moves and the local qualification record is not in the lane), and record the
+dated section.
 
 ## Goals / Non-Goals
 
@@ -42,7 +43,7 @@ projection, and `go run ./tools/team verify` exits 0 with only the inherited unq
 
 ## Candidates
 
-The curated list was compared with the vendors' own release notes of December 25 to 28 before the
+The curated list was compared with the vendors' own release notes of December 22 to 28 before the
 observation ran. Each entry names the vendor's source and what the judgement turns on.
 
 | Candidate                                                                            | Vendor fact                                                                                                                                                                                 | Judgement turns on                                                                                                                                 |
@@ -72,10 +73,11 @@ No curated line moves; `manifests/curation.toml` and `manifests/team.toml` stay 
 - `decision-model` is Alibaba Cloud Model Studio's structured decision model, not a chat model, and
   `happyshrimp-2.0` is Alibaba's music generation and editing model; both are outside the curated
   text lines, as `u2-decision` and the Seedance, TTS and embedding listings were.
-- DMXAPI's removed `DMXAPI-deepseek-v4-flash` is a prefixed variant of a line whose curated entry is
+- DMXAPI's removed `DMXAPI-deepseek-v4-flash` is DMXAPI's prefixed listing of the older DeepSeek V4
+  Flash (DMXAPI still lists the unprefixed `deepseek-v4-flash`), not the curated DeepSeek V4.1 Flash
   `deepseek-v4.1-flash-1214`; `gemini-2.5-pro` is a long-retired model; AIHubMix's removed
-  `gpt-5.6-sol-disc` was never held. None is curated.
-- The vendor review of December 25 to 28 found no new generally available general model listed by
+  `gpt-5.6-sol-disc` was never held. None belongs to a curated family.
+- The vendor review of December 22 to 28 found no new generally available general model listed by
   any of the four providers: the only releases were the open-weight Ling-3.3-flash (2026-12-25) and
   HappyShrimp 2.0 (2026-12-25), the Hy4.1 Flash and GLM-5.4 weights (2026-12-24 and 23), and the
   API release notes of OpenAI, Anthropic, Google, xAI and Mistral list no new model for December 22
