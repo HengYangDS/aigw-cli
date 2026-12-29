@@ -3,7 +3,7 @@ id = "history-rebuild"
 owner = "HengYangDS/aigw-cli"
 reason = "Remove the private GitLab peer identity, the Junie co-author trailer and the generated paragraph from published history, and map quoted original ids"
 expires = 2027-12-31T00:00:00Z
-base = "ee230155920840bbb0d2426bdbfd50f8e1bee246"
+base = "c51a2eca2ceb1396d5a232fa957d5194afd8cf55"
 key = { generation = "7a5c6bc08bfaac3c" }
 
 [refs."refs/heads/candidate/dev"]
