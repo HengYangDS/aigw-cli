@@ -1,0 +1,665 @@
+version = 1
+id = "history-rebuild-2"
+owner = "HengYangDS/aigw-cli"
+reason = "Remove the private GitLab peer identity, the Junie co-author trailer and the generated paragraph from published history, and map quoted original ids"
+expires = 2027-12-31T00:00:00Z
+base = "cffad1bec97c83d613a91289d29304427801dc36"
+key = { generation = "7a5c6bc08bfaac3c" }
+
+[refs."refs/heads/candidate/dev"]
+disposition = "rebuild"
+old = "old"
+peers = { github = "absent" }
+
+[refs."refs/heads/dev"]
+disposition = "rebuild"
+old = "old"
+peers = { github = "old" }
+
+[refs."refs/heads/main"]
+disposition = "rebuild"
+old = "old"
+peers = { github = "old" }
+
+[refs."refs/tags/mise-glab-v1.120.0"]
+disposition = "retire"
+old = "963a56b1e42d2d125e06ea9da0d5080f3a24ebec"
+peers = { github = "old" }
+
+[refs."refs/tags/mise-glab-v1.121.0"]
+disposition = "retire"
+old = "f17bb3b226f49762a26e8b52770cc908af112fc8"
+peers = { github = "old" }
+
+[refs."refs/tags/native-inputs-02d597101acce58724bc657c68b9d7c331df8995"]
+disposition = "retire"
+old = "4c4e6b6ac8845b05ca5f645bea7ccda972a1426b"
+peers = { github = "old" }
+
+[refs."refs/tags/native-inputs-4d0c831c592227fa64e953b1c621c0f921afe780"]
+disposition = "retire"
+old = "233223ee08b955f8ef7917d55c12738a312cada5"
+peers = { github = "old" }
+
+[refs."refs/tags/native-inputs-518c585a6b89404d0fb449dbfe95bd46b0137559"]
+disposition = "retire"
+old = "5bdcd93cfcd34fc33a512252cbcc6521144e1e97"
+peers = { github = "absent" }
+
+[refs."refs/tags/native-inputs-5857535a0e3e338e282b17cef16c9934d71c8f45"]
+disposition = "retire"
+old = "b172eed50690cdb8236e4747e307b095fafb84d3"
+peers = { github = "old" }
+
+[refs."refs/tags/native-inputs-6781c9c67608d8eaabea89df5319f0f11ca9fca5"]
+disposition = "retire"
+old = "ee3f20d572dc222e2cc51785aab38eeb40cf9e2d"
+peers = { github = "old" }
+
+[refs."refs/tags/native-inputs-95abc6d6a7248f7075a44bbaf0832484b95d26ab"]
+disposition = "retire"
+old = "d8905d35458a2a912cc75066247bfef251615d8c"
+peers = { github = "old" }
+
+[refs."refs/tags/native-inputs-aaff2dd70f5ad230d9940b1720a30a9384dab240"]
+disposition = "retire"
+old = "54d71dd3b2ef9f3e45177c9fe28bd048e5737bae"
+peers = { github = "absent" }
+
+[refs."refs/tags/native-inputs-cc4ddf9ac8c264fc29795ae885964143a7959c3c"]
+disposition = "retire"
+old = "68434f7e7d7951c5f027c535fb2a585489f8aeff"
+peers = { github = "old" }
+
+[refs."refs/tags/native-inputs-f3c7f87fc3b4df21782e954b71e4481072284db6"]
+disposition = "retire"
+old = "9655ee1cb886858c07c0eb519a4490355dbc4632"
+peers = { github = "old" }
+
+[refs."refs/tags/native-inputs-fdae584b2551ed5ca5a4500bda6503f611aed796"]
+disposition = "retire"
+old = "f611f7e8fac3f781886045785b950851ab0acf13"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0"]
+disposition = "retag"
+old = "ccd4853751fad10fc851207c5a348d4f8915b2c0"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.100"]
+disposition = "retire"
+old = "6c0178b16bac3a6df76020b9422e67c2268fc306"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.101"]
+disposition = "retire"
+old = "78970d1b95c7d7fadad95090e89d61b9fc234eee"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.102"]
+disposition = "retire"
+old = "ed873ba306649fb972e35c3142ae719fc9a38d13"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.103"]
+disposition = "retire"
+old = "597de8844634c7ff9bce6fa62e542c554eed2472"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.104"]
+disposition = "retire"
+old = "611616409065d742fa5213db8cf8f8d2c8819647"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.105"]
+disposition = "retire"
+old = "ec82419a516b407076735c4674cd07bde7a83c58"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.106"]
+disposition = "retire"
+old = "7818435914aac162534b36a4c9bd1c78b434438c"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.107"]
+disposition = "retire"
+old = "b46c63fd41b8ac34c1b25f5f08fa086d4fc6e12a"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.108"]
+disposition = "retire"
+old = "b500a810d9df736de0e3b1b9bd5b6f01eca62131"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.109"]
+disposition = "retire"
+old = "16eaa299b2e74d6e198ee50da1dcac798d99f81f"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.110"]
+disposition = "retire"
+old = "236ce9799e1c65894bb97bf3ade50e5ae7076987"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.112"]
+disposition = "retire"
+old = "f08e150f70d8abe22c5c969b254ea56bed9ebc08"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.113"]
+disposition = "retire"
+old = "77095e15ac607b261ce512060d541418744744a6"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.114"]
+disposition = "retire"
+old = "47ee57475a8e72534c8d3d37297851c24cab36ec"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.115"]
+disposition = "retire"
+old = "21cd523c32c81bb7d32ead7299c8dcf7aa7c3a4a"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.116"]
+disposition = "retire"
+old = "cd18faf65b9ef172bbb368bfb43a52f95eb54b2e"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.117"]
+disposition = "retire"
+old = "2436368fcfc7c2f198214203c487ad4843292a5b"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.118"]
+disposition = "retire"
+old = "428b8d7ad0e2c91a81ac687274f9ccac8177d57f"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.58"]
+disposition = "retire"
+old = "e86c0958ea66829d6fa8316fead93995d9d2092a"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.62"]
+disposition = "retire"
+old = "a4023079b06f548cefe57a5bee432957fc9f372f"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.63"]
+disposition = "retire"
+old = "2a063e0824bb5003a4034f364457ed6b37892e43"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.64"]
+disposition = "retire"
+old = "f020e0075933c211b2e718d86a7f15442699d924"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.65"]
+disposition = "retire"
+old = "747bf184db3f9758d787721f36e6577802e301b2"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.66"]
+disposition = "retire"
+old = "b58fd1601e7f4966a4a7d72213cb62e2a221f7d8"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.67"]
+disposition = "retire"
+old = "c3c56a467d4e084c33df19bfd9b0ab0fea560d9d"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.68"]
+disposition = "retire"
+old = "c3248f69f19398319f443ee868c6c6c803b34313"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.69"]
+disposition = "retire"
+old = "7de582beb4777182f6a1051137090f2ba09b6c1f"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.70"]
+disposition = "retire"
+old = "a4b7b64de73290edd6bbf495c813699f465dc083"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.71"]
+disposition = "retire"
+old = "8677211a162d8bd91b6c432e8b0d12085594ead0"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.74"]
+disposition = "retire"
+old = "62f64bc040fb121ff0e03a9ff9e837cf2a74714f"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.75"]
+disposition = "retire"
+old = "48ef53e0d965bceebd5329e4493feaae3739cf6b"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.76"]
+disposition = "retire"
+old = "f45a5058a95fca5fa515974ad4e49ddd3253ffc6"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.77"]
+disposition = "retire"
+old = "f64461126677a681df1c8b1e7233488720457e5c"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.82"]
+disposition = "retire"
+old = "425fc2006526013301e7f494f61ae1dfd081d53d"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.83"]
+disposition = "retire"
+old = "06b1b8b2b51b168052226e55f15173caee0eadb9"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.84"]
+disposition = "retire"
+old = "4affe15ddae4f62712cdc9dda04df2ea61a2e241"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.85"]
+disposition = "retire"
+old = "487a8c355f6ee4c5816e400f1fd98279619176ff"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.86"]
+disposition = "retire"
+old = "17f7f96e143cecb961acbbdbfd4a67f22f2684e1"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.87"]
+disposition = "retire"
+old = "517b6ff1fe86f3d98b108e9e1fa5490e6ece74df"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.88"]
+disposition = "retire"
+old = "88d7d7befadaf0fab6b8e1bab67b10f3f097ddbe"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.89"]
+disposition = "retire"
+old = "943f3c1a0b28a61f339a3247164225a2723c27c3"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.90"]
+disposition = "retire"
+old = "4cfd32825879d217ceb2e6c6a1c3c2cf93dc0719"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.91"]
+disposition = "retire"
+old = "13cdb16bee58b04226c69361e9f69dd55ba1fc1d"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.92"]
+disposition = "retire"
+old = "1e266a6c5cc64b0ced6f26b120215bd9f03aaf89"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.93"]
+disposition = "retire"
+old = "39b6bd8cefa4b2e35e0505c382728e0065314496"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.94"]
+disposition = "retire"
+old = "54d030d8da41c972375a811084e1cc6439d7dbc7"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.95"]
+disposition = "retire"
+old = "fa236a23dae10dfef93b939dee51a436de721345"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.96"]
+disposition = "retire"
+old = "3a2b6eea062b9cab9c8990d873da9c2f1d26a35b"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.97"]
+disposition = "retire"
+old = "caceaac75a0a8237810b19377667faa3606d47b8"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.98"]
+disposition = "retire"
+old = "6befc96028460b432482f86b3c2225ad7ab301cf"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.1.0-rc.99"]
+disposition = "retire"
+old = "afa267fd9ddb6d0d3eb78efbfcb1baa9ccc5c13a"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.10.0"]
+disposition = "retag"
+old = "1a7346e9bc933ac7cd1b255c16cfa4e09ea5e2b5"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.11.0"]
+disposition = "retag"
+old = "7203a1451dc42f3232145e20f83c8f7fde8c8adc"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.12.0"]
+disposition = "retag"
+old = "7733114ca2faa114c05e6a16d917da29fc729d30"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.13.0"]
+disposition = "retag"
+old = "9982a72cacfd8b0b2602f07c742e5b3f8a2490b4"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.13.1"]
+disposition = "retag"
+old = "c6cffa28afcac01e186a73755ca1158e2486f532"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.14.0"]
+disposition = "retag"
+old = "816fd506cd0114165f576b586753983590486424"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.14.1"]
+disposition = "retag"
+old = "609bfd7b593bd0391e2a9cbb153f72d5a8065954"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.15.0"]
+disposition = "retag"
+old = "8091b740a9fa9a3d2811ea01a12be58f9c8de697"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.15.1"]
+disposition = "retag"
+old = "a3c80a3af9ce154590fe72f79a4a33f41753e119"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.16.0"]
+disposition = "retag"
+old = "e19f3c29aa6c23c6a36051f244edf3f039eb5f73"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.17.0"]
+disposition = "retag"
+old = "b35114332fa14f258a560f773ccbf4e93243e17f"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.18.0"]
+disposition = "retag"
+old = "b7626d781f722954584b4be05ef6d7cdc515a6cf"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.18.1"]
+disposition = "retag"
+old = "5a6c8f907ac40a6eb7eec3b85827214ec21dd9bf"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.18.2"]
+disposition = "retag"
+old = "24eae075ebef67d30de158ddd4786dda13c05de8"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.18.3"]
+disposition = "retag"
+old = "bf0d6ed793f230c31ac39c342318275a5392be30"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.19.0"]
+disposition = "retag"
+old = "609f4af11c61824af191564c8a0242f46fdd5f8e"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.2.0"]
+disposition = "retag"
+old = "5799d3c870cf6f6a942688c15f12993267ebdea8"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.2.0-rc.1"]
+disposition = "retag"
+old = "4119502d31319ba232b7014aada38db0ac5d3656"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.2.0-rc.2"]
+disposition = "retag"
+old = "7e9c9e473f2269faac12b47b3c4581cd6a7498ec"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.2.0-rc.3"]
+disposition = "retag"
+old = "5ed9e335fdccfb38f116bd90d39651d4dac2b52b"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.20.0"]
+disposition = "retag"
+old = "350aab8273a6cbb6620758022811e1c2a2f68ac3"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.3.0"]
+disposition = "retag"
+old = "ac70c95f3f068ced7fbb755f3414ecbabca7dd6a"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.3.1"]
+disposition = "retag"
+old = "be5cf1c1a1050c13e2fb71ecfcba7e67ae235367"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.3.2"]
+disposition = "retire"
+old = "b16b0657c063a2dcae00a8cc9c6f867037c90784"
+peers = { github = "absent" }
+
+[refs."refs/tags/v0.3.3"]
+disposition = "retire"
+old = "a940080e84d495531600ac607cfe96977294258f"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.3.4"]
+disposition = "retire"
+old = "e86777be48a2fac6e05edda7c703203fff1232ce"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.3.5"]
+disposition = "retire"
+old = "9513236830392a215e4bde6a61a60c9f20f29784"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.4.0"]
+disposition = "retire"
+old = "6be2e3d3ecc77564a2f07a74541fedca28bd6afe"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.4.1"]
+disposition = "retag"
+old = "c9f923b9226a95899d18dbef7194f8a42a47a4f5"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.4.10"]
+disposition = "retag"
+old = "62c1edb216b12a4033d5afc17b9663596bbef84b"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.4.11"]
+disposition = "retag"
+old = "00cdccb5e2463b719dc1a659ba89c4a288bb1221"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.4.12"]
+disposition = "retag"
+old = "d015a715f35f5ac6681456691e608ffb1f4dd279"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.4.13"]
+disposition = "retag"
+old = "4846ed76ba0bc0dc5988e8080325fed0a26adf89"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.4.14"]
+disposition = "retag"
+old = "450ba80accd4cb48b2fd830f27cdafcd30cebbd7"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.4.15"]
+disposition = "retag"
+old = "62de28304d994aec31342f8c94afd9fa974c1f88"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.4.16"]
+disposition = "retag"
+old = "73cd70f08e5d70eae7af03a091255f5b56aa29e0"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.4.17"]
+disposition = "retag"
+old = "5412ae5087f43ca6b606b7a50986637b397183b9"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.4.18"]
+disposition = "retag"
+old = "48c2345ee2f303c9fbe53e2e40bf926333d0f641"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.4.2"]
+disposition = "retag"
+old = "a3ded188561170714bc75c66ccdc566ec66580a0"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.4.3"]
+disposition = "retag"
+old = "e86e0ececa1509f63b0ae58f4e8298bc53b1c011"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.4.4"]
+disposition = "retag"
+old = "76a23d7ef087e2ef4911b1553734d858e1e731ae"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.4.5"]
+disposition = "retag"
+old = "669e23cbce4d2c88d9f4717f6745dd1fee9c2fc4"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.4.6"]
+disposition = "retag"
+old = "b7646fd67a250382599ef747efe6318adf29d14e"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.4.7"]
+disposition = "retag"
+old = "29f8135af7632d67705dc24e3da16555d87a07bb"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.4.8"]
+disposition = "retag"
+old = "b24e6648192c225cc42d47716697467a2797257f"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.4.9"]
+disposition = "retag"
+old = "f6419fb4441530eab61c084573f206e1aa338676"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.5.0"]
+disposition = "retag"
+old = "62f54a09ead3989ca56fa69fa28bbd55ac44b3fe"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.6.0"]
+disposition = "retag"
+old = "4b281fff5061ad8ca74e75b8fa5bc4fdd6b1aebf"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.6.1"]
+disposition = "retag"
+old = "c83e92867c77be4cf00b7fdb3a0242894e7a41cc"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.7.0"]
+disposition = "retag"
+old = "c08b5ec34bed3653ab605c7c35ab4a18730829d8"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.7.1"]
+disposition = "retag"
+old = "d8462c10127c629257bf81fc036d77f4d333a4d6"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.7.2"]
+disposition = "retag"
+old = "94a4ade91fb55118991ab0e28101af570496e3e7"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.8.0"]
+disposition = "retag"
+old = "051bec2d0e56c946024c82f99752d58a14288f96"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.8.1"]
+disposition = "retag"
+old = "f5c933ff651c3fe0b4c44266e99a25d40bfb8d04"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.8.2"]
+disposition = "retag"
+old = "b7a84494697f9f43aedbee671f88c2243734ccfb"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.8.3"]
+disposition = "retag"
+old = "ee4f72e141ada672663eed7c0426d443abb2fff2"
+peers = { github = "old" }
+
+[refs."refs/tags/v0.9.0"]
+disposition = "retag"
+old = "919652f604ab80d44e60b5600ce2cf84e01feffc"
+peers = { github = "old" }
+
+[transform]
+retain = []
+trailers = [
+  { digest = "e7de53c79b77625be1bc770a2f915d7b3ab1afc3309d9d25072572737743adf4", count = 129, witness = { object = "e0d9aba891cb6628ec876a8eaa8db0eca2bdabc9", path = "", n = 1 } },
+]
+paragraphs = [
+  { digest = "dced7a5e84d652a7875f067e7d3a55b91d654d99c50a7e2bd32991e3e9043275", count = 423, witness = { object = "8bf50fb02822a66cf239cfeeb195b27a9082e4ba", path = "", n = 1 } },
+]
+spans = [
+  { digest = "18a0fb2503de3fc3564cbfdebf0814a7e704892315e604cd82c85ae5e5b66a2e", count = 11, witness = { object = "33627af5a0a786222b90cee6764f271689fb456f", path = "README.md", n = 1 } },
+  { digest = "3f11cd165ef303269596578dcb58bd50342aa47adf794d780b6f2b0bfb20785b", count = 47, witness = { object = "339bc00c0cff889eecfb725918737908bb9c2f9f", path = "scripts/install.ps1", n = 1 } },
+  { digest = "f7932b3b0c7c34d54967676f057a9b1d31ba0be71a03e1ae16588b70f18f3819", count = 5, witness = { object = "339bc00c0cff889eecfb725918737908bb9c2f9f", path = "tools/sbom/main.go", n = 1 } },
+  { digest = "66b4644056f920ac25f45af77322489c83a7adae41e5ee2c3c4caa4e66f32bc8", count = 4, witness = { object = "237ecc274a682c41ba454b576301d7265813b09a", path = "docs/release-readiness.md", n = 1 } },
+  { digest = "a93feb2bae21170758155a691ad45e33bde05756b55f636c80bb8d42dfa50175", count = 4, witness = { object = "9484fdb5c142d83a9e7b4291eb2d92543ef03fac", path = "scripts/test-git-provider-identities.sh", n = 1 } },
+  { digest = "23b7591aa10c0cd914793d7f4bf371d8ec986279021ee2a89655cb70e9bb26c8", count = 3, witness = { object = "9bb531ce4282b8d1d890e434713988ac4ceb25c4", path = "", n = 1 } },
+  { digest = "23961432b59b7047588fd65919f6d02bc95d0ce6c47ef37c3463d09ddd281295", count = 3, witness = { object = "df36af0fcf4dce3aab47d986f3703ad2f888e0b7", path = "", n = 1 } },
+  { digest = "8c58ebb9365deae03f6f73f7444de995ffc1f38b42151a43ea1ce83d9d3cf2db", count = 3, witness = { object = "7637cb79e4d09f0f38d040bb65379e676f0f65f3", path = "", n = 1 } },
+  { digest = "0509616e6ac46c09cb2efd44ac61ae75a21dbf8f8cd8a88c3812cbc2beafa263", count = 3, witness = { object = "85a285b33a9d8847c059162e48037f18c639f2bb", path = "", n = 1 } },
+  { digest = "f5edfb7c26ee6428f2d6c580c10680b708e11272f2b8ebb1adf1075d8fad80b2", count = 3, witness = { object = "e8615f7a6e7d6d5a417ba19c006284dc89bb9f88", path = "", n = 1 } },
+  { digest = "606870ceeeb035709495a9075ac17cb4facb7d3fbba4c207482eb8339e726b73", count = 3, witness = { object = "d576a3b3fb59fe6c10152985a5d35e0123761ea5", path = "", n = 1 } },
+  { digest = "4729517a35c9464057dd8bf11a2c1544a70332871c2f12244dabf9871e337184", count = 7421, witness = { object = "069c2a655a5a1b9124d656e64b2d323ff53baf11", path = "openspec/changes/terminal-product-convergence/tasks.md", n = 1 } },
+  { digest = "484081d6df17192a777557093576f6695ee5fe143173437d42d579c210fe2429", count = 42, witness = { object = "b983e07ee8de09818c8993397190545f7bf8e23e", path = "internal/cli/acceptance/status_test.go", n = 1 } },
+  { digest = "09fbacbd0f798a47bbf138716345bf14d5caed477e16b5016371a655dfaf3464", count = 26, witness = { object = "37263dca577e1806698c3c1b097d191df6dcba02", path = "tools/release/construction/build_test.go", n = 1 } },
+  { digest = "104dcc89a111cf15f697129ca1a34ee9af31f85776022b0de332af8c714c0e4d", count = 4, witness = { object = "d54bb01dbcac3411cad47fe9f5b681a7c3308412", path = "internal/program/source_test.go", n = 1 } },
+]
+hosts = [
+  { digest = "88cf4dd5eaa5cca490b29d495cba56c6e0110a01e641d35243f48d29c5827536", count = 23, witness = { object = "22841d3a6ad3ef465629e3ae34b0232dd1941060", path = "scripts/forge-peer-sync.sh", n = 1 } },
+  { digest = "750ead1afda10dac036d8dbb12501f7f22a88435916667acfe8f5a482d04eaf3", count = 3, witness = { object = "a48230984c696b18f2e34733a07487a9c85119a7", path = "scripts/tests/governance/test-portability.sh", n = 1 } },
+  { digest = "dc4627e102d449c13445a45255b039539df7090932887ddd898d5759cc31e184", count = 11, witness = { object = "c7c75e14559d74e0b27a5fdb0081b126449bceed", path = "internal/selfupdate/update_internal_test.go", n = 1 } },
+  { digest = "be46e648ee804ccd31524843faaf281e4a3379b26349d669aa394e83272a450e", count = 85, witness = { object = "c7c75e14559d74e0b27a5fdb0081b126449bceed", path = "internal/selfupdate/update_internal_test.go", n = 1 } },
+  { digest = "e94f940058726be1faa1e230b9dfb2c54c481c7cace391c4428d08080502b5c7", count = 42, witness = { object = "b983e07ee8de09818c8993397190545f7bf8e23e", path = "internal/configuration/model_test.go", n = 1 } },
+]
+paths = [
+  { digest = "68ce89addb341f58bdf3c71c771e5395efbd60ddb3bd6067c9a72f30de17c503", count = 1978, witness = { object = "94a493e508c1c6fc9ab624c6841c7fcfdf34ad14", path = "docs/design/2026-07-10-aigw-cli-product-design.md", n = 1 } },
+  { digest = "98ce67a65a9edc609b946009500cc5e5ef5bf2e13374932985cc9481a50fc4de", count = 374, witness = { object = "9e3aa7e5251b79faba8fc6edaf1497ac1693cfe2", path = "README.md", n = 1 } },
+  { digest = "f55db248497649a3f31d789e38f52ae8283623f7ec7f8370b813f268a1ae5e14", count = 54, witness = { object = "b93f00e46835963df0c0a7c2a7bac79a97575a3e", path = "packaging/release/forge-sources.env", n = 1 } },
+]
