@@ -3,7 +3,7 @@ id = "history-rebuild-2"
 owner = "HengYangDS/aigw-cli"
 reason = "Remove the private GitLab peer identity, the Junie co-author trailer and the generated paragraph from published history, and map quoted original ids"
 expires = 2027-12-31T00:00:00Z
-base = "a3d1f993404355e99137aab432e9891a077c1a8c"
+base = "cffad1bec97c83d613a91289d29304427801dc36"
 key = { generation = "7a5c6bc08bfaac3c" }
 
 [refs."refs/heads/candidate/dev"]
@@ -659,9 +659,11 @@ hosts = [
   { digest = "dc4627e102d449c13445a45255b039539df7090932887ddd898d5759cc31e184", count = 11, witness = { object = "c7c75e14559d74e0b27a5fdb0081b126449bceed", path = "internal/selfupdate/update_internal_test.go", n = 1 } },
   { digest = "be46e648ee804ccd31524843faaf281e4a3379b26349d669aa394e83272a450e", count = 85, witness = { object = "c7c75e14559d74e0b27a5fdb0081b126449bceed", path = "internal/selfupdate/update_internal_test.go", n = 1 } },
   { digest = "e94f940058726be1faa1e230b9dfb2c54c481c7cace391c4428d08080502b5c7", count = 42, witness = { object = "b983e07ee8de09818c8993397190545f7bf8e23e", path = "internal/configuration/model_test.go", n = 1 } },
+  { digest = "f535490ae2c80da111fa1786648899bb963c89d160b174500804a93340220d54", count = 2, witness = { object = "2a342d8f45d984ca435aff3dd6bee3fe71934743", path = "", n = 1 } },
+  { digest = "34e4d5ba0bcb706ae4a26611232881233637ed0e5dd73bdcef9e90f0f1b6ddd7", count = 2, witness = { object = "2a342d8f45d984ca435aff3dd6bee3fe71934743", path = "", n = 1 } },
 ]
 paths = [
   { digest = "68ce89addb341f58bdf3c71c771e5395efbd60ddb3bd6067c9a72f30de17c503", count = 150, witness = { object = "94a493e508c1c6fc9ab624c6841c7fcfdf34ad14", path = "docs/design/2026-07-10-aigw-cli-product-design.md", n = 1 } },
-  { digest = "98ce67a65a9edc609b946009500cc5e5ef5bf2e13374932985cc9481a50fc4de", count = 358, witness = { object = "9e3aa7e5251b79faba8fc6edaf1497ac1693cfe2", path = "README.md", n = 1 } },
+  { digest = "98ce67a65a9edc609b946009500cc5e5ef5bf2e13374932985cc9481a50fc4de", count = 359, witness = { object = "9e3aa7e5251b79faba8fc6edaf1497ac1693cfe2", path = "README.md", n = 1 } },
   { digest = "f55db248497649a3f31d789e38f52ae8283623f7ec7f8370b813f268a1ae5e14", count = 54, witness = { object = "b93f00e46835963df0c0a7c2a7bac79a97575a3e", path = "packaging/release/forge-sources.env", n = 1 } },
 ]
