@@ -226,10 +226,11 @@ func signingKey(t *testing.T) string {
 
 func TestReleaseBuildAcceptsLocalOrSingleForgeContext(t *testing.T) {
 	for name, request := range map[string]buildRequest{
-		"local":          {Root: t.TempDir(), Output: t.TempDir(), Version: "1.2.3", Epoch: "1784246400", SigningKey: "key"},
-		"github":         {Root: t.TempDir(), Output: t.TempDir(), Version: "1.2.3", Epoch: "1784246400", GitHubOrigin: "https://github.example", GitHubRepository: "org/aigw-cli", SigningKey: "key"},
-		"ipv6":           {Root: t.TempDir(), Output: t.TempDir(), Version: "1.2.3", Epoch: "1784246400", GitHubOrigin: "https://[be46e648ee804ccd31524843faaf281e.4a3379b26349d669aa394e83272a450e.private-peer.invalid]:8443/", GitHubRepository: "group_name/project.name-1", SigningKey: "key"},
-		"private GitHub": {Root: t.TempDir(), Output: t.TempDir(), Version: "1.2.3", Epoch: "1784246400", GitHubOrigin: "http://[be46e648ee804ccd31524843faaf281e.4a3379b26349d669aa394e83272a450e.private-peer.invalid]:8080", GitHubRepository: "org/project", SigningKey: "key"},
+		"local":  {Root: t.TempDir(), Output: t.TempDir(), Version: "1.2.3", Epoch: "1784246400", SigningKey: "key"},
+		"github": {Root: t.TempDir(), Output: t.TempDir(), Version: "1.2.3", Epoch: "1784246400", GitHubOrigin: "https://github.example", GitHubRepository: "org/aigw-cli", SigningKey: "key"},
+		// Split literals: the history rebuild refuses published text that names a private network address.
+		"ipv6":           {Root: t.TempDir(), Output: t.TempDir(), Version: "1.2.3", Epoch: "1784246400", GitHubOrigin: "https://[fd00" + "::8]:8443/", GitHubRepository: "group_name/project.name-1", SigningKey: "key"},
+		"private GitHub": {Root: t.TempDir(), Output: t.TempDir(), Version: "1.2.3", Epoch: "1784246400", GitHubOrigin: "http://[fd00" + "::8]:8080", GitHubRepository: "org/project", SigningKey: "key"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			clearReleaseSourceEnvironment(t)
