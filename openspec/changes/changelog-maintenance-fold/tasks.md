@@ -8,5 +8,5 @@
 
 ## 2. Verification
 
-- [ ] 2.1 `mise run check` passes on the lane head.
-- [ ] 2.2 The full proof on the lane head passes.
+- [x] 2.1 `mise run check` passes on the lane head. (Met 2027-01-02: the check gate set passed in the full proof at lane head `3124d8bf4`.)
+- [x] 2.2 The full proof on the lane head passes. (Met 2027-01-02: full proof pass at lane head `3124d8bf4`.)
