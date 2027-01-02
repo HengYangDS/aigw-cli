@@ -5,5 +5,5 @@
 
 ## 2. Verification
 
-- [x] 2.1 `mise run check` passes on the lane head. (Met 2027-01-01: the check gate set passed in the full proof at lane head `cffad1bec`.)
-- [x] 2.2 The full proof on the lane head passes. (Met 2027-01-01: full proof pass at lane head `cffad1bec`.)
+- [x] 2.1 `mise run check` passes on the lane head. (Met 2027-01-01: the check gate set passed in the full proof at lane head `cffad1bec` (its rebuilt twin is `ac7428066`).)
+- [x] 2.2 The full proof on the lane head passes. (Met 2027-01-01: full proof pass at lane head `cffad1bec` (its rebuilt twin is `ac7428066`).)

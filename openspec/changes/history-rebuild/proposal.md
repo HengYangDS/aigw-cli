@@ -36,6 +36,7 @@ reconciliation here.
 ## Impact
 
 Every commit, tag and Release identity changes on GitHub. The work runs on
-ETHOS 0.3.0-beta.2, the pinned runtime that ships the rebuild; nothing is
-rewritten in a canonical checkout before the record's readiness reports no gap. The proxy
-follows with the same steps.
+the pinned ETHOS runtime that ships the rebuild (0.3.0-beta.2 when this Change was written, 0.3.0-beta.3 after
+Change `rebind-ethos-0-3-0-beta-3`); nothing is rewritten in a canonical checkout before the record's readiness
+reports no gap. The proxy follows with the same steps. The record was applied on 2027-01-01 and rolled back;
+Change `history-rebuild-2` carries the corrected record.

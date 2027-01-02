@@ -3,7 +3,7 @@
 Change `history-rebuild`'s record (`id = "history-rebuild"`) was applied on 2027-01-01 and then rolled back. Its
 `[transform].hosts` listed twelve names; seven of them are not private addresses under the repository paradigm,
 which counts `.local` names only in host position (`//` or `@` before, or `:<port>` after): Go selectors
-`label.Local`, `window.Local`, `kept.Local`, `test.Local`, `c.local`, `request.Local` and the TOML table name
+`label.Local`, `window.Local`, `kept.Local`, `test.local`, `c.local`, `request.Local` and the TOML table name
 `marketplaces.local`. The rebuild replaced those identifiers with host markers in eight Go files, so the rebuilt
 head did not parse and the full proof failed at `go-static-analysis`. ETHOS's `rebuild_private_address` requires
 that nothing reachable from a rebuilt ref names a private address, and the rebuild does not exempt test fixtures:
@@ -15,7 +15,10 @@ A rollback is final for its record id (`rebuild_undone`), so the rewrite needs a
 
 - Add `openspec/changes/history-rebuild-2/rebuild.toml` with `id = "history-rebuild-2"`, the same ref set and
   dispositions as the first record, and the same transform without the seven identifier-shaped host entries.
-  `base` is the landed `private-address-fixtures` commit `ac7428066c1327c1bd42ec4d8ebe96890bb2222e`.
+  The record's host list holds seven entries, including two private-address hosts that this Change's own text
+  names, and the `dev` and `main` refs declare the GitHub peer `ef62bfd28…`. `base` is the pre-rewrite
+  `private-address-fixtures` commit `cffad1bec97c83d613a91289d29304427801dc36`; its rewritten twin in the
+  rebuilt history is `ac7428066c1327c1bd42ec4d8ebe96890bb2222e`.
 - Apply that record with `ethos lane repair-signature --rebuild`, rewriting the same original refs into a new
   history.
 

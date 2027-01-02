@@ -6,7 +6,7 @@ blob, header and path reachable from a rebuilt ref with the repository paradigm'
 position (`//` or `@` before, or `:<port>` after). `label.Local` and other Go selectors are not in host
 position and are not private addresses.
 
-At the accepted head `acd603145`, four test files hold private-address literals inside string literals:
+Before the rewrite, at the original accepted head `ef62bfd28` (its rebuilt twin `acd603145` holds markers there), four test files hold private-address literals inside string literals:
 `internal/cli/acceptance/status_test.go` (one private-network endpoint), `internal/domain/endpoint_test.go`
 (one address and its IPv4-mapped IPv6 form), `internal/program/source_test.go` (three origins for plain HTTP
 and one source origin) and `tools/release/construction/build_test.go` (two origins). The rebuild replaces each

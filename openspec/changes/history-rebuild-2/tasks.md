@@ -10,4 +10,4 @@
 
 ## 3. Apply
 
-- [x] 3.1 `ethos lane repair-signature --rebuild … --apply --authorize --expect-head <head> --backup <bundle> --key-stdin --json` reports `rebuilt`, and the rebuilt head's full proof passes. (Met 2027-01-02: apply reported `rebuilt` at head `3b3542bc8f7a6e5d1c6b047e225609215b6729fe`; the rebuilt tree's full proof passed at `3124d8bf4`, the commit on top of it.)
+- [x] 3.1 `ethos lane repair-signature --rebuild … --apply --authorize --expect-head <head> --backup <bundle> --key-stdin --json` reports `rebuilt`, and the rebuilt head's full proof passes. (Met 2027-01-02: apply reported `rebuilt` at head `3b3542bc8f7a6e5d1c6b047e225609215b6729fe`; that head's own full proof did not pass, because the retired maintenance tags left the CHANGELOG gate failing. The full proof passed at `3124d8bf4`, the next commit, which folds those sections; this condition is met by that commit.)

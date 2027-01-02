@@ -13,8 +13,8 @@ The constraints that shape the approach:
 - ETHOS 0.3.0-beta.1 first shipped the rebuild: `ethos lane repair-signature --rebuild`
   for readiness, apply and rollback, and `ethos publish --rebuild` for
   publication into empty peers. Change `rebind-ethos-0-3-0-beta-1` bound the
-  repository to that runtime on 2026-12-26 (task 1.1), and the repository now
-  pins 0.3.0-beta.2, which carries the same commands.
+  repository to that runtime on 2026-12-26 (task 1.1); the repository pins
+  0.3.0-beta.3 since Change `rebind-ethos-0-3-0-beta-3`, which carries the same commands.
 - Every commit, tag and Release identity changes, so the work has one order:
   the record is landed and its readiness reports no gap before anything is
   rewritten, and publication into the re-created project runs with CI off until
@@ -51,7 +51,7 @@ dispositions, and the owner chose ETHOS's mechanism on 2026-11-05 and
 **Run it on the pinned ETHOS runtime, which ships the rebuild.** ETHOS
 0.3.0-beta.1 first shipped the readiness, apply and publish commands; earlier
 releases had no command for it, so the owner deferred the rewrite on
-2026-11-14 until such a release exists. The repository pins 0.3.0-beta.2.
+2026-11-14 until such a release exists. The repository pins 0.3.0-beta.3.
 
 **Re-create the GitHub project and publish into it.** The owner's decisions of
 2026-11-05 and 2026-11-10 name re-creation rather than a push into the existing
@@ -84,13 +84,16 @@ history, tags and Releases.
   every tag is published.
 - The rewrite is one-way once published → the record names the ref set and each
   ref's disposition before the rewrite, and the census and readiness run first.
-- The rewrite runs on ETHOS 0.3.0-beta.2, the pinned runtime; the record and
-  its readiness gate it.
+- The rewrite runs on the pinned ETHOS runtime (0.3.0-beta.3 since Change
+  `rebind-ethos-0-3-0-beta-3`); the record and its readiness gate it.
 - The release gate requires tag, `VERSION`, first released section and `HEAD` to
   agree → the retag set keeps every released section's tag on its rebuilt
   commit, so the gate reads the same agreement.
 
 ## Migration Plan
+
+The record was applied on 2027-01-01 and rolled back; Change `history-rebuild-2` carries the corrected record
+that was applied.
 
 1. Land the record on the runtime that ships the rebuild, and run the census and
    rebuild readiness until they report no gap (task 1.2).
