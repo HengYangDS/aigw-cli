@@ -15,11 +15,18 @@
       readiness at 20:25 CST reported `ready_to_rebuild` with no required gap
       (runtime 0.3.0-beta.2; evidence
       `build/evidence/history-rebuild-20261226/readiness-real-3.json`).
-- [ ] 1.3 Rewrite the history once through
+- [x] 1.3 Rewrite the history once through
       `ethos lane repair-signature --rebuild … --apply`, re-create the GitHub
       project, publish the rebuilt branches and retagged releases with CI off
       until every tag is published, then restore the Releases and the project
       settings. It closes when GitHub holds the rebuilt refs and the restore
-      checks pass.
-- [ ] 1.4 Retire every tag outside the record's retag set. It closes when
-      GitHub holds the retag set and no other tag.
+      checks pass. (Met 2027-01-02: the rebuilt history was published from
+      record `history-rebuild-2` — the corrected successor of this record — into
+      the re-created project, 53 tags and `dev`/`main` at `3fff17927`, the
+      settings and protection restored, 52 Releases restored, Actions enabled,
+      and `restore_github.py verify` reported `verify: ok`, 55 remote refs
+      matching local. The 11 Releases of retired tags were not restored.)
+- [x] 1.4 Retire every tag outside the record's retag set. It closes when
+      GitHub holds the retag set and no other tag. (Met 2027-01-02: GitHub holds
+      the record's 53 retag tags and no other tag; `verify` reported 55 refs,
+      53 tags plus `dev` and `main`.)
