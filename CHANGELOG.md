@@ -1707,6 +1707,8 @@ move to `schema_version` 2: `status`, `check`, `doctor`, `use`, `sync`,
 - Retain local Account metadata with `aigw config import --keep-account`, retire
   absent unselected Routes with `--retire-route`, and preview the merge with
   `--dry-run --json`.
+- Preview an explicit Codex forwarding destination and its exact native target
+  actions without reading credentials, sending requests or changing files.
 
 ### Changed
 
@@ -1850,11 +1852,6 @@ move to `schema_version` 2: `status`, `check`, `doctor`, `use`, `sync`,
   each enabled client's precise state and next action.
 - Let `aigw catalog --all --json` return the complete JSON catalog instead
   of rejecting two compatible output flags.
-
-## [0.3.5] - 2026-10-12
-
-### Fixed
-
 - Reuse the official Hermes launcher's committed dependencies and physical
   selection lock during verification, preserving effective plugin dependency
   profiles while keeping boot records and inference state isolated.
@@ -1863,27 +1860,12 @@ move to `schema_version` 2: `status`, `check`, `doctor`, `use`, `sync`,
   on Windows before starting a client when launcher isolation is unqualified.
 - Exercise Account inventory ordering and reviewed Route recommendation
   replacement without changing unrelated selections or configuration.
-
-## [0.3.4] - 2026-10-10
-
-### Fixed
-
 - Preserve benchmark command diagnostics outside timed samples, with bounded
   stderr capture and discarded credential output.
 - Use canonical temporary paths in native fixtures and configure Windows long
   paths before checkout.
 - Exercise native Linux coverage with the isolated Secret Service and retain
   failed coverage evidence instead of masking incomplete acceptance.
-
-## [0.3.3] - 2026-10-09
-
-### Added
-
-- Preview an explicit Codex forwarding destination and its exact native target
-  actions without reading credentials, sending requests or changing files.
-
-### Fixed
-
 - Keep Codex forwarding separate from Account endpoints, provider identity and
   the original credential reader; preserve other enabled clients and user settings.
 - Restore forwarding, direct mode and last-change rollback through the existing
